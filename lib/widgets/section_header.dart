@@ -20,6 +20,7 @@ class SectionHeader extends StatelessWidget {
     this.onMore,
     this.trailing,
     this.onTap,
+    this.tapEnabled = true,
   });
 
   final String title;
@@ -38,6 +39,9 @@ class SectionHeader extends StatelessWidget {
   /// Makes the whole row tappable (collapsible sections).
   final VoidCallback? onTap;
 
+  /// Temporarily disables taps without shrinking the tappable row's layout.
+  final bool tapEnabled;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -45,7 +49,7 @@ class SectionHeader extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
 
     return InkWell(
-      onTap: onTap,
+      onTap: tapEnabled ? onTap : null,
       borderRadius: AppRadius.xsR,
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: onTap == null ? 0 : 48),

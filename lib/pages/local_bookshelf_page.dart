@@ -126,6 +126,7 @@ class _LocalBookshelfPageState extends ConsumerState<LocalBookshelfPage> {
     final cs = Theme.of(context).colorScheme;
     final hp = ScreenLayout.horizontalPadding(MediaQuery.sizeOf(context).width);
     final reducedMotion = prefersReducedMotion(context);
+    final canToggle = !_loading && !_updating;
     String label(LocalBookshelfSection section) => switch (section) {
       LocalBookshelfSection.comic => l10n.comicTabLabel,
       LocalBookshelfSection.novel => l10n.novelTitle,
@@ -160,13 +161,12 @@ class _LocalBookshelfPageState extends ConsumerState<LocalBookshelfPage> {
                   child: Semantics(
                     key: ValueKey('local_bookshelf_section_${section.name}'),
                     expanded: expanded,
-                    enabled: !_loading && !_updating,
+                    enabled: canToggle,
                     child: SectionHeader(
                       title: label(section),
                       icon: icon(section),
-                      onTap: _loading || _updating
-                          ? null
-                          : () => unawaited(_toggle(section)),
+                      onTap: () => unawaited(_toggle(section)),
+                      tapEnabled: canToggle,
                       trailing: AnimatedRotation(
                         key: ValueKey(reducedMotion),
                         turns: expanded ? 0.5 : 0,

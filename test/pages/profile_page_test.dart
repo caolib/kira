@@ -2,13 +2,18 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/copy_account_store.dart';
+import 'package:kira/models/novel.dart';
+import 'package:kira/models/novel_reader_rich.dart';
 import 'package:kira/models/novel_reading_progress.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/about_page.dart' show AboutPage;
 import 'package:kira/pages/profile_page.dart';
+import 'package:kira/providers/epub_providers.dart';
+import 'package:kira/repositories/epub_library.dart';
 import 'package:kira/utils/app_update.dart';
 import 'package:kira/utils/novel_reading_store.dart';
 import 'package:kira/utils/reading_history.dart';
@@ -32,7 +37,11 @@ void main() {
   setUp(setupSecureCredentialStoreForTest);
   tearDown(teardownSecureCredentialStoreForTest);
 
-  Future<void> pumpProfilePage(WidgetTester tester) async {
+  Future<void> pumpProfilePage(
+    WidgetTester tester, {
+    NovelVolumeDetail? epubIndex,
+    Map<String, EpubBookGroup> epubGroups = const {},
+  }) async {
     RemoteNoticeService.unreadActiveCount.value = 0;
     SharedPreferences.setMockInitialValues({
       'user_token': 'current-token',
@@ -63,7 +72,15 @@ void main() {
     });
     await UserManager().init();
 
-    await tester.pumpWidget(_buildTestApp(const ProfilePage()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          epubHistoryIndexProvider.overrideWith((ref, id) async => epubIndex),
+          epubGroupsByBookProvider.overrideWithValue(epubGroups),
+        ],
+        child: wrapWithApp(const ProfilePage(), wrapInScaffold: false),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -349,16 +366,15 @@ void main() {
     expect(tile, findsOneWidget);
     final progress = find.descendant(of: tile, matching: find.text('42%'));
     expect(progress, findsOneWidget);
-    // 章节名不进副标题：只剩书名 · 卷名。
-    expect(
-      find.descendant(of: tile, matching: find.text('第一章 标题同样长到会把整行塞满')),
-      findsNothing,
-    );
+    const subtitle = '特别特别长的书名用来把副标题整行都占满 · 第一卷 · 第一章 标题同样长到会把整行塞满';
+    expect(tester.widget<ListTile>(tile).subtitle, isA<Row>());
+    final name = find.descendant(of: tile, matching: find.text(subtitle));
+    expect(tester.widget<Text>(name).maxLines, 1);
     _expectNameTruncatedButProgressIntact(
       tester,
       tile: tile,
       progress: progress,
-      namePrefix: '特别特别长的书名用来把副标题整行都占满 ·',
+      namePrefix: subtitle,
     );
 
     // 未读到卷末不得四舍五入成 100%。
@@ -380,6 +396,76 @@ void main() {
       findsOneWidget,
     );
   });
+
+  for (final (grouped, hasIndex, location) in [
+    (false, true, '第二章'),
+    (false, false, ''),
+    (true, true, '第 2 卷 · 第二章'),
+    (true, false, '第 2 卷'),
+  ]) {
+    testWidgets('继续阅读 EPUB：按本地记录显示位置并去重（$grouped，$hasIndex）', (tester) async {
+      _useNarrowScreen(tester);
+      const volumeTitle = '示例作品 2';
+      final bookId = 'epub-${'1' * 64}';
+      final index = NovelVolumeDetail(
+        book: NovelBook(pathWord: bookId, name: volumeTitle),
+        volume: const NovelVolume(
+          id: EpubLibrary.volumeId,
+          name: volumeTitle,
+          contents: [NovelContentEntry(name: volumeTitle, contentType: 1)],
+        ),
+        toc: const [
+          NovelReaderTocItem(
+            title: '第一章',
+            target: NovelReaderTarget(entryIndex: 0, paragraphIndex: 2),
+          ),
+          NovelReaderTocItem(
+            title: '$volumeTitle：第二章',
+            target: NovelReaderTarget(entryIndex: 0, paragraphIndex: 10),
+          ),
+        ],
+      );
+      await pumpProfilePage(
+        tester,
+        epubIndex: hasIndex ? index : null,
+        epubGroups: {
+          if (grouped)
+            bookId: EpubBookGroup(
+              key: 'series',
+              title: '示例作品',
+              books: [
+                EpubBook(id: bookId, title: volumeTitle),
+                EpubBook(id: 'epub-${'2' * 64}', title: '示例作品 3'),
+              ],
+            ),
+        },
+      );
+      await NovelReadingStore().saveProgress(
+        NovelReadingProgress(
+          pathWord: bookId,
+          name: volumeTitle,
+          cover: '',
+          volumeId: EpubLibrary.volumeId,
+          volumeName: volumeTitle,
+          chapterName: volumeTitle,
+          paragraphIndex: 12,
+          progress: 0.42,
+          updatedAt: DateTime.now(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final tile = find.widgetWithText(ListTile, '继续阅读轻小说');
+      expect(tester.widget<ListTile>(tile).subtitle, isA<Row>());
+      final labels = find.descendant(of: tile, matching: find.byType(Text));
+      final book = grouped ? '示例作品' : volumeTitle;
+      expect(tester.widgetList<Text>(labels).map((text) => text.data), [
+        '继续阅读轻小说',
+        location.isEmpty ? book : '$book · $location',
+        '42%',
+      ]);
+    });
+  }
 }
 
 /// 360 逻辑宽：单列布局，且副标题宽度不足以放下长名称，能压出省略号。

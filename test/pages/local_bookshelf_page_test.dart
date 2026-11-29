@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -74,6 +75,17 @@ class _FailingState extends LocalBookshelfState {
   Future<void> saveCollapsed(Set<LocalBookshelfSection> collapsed) {
     if (fail) throw StateError('磁盘写入失败');
     return super.saveCollapsed(collapsed);
+  }
+}
+
+class _PendingState extends LocalBookshelfState {
+  late Completer<void> pendingWrite;
+
+  @override
+  Future<void> saveCollapsed(Set<LocalBookshelfSection> collapsed) async {
+    pendingWrite = Completer<void>();
+    await pendingWrite.future;
+    await super.saveCollapsed(collapsed);
   }
 }
 
@@ -409,6 +421,32 @@ void main() {
     expect(_expanded(tester, '本地导入'), isFalse);
     await _openSection(tester, '本地导入');
     expect(_book(EpubLibraryPage), findsOneWidget);
+  });
+
+  testWidgets('收起和展开期间等待写入，分区标题不缩高或上下跳动', (tester) async {
+    final fixture = _Fixture(root);
+    await fixture.seed(tester);
+    final state = _PendingState();
+    await _pump(tester, fixture, localState: state);
+    final headers = ['漫画', '轻小说', '本地导入'].map(_header).toList();
+    List<Rect> headerRects() => headers.map(tester.getRect).toList();
+    final original = headerRects();
+
+    for (final expanded in [false, true]) {
+      await tester.tap(headers.last);
+      await tester.pump();
+      expect(_expanded(tester, '本地导入'), expanded);
+      expect(headerRects(), original);
+      for (final header in headers) {
+        expect(tester.widget<Semantics>(header).properties.enabled, isFalse);
+      }
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(headerRects(), original);
+
+      state.pendingWrite.complete();
+      await tester.pumpAndSettle();
+      expect(headerRects(), original);
+    }
   });
 
   testWidgets('收起导入区保留多选，不显示隐藏操作也不拦截返回', (tester) async {

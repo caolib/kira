@@ -451,22 +451,11 @@ class _LocalHistoryCard extends ConsumerWidget {
     var volume = novel?.volumeName ?? '';
     var chapter = novel?.chapterName ?? comic?.chapterName ?? '';
     if (novel != null && EpubLibrary.isBookId(novel.pathWord)) {
-      final detail = ref.watch(epubHistoryIndexProvider(novel.pathWord)).value;
-      if (detail != null) {
-        chapter = epubChapterName(
-          detail,
-          entryIndex: novel.entryIndex,
-          paragraphIndex: novel.paragraphIndex,
-        );
-      }
-      final group = ref.watch(epubGroupsByBookProvider)[novel.pathWord];
-      if (group != null) {
-        final book = group.books.firstWhere(
-          (book) => book.id == novel.pathWord,
-        );
-        title = group.title;
-        volume = epubVolumeLabel(book, group, l10n);
-      }
+      (book: title, volume: volume, chapter: chapter) = watchEpubHistoryLabels(
+        ref,
+        novel,
+        l10n,
+      );
     }
     final location = novel == null
         ? chapter

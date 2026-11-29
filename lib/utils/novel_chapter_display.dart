@@ -105,11 +105,24 @@ String novelHistoryLocation({
 }) {
   final book = bookName.trim();
   final volume = volumeName.trim();
-  final chapter = _distinctChapter(chapterName.trim(), volume);
+  final chapter = novelHistoryChapter(
+    bookName: book,
+    volumeName: volume,
+    chapterName: chapterName,
+  );
   return [
     if (volume.isNotEmpty && volume != book) volume,
-    if (chapter.isNotEmpty && chapter != book) chapter,
+    if (chapter.isNotEmpty) chapter,
   ].join(' · ');
+}
+
+String novelHistoryChapter({
+  required String bookName,
+  required String volumeName,
+  required String chapterName,
+}) {
+  final chapter = _distinctChapter(chapterName.trim(), volumeName.trim());
+  return chapter == bookName.trim() ? '' : chapter;
 }
 
 String _distinctChapter(String chapter, String volume) {

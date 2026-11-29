@@ -1,18 +1,22 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/novel_reading_progress.dart';
 import '../models/user_manager.dart';
+import '../providers/epub_providers.dart';
 import '../repositories/comic_detail_repository.dart';
+import '../repositories/epub_library.dart';
 import '../routing/app_router.dart';
 
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/app_logger.dart';
 import '../utils/app_update.dart';
+import '../utils/novel_chapter_display.dart';
 import '../utils/novel_reading_store.dart';
 import '../utils/reading_history.dart';
 import '../utils/remote_notice_service.dart';

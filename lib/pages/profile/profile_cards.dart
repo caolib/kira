@@ -107,20 +107,50 @@ extension _ProfileCards on _ProfilePageState {
     if (!_user.showNovel) return null;
     final progress = _continueNovel;
     if (progress == null) return null;
+    if (EpubLibrary.isBookId(progress.pathWord)) {
+      return Consumer(
+        builder: (context, ref, _) {
+          final labels = watchEpubHistoryLabels(
+            ref,
+            progress,
+            AppLocalizations.of(context)!,
+          );
+          return _novelResumeTile(
+            progress,
+            book: labels.book,
+            volume: labels.volume,
+            chapter: labels.chapter,
+          );
+        },
+      );
+    }
+    return _novelResumeTile(
+      progress,
+      book: progress.name.trim().isEmpty ? progress.pathWord : progress.name,
+      volume: progress.volumeName,
+      chapter: progress.chapterName,
+    );
+  }
+
+  Widget _novelResumeTile(
+    NovelReadingProgress progress, {
+    required String book,
+    required String volume,
+    required String chapter,
+  }) {
     final l10n = AppLocalizations.of(context)!;
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    // 副标题左侧：书名 · 卷名；任一段缺失就跳过,避免空段。
-    final parts = <String>[
-      progress.name.isEmpty ? progress.pathWord : progress.name,
-      progress.volumeName.trim(),
-    ].where((s) => s.trim().isNotEmpty).toList();
+    final location = novelHistoryLocation(
+      bookName: book,
+      volumeName: volume,
+      chapterName: chapter,
+    );
     return ListTile(
       leading: const _SettingIcon(icon: Icons.auto_stories_rounded),
       title: Text(l10n.continueReadingNovel),
       subtitle: _continueSubtitle(
-        name: parts.join(' · '),
-        // 与书签页同口径：卷内进度百分比。
+        name: location.isEmpty ? book.trim() : '${book.trim()} · $location',
         progress: '${_novelPercent(progress.progress)}%',
         tt: tt,
         cs: cs,

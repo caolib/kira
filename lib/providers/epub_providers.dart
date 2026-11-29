@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/novel.dart';
+import '../models/novel_reading_progress.dart';
 import '../repositories/epub_library.dart';
 import '../utils/app_logger.dart';
+import '../utils/novel_chapter_display.dart';
 
 final epubLibraryProvider = Provider<EpubLibrary>((ref) => EpubLibrary());
 
@@ -79,6 +81,41 @@ final epubHistoryIndexProvider = FutureProvider.autoDispose
         return null;
       }
     });
+
+/// The local history card and the resume tile display the same EPUB labels.
+({String book, String volume, String chapter}) watchEpubHistoryLabels(
+  WidgetRef ref,
+  NovelReadingProgress progress,
+  AppLocalizations l10n,
+) {
+  final id = progress.pathWord;
+  final detail = ref.watch(epubHistoryIndexProvider(id)).value;
+  final chapter = detail == null
+      ? novelHistoryChapter(
+          bookName: progress.name,
+          volumeName: progress.volumeName,
+          chapterName: progress.chapterName,
+        )
+      : epubChapterName(
+          detail,
+          entryIndex: progress.entryIndex,
+          paragraphIndex: progress.paragraphIndex,
+        );
+  final group = ref.watch(epubGroupsByBookProvider)[id];
+  if (group == null) {
+    return (
+      book: progress.name.trim().isEmpty ? id : progress.name,
+      volume: progress.volumeName,
+      chapter: chapter,
+    );
+  }
+  final book = group.books.firstWhere((book) => book.id == id);
+  return (
+    book: group.title,
+    volume: epubVolumeLabel(book, group, l10n),
+    chapter: chapter,
+  );
+}
 
 final epubCoverProvider = FutureProvider.autoDispose.family<File?, String>((
   ref,
