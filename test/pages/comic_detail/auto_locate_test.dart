@@ -14,6 +14,7 @@ import 'package:kira/pages/comic_detail_page.dart';
 import 'package:kira/routing/app_router.dart';
 import 'package:kira/utils/download_manager.dart';
 import 'package:kira/utils/reading_history.dart';
+import 'package:kira/widgets/book_brief.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -179,6 +180,26 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('漫画简介复用正文切换，竖屏三行与横屏默认展开策略不变', (tester) async {
+    screen(tester, const Size(375, 667));
+    final brief = '用于验证漫画详情简介的三行折叠和点按展开。' * 12;
+    await openDetail(tester, _Manga(total: 1, brief: brief));
+    expect(find.byType(BookBrief), findsOneWidget);
+    expect(tester.widget<Text>(find.text(brief)).maxLines, 3);
+    await tester.tap(find.text(brief));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.text(brief)).maxLines, isNull);
+    await tester.tapAt(
+      tester.getTopLeft(find.text(brief)) + const Offset(5, 5),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.text(brief)).maxLines, 3);
+    tester.view.physicalSize = const Size(840, 420);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.text(brief)).maxLines, isNull);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('默认关闭，开启后按当前倒序定位离屏章节，高亮 1.5 秒', (tester) async {
     screen(tester, const Size(375, 667));

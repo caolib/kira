@@ -144,18 +144,11 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
                 final expanded =
                     _briefExpanded ||
                     comicDetailUsesTwoPane(MediaQuery.sizeOf(context));
-                return GestureDetector(
-                  onTap: () =>
+                return BookBrief(
+                  text: comic.brief!,
+                  expanded: expanded,
+                  onToggle: () =>
                       _setState(() => _briefExpanded = !_briefExpanded),
-                  child: Text(
-                    comic.brief!,
-                    maxLines: expanded ? null : 3,
-                    overflow: expanded ? null : TextOverflow.ellipsis,
-                    style: tt.bodyMedium?.copyWith(
-                      fontSize: 13,
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ),
                 );
               },
             ),
