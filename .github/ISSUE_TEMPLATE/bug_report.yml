@@ -1,75 +1,62 @@
 name: Bug 报告
-description: 报告可复现的问题
+description: 报告使用中遇到的问题
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        请尽量详细描述问题，并提供稳定的复现步骤。最好附上截图、录屏，方便快速定位。
+        请先搜索已有 Issue；遇到同一问题，在原帖补充即可。如果你打算提交修复，请先在 Issue 里和维护者讨论是否需要这项改动。
 
   - type: textarea
-    id: description
+    id: actual
     attributes:
-      label: 问题描述
-      description: 请详细说明你遇到的问题，以及它对使用流程的影响。
-      placeholder: 例如：点击某个按钮后应用崩溃，或页面显示结果与预期不一致。
+      label: 发生了什么？
+      description: 请说明在哪个页面或功能遇到了什么问题。如有报错，请贴出原文。
     validations:
       required: true
 
   - type: textarea
     id: reproduction
     attributes:
-      label: 复现步骤
-      description: 请按步骤描述如何复现这个 bug。步骤越具体，越容易验证和修复。
-      value: |
-        1.
-        2.
-        3.
+      label: 如何触发？
+      description: 偶发或无法稳定复现也可以报告，请写下最近一次出错前的操作。
+      placeholder: |
+        1. 打开……
+        2. 点击……
     validations:
       required: true
 
   - type: textarea
     id: expected
     attributes:
-      label: 期望行为
-      description: 请说明正常情况下你期望发生什么。
-    validations:
-      required: true
+      label: 你期望发生什么？
+      description: 如果正确的行为不明显，请补充说明。
 
-  - type: textarea
-    id: actual
+  - type: input
+    id: app_version
     attributes:
-      label: 实际行为
-      description: 请说明实际发生了什么，包括错误提示、异常状态或崩溃现象。
+      label: 应用版本（含构建号）
+      placeholder: 例如：1.7.8+676
     validations:
       required: true
 
-  - type: textarea
+  - type: input
     id: environment
     attributes:
-      label: 环境信息
-      description: 请提供设备、系统版本、应用版本等信息。
-      value: |
-        - 设备：
-        - 系统版本：
-        - 应用版本：
+      label: 平台及系统版本
+      description: 设备型号可选。
+      placeholder: 例如：Android 14、iOS 18.6 或 Windows 11 24H2
     validations:
-      required: false
+      required: true
 
   - type: textarea
     id: attachments
     attributes:
-      label: 截图、录屏
-      description: 建议提交截图、视频。可以直接拖拽文件到输入框上传。
-    validations:
-      required: false
+      label: 错误日志、截图或录屏
+      description: |
+        1. 前往「关于」→「日志」，开启「记录日志」，将「日志级别」设为「警告」。
+        2. 返回出问题的页面，复现一次问题。
+        3. 回到「日志」，选择「导出日志文件」。上传前请移除账号、Cookie、令牌和代理凭据等敏感信息。
 
-  - type: checkboxes
-    id: checklist
-    attributes:
-      label: 提交前确认
-      description: 请确认以下事项，避免重复或无效的 issue。
-      options:
-        - label: 我已经搜索过现有的 issue，确认没有相同的问题
-          required: true
+        如果是网络问题，也请注明内容来源（如拷贝漫画）、应用代理模式，以及换网后是否仍能复现。

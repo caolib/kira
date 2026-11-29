@@ -4,7 +4,7 @@
 
 - Flutter：版本见 [`.flutter-version`](../.flutter-version)，自带 Dart SDK
 - Java 17（Android）
-- iOS：macOS、Xcode 与 CocoaPods；最低系统和构建配置见 [平台构建](platform-build.md#ios)。Windows 无法进行 iOS 原生构建。
+- iOS：macOS、Xcode 与 CocoaPods；最低系统和构建配置见 [平台构建](platform-build.md#ios)。
 
 ## 获取代码
 
