@@ -71,7 +71,7 @@ git diff --exit-code -- pubspec.lock
 - 文字从 `Theme.of(context).textTheme` 派生；小型元信息用 `AppTypography.meta(tt)`，FAB 标签用 `AppTypography.fabLabel(tt)`，不另建页面级 TextTheme。
 - 卡片用 lg(16)，对话框/弹层用 xl(20)，由 `main.dart` 主题统一控制，不逐页覆写 shape。
 - 状态色用 `AppStatusColors`（success/warning/danger/neutral/fill/hotAccent），阅读器配色用 `ReaderChrome`，不手写语义颜色；`PlayerChrome` 无调用，属于已移除播放器的遗留类。
-- 新建或抽取 `lib/widgets/` 组件前先读 `docs/widgets.md`，复用既定骨架、错误重试、sheet、section header、封面、本地列表、登录过期弹窗；网络封面用 `CoverImage`，封面飞行用 `AppHero`，保留其减少动画适配。
+- 新建或抽取 `lib/widgets/` 组件时复用既定骨架、错误重试、sheet、section header、封面、本地列表、登录过期弹窗；网络封面用 `CoverImage`，封面飞行用 `AppHero`，保留其减少动画适配。
 
 ## 测试要求
 
@@ -94,15 +94,14 @@ git diff --exit-code -- pubspec.lock
 
 | 触发条件 | 必读文档 |
 | --- | --- |
-| 修改 API、缓存仓库、模型序列化或 UserManager 偏好归属/通知 | `docs/architecture.md` |
-| 修改轻小说功能、阅读/鉴权/下载交互 | `docs/novel.md` |
+| 修改 API、缓存仓库、模型序列化、UserManager 偏好归属/通知，或拷贝登录与签名密钥注入 | `docs/architecture.md` |
+| 修改轻小说功能、本地 EPUB、阅读/鉴权/下载交互 | `docs/novel.md` |
 | 新建/抽取复用组件 | `docs/widgets.md` |
 | 修改存储、备份或恢复 | `docs/persistence-and-cache.md` |
 | Windows/Android/iOS 构建报错、修改 iOS 工程或构建流程、改 `windows/CMakeLists.txt`、添加媒体依赖 | `docs/platform-build.md` |
+| 修改 `.github/workflows/`、发布脚本或 `release.json` 协议 | `docs/release-manifest.md`、`docs/platform-build.md` |
 
 - 文档引用代码用「文件路径 + 符号名」，不写行号；行号随重构漂移，过期后反而误导。
-- Windows 的 C4819/STL1011/C1083/C1041 按平台文档排查；保留 `/utf-8`，否则中文系统构建会失败。
-- Android clean 后若报 `package identifier or launch activity not found`，先跑一次 `flutter build apk --debug`；不给 MainActivity 加 LAUNCHER intent-filter、不禁用它，避免破坏切换 logo。
 
 ## 提交与发布
 

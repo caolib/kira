@@ -1,6 +1,6 @@
 # Architecture Deep-Dive
 
-`CLAUDE.md` 保留日常规则与约定；本文收录按需查阅的架构细节：API 分层结构、CachedRepository 解剖、模型序列化清单、UserManager 偏好归属与通知、拷贝接口登录的密钥注入。
+`CLAUDE.md` 保留日常规则与约定；本文收录按需查阅的架构细节：API 分层结构、CachedRepository 解剖、模型序列化清单、UserManager 偏好归属与通知、书架更新标记、拷贝接口登录的密钥注入。
 
 ## 拷贝登录：三条通道与签名密钥
 

@@ -296,7 +296,7 @@ Future<void> deleteAll();
 5. **敏感凭据** → 用 `SecureCredentialStore`（已接入 `UserManager.init()` 迁移，见 §4）。
 6. **大文件（下载/图片/字体）** → 文件系统 + `path_provider`。
 
-## 9. 轻小说（新增）
+## 9. 轻小说与 EPUB 存储
 
 - `novel_reading_history_<pathWord>`：本地卷、原始章节索引、段落位置；不使用漫画历史前缀，备份归入阅读历史。
 - `comic_bookmark_groups_v1` / `novel_bookmark_groups_v1`：作品的书签组元数据。组内布尔字段 `pinned` 记录置顶状态，旧组缺少该字段时视为未置顶。状态随「书签」分类备份和恢复，删掉最后一条书签仍保留组头及其置顶状态。EPUB 多卷只登记一个代表卷的空组；书签页通过 `groupBookmarks` 的 `groupPathWord` 把已有各卷组在展示层映射为同一作品组头（包括旧版重复组头），不重写、合并或删除存储条目。作品级置顶、取消置顶、删除与撤销按映射后的组执行，涵盖所属卷组，其他作品与阅读历史不受影响。
