@@ -42,12 +42,13 @@ def ios_installer_name(version, build):
     return f"kira-{version}+{build}{IOS_INSTALLER_SUFFIX}"
 
 
-def expected_installers(version, build):
+def expected_installers(version, build, *, include_ios=True):
     expected = {
         f"kira-v{version}-{build}-{suffix}": (platform, arch)
         for platform, arch, suffix in INSTALLERS
     }
-    expected[ios_installer_name(version, build)] = ("ios", "arm64")
+    if include_ios:
+        expected[ios_installer_name(version, build)] = ("ios", "arm64")
     return expected
 
 
@@ -76,7 +77,7 @@ def fetch_release(repo, tag):
     return json.loads(headers_and_body[1])
 
 
-def installer_assets(release, repo, tag, expected):
+def installer_assets(release, repo, tag, expected, *, optional=()):
     if release.get("tag_name") != tag:
         raise ValueError("Release tag does not match the requested tag")
     if release.get("draft") is not False or release.get("prerelease") is not False:
@@ -98,7 +99,7 @@ def installer_assets(release, repo, tag, expected):
         seen.add(name)
         if name == "release.json":
             continue
-        if name not in expected:
+        if name not in expected and name not in optional:
             raise ValueError(f"Unexpected installer or version: {name}")
         if asset.get("state") != "uploaded":
             raise ValueError(f"Installer is not fully uploaded: {name}")
@@ -143,9 +144,15 @@ def asset_sha256(repo, tag, asset):
         return checksum.hexdigest()
 
 
-def build_manifest(release, repo, tag, version, build):
-    expected = expected_installers(version, build)
-    installers = installer_assets(release, repo, tag, expected)
+def release_installers(release, repo, tag, version, build, *, include_ios):
+    expected = expected_installers(version, build, include_ios=include_ios)
+    optional = () if include_ios else (ios_installer_name(version, build),)
+    return installer_assets(release, repo, tag, expected, optional=optional)
+
+
+def build_manifest(release, repo, tag, version, build, *, include_ios=True):
+    expected = expected_installers(version, build, include_ios=include_ios)
+    installers = release_installers(release, repo, tag, version, build, include_ios=include_ios)
     name = release.get("name")
     notes = release.get("body")
     published_at = release.get("published_at")
@@ -179,9 +186,9 @@ def build_manifest(release, repo, tag, version, build):
     }
 
 
-def create_release(repo, tag, pubspec, artifacts, notes):
+def create_release(repo, tag, pubspec, artifacts, notes, *, include_ios=True):
     version, build = read_version(pubspec, tag)
-    expected = expected_installers(version, build)
+    expected = expected_installers(version, build, include_ios=include_ios)
     release = fetch_release(repo, tag)
     if release is None:
         checksum_name = f"{ios_installer_name(version, build)}.sha256"
@@ -211,15 +218,40 @@ def create_release(repo, tag, pubspec, artifacts, notes):
             raise ValueError("Created Release could not be read back")
     else:
         print(f"Reusing published Release {tag}; installers will not be overwritten")
-    installer_assets(release, repo, tag, expected)
+    release_installers(release, repo, tag, version, build, include_ios=include_ios)
 
 
-def publish_manifest(repo, tag, pubspec, output):
+def attach_ios(repo, tag, pubspec, ipa):
+    version, build = read_version(pubspec, tag)
+    ipa = Path(ipa)
+    name = ios_installer_name(version, build)
+    if ipa.name != name or not ipa.is_file() or ipa.stat().st_size == 0:
+        raise ValueError(f"Expected a non-empty IPA named {name}")
+    release = fetch_release(repo, tag)
+    if release is None:
+        raise ValueError(f"Release {tag} does not exist")
+    installers = release_installers(release, repo, tag, version, build, include_ios=False)
+    if name in installers:
+        print(f"Reusing published IPA {name}; it will not be overwritten")
+        return
+    gh("release", "upload", tag, str(ipa), f"--repo={repo}")
+    release = fetch_release(repo, tag)
+    if release is None:
+        raise ValueError("Updated Release could not be read back")
+    release_installers(release, repo, tag, version, build, include_ios=True)
+
+
+def publish_manifest(repo, tag, pubspec, output, *, phase=None):
     version, build = read_version(pubspec, tag)
     release = fetch_release(repo, tag)
     if release is None:
         raise ValueError(f"Release {tag} does not exist")
-    manifest = build_manifest(release, repo, tag, version, build)
+    if phase == "base":
+        installers = release_installers(release, repo, tag, version, build, include_ios=False)
+        include_ios = ios_installer_name(version, build) in installers
+    else:
+        include_ios = True
+    manifest = build_manifest(release, repo, tag, version, build, include_ios=include_ios)
     output = Path(output)
     if output.name != "release.json":
         raise ValueError("Manifest output must be named release.json")
@@ -234,11 +266,20 @@ def publish_manifest(repo, tag, pubspec, output):
         with tempfile.TemporaryDirectory(prefix="kira-release-json-") as directory:
             path = download_asset(repo, tag, existing, directory)
             existing_manifest = json.loads(path.read_text(encoding="utf-8"))
-            if json.dumps(existing_manifest, sort_keys=True) != json.dumps(manifest, sort_keys=True):
-                raise ValueError("Existing release.json differs; refusing to overwrite it")
-        print(f"release.json for {tag} is already correct; skipping upload")
-        return
-    gh("release", "upload", tag, str(output), f"--repo={repo}")
+        current = json.dumps(existing_manifest, sort_keys=True)
+        if current == json.dumps(manifest, sort_keys=True):
+            print(f"release.json for {tag} is already correct; skipping upload")
+            return
+        base_manifest = {**manifest, "assets": [asset for asset in manifest["assets"] if asset["platform"] != "ios"]}
+        if phase is None or not include_ios or current != json.dumps(base_manifest, sort_keys=True):
+            raise ValueError("Existing release.json differs; refusing to overwrite it")
+        if phase == "base":
+            print(f"Base release.json for {tag} is already present; the iOS job will update it")
+            return
+        # Replace only the verified base manifest, never a published installer.
+        gh("release", "upload", tag, str(output), f"--repo={repo}", "--clobber")
+    else:
+        gh("release", "upload", tag, str(output), f"--repo={repo}")
     print(f"Uploaded release.json for {tag}")
 
 
@@ -247,21 +288,27 @@ def main():
     sys.stderr.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("create", "upload"):
+    for command in ("create", "upload", "attach-ios"):
         subparser = commands.add_parser(command)
         subparser.add_argument("--repo", required=True)
         subparser.add_argument("--tag", required=True)
         subparser.add_argument("--pubspec", default="pubspec.yaml")
+        if command in ("create", "upload"):
+            subparser.add_argument("--phase", choices=("base", "complete"))
         if command == "create":
             subparser.add_argument("--artifacts", required=True)
             subparser.add_argument("--notes", required=True)
-        else:
+        elif command == "upload":
             subparser.add_argument("--output", default="build/release/release.json")
+        else:
+            subparser.add_argument("--ipa", required=True)
     args = parser.parse_args()
     if args.command == "create":
-        create_release(args.repo, args.tag, args.pubspec, args.artifacts, args.notes)
+        create_release(args.repo, args.tag, args.pubspec, args.artifacts, args.notes, include_ios=args.phase != "base")
+    elif args.command == "upload":
+        publish_manifest(args.repo, args.tag, args.pubspec, args.output, phase=args.phase)
     else:
-        publish_manifest(args.repo, args.tag, args.pubspec, args.output)
+        attach_ios(args.repo, args.tag, args.pubspec, args.ipa)
 
 
 if __name__ == "__main__":

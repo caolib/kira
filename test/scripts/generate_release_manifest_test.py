@@ -317,6 +317,48 @@ class ReleaseManifestTest(unittest.TestCase):
         gh.assert_not_called()
         self.assertFalse(self.output.exists())
 
+    def test_base_release_creates_with_only_android_and_windows(self):
+        self.release["assets"].pop()
+        (self.artifacts / self.ipa_name).unlink()
+        with patch.object(manifest_script, "fetch_release", side_effect=[None, self.release]), \
+                patch.object(manifest_script, "gh") as gh:
+            manifest_script.create_release(self.repo, self.tag, self.pubspec, self.artifacts,
+                                           self.notes, include_ios=False)
+        args = gh.call_args.args
+        self.assertCountEqual([Path(path).name for path in args[3:args.index(f"--repo={self.repo}")]],
+                              self.payloads.keys() - {self.ipa_name})
+
+    def test_base_release_still_requires_every_android_and_windows_installer(self):
+        (self.artifacts / self.ipa_name).unlink()
+        (self.artifacts / next(iter(self.payloads))).unlink()
+        with patch.object(manifest_script, "fetch_release", return_value=None), \
+                patch.object(manifest_script, "gh") as gh:
+            with self.assertRaisesRegex(ValueError, "Build artifacts do not match"):
+                manifest_script.create_release(self.repo, self.tag, self.pubspec, self.artifacts,
+                                               self.notes, include_ios=False)
+        gh.assert_not_called()
+
+    def test_attach_ios_uploads_only_the_ipa_and_checks_remote_result(self):
+        base = copy.deepcopy(self.release)
+        base["assets"].pop()
+        ipa = self.artifacts / self.ipa_name
+        with patch.object(manifest_script, "fetch_release", side_effect=[base, self.release]) as fetch, \
+                patch.object(manifest_script, "gh") as gh:
+            manifest_script.attach_ios(self.repo, self.tag, self.pubspec, ipa)
+        gh.assert_called_once_with("release", "upload", self.tag, str(ipa), f"--repo={self.repo}")
+        self.assertEqual(fetch.call_count, 2)
+
+    def test_attach_ios_does_not_replace_existing_ipa_or_accept_a_wrong_build(self):
+        ipa = self.artifacts / self.ipa_name
+        with patch.object(manifest_script, "fetch_release", return_value=self.release) as fetch, \
+                patch.object(manifest_script, "gh") as gh:
+            manifest_script.attach_ios(self.repo, self.tag, self.pubspec, ipa)
+            with self.assertRaisesRegex(ValueError, "Expected a non-empty IPA"):
+                manifest_script.attach_ios(self.repo, self.tag, self.pubspec,
+                                           self.artifacts / self.ipa_name.replace("629", "630"))
+        fetch.assert_called_once()
+        gh.assert_not_called()
+
     def test_create_failure_propagates(self):
         failure = subprocess.CalledProcessError(1, ["gh", "release", "create"])
         with patch.object(manifest_script, "fetch_release", return_value=None) as fetch:
@@ -334,6 +376,60 @@ class ReleaseManifestTest(unittest.TestCase):
         self.assertIn("修复".encode("utf-8"), self.output.read_bytes())
         self.assertTrue(self.output.read_bytes().endswith(b"\n"))
         gh.assert_called_once_with("release", "upload", self.tag, str(self.output), f"--repo={self.repo}")
+
+    def test_upload_base_manifest_before_ios_is_available(self):
+        self.release["assets"].pop()
+        with patch.object(manifest_script, "fetch_release", return_value=self.release), \
+                patch.object(manifest_script, "gh") as gh:
+            manifest_script.publish_manifest(self.repo, self.tag, self.pubspec, self.output, phase="base")
+        data = json.loads(self.output.read_text(encoding="utf-8"))
+        self.assertEqual({asset["platform"] for asset in data["assets"]}, {"android", "windows"})
+        self.assertEqual(len(data["assets"]), 4)
+        gh.assert_called_once_with("release", "upload", self.tag, str(self.output), f"--repo={self.repo}")
+
+    def test_complete_manifest_replaces_only_an_equivalent_base_manifest(self):
+        complete = self.build_manifest()
+        base = {**complete, "assets": [asset for asset in complete["assets"] if asset["platform"] != "ios"]}
+        self.add_existing_manifest(base)
+        with patch.object(manifest_script, "fetch_release", return_value=self.release), \
+                patch.object(manifest_script, "gh", side_effect=lambda *args: (
+                    self.mock_download(*args) if args[1] == "download" else None)) as gh:
+            manifest_script.publish_manifest(self.repo, self.tag, self.pubspec, self.output, phase="complete")
+        self.assertEqual(json.loads(self.output.read_text(encoding="utf-8")), complete)
+        self.assertEqual(gh.call_count, 2)
+        gh.assert_called_with("release", "upload", self.tag, str(self.output), f"--repo={self.repo}", "--clobber")
+
+    def test_complete_manifest_rejects_an_existing_base_with_different_metadata(self):
+        base = self.build_manifest()
+        base["assets"].pop()
+        base["assets"][0]["sha256"] = "0" * 64
+        self.add_existing_manifest(base)
+        with patch.object(manifest_script, "fetch_release", return_value=self.release), \
+                patch.object(manifest_script, "gh", side_effect=self.mock_download) as gh:
+            with self.assertRaisesRegex(ValueError, "refusing to overwrite"):
+                manifest_script.publish_manifest(self.repo, self.tag, self.pubspec, self.output, phase="complete")
+        gh.assert_called_once()
+
+    def test_complete_phase_requires_the_ipa(self):
+        self.release["assets"].pop()
+        with patch.object(manifest_script, "fetch_release", return_value=self.release), \
+                patch.object(manifest_script, "gh") as gh:
+            with self.assertRaisesRegex(ValueError, r"Missing Release installers: .*\.ipa"):
+                manifest_script.publish_manifest(self.repo, self.tag, self.pubspec, self.output, phase="complete")
+        gh.assert_not_called()
+
+    def test_base_retry_never_overwrites_a_manifest_after_ios_upload(self):
+        complete = self.build_manifest()
+        base = {**complete, "assets": complete["assets"][:-1]}
+        for existing in (base, complete):
+            with self.subTest(has_ios=existing is complete):
+                self.release["assets"] = [asset for asset in self.release["assets"] if asset["name"] != "release.json"]
+                self.output.unlink(missing_ok=True)
+                self.add_existing_manifest(existing)
+                with patch.object(manifest_script, "fetch_release", return_value=self.release), \
+                        patch.object(manifest_script, "gh", side_effect=self.mock_download) as gh:
+                    manifest_script.publish_manifest(self.repo, self.tag, self.pubspec, self.output, phase="base")
+                gh.assert_called_once()
 
     def test_correct_existing_manifest_is_validated_then_skipped(self):
         self.add_existing_manifest(self.build_manifest())

@@ -10,6 +10,10 @@ TAG_REF = "refs/tags/${{ env.RELEASE_TAG }}"
 MANUAL_ONLY = "${{ github.event_name == 'workflow_dispatch' }}"
 TOOLS_DIRECTORY = ".release-build-tools"
 TOOLS_FILES = ["scripts/build_apk.ps1", "scripts/common.ps1"]
+MANIFEST_TOOLS_DIRECTORY = ".release-manifest-tools"
+MANIFEST_SCRIPT = "scripts/generate_release_manifest.py"
+MANIFEST_TEST = "test/scripts/generate_release_manifest_test.py"
+MANIFEST_TOOLS_STEP = "Checkout workflow release manifest tools"
 
 
 class ReleaseWorkflowTest(unittest.TestCase):
@@ -54,7 +58,10 @@ class ReleaseWorkflowTest(unittest.TestCase):
         )
 
     def test_every_application_and_release_checkout_stays_on_the_tag(self):
-        self.assertEqual(set(self.jobs), {"release-target", "build-android", "build-windows", "build-ios", "release", "sync-ci-release"})
+        self.assertEqual(set(self.jobs), {
+            "release-target", "build-android", "build-windows", "build-ios",
+            "release", "append-ios", "sync-ci-release",
+        })
         self.assertEqual(self.jobs["build-ios"]["with"], {
             "source_ref": "${{ needs.release-target.outputs.source_sha }}",
             "simulator_tools_ref": "${{ github.event_name == 'workflow_dispatch' && github.workflow_sha || '' }}",
@@ -74,9 +81,12 @@ class ReleaseWorkflowTest(unittest.TestCase):
                 self.assertNotIn("if", primary[0])
                 self.assertIs(job["steps"][0], primary[0])
             auxiliary.extend((name, step) for step in checkouts if step not in primary)
-        self.assertEqual(len(auxiliary), 1)
-        self.assertEqual(auxiliary[0][0], "build-android")
-        self.assertEqual(auxiliary[0][1], self.step("build-android", "Checkout workflow build tools for manual recovery"))
+        self.assertEqual(dict(auxiliary), {
+            "build-android": self.step("build-android", "Checkout workflow build tools for manual recovery"),
+            "release": self.step("release", MANIFEST_TOOLS_STEP),
+            "append-ios": self.step("append-ios", MANIFEST_TOOLS_STEP),
+        })
+        self.assertEqual(len(auxiliary), 3)
 
     def test_auxiliary_checkout_is_manual_and_uses_immutable_workflow_sha(self):
         checkout = self.step("build-android", "Checkout workflow build tools for manual recovery")
@@ -124,65 +134,121 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertLess(steps.index(self.step("build-android", "Apply manual recovery build tools")), steps.index(summary))
         self.assertLess(steps.index(summary), steps.index(self.step("build-android", "Build APK")))
 
-    def test_release_requires_ios_success_except_for_historical_dispatch(self):
+    def test_only_ios_jobs_require_ios_capability(self):
         target = self.jobs["release-target"]
         self.assertEqual(target["outputs"]["build_ios"], "${{ steps.capabilities.outputs.build_ios }}")
         capability = target["steps"][1]["run"]
         self.assertIn("[ -f .github/workflows/build-ios-package.yml ]", capability)
         self.assertIn('elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then', capability)
+        self.assertIn("printf 'build_ios=false", capability)
         self.assertIn("exit 1", capability)
+
         ios = self.jobs["build-ios"]
-        ios_required = "${{ needs.release-target.outputs.build_ios == 'true' }}"
         self.assertEqual(ios["uses"], "./.github/workflows/build-ios-package.yml")
         self.assertEqual(ios["permissions"], {"contents": "read"})
         self.assertEqual(ios["needs"], "release-target")
-        self.assertEqual(ios["if"], ios_required)
+        self.assertEqual(ios["if"], "${{ needs.release-target.outputs.build_ios == 'true' }}")
 
-        release = self.jobs["release"]
-        self.assertEqual(release["needs"], ["release-target", "build-android", "build-windows", "build-ios"])
-        for condition in (
-            "!cancelled()", "needs.release-target.result == 'success'",
-            "needs.build-android.result == 'success'", "needs.build-windows.result == 'success'",
-            "needs.release-target.outputs.build_ios == 'false' && needs.build-ios.result == 'skipped'",
-            "needs.release-target.outputs.build_ios == 'true' && needs.build-ios.result == 'success'",
-        ):
-            self.assertIn(condition, release["if"])
-        ios_steps = (
-            "Require passing iOS tests and sealed artifact ID", "Download sealed iOS IPA and checksum",
-            "Verify the iOS IPA before adding it to the release",
-        )
+        append = self.jobs["append-ios"]
+        self.assertEqual(append["needs"], ["release-target", "release", "build-ios"])
+        self.assertEqual(append["if"], "${{ success() && needs.release-target.outputs.build_ios == 'true' }}")
         for name, job in self.jobs.items():
             with self.subTest(job=name):
                 self.assertNotIn("continue-on-error", job)
                 for step in job.get("steps", []):
                     self.assertNotIn("continue-on-error", step)
-                    if name in {"release", "sync-ci-release"}:
-                        self.assertEqual(step.get("if"), ios_required if step.get("name") in ios_steps else None)
-        test_gate = self.step("release", ios_steps[0])
-        self.assertEqual(test_gate["env"]["FLUTTER_TESTS"], "${{ needs.build-ios.outputs.flutter_tests }}")
-        self.assertEqual(test_gate["env"]["SIMULATOR_TEST"], "${{ needs.build-ios.outputs.simulator_test }}")
-        self.assertIn('test "$FLUTTER_TESTS" = success && test "$SIMULATOR_TEST" = success', test_gate["run"])
-        download = self.step("release", ios_steps[1])["with"]
-        self.assertEqual(download, {
-            "artifact-ids": "${{ needs.build-ios.outputs.artifact_id }}",
-            "path": "ios-artifact/", "merge-multiple": "true",
-        })
-        self.assertIn("scripts/package_ios.py verify-release --artifact-dir ios-artifact/ --pubspec pubspec.yaml",
-                      self.step("release", ios_steps[2])["run"])
-        self.assertIn("mv -- ios-artifact/*.ipa artifacts/", self.step("release", ios_steps[2])["run"])
-        indices = [release["steps"].index(self.step("release", name)) for name in (
-            *ios_steps, "Create or reuse GitHub Release", "Generate and upload release.json",
-        )]
-        self.assertEqual(indices, sorted(indices))
-        self.assertEqual(release["steps"][0]["with"]["sparse-checkout"].splitlines(), [
-            "docs/CHANGELOG.md", "pubspec.yaml", "scripts/generate_release_manifest.py",
-            "scripts/package_ios.py", "test/scripts/generate_release_manifest_test.py",
+                    if name in {"release", "append-ios", "sync-ci-release"}:
+                        self.assertNotIn("if", step)
+
+    def test_manifest_tools_are_pinned_to_the_workflow_and_tested(self):
+        tag_files = {
+            "release": ["docs/CHANGELOG.md", "pubspec.yaml"],
+            "append-ios": ["pubspec.yaml", "scripts/package_ios.py"],
+        }
+        for name, files in tag_files.items():
+            with self.subTest(job=name):
+                job = self.jobs[name]
+                source = job["steps"][0]["with"]
+                self.assertEqual(source["sparse-checkout"].splitlines(), files)
+                self.assertEqual(source["persist-credentials"], "false")
+                checkout = self.step(name, MANIFEST_TOOLS_STEP)
+                self.assertEqual(checkout["with"], {
+                    "ref": "${{ github.workflow_sha }}",
+                    "path": MANIFEST_TOOLS_DIRECTORY,
+                    "persist-credentials": "false",
+                    "sparse-checkout": f"{MANIFEST_SCRIPT}\n{MANIFEST_TEST}\n",
+                    "sparse-checkout-cone-mode": "false",
+                })
+                self.assertIs(job["steps"][1], checkout)
+                tests = self.step(name, "Test release manifest generator")
+                self.assertIs(job["steps"][2], tests)
+                self.assertEqual(shlex.split(tests["run"]), [
+                    "python3", "-I", "-m", "unittest", "discover",
+                    "-s", f"{MANIFEST_TOOLS_DIRECTORY}/test/scripts", "-p", Path(MANIFEST_TEST).name,
+                ])
+                self.assertEqual(job["permissions"], {"contents": "write"})
+
+    def assert_manifest_step(self, job, name, operation, options=(), inputs=()):
+        step = self.step(job, name)
+        self.assertEqual(step["env"], {"GITHUB_TOKEN": "${{ secrets.GITHUB_TOKEN }}"})
+        self.assertEqual(shlex.split(step["run"].replace("\\\n", " ")), [
+            "python3", "-I", f"{MANIFEST_TOOLS_DIRECTORY}/{MANIFEST_SCRIPT}", operation, *options,
+            "--repo", "$GITHUB_REPOSITORY", "--tag", "$RELEASE_TAG", "--pubspec", "pubspec.yaml", *inputs,
         ])
+
+    def test_base_publish_and_ci_sync_do_not_wait_for_ios(self):
+        release = self.jobs["release"]
+        self.assertEqual(release["needs"], ["release-target", "build-android", "build-windows"])
+        self.assertNotIn("if", release)  # GitHub Actions applies success() to all dependencies.
+        self.assertEqual([step["name"] for step in release["steps"][3:]], [
+            "Download Android APKs", "Download Windows installer",
+            "Create or reuse GitHub Release", "Upload base release.json",
+        ])
+        self.assertEqual(self.step("release", "Download Android APKs")["with"], {
+            "pattern": "apk-*", "path": "artifacts/", "merge-multiple": "true",
+        })
+        self.assertEqual(self.step("release", "Download Windows installer")["with"], {
+            "name": "windows-installer", "path": "artifacts/",
+        })
+        self.assert_manifest_step(
+            "release", "Create or reuse GitHub Release", "create", ("--phase", "base"),
+            ("--artifacts", "artifacts/", "--notes", "docs/CHANGELOG.md"),
+        )
+        self.assert_manifest_step("release", "Upload base release.json", "upload", ("--phase", "base"))
         self.assertEqual(self.jobs["sync-ci-release"]["needs"], "release")
+        self.assertNotIn("if", self.jobs["sync-ci-release"])
         self.assertEqual(self.jobs["sync-ci-release"]["steps"][0]["with"]["sparse-checkout"].splitlines(), [
             "docs/CHANGELOG.md", "scripts/sync_release_to_ci.sh",
         ])
         self.assertEqual(self.step("build-windows", "Build installer")["run"], "scripts/build_windows.ps1")
+
+    def test_ios_append_verifies_the_sealed_artifact_before_upload(self):
+        gate = "Require passing iOS tests and sealed artifact ID"
+        download = "Download sealed iOS IPA and checksum"
+        verify = "Verify the iOS IPA before adding it to the release"
+        attach = "Append verified IPA to GitHub Release"
+        upload = "Upload complete release.json"
+        self.assertEqual([step["name"] for step in self.jobs["append-ios"]["steps"][3:]], [
+            gate, download, verify, attach, upload,
+        ])
+        test_gate = self.step("append-ios", gate)
+        self.assertEqual(test_gate["env"], {
+            "FLUTTER_TESTS": "${{ needs.build-ios.outputs.flutter_tests }}",
+            "SIMULATOR_TEST": "${{ needs.build-ios.outputs.simulator_test }}",
+            "IPA_ID": "${{ needs.build-ios.outputs.artifact_id }}",
+        })
+        self.assertEqual(test_gate["run"], 'test "$FLUTTER_TESTS" = success && '
+                         'test "$SIMULATOR_TEST" = success && test -n "$IPA_ID"')
+        self.assertEqual(self.step("append-ios", download)["with"], {
+            "artifact-ids": "${{ needs.build-ios.outputs.artifact_id }}",
+            "path": "ios-artifact/", "merge-multiple": "true",
+        })
+        self.assertEqual(shlex.split(self.step("append-ios", verify)["run"]), [
+            "python3", "-I", "scripts/package_ios.py", "verify-release",
+            "--artifact-dir", "ios-artifact/", "--pubspec", "pubspec.yaml",
+        ])
+        self.assert_manifest_step("append-ios", attach, "attach-ios", inputs=("--ipa", "ios-artifact/*.ipa"))
+        self.assert_manifest_step("append-ios", upload, "upload", ("--phase", "complete"))
 
     def test_beta_builds_ios_from_same_commit_independently_of_android(self):
         workflow = yaml.load(

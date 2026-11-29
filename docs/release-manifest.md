@@ -1,6 +1,6 @@
 # 正式版发布清单
 
-`.github/workflows/release.yml` 的 `release` job 在安装包发布成功后，通过 `scripts/generate_release_manifest.py` 的 `publish_manifest` 生成并上传 `release.json`，供官网或外部脚本读取。应用内更新仍使用现有 GitHub Releases API，不改客户端协议。
+`.github/workflows/release.yml` 的 `release` job 先公开 Android 和 Windows 安装包及基础 `release.json`，`append-ios` job 随后追加通过校验的 IPA 并更新同一份清单，供官网或外部脚本读取。应用内更新仍使用现有 GitHub Releases API，不改客户端协议。
 
 ## 访问入口
 
@@ -40,13 +40,12 @@
 
 ## 发布与重试
 
-1. 标签推送与手动发布都检出 `refs/tags/<tag>`；手动入口使用输入标签。若因 iOS 模拟器脚本失败而续发，手动入口只从 workflow 提交读取修复后的 `scripts/ios_simulator.py`，不改动标签、应用源码、版本或日志，也不跳过烟测。创建前要求标签与 `pubspec.yaml` 的正式版本一致，并通过 `--verify-tag` 禁止自动创建缺失标签。
-2. 采用 iOS 构建流程的正式标签要求全部 3 种 APK、Windows 安装包和 iOS 未签名 IPA。IPA 文件名为 `kira-<pubspec 完整版本>-ios-unsigned.ipa`，例如 `kira-1.7.8+670-ios-unsigned.ipa`。工作流在发布 job 复验 IPA 和构建时生成的 SHA-256，仅将 IPA 加入正式 Release；`.ipa.sha256` 留在 Actions artifact。
-3. 手动续发根据目标标签内是否包含 `build-ios-package.yml` 判断该快照是否已纳入 iOS 正式发布。已有清单脚本的旧标签续发时仍运行其快照内的脚本，只校验该标签原有的 Android 和 Windows 安装包，不给旧 Release 补 IPA。早于清单功能的标签不适用这套清单续发流程。新脚本不会将缺失 IPA 自动当作历史版本；`create` 和 `upload` 的调用参数不变。
-4. 已存在的公开正式 Release 直接复用，不覆盖安装包。清单缺失时补传；已有清单与生成结果一致时跳过上传。包缺失、版本不一致、上传未完成或已有清单内容不同，均失败并保留远端现状。网络、认证和权限错误不当作 Release 不存在。
-5. 清单失败时 Actions 报错，但已公开的安装包不撤回；可重跑失败的 job。清单成功后，Android 的 `CI` 预览渠道从正式 Release 下载同一 arm64 APK，避免重建包与正式包不一致。正式发布不更新固定 `ios-build` 预发布；由 beta 和 iOS 手动构建入口更新。
+1. 标签推送与手动发布都从 `refs/tags/<tag>` 读取应用源码、版本与日志；清单脚本和对应测试来自不可变的 workflow 提交。手动续发可从同一 workflow 提交读取修复后的 `scripts/ios_simulator.py`，不改标签、不跳过烟测。创建 Release 时校验应用版本并使用 `--verify-tag`，不会自动创建缺失标签。
+2. 三种 Android APK 和 Windows 安装包全部构建成功后，立即创建正式 Release、上传这四个包的 `release.json`，并将同一 arm64 APK 同步到 Android `CI`。iOS 构建与该路径并行，iOS 失败也不撤回这些包。
+3. 含 `build-ios-package.yml` 的标签在 iOS 全量测试、模拟器烟测与 IPA/SHA-256 复验通过后，才把 `kira-<pubspec 完整版本>-ios-unsigned.ipa` 追加到同一个 Release，再更新清单。`.ipa.sha256` 留在 Actions artifact。无需另发版本，不更新固定 `ios-build` 预发布；没有 iOS 构建能力的历史标签仅走 Android/Windows 路径。
+4. 重试时复用已发布的安装包，不覆盖。只有现有清单与基础清单完全一致时，iOS 阶段才将其替换为包含 IPA 的完整清单；其他差异报错。完整清单不会降级。网络、认证和权限错误不当作 Release 不存在。
 
-安装包公开与清单上传之间存在短暂间隔，消费者应允许暂时获取不到清单。SHA-256 校验不能替代签名验证；未签名 IPA 不能直接安装，需自行重签后侧载。
+安装包公开与清单上传或更新之间可能有短暂间隔。消费者应按 `assets` 中实际出现的平台展示下载项：初版清单没有 iOS，IPA 通过后才会出现。SHA-256 校验不能替代签名验证；未签名 IPA 不能直接安装，需自行重签后侧载。
 
 ## 本地验证
 

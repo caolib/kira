@@ -6,9 +6,9 @@ name: Build & Release
 #    复用 scripts/build_apk.ps1
 # 2. Windows x64 安装包（Inno Setup），复用 scripts/build_windows.ps1
 # 3. 未签名 iOS IPA 复用 build-ios-package.yml，只构建产物，不改 ios-build 预发布
-# 4. 直接创建公开 GitHub Release（正文取标签快照内的 docs/CHANGELOG.md），上传安装包
-# 5. 读取已发布安装包的元信息，上传 release.json；失败重跑不覆盖安装包
-# 6. 清单上传成功后，将正式版 arm64 APK 与更新说明同步到固定 CI 预发布
+# 4. Android 和 Windows 构建成功即创建公开 GitHub Release（正文取标签快照内的 docs/CHANGELOG.md），上传安装包和基础 release.json
+# 5. 基础清单上传后即同步正式版 arm64 APK 和更新说明到固定 CI 预发布
+# 6. iOS 全量测试、烟测和构建成功后，将校验通过的 IPA 追加到同一 Release 并更新清单
 on:
   push:
     tags:
@@ -242,14 +242,8 @@ jobs:
           if-no-files-found: error
 
   release:
-    name: Create Release
-    needs: [release-target, build-android, build-windows, build-ios]
-    # Only a historical release may omit iOS; a failed/cancelled iOS build never publishes.
-    if: >-
-      ${{ !cancelled() && needs.release-target.result == 'success' &&
-          needs.build-android.result == 'success' && needs.build-windows.result == 'success' &&
-          ((needs.release-target.outputs.build_ios == 'false' && needs.build-ios.result == 'skipped') ||
-           (needs.release-target.outputs.build_ios == 'true' && needs.build-ios.result == 'success')) }}
+    name: Publish Android and Windows Release
+    needs: [release-target, build-android, build-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -257,16 +251,26 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
           sparse-checkout: |
             docs/CHANGELOG.md
             pubspec.yaml
+          sparse-checkout-cone-mode: false
+
+      # 发布协议跟随工作流版本；旧标签不必包含新版清单脚本。
+      - name: Checkout workflow release manifest tools
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .release-manifest-tools
+          persist-credentials: false
+          sparse-checkout: |
             scripts/generate_release_manifest.py
-            scripts/package_ios.py
             test/scripts/generate_release_manifest_test.py
           sparse-checkout-cone-mode: false
 
       - name: Test release manifest generator
-        run: python3 -I -m unittest discover -s test/scripts -p 'generate_release_manifest_test.py'
+        run: python3 -I -m unittest discover -s .release-manifest-tools/test/scripts -p 'generate_release_manifest_test.py'
 
       - name: Download Android APKs
         uses: actions/download-artifact@v7
@@ -281,8 +285,58 @@ jobs:
           name: windows-installer
           path: artifacts/
 
+      - name: Create or reuse GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 -I .release-manifest-tools/scripts/generate_release_manifest.py create --phase base \
+            --repo "$GITHUB_REPOSITORY" \
+            --tag "$RELEASE_TAG" \
+            --pubspec pubspec.yaml \
+            --artifacts artifacts/ \
+            --notes docs/CHANGELOG.md
+
+      - name: Upload base release.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 -I .release-manifest-tools/scripts/generate_release_manifest.py upload --phase base \
+            --repo "$GITHUB_REPOSITORY" \
+            --tag "$RELEASE_TAG" \
+            --pubspec pubspec.yaml
+
+  append-ios:
+    name: Append iOS to Release
+    needs: [release-target, release, build-ios]
+    if: ${{ success() && needs.release-target.outputs.build_ios == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+          sparse-checkout: |
+            pubspec.yaml
+            scripts/package_ios.py
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout workflow release manifest tools
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .release-manifest-tools
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/generate_release_manifest.py
+            test/scripts/generate_release_manifest_test.py
+          sparse-checkout-cone-mode: false
+
+      - name: Test release manifest generator
+        run: python3 -I -m unittest discover -s .release-manifest-tools/test/scripts -p 'generate_release_manifest_test.py'
+
       - name: Require passing iOS tests and sealed artifact ID
-        if: ${{ needs.release-target.outputs.build_ios == 'true' }}
         shell: bash
         env:
           FLUTTER_TESTS: ${{ needs.build-ios.outputs.flutter_tests }}
@@ -291,7 +345,6 @@ jobs:
         run: test "$FLUTTER_TESTS" = success && test "$SIMULATOR_TEST" = success && test -n "$IPA_ID"
 
       - name: Download sealed iOS IPA and checksum
-        if: ${{ needs.release-target.outputs.build_ios == 'true' }}
         uses: actions/download-artifact@v7
         with:
           artifact-ids: ${{ needs.build-ios.outputs.artifact_id }}
@@ -299,30 +352,27 @@ jobs:
           merge-multiple: true
 
       - name: Verify the iOS IPA before adding it to the release
-        if: ${{ needs.release-target.outputs.build_ios == 'true' }}
         shell: bash
-        run: |
-          set -euo pipefail
-          python3 -I scripts/package_ios.py verify-release --artifact-dir ios-artifact/ --pubspec pubspec.yaml
-          mv -- ios-artifact/*.ipa artifacts/
+        run: python3 -I scripts/package_ios.py verify-release --artifact-dir ios-artifact/ --pubspec pubspec.yaml
 
-      - name: Create or reuse GitHub Release
+      - name: Append verified IPA to GitHub Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 -I scripts/generate_release_manifest.py create \
+          python3 -I .release-manifest-tools/scripts/generate_release_manifest.py attach-ios \
             --repo "$GITHUB_REPOSITORY" \
             --tag "$RELEASE_TAG" \
-            --artifacts artifacts/ \
-            --notes docs/CHANGELOG.md
+            --pubspec pubspec.yaml \
+            --ipa ios-artifact/*.ipa
 
-      - name: Generate and upload release.json
+      - name: Upload complete release.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 -I scripts/generate_release_manifest.py upload \
+          python3 -I .release-manifest-tools/scripts/generate_release_manifest.py upload --phase complete \
             --repo "$GITHUB_REPOSITORY" \
-            --tag "$RELEASE_TAG"
+            --tag "$RELEASE_TAG" \
+            --pubspec pubspec.yaml
 
   sync-ci-release:
     name: Sync release APK to CI
