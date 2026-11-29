@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,9 +12,11 @@ import 'package:kira/models/comic.dart' hide Theme;
 import 'package:kira/models/novel.dart';
 import 'package:kira/pages/bookshelf_page.dart';
 import 'package:kira/providers/app_providers.dart';
+import 'package:kira/providers/epub_providers.dart';
 import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/providers/repository_providers.dart';
 import 'package:kira/repositories/bookshelf_repository.dart';
+import 'package:kira/repositories/epub_library.dart';
 import 'package:kira/repositories/novel_bookshelf_repository.dart';
 import 'package:kira/routing/app_router.dart';
 import 'package:kira/utils/reading_history.dart';
@@ -25,6 +29,9 @@ import '../test_helpers.dart';
 import 'search_page_test_support.dart' show installSearchImageCache;
 
 class _User extends NovelTestUser {
+  @override
+  bool showNovel = true;
+
   @override
   bool get isLoggedIn => isCopyLoggedIn;
 
@@ -128,8 +135,27 @@ class _NovelRepo extends NovelBookshelfRepository {
       NovelPage(list: const [], total: total, limit: limit, offset: offset);
 }
 
+class _LocalLibrary extends EpubLibrary {
+  int calls = 0;
+  final books = <EpubBook>[];
+
+  @override
+  Future<List<EpubBook>> listBooks() async {
+    ++calls;
+    return List.of(books);
+  }
+
+  @override
+  Future<File?> coverFile(String id) async => null;
+
+  @override
+  Future<void> deleteBook(String id, {bool deleteOriginal = false}) async =>
+      books.removeWhere((book) => book.id == id);
+}
+
 class _Harness {
   final user = _User()..copyToken = 'account';
+  final library = _LocalLibrary();
   final manga = _MangaApi();
   final comicRepo = _ComicRepo();
   late final novelApi = _NovelApi(user);
@@ -162,6 +188,7 @@ class _Harness {
       ProviderScope(
         overrides: [
           userManagerProvider.overrideWithValue(user),
+          epubLibraryProvider.overrideWithValue(library),
           apiClientProvider.overrideWithValue(_Client(manga)),
           comicBookshelfRepoProvider.overrideWithValue(comicRepo),
           novelApiProvider.overrideWithValue(novelApi),
@@ -333,6 +360,124 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('本地是独立书架标签，未登录或隐藏轻小说时也保留', (tester) async {
+    tester.view.physicalSize = const Size(320, 812);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final h = _Harness()..user.copyToken = null;
+    await h.pump(tester);
+    expect(find.byTooltip('本地书库'), findsNothing);
+    expect(find.text('还没有导入 EPUB'), findsNothing);
+    expect(find.text('本地 (0)'), findsNothing);
+    // 进入书架即读出本地作品数，但不挂载未访问的本地网格。
+    expect(h.library.calls, 1);
+
+    await tester.tap(find.text('本地'));
+    await settle(tester);
+    expect(find.text('还没有导入 EPUB'), findsOneWidget);
+    expect(find.text('导入 EPUB'), findsOneWidget);
+    expect(h.library.calls, 1);
+
+    await tester.tap(find.widgetWithText(Tab, '轻小说'));
+    await settle(tester);
+    expect(find.text('还没有导入 EPUB'), findsNothing);
+    await tester.tap(find.text('本地'));
+    await settle(tester);
+    expect(find.text('还没有导入 EPUB'), findsOneWidget);
+    expect(h.library.calls, 1);
+
+    h.user
+      ..showNovel = false
+      ..copyToken = null;
+    await settle(tester);
+    expect(find.widgetWithText(Tab, '轻小说'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('local_bookshelf_section_novel')),
+      findsOneWidget,
+    );
+    expect(find.text('还没有导入 EPUB'), findsOneWidget);
+    expect(h.library.calls, 1);
+    expect(h.manga.calls, 0);
+    expect(h.novelRepo.calls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('本地标签统计作品而非卷，并在批量删除后更新', (tester) async {
+    tester.view.physicalSize = const Size(375, 812);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final h = _Harness()..user.copyToken = null;
+    h.library.books.addAll(const [
+      EpubBook(id: 'one', title: '示例作品 8'),
+      EpubBook(id: 'two', title: '示例作品 12'),
+      EpubBook(id: 'three', title: '独立作品'),
+    ]);
+    await h.pump(tester);
+    expect(find.text('本地 (2)'), findsOneWidget);
+    expect(find.text('本地 (3)'), findsNothing);
+    expect(find.text('独立作品'), findsNothing);
+    await tester.tap(find.text('本地 (2)'));
+    await settle(tester);
+    expect(find.text('示例作品'), findsOneWidget);
+    expect(find.text('2 卷'), findsNothing);
+    expect(h.library.calls, 1);
+
+    expect(find.text('多选'), findsNothing);
+    final fab = find.widgetWithText(FloatingActionButton, '导入 EPUB');
+    expect(fab.hitTestable(), findsOneWidget);
+    final rect = tester.getRect(fab);
+    expect(rect.right, closeTo(375 - 16, 1));
+    expect(rect.bottom, closeTo(812 - 16, 1));
+    await tester.longPress(find.text('示例作品'));
+    await settle(tester);
+    expect(fab, findsNothing);
+    expect(find.text('已选 1 部'), findsOneWidget);
+    await tester.tap(find.byTooltip('删除'));
+    await settle(tester);
+    await tester.tap(find.text('删除'));
+    await settle(tester);
+    expect(h.library.books.map((book) => book.id), ['three']);
+    expect(find.text('本地 (1)'), findsOneWidget);
+    expect(find.text('独立作品'), findsOneWidget);
+    expect(find.text('2 卷'), findsNothing);
+    expect(h.library.calls, 2);
+  });
+
+  testWidgets('本地书架滚动后仍可进入和退出多选', (tester) async {
+    tester.view.physicalSize = const Size(375, 667);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final h = _Harness()..user.copyToken = null;
+    for (var i = 0; i < 24; i++) {
+      h.library.books.add(EpubBook(id: 'local-$i', title: '独立作品-$i'));
+    }
+    await h.pump(tester);
+    await tester.tap(find.text('本地 (24)'));
+    await settle(tester);
+
+    final first = find.text('独立作品-0');
+    final position = Scrollable.of(tester.element(first)).position;
+    await tester.drag(first, const Offset(0, -480));
+    await settle(tester);
+    expect(position.pixels, greaterThan(0));
+    expect(
+      find.widgetWithText(FloatingActionButton, '导入 EPUB').hitTestable(),
+      findsOneWidget,
+    );
+    final card = find.textContaining('独立作品-').hitTestable().first;
+    await tester.longPress(card);
+    await settle(tester);
+    expect(find.text('已选 1 部'), findsOneWidget);
+    await tester.tap(find.byTooltip('全选').hitTestable());
+    await settle(tester);
+    expect(find.text('已选 24 部'), findsOneWidget);
+    await tester.tap(find.byTooltip('取消').hitTestable());
+    await settle(tester);
+    expect(find.text('已选 24 部'), findsNothing);
+    expect(h.library.books, hasLength(24));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('顶部显示收藏总数而非当前页或筛选后的数量，保留懒加载', (tester) async {
     final h = _Harness();
     await h.pump(tester);
@@ -370,6 +515,9 @@ void main() {
     h.manga.total = 0;
     await refresh(tester);
     expect(find.text('漫画'), findsOneWidget);
+    // 顶部刷新提示与居中的轻小说标签重叠，等提示退出再点标签。
+    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
 
     await tester.tap(find.text('轻小说'));
     await settle(tester);

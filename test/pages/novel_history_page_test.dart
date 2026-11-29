@@ -8,13 +8,16 @@ import 'package:go_router/go_router.dart';
 import 'package:kira/api/novel/novel_api.dart';
 import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/novel.dart';
+import 'package:kira/models/novel_reader_rich.dart';
 import 'package:kira/models/novel_reading_progress.dart';
 import 'package:kira/models/theme_settings.dart';
 import 'package:kira/pages/browse_history_page.dart';
 import 'package:kira/pages/novel_history_page.dart';
 import 'package:kira/providers/app_providers.dart';
+import 'package:kira/providers/epub_providers.dart';
 import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/providers/settings_providers.dart';
+import 'package:kira/repositories/epub_library.dart';
 import 'package:kira/routing/app_router.dart';
 import 'package:kira/theme/app_icon_sizes.dart';
 import 'package:kira/utils/novel_reading_store.dart';
@@ -145,6 +148,33 @@ class _Store extends NovelReadingStore {
   }
 }
 
+class _EpubLibrary extends EpubLibrary {
+  _EpubLibrary(this.books);
+  final List<EpubBook> books;
+
+  @override
+  Future<List<EpubBook>> listBooks() async => books;
+}
+
+class _EpubIndexSource extends EpubNovelReaderSource {
+  const _EpubIndexSource(super.library, this.detail);
+  final NovelVolumeDetail detail;
+
+  @override
+  Future<NovelVolumeDetail> loadVolumeDetail(
+    String pathWord,
+    String volumeId,
+  ) async => detail;
+
+  @override
+  Future<NovelVolumeContent?> loadContent(
+    String pathWord,
+    String volumeId, {
+    bool refresh = false,
+    bool cachedOnly = false,
+  }) => throw StateError('历史展示不应读取正文');
+}
+
 class _Harness {
   _Harness() {
     addTearDown(user.dispose);
@@ -152,6 +182,8 @@ class _Harness {
   final user = _User()..copyToken = 'account-a';
   late final api = _Api(user);
   final store = _Store();
+  EpubNovelReaderSource? epubSource;
+  EpubLibrary? epubLibrary;
   GoRouter? router;
 
   Future<void> mount(
@@ -232,6 +264,10 @@ class _Harness {
           themeSettingsProvider.overrideWithValue(ThemeSettings()),
           novelApiProvider.overrideWithValue(api),
           novelReadingStoreProvider.overrideWithValue(store),
+          if (epubSource != null)
+            epubReaderSourceProvider.overrideWithValue(epubSource!),
+          if (epubLibrary != null)
+            epubLibraryProvider.overrideWithValue(epubLibrary!),
         ],
         child: MaterialApp.router(
           routerConfig: nextRouter,
@@ -495,6 +531,92 @@ void main() {
       expect(find.text('新账号小说'), findsOneWidget);
     },
   );
+
+  testWidgets('EPUB 旧断点从目录解析卷下章节，不重复显示卷名', (tester) async {
+    await _localMode(true);
+    final id = 'epub-${'1' * 64}';
+    const volumeName = '原卷名';
+    final library = _EpubLibrary([
+      EpubBook(
+        id: id,
+        title: volumeName,
+        seriesTitle: '示例系列',
+        seriesPosition: 1,
+      ),
+      const EpubBook(
+        id: 'second',
+        title: '第二卷',
+        seriesTitle: '示例系列',
+        seriesPosition: 2,
+      ),
+    ]);
+    final h = _Harness()
+      ..epubLibrary = library
+      ..epubSource = _EpubIndexSource(
+        library,
+        const NovelVolumeDetail(
+          book: NovelBook(pathWord: '', name: volumeName),
+          volume: NovelVolume(
+            id: 'book',
+            name: volumeName,
+            contents: [
+              NovelContentEntry(name: volumeName, contentType: 1),
+              NovelContentEntry(name: volumeName, contentType: 1),
+            ],
+          ),
+          toc: [
+            NovelReaderTocItem(
+              title: volumeName,
+              target: NovelReaderTarget(entryIndex: 0),
+            ),
+            NovelReaderTocItem(
+              title: '第一章',
+              target: NovelReaderTarget(entryIndex: 0, paragraphIndex: 3),
+            ),
+            NovelReaderTocItem(
+              title: '第二章',
+              target: NovelReaderTarget(entryIndex: 0, paragraphIndex: 8),
+            ),
+          ],
+        ),
+      );
+    h.store.items = [
+      _position(
+        pathWord: id,
+        name: volumeName,
+        volume: 'book',
+        chapter: volumeName,
+      ).copyWith(volumeName: volumeName),
+    ];
+    await h.mount(tester);
+    _expectTitleAndSeen(tester, title: '示例系列', location: '原卷名 · 第二章');
+    expect(h.store.items.single.chapterName, volumeName);
+    expect(h.api.calls, isEmpty);
+
+    final search = find.byKey(const ValueKey('local_history_search_novel'));
+    await tester.enterText(search, '示例系列');
+    await _settle(tester);
+    final title = find.descendant(
+      of: find.byKey(ValueKey('novel_history_$id')),
+      matching: find.text('示例系列'),
+    );
+    expect(title, findsOneWidget);
+    await tester.tap(title);
+    await _settle(tester);
+    expect(find.text('novel-reader:book:1:true'), findsOneWidget);
+  });
+
+  testWidgets('卷名和章节名相同时只展示一次，并剥掉重复卷名前缀', (tester) async {
+    await _localMode(true);
+    final h = _Harness();
+    h.store.items = [
+      _position(chapter: '本机第一卷'),
+      _position(pathWord: 'other', name: '下一本', chapter: '本机第一卷 · 第二章'),
+    ];
+    await h.mount(tester);
+    _expectTitleAndSeen(tester, title: '本机小说', location: '本机第一卷');
+    _expectTitleAndSeen(tester, title: '下一本', location: '本机第一卷 · 第二章');
+  });
 
   testWidgets('local search covers all novels, names only and separate types', (
     tester,

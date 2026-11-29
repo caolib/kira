@@ -245,34 +245,80 @@ class NovelBookmarkStore
     required String pathWord,
     required String name,
     String cover = '',
-  }) => mutate<void>(
-    blocked: () {},
-    action: () async {
-      if (hasGroup(pathWord)) return;
-      await commit(
-        items: bookmarks,
-        groups: _updatedGroups(pathWord: pathWord, name: name, cover: cover),
-      );
-    },
-  );
+  }) => addGroups([
+    NovelBookmarkGroup(
+      pathWord: pathWord,
+      name: name,
+      cover: cover,
+      updatedAt: DateTime.now(),
+    ),
+  ]);
+
+  /// 一次提交同一作品的多个文件分组；已有组及其置顶信息保持不变。
+  Future<void> addGroups(Iterable<NovelBookmarkGroup> entries) {
+    final snapshot = entries.toList(growable: false);
+    return mutate<void>(
+      blocked: () {},
+      action: () async {
+        final known = groups.map((group) => group.pathWord).toSet();
+        final additions = snapshot
+            .where((group) => known.add(group.pathWord))
+            .toList(growable: false);
+        if (additions.isEmpty) return;
+        await commit(
+          items: bookmarks,
+          groups: [...additions, ...groups].take(maxBookmarks),
+        );
+      },
+    );
+  }
 
   /// 取消收藏：分组连同该轻小说的书签一起移除，返回被删除的书签。
-  Future<List<NovelBookmark>> removeGroup(String pathWord) => mutate(
-    blocked: () => const <NovelBookmark>[],
-    action: () async {
-      final removed = bookmarks
-          .where((item) => item.pathWord == pathWord)
-          .toList();
-      if (removed.isEmpty && !hasGroup(pathWord)) {
-        return const <NovelBookmark>[];
-      }
-      await _commit(
-        bookmarks.where((item) => item.pathWord != pathWord),
-        groups: groups.where((group) => group.pathWord != pathWord),
-      );
-      return removed;
-    },
-  );
+  Future<List<NovelBookmark>> removeGroup(String pathWord) =>
+      removeGroups([pathWord]);
+
+  /// 删除多卷作品的原始文件分组，失败时由共享提交机制恢复两份快照。
+  Future<List<NovelBookmark>> removeGroups(Iterable<String> pathWords) {
+    final ids = pathWords.toSet();
+    return mutate(
+      blocked: () => const <NovelBookmark>[],
+      action: () async {
+        final removed = bookmarks
+            .where((item) => ids.contains(item.pathWord))
+            .toList();
+        if (removed.isEmpty &&
+            !groups.any((group) => ids.contains(group.pathWord))) {
+          return const <NovelBookmark>[];
+        }
+        await _commit(
+          bookmarks.where((item) => !ids.contains(item.pathWord)),
+          groups: groups.where((group) => !ids.contains(group.pathWord)),
+        );
+        return removed;
+      },
+    );
+  }
+
+  /// 作品级置顶：多个文件组一次提交，保留其余元数据与段落条目。
+  Future<void> setGroupsPinned(Iterable<String> pathWords, bool pinned) {
+    final ids = pathWords.toSet();
+    return mutate<void>(
+      blocked: () {},
+      action: () async {
+        if (!groups.any(
+          (group) => ids.contains(group.pathWord) && group.pinned != pinned,
+        )) {
+          return;
+        }
+        await commit(
+          groups: groups.map(
+            (group) =>
+                ids.contains(group.pathWord) ? group.withPinned(pinned) : group,
+          ),
+        );
+      },
+    );
+  }
 
   /// 撤销只补回缺失的书签，不覆盖用户随后重新标记的位置。
   Future<void> restoreAll(

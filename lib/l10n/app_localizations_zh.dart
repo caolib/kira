@@ -3651,6 +3651,221 @@ class AppLocalizationsZh extends AppLocalizations {
   String get novelSearchHint => '搜索轻小说';
 
   @override
+  String get epubLibraryTitle => '本地书库';
+
+  @override
+  String get bookshelfLocalTab => '本地';
+
+  @override
+  String get bookshelfLocalImportedSection => '本地导入';
+
+  @override
+  String bookshelfLocalStateFailed(String error) {
+    return '折叠状态出错：$error';
+  }
+
+  @override
+  String epubVolumeNumber(String number) {
+    return '第 $number 卷';
+  }
+
+  @override
+  String get epubEmptyLibrary => '还没有导入 EPUB';
+
+  @override
+  String get epubImportBook => '导入 EPUB';
+
+  @override
+  String get epubImportMode => '导入方式';
+
+  @override
+  String get epubImportCopy => '复制';
+
+  @override
+  String get epubImportCopyDetail => '在应用内保存副本，不依赖原文件。';
+
+  @override
+  String get epubImportLink => '链接';
+
+  @override
+  String get epubImportLinkDetail => '不保留 EPUB 副本，阅读时需要能访问原文件。';
+
+  @override
+  String epubDeleteLinkedContent(String title) {
+    return '确定从本地书库移除《$title》的链接吗？';
+  }
+
+  @override
+  String epubDeleteLinkedWorksContent(int count) {
+    return '确定删除选中的 $count 部作品吗？系列的所有已导入分卷都会移除。';
+  }
+
+  @override
+  String get epubDeleteOriginal => '删除原文件';
+
+  @override
+  String get epubErrorSourceDeleteDenied => '文件提供方不允许删除原文件，书库链接已保留。';
+
+  @override
+  String get epubErrorOriginalDeleted => '原文件已删除，但移除书库链接失败。请取消勾选后重试。';
+
+  @override
+  String get epubImportModeConflict => '此文件已经用另一种方式导入。要更换方式，请先移除书库条目。';
+
+  @override
+  String get epubDeleteOriginalDetail => '仅删除链接书籍的原文件，复制导入的原文件不受影响。';
+
+  @override
+  String get epubErrorSourceChanged => '链接的原文件已变化，请重新导入。';
+
+  @override
+  String get epubErrorSourceUnavailable => '无法访问链接的原文件，可能已移动、删除或被撤销授权。';
+
+  @override
+  String get epubImporting => '正在导入 EPUB…';
+
+  @override
+  String epubImportBatchProgress(int current, int total) {
+    return '正在导入 EPUB（$current/$total）…';
+  }
+
+  @override
+  String epubImportBatchFailure(int total, int failed) {
+    return '已处理 $total 个文件，$failed 个导入失败';
+  }
+
+  @override
+  String get epubDeleting => '正在删除书籍…';
+
+  @override
+  String get epubDeleteTitle => '删除本地书籍';
+
+  @override
+  String epubDeleteBookTooltip(String title) {
+    return '删除《$title》';
+  }
+
+  @override
+  String epubDeleteContent(String title) {
+    return '确定从本地书库删除《$title》吗？不会删除原文件。';
+  }
+
+  @override
+  String epubDeleteWorksContent(int count) {
+    return '确定删除选中的 $count 部作品吗？系列的所有已导入分卷都会删除，原文件不受影响。';
+  }
+
+  @override
+  String epubDeleteWorksSuccess(int count) {
+    return '已删除 $count 部作品';
+  }
+
+  @override
+  String epubDeleteBatchFailure(int total, int failed) {
+    return '所选 $total 个 EPUB 文件中，$failed 个删除失败';
+  }
+
+  @override
+  String epubDeleteVolumesContent(int count) {
+    return '确定删除选中的 $count 卷吗？不会删除原文件。';
+  }
+
+  @override
+  String epubDeleteLinkedVolumesContent(int count) {
+    return '确定删除选中的 $count 卷吗？链接书籍的原文件默认保留。';
+  }
+
+  @override
+  String epubDeleteVolumesSuccess(int count) {
+    return '已删除 $count 卷';
+  }
+
+  @override
+  String epubDeleteVolumesBatchFailure(int total, int failed) {
+    return '所选 $total 卷中，$failed 卷删除失败';
+  }
+
+  @override
+  String epubPublisher(String publisher) {
+    return '出版社：$publisher';
+  }
+
+  @override
+  String get epubDescriptionTitle => '简介';
+
+  @override
+  String get epubSelectDescriptionVolume => '选择简介分卷';
+
+  @override
+  String epubVolumeDescription(String volume) {
+    return '$volume · 简介';
+  }
+
+  @override
+  String get epubUnread => '未读';
+
+  @override
+  String get epubRead => '有阅读记录';
+
+  @override
+  String epubReadingProgress(String percent) {
+    return '读至 $percent%';
+  }
+
+  @override
+  String get epubSourceFileUnavailable => '无法读取所选文件，请选择可访问的本地 EPUB 文件。';
+
+  @override
+  String get epubUnsupportedFile => '请选择 .epub 文件。';
+
+  @override
+  String get epubErrorDrm => '此 EPUB 受 DRM 保护，无法导入或阅读。';
+
+  @override
+  String get epubErrorTooLarge => '此 EPUB 或其中的内容超过大小限制。';
+
+  @override
+  String get epubErrorCorrupted => 'EPUB 格式无效或文件已损坏。';
+
+  @override
+  String get epubErrorNotFound => '本地书籍文件不存在，请重新导入。';
+
+  @override
+  String get epubErrorIo => '无法读取或写入本地书籍文件。';
+
+  @override
+  String epubErrorIoDetail(String detail) {
+    return '无法读取或写入本地书籍文件：$detail';
+  }
+
+  @override
+  String get epubReturnToText => '返回原文';
+
+  @override
+  String get epubImageUnavailable => '插图无法显示';
+
+  @override
+  String get epubOriginalLayout => '原书排版';
+
+  @override
+  String get epubPreviousPage => '上一页';
+
+  @override
+  String get epubNextPage => '下一页';
+
+  @override
+  String get epubPreviousChapter => '上一章';
+
+  @override
+  String get epubNextChapter => '下一章';
+
+  @override
+  String get epubOriginalLayoutUnavailable => '当前平台无法显示原书排版';
+
+  @override
+  String get epubPageSizeUnavailable => '无法确定固定版式页面尺寸';
+
+  @override
   String get novelSearchEmpty => '没有找到相关轻小说，换个关键词试试';
 
   @override
@@ -7807,6 +8022,221 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get novelSearchHint => '搜尋輕小說';
+
+  @override
+  String get epubLibraryTitle => '本機書庫';
+
+  @override
+  String get bookshelfLocalTab => '本機';
+
+  @override
+  String get bookshelfLocalImportedSection => '本機匯入';
+
+  @override
+  String bookshelfLocalStateFailed(String error) {
+    return '摺疊狀態出錯：$error';
+  }
+
+  @override
+  String epubVolumeNumber(String number) {
+    return '第 $number 卷';
+  }
+
+  @override
+  String get epubEmptyLibrary => '尚未匯入 EPUB';
+
+  @override
+  String get epubImportBook => '匯入 EPUB';
+
+  @override
+  String get epubImportMode => '匯入方式';
+
+  @override
+  String get epubImportCopy => '複製';
+
+  @override
+  String get epubImportCopyDetail => '在應用程式內儲存副本，不依賴原始檔案。';
+
+  @override
+  String get epubImportLink => '連結';
+
+  @override
+  String get epubImportLinkDetail => '不保留 EPUB 副本，閱讀時需要能存取原始檔案。';
+
+  @override
+  String epubDeleteLinkedContent(String title) {
+    return '確定從本機書庫移除《$title》的連結嗎？';
+  }
+
+  @override
+  String epubDeleteLinkedWorksContent(int count) {
+    return '確定刪除選取的 $count 部作品嗎？系列的所有已匯入分卷都會移除。';
+  }
+
+  @override
+  String get epubDeleteOriginal => '刪除原始檔案';
+
+  @override
+  String get epubErrorSourceDeleteDenied => '檔案提供方不允許刪除原始檔案，書庫連結已保留。';
+
+  @override
+  String get epubErrorOriginalDeleted => '原始檔案已刪除，但移除書庫連結失敗。請取消勾選後重試。';
+
+  @override
+  String get epubImportModeConflict => '此檔案已用另一種方式匯入。若要更換方式，請先移除書庫項目。';
+
+  @override
+  String get epubDeleteOriginalDetail => '僅刪除連結書籍的原始檔案，複製匯入的原始檔案不受影響。';
+
+  @override
+  String get epubErrorSourceChanged => '連結的原始檔案已變更，請重新匯入。';
+
+  @override
+  String get epubErrorSourceUnavailable => '無法存取連結的原始檔案，可能已移動、刪除或被撤銷授權。';
+
+  @override
+  String get epubImporting => '正在匯入 EPUB…';
+
+  @override
+  String epubImportBatchProgress(int current, int total) {
+    return '正在匯入 EPUB（$current/$total）…';
+  }
+
+  @override
+  String epubImportBatchFailure(int total, int failed) {
+    return '已處理 $total 個檔案，$failed 個匯入失敗';
+  }
+
+  @override
+  String get epubDeleting => '正在刪除書籍…';
+
+  @override
+  String get epubDeleteTitle => '刪除本機書籍';
+
+  @override
+  String epubDeleteBookTooltip(String title) {
+    return '刪除《$title》';
+  }
+
+  @override
+  String epubDeleteContent(String title) {
+    return '確定從本機書庫刪除《$title》嗎？不會刪除原始檔案。';
+  }
+
+  @override
+  String epubDeleteWorksContent(int count) {
+    return '確定刪除選取的 $count 部作品嗎？系列的所有已匯入分卷都會刪除，原始檔案不受影響。';
+  }
+
+  @override
+  String epubDeleteWorksSuccess(int count) {
+    return '已刪除 $count 部作品';
+  }
+
+  @override
+  String epubDeleteBatchFailure(int total, int failed) {
+    return '所選 $total 個 EPUB 檔案中，$failed 個刪除失敗';
+  }
+
+  @override
+  String epubDeleteVolumesContent(int count) {
+    return '確定刪除選取的 $count 卷嗎？不會刪除原始檔案。';
+  }
+
+  @override
+  String epubDeleteLinkedVolumesContent(int count) {
+    return '確定刪除選取的 $count 卷嗎？連結書籍的原始檔案預設保留。';
+  }
+
+  @override
+  String epubDeleteVolumesSuccess(int count) {
+    return '已刪除 $count 卷';
+  }
+
+  @override
+  String epubDeleteVolumesBatchFailure(int total, int failed) {
+    return '所選 $total 卷中，$failed 卷刪除失敗';
+  }
+
+  @override
+  String epubPublisher(String publisher) {
+    return '出版社：$publisher';
+  }
+
+  @override
+  String get epubDescriptionTitle => '簡介';
+
+  @override
+  String get epubSelectDescriptionVolume => '選擇簡介分卷';
+
+  @override
+  String epubVolumeDescription(String volume) {
+    return '$volume · 簡介';
+  }
+
+  @override
+  String get epubUnread => '未讀';
+
+  @override
+  String get epubRead => '有閱讀紀錄';
+
+  @override
+  String epubReadingProgress(String percent) {
+    return '讀至 $percent%';
+  }
+
+  @override
+  String get epubSourceFileUnavailable => '無法讀取所選檔案，請選擇可存取的本機 EPUB 檔案。';
+
+  @override
+  String get epubUnsupportedFile => '請選擇 .epub 檔案。';
+
+  @override
+  String get epubErrorDrm => '此 EPUB 受 DRM 保護，無法匯入或閱讀。';
+
+  @override
+  String get epubErrorTooLarge => '此 EPUB 或其中的內容超出大小限制。';
+
+  @override
+  String get epubErrorCorrupted => 'EPUB 格式無效或檔案已損毀。';
+
+  @override
+  String get epubErrorNotFound => '本機書籍檔案不存在，請重新匯入。';
+
+  @override
+  String get epubErrorIo => '無法讀取或寫入本機書籍檔案。';
+
+  @override
+  String epubErrorIoDetail(String detail) {
+    return '無法讀取或寫入本機書籍檔案：$detail';
+  }
+
+  @override
+  String get epubReturnToText => '返回原文';
+
+  @override
+  String get epubImageUnavailable => '插圖無法顯示';
+
+  @override
+  String get epubOriginalLayout => '原書排版';
+
+  @override
+  String get epubPreviousPage => '上一頁';
+
+  @override
+  String get epubNextPage => '下一頁';
+
+  @override
+  String get epubPreviousChapter => '上一章';
+
+  @override
+  String get epubNextChapter => '下一章';
+
+  @override
+  String get epubOriginalLayoutUnavailable => '目前平台無法顯示原書排版';
+
+  @override
+  String get epubPageSizeUnavailable => '無法確定固定版面配置頁面尺寸';
 
   @override
   String get novelSearchEmpty => '沒有找到相關輕小說，換個關鍵字試試';

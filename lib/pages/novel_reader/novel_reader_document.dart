@@ -1,4 +1,5 @@
 import '../../models/novel.dart';
+import '../../models/novel_reader_rich.dart';
 
 extension<T> on Iterable<T> {
   T? get _lastOrNull => isEmpty ? null : last;
@@ -51,6 +52,11 @@ class NovelReaderParagraph {
 
   String get text =>
       entry.paragraphs.isEmpty ? '' : entry.paragraphs[paragraphIndex];
+
+  NovelReaderRichParagraph? get rich => entry.richParagraphs[paragraphIndex];
+  bool get hasImage => rich?.imagePath != null;
+  bool get hasTitle =>
+      entry.showTitle && paragraphIndex == 0 && entry.name.isNotEmpty;
 }
 
 /// 阅读视图（滚动 / 翻页 / 分页器）需要的只读正文能力。单卷文档与连续
@@ -85,6 +91,61 @@ abstract interface class NovelTextDocument {
   List<double> chapterStartsFor(int itemIndex);
 }
 
+/// A contiguous EPUB section, keeping all source anchors unchanged.
+class NovelReaderWindow implements NovelTextDocument {
+  const NovelReaderWindow(this.source, this.start, this.end)
+    : assert(start >= 0 && end > start);
+
+  final NovelTextDocument source;
+  final int start;
+  final int end;
+
+  @override
+  int get itemCount => end - start;
+
+  @override
+  int itemFor(NovelReaderAnchor anchor) =>
+      (source.itemFor(anchor) - start).clamp(0, itemCount - 1);
+
+  @override
+  NovelReaderAnchor anchorFor(int itemIndex, {double alignment = 0}) =>
+      source.anchorFor(start + itemIndex, alignment: alignment);
+
+  @override
+  NovelReaderParagraph paragraphAt(int itemIndex) =>
+      source.paragraphAt(start + itemIndex);
+
+  @override
+  double progressAt(int itemIndex, double fraction) =>
+      (itemIndex + fraction) / itemCount;
+
+  @override
+  String volumeIdForItem(int itemIndex) =>
+      source.volumeIdForItem(start + itemIndex);
+
+  @override
+  int entrySlotFor(int itemIndex) => source.entrySlotFor(start + itemIndex);
+
+  @override
+  int localItemFor(int itemIndex) => itemIndex;
+
+  @override
+  int localItemCountFor(int itemIndex) => itemCount;
+
+  @override
+  List<double> get chapterStarts => const [];
+
+  @override
+  List<double> chapterStartsFor(int itemIndex) => chapterStarts;
+
+  NovelReaderLocation toSourceLocation(NovelReaderLocation location) =>
+      NovelReaderLocation(
+        anchor: location.anchor,
+        itemIndex: start + location.itemIndex,
+        progress: (start + location.progress * itemCount) / source.itemCount,
+      );
+}
+
 /// Prefix offsets avoid creating a widget (or copying text) for every paragraph.
 /// Only text contributes to progress; source entry indexes remain stable.
 class NovelReaderDocument implements NovelTextDocument {
@@ -116,7 +177,9 @@ class NovelReaderDocument implements NovelTextDocument {
       // 锚点（进度/书签）身份在开关切换前后保持不变。
       final visible = [
         for (var index = 0; index < entry.paragraphs.length; index++)
-          if (entry.paragraphs[index].trim().isNotEmpty) index,
+          if (entry.paragraphs[index].trim().isNotEmpty ||
+              entry.richParagraphs[index]?.imagePath != null)
+            index,
       ];
       if (visible.isEmpty) {
         // 整章只有空白行：保留首行占位，避免该章从文档与目录里消失。

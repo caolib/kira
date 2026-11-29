@@ -10,11 +10,41 @@ class CollapsibleContent extends StatefulWidget {
     required this.child,
   });
 
+  /// Preserves lazy sliver lists and their pinned headers without measuring
+  /// every item to animate the section's height.
+  const factory CollapsibleContent.sliver({
+    Key? key,
+    required bool expanded,
+    required Widget child,
+  }) = _SliverCollapsibleContent;
+
   final bool expanded;
   final Widget child;
 
   @override
   State<CollapsibleContent> createState() => _CollapsibleContentState();
+}
+
+class _SliverCollapsibleContent extends CollapsibleContent {
+  const _SliverCollapsibleContent({
+    super.key,
+    required super.expanded,
+    required super.child,
+  });
+
+  @override
+  State<CollapsibleContent> createState() => _SliverCollapsibleContentState();
+}
+
+class _SliverCollapsibleContentState extends State<CollapsibleContent> {
+  @override
+  Widget build(BuildContext context) => ExcludeFocus(
+    excluding: !widget.expanded,
+    child: TickerMode(
+      enabled: widget.expanded,
+      child: SliverOffstage(offstage: !widget.expanded, sliver: widget.child),
+    ),
+  );
 }
 
 class _CollapsibleContentState extends State<CollapsibleContent>

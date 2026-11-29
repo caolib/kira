@@ -10,6 +10,9 @@ extension DownloadManagerQueriesPart on DownloadManager {
   Set<String> downloadedChapterIds(String pathWord) =>
       _manifest[pathWord]?.keys.toSet() ?? const <String>{};
 
+  /// 本机已保存的作品数，不为书架计数读取各作品的元数据文件。
+  int get localComicCount => _manifest.length;
+
   List<LocalComicEntry> localComics() {
     final items = _manifest.entries
         .map((entry) {

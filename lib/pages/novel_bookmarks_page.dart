@@ -8,7 +8,9 @@ import 'package:material3_expressive_loading_indicator/material3_expressive_load
 import '../api/novel/novel_api.dart' show novelErrorMessage;
 import '../l10n/app_localizations.dart';
 import '../models/novel_reading_progress.dart';
+import '../providers/epub_providers.dart';
 import '../providers/novel_providers.dart';
+import '../repositories/epub_library.dart';
 import '../routing/app_router.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
@@ -22,6 +24,7 @@ import '../utils/screen_layout.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
 import '../widgets/bookmark_group_header.dart';
+import '../widgets/epub_cover.dart';
 import '../widgets/error_retry_view.dart';
 import '../widgets/novel_widgets.dart';
 
@@ -164,7 +167,7 @@ class NovelBookmarksPageState extends ConsumerState<NovelBookmarksPage>
   void _logFailure(Object error, StackTrace stack) {
     unawaited(
       AppLogger.instance.recordWarning(
-        'Novel bookmark page operation failed (${error.runtimeType})',
+        error,
         stackTrace: stack,
         source: 'novel_bookmarks_page',
       ),
@@ -210,12 +213,12 @@ class NovelBookmarksPageState extends ConsumerState<NovelBookmarksPage>
     return removed == null ? const [] : [removed];
   });
 
-  Future<void> _clearGroup(String pathWord) {
-    final group = _groupMetaOf(pathWord);
-    return _update(
-      () => _store.removeGroup(pathWord),
-      removedGroups: group != null ? [group] : const [],
-    );
+  Future<void> _clearGroup(Iterable<String> pathWords) {
+    final ids = pathWords.toSet();
+    final groups = _store.groups
+        .where((group) => ids.contains(group.pathWord))
+        .toList(growable: false);
+    return _update(() => _store.removeGroups(ids), removedGroups: groups);
   }
 
   Future<void> clearAll() async {
@@ -364,6 +367,15 @@ class NovelBookmarksPageState extends ConsumerState<NovelBookmarksPage>
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final query = widget.query.trim().toLowerCase();
+    final epubs =
+        _store.groups.any((group) => EpubLibrary.isBookId(group.pathWord))
+        ? ref.watch(epubBookGroupsProvider).value ?? const <EpubBookGroup>[]
+        : const <EpubBookGroup>[];
+    final epubByBook = {
+      for (final group in epubs)
+        for (final book in group.books) book.id: group,
+    };
+    String nameOf(String id) => epubByBook[id]?.title ?? _groupNameOf(id);
     final all = groupBookmarks<NovelBookmark>(
       bookmarks: _store.bookmarks,
       groups: _store.groups.map(
@@ -371,6 +383,7 @@ class NovelBookmarksPageState extends ConsumerState<NovelBookmarksPage>
       ),
       pathWordOf: (b) => b.pathWord,
       dateOf: (b) => b.updatedAt,
+      groupPathWord: (id) => epubByBook[id]?.books.first.id ?? id,
     );
     // 搜索是「组级」的：组内任一条命中，该轻小说的全部书签都照常展示。
     final entries = query.isEmpty
@@ -379,7 +392,11 @@ class NovelBookmarksPageState extends ConsumerState<NovelBookmarksPage>
               .where(
                 (entry) =>
                     entry.bookmarks.any((b) => _matchesQuery(b, query)) ||
-                    _groupNameOf(entry.pathWord).toLowerCase().contains(query),
+                    nameOf(entry.pathWord).toLowerCase().contains(query) ||
+                    (epubByBook[entry.pathWord]?.books.any(
+                          (book) => book.title.toLowerCase().contains(query),
+                        ) ??
+                        false),
               )
               .toList();
     final searching = query.isNotEmpty;
@@ -397,27 +414,41 @@ class NovelBookmarksPageState extends ConsumerState<NovelBookmarksPage>
         : (const <int>[], const <int>[]);
 
     Widget groupCard(int index) {
-      final pathWord = entries[index].pathWord;
-      if (!_history.containsKey(pathWord)) {
-        // build 期间不得同步触发 setState，延迟到帧结束后再查阅读进度。
-        WidgetsBinding.instance.addPostFrameCallback(
-          (_) => _loadHistory(pathWord),
-        );
+      final entry = entries[index];
+      final pathWord = entry.pathWord;
+      final ids =
+          epubByBook[pathWord]?.books.map((book) => book.id).toList() ??
+          [pathWord];
+      NovelReadingProgress? latest;
+      for (final id in ids) {
+        if (!_history.containsKey(id)) {
+          // 只读各卷断点；归组不改变其文件身份或书签锚点。
+          WidgetsBinding.instance.addPostFrameCallback((_) => _loadHistory(id));
+        }
+        final progress = _history[id];
+        if (progress != null &&
+            (latest == null || progress.updatedAt.isAfter(latest.updatedAt))) {
+          latest = progress;
+        }
       }
+      final continuePathWord = latest?.pathWord ?? pathWord;
       return _NovelBookmarkGroupCard(
         pathWord: pathWord,
-        name: _groupNameOf(pathWord),
+        name: nameOf(pathWord),
         cover: _groupCoverOf(pathWord),
-        bookmarks: entries[index].bookmarks,
-        continueProgress: _history[pathWord],
+        bookmarks: entry.bookmarks,
+        continueProgress: latest,
         updating: _updating,
-        pinned: entries[index].pinned,
-        onPin: () => _store.setGroupPinned(pathWord, !entries[index].pinned),
+        pinned: entry.pinned,
+        onPin: () => _update(() async {
+          await _store.setGroupsPinned(ids, !entry.pinned);
+          return const [];
+        }),
         onOpen: _open,
         onDetails: () => unawaited(_openDetails(pathWord)),
-        onContinue: () => _continueReading(pathWord),
+        onContinue: () => _continueReading(continuePathWord),
         onRemove: _remove,
-        onClear: () => _clearGroup(pathWord),
+        onClear: () => _clearGroup(ids),
       );
     }
 
@@ -621,10 +652,12 @@ class _NovelBookmarkGroupCard extends StatelessWidget {
             detailsKey: ValueKey('novel_bookmark_details_$pathWord'),
             resumeKey: ValueKey('novel_bookmark_continue_$pathWord'),
             name: name,
-            cover: CardTheme(
-              data: CardTheme.of(context).copyWith(elevation: 0),
-              child: NovelCover(url: cover),
-            ),
+            cover: EpubLibrary.isBookId(pathWord)
+                ? EpubCover(bookId: pathWord)
+                : CardTheme(
+                    data: CardTheme.of(context).copyWith(elevation: 0),
+                    child: NovelCover(url: cover),
+                  ),
             count: bookmarks.length,
             pinned: pinned,
             enabled: !updating,

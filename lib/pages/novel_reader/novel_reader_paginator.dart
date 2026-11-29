@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../../models/novel_reader_settings.dart';
 import '../../theme/app_spacing.dart';
+import 'novel_reader_chapter_divider.dart';
 import 'novel_reader_dialogue.dart';
 import 'novel_reader_document.dart';
+import 'novel_reader_rich_text.dart';
 
 /// 段落显示文本：空行渲染为单个空格，空章节显示占位文案（与滚动模式一致）。
 /// 分页测量与页面渲染共用，保证两处排版输入一致。
@@ -30,6 +32,7 @@ class NovelPageSlice {
     required this.startOffset,
     required this.endOffset,
     this.hasTitle = false,
+    this.chapterGap = 0,
   });
 
   final int itemIndex;
@@ -40,6 +43,7 @@ class NovelPageSlice {
 
   /// 本片段是章节首段且带章节标题（渲染在片段上方）。
   final bool hasTitle;
+  final double chapterGap;
 }
 
 /// 一页：若干按顺序排列的片段。
@@ -64,6 +68,7 @@ class NovelPaginationSpec {
     required this.titleSpacing,
     required this.emptyChapterText,
     this.dialogue,
+    this.chapterStart,
   });
 
   /// 正文样式（含 fontSize / height / color）。
@@ -91,6 +96,7 @@ class NovelPaginationSpec {
   final double titleSpacing;
   final String emptyChapterText;
   final NovelDialoguePresentation? dialogue;
+  final bool Function(NovelReaderParagraph)? chapterStart;
 }
 
 /// 单个段落的测量结果：只保留行高、行边界与累计高度，
@@ -218,9 +224,7 @@ class NovelReaderPaginator {
   }
 
   double _titleHeightFor(NovelReaderParagraph paragraph) {
-    if (paragraph.paragraphIndex != 0 || paragraph.entry.name.isEmpty) {
-      return 0;
-    }
+    if (!paragraph.hasTitle) return 0;
     return _titleHeights.putIfAbsent(
       paragraph.entry.entryIndex,
       () => _measureText(paragraph.entry.name, spec.titleStyle).height,
@@ -243,18 +247,22 @@ class NovelReaderPaginator {
     _checkpoints[itemIndex] = checkpoint;
     final metrics = _metrics.putIfAbsent(itemIndex, () => _measure(paragraph));
 
-    // 章节标题：标题与其后至少一行正文同页，放不下则另起一页。
+    // 章间留白只加在同一页的两章之间；另起一页已经是自然分隔。
     final titleBlock = _titleBlockFor(paragraph);
-    if (titleBlock > 0) {
-      final firstLine = metrics.lineHeights.isEmpty
-          ? 0.0
-          : metrics.lineHeights.first;
+    var chapterGap =
+        pages.last.slices.isNotEmpty &&
+            spec.chapterStart?.call(paragraph) == true
+        ? NovelReaderChapterDivider.gapHeight
+        : 0.0;
+    if (titleBlock > 0 || chapterGap > 0) {
+      final firstLine = metrics.lineHeights.firstOrNull ?? 0;
       if (_usedHeight > 0 &&
-          _usedHeight + titleBlock + firstLine >
+          _usedHeight + chapterGap + titleBlock + firstLine >
               spec.size.height - _pageHeightSafety) {
         _newPage();
+        chapterGap = 0;
       }
-      _usedHeight += titleBlock;
+      _usedHeight += chapterGap + titleBlock;
     }
 
     var line = 0;
@@ -286,6 +294,7 @@ class NovelReaderPaginator {
           startOffset: metrics.lineOffsets[line],
           endOffset: metrics.lineOffsets[line + fit],
           hasTitle: titleBlock > 0 && line == 0,
+          chapterGap: line == 0 ? chapterGap : 0,
         ),
       );
       if (line == 0) _itemStartPage[itemIndex] = pages.length - 1;
@@ -303,14 +312,42 @@ class NovelReaderPaginator {
   }
 
   NovelTextMetrics _measure(NovelReaderParagraph paragraph) {
+    if (paragraph.hasImage) {
+      return NovelTextMetrics(
+        lineHeights: [
+          novelInlineImageHeight(
+            paragraph,
+            spec.size.width,
+            spec.size.height - _pageHeightSafety,
+          ),
+        ],
+        lineOffsets: const [0, 0],
+        lineTops: const [0],
+      );
+    }
     // 跟随正文字重时，引号选择只影响绘制，无需解析或重测对白。
     final dialogue = spec.dialogue;
     final display = dialogue?.fontWeight == null
         ? null
         : novelParagraphDialogue(paragraph, dialogue);
+    final text =
+        display?.text ??
+        novelParagraphDisplayText(paragraph, spec.emptyChapterText);
+    if (paragraph.rich != null) {
+      return _measureText(
+        text,
+        spec.textStyle,
+        span: novelRichSpan(
+          paragraph,
+          style: spec.textStyle,
+          text: text,
+          dialogue: display,
+          presentation: dialogue,
+        ),
+      );
+    }
     return _measureText(
-      display?.text ??
-          novelParagraphDisplayText(paragraph, spec.emptyChapterText),
+      text,
       spec.textStyle,
       // 单纯配色不影响行度量，保留单 span 测量的成本。
       span: display != null && display.ranges.isNotEmpty
@@ -513,6 +550,7 @@ class NovelReaderPaginator {
     var bestTextDistance = double.infinity;
     var top = 0.0;
     for (final slice in page.slices) {
+      top += slice.chapterGap;
       final height = sliceHeight(slice);
       final center = top + height / 2;
       final distance = (center - target).abs();

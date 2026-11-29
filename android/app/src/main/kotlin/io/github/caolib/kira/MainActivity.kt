@@ -29,7 +29,32 @@ class MainActivity : FlutterActivity() {
     private var displayModeChannel: MethodChannel? = null
     private var iconChannel: MethodChannel? = null
     private var installChannel: MethodChannel? = null
+    private var epubSourceChannel: EpubSourceChannel? = null
     private var interceptVolume = false
+
+    override fun getInitialRoute(): String? =
+        if (EpubSourceChannel.isIncoming(intent)) "/" else super.getInitialRoute()
+
+    override fun onNewIntent(intent: Intent) {
+        if (EpubSourceChannel.isIncoming(intent)) {
+            // A document is input data, not a Flutter deep-link route.
+            epubSourceChannel?.enqueue(intent)
+        } else {
+            super.onNewIntent(intent)
+        }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        epubSourceChannel?.close()
+        epubSourceChannel = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (epubSourceChannel?.onActivityResult(requestCode, resultCode, data) == true) return
+        super.onActivityResult(requestCode, resultCode, data)
+    }
 
     companion object {
         private const val TAG = "KiraMainActivity"
@@ -41,6 +66,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) epubSourceChannel?.enqueue(intent)
         window.statusBarColor = Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isStatusBarContrastEnforced = false
@@ -56,6 +82,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         BackupCryptoChannel.configure(flutterEngine)
+        epubSourceChannel = EpubSourceChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         volumeChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "io.github.caolib.kira/volume"

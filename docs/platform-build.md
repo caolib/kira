@@ -48,6 +48,8 @@ Do **not** "fix" this by giving `MainActivity` a LAUNCHER intent-filter: that ad
 - iOS 两类下载固定使用私有目录，仅保证前台下载与持久队列重启续传；容器路径移动的离线读取策略见 [存储指南](persistence-and-cache.md)。系统挂起、强杀期间不保证下载或定时备份运行；回前台重新触发备份调度检查。
 - 阅读器保留触摸翻页、常亮与安全区，不展示 Android 音量拦截或 Monet 设置。WebP 保存先转 PNG，普通图片保存系统照片库而非命名相册；iPad 分享传有效 popover 锚点。
 - 注册 `kira` URL scheme，使用 Flutter/GoRouter 默认深链处理。HTTPS 落地页是否直接拉起应用还取决于网站；未配置 AASA/Associated Domains，不承诺 Universal Links。
+- EPUB 系统打开需分别验收冷启动和后台唤醒：Android 文件管理器传入带读取授权的 `application/epub+zip` 文档，iOS「文件」传入 EPUB URL。另用测试文件检查链接授权跨冷启动，以及仅在勾选后删除原件；平台插件模拟测试不替代该验收。
+- EPUB 原书排版需在 Android 和 iOS 实际 WebView 上验收：断网打开本地 CSS、字体和图片，检查固定页横竖屏适配、RTL 翻页与缩放拖动、混合卷在 Kira 与原书视图之间双向切页、目录跳转以及按页或按段续读。Dart 侧的 WebView 接口模拟不验证系统 WebView 的渲染与手势。
 - iOS 保留检查更新、更新卡片、红点、检查频率与镜像设置：稳定版检查 GitHub 最新正式 Release（`releases/latest`），beta 检查固定 `ios-build`（`releases/tags/ios-build`）。更新判断与卡片列表仅接受 `.ipa`，排除 APK 和校验文件，并提供手动下载；不显示自动下载并安装的「更新」按钮，下载后自行重签安装。Android beta 仍检查 `CI`，自动安装行为不变。
 
 首轮交付前至少检查 Actions 默认测试路径；重签后依次验收：冷启动和离线重启、COPY/WebView 登录、首次照片允许/拒绝与 WebP 保存、iPad 分享、图标切换、漫画/小说下载暂停续传、阅读位置恢复和 `kira://open/comic/...` 深链。模拟器新系统的通过不能代替 iOS 14 真机验证。

@@ -22,26 +22,31 @@ import 'comic_detail_page.dart'
 
 class LocalComicsPage extends StatefulWidget {
   final bool embedded;
+  final bool asSliver;
   final Widget? trailingAction;
+  final DownloadManager? downloads;
 
   const LocalComicsPage({
     super.key,
     this.embedded = false,
+    this.asSliver = false,
     this.trailingAction,
-  });
+    this.downloads,
+  }) : assert(!asSliver || embedded);
 
   @override
   State<LocalComicsPage> createState() => _LocalComicsPageState();
 }
 
 class _LocalComicsPageState extends State<LocalComicsPage> {
-  final _downloads = DownloadManager();
+  late final _downloads = widget.downloads ?? DownloadManager();
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return LocalContentListPage(
       embedded: widget.embedded,
+      asSliver: widget.asSliver,
       trailingAction: widget.trailingAction,
       title: l10n.localComicsTitle,
       emptyTitle: l10n.noLocalComicsTitle,

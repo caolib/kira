@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/models/novel.dart';
+import 'package:kira/models/novel_reader_rich.dart';
 import 'package:kira/pages/novel_reader/novel_reader_document.dart';
 import 'package:kira/pages/novel_reader/novel_reader_paginator.dart';
 
@@ -26,6 +27,7 @@ NovelPaginationSpec _spec({
   double contentTopInset = 0,
   String emptyChapterText = '本章节暂无正文',
   double paragraphSpacing = 16,
+  bool Function(NovelReaderParagraph)? chapterStart,
 }) => NovelPaginationSpec(
   textStyle: _style,
   titleStyle: const TextStyle(fontSize: 24, height: 1.2),
@@ -38,6 +40,7 @@ NovelPaginationSpec _spec({
   paragraphSpacing: paragraphSpacing,
   titleSpacing: 24,
   emptyChapterText: emptyChapterText,
+  chapterStart: chapterStart,
 );
 
 /// 分页结构快照：每页每片段的 (段落, 起始行, 结束行)。
@@ -132,6 +135,73 @@ void main() {
         novelParagraphDisplayText(document.paragraphAt(item), '本章节暂无正文'),
     ];
     expect(_reconstruct(document, paginator), expected);
+  });
+
+  test(
+    'inline image stays between paragraphs after hiding blanks and paginating',
+    () {
+      final document = NovelReaderDocument(const [
+        NovelReaderEntry(
+          entryIndex: 0,
+          entry: NovelContentEntry(name: 'Chapter', contentType: 1),
+          showTitle: false,
+          paragraphs: ['before', '', '', 'after'],
+          richParagraphs: {
+            2: NovelReaderRichParagraph(
+              imagePath: 'illustration.png',
+              imageAspectRatio: 0.25,
+            ),
+          },
+        ),
+      ], ignoreBlankParagraphs: true);
+      expect(document.itemCount, 3);
+      expect(document.paragraphAt(1).paragraphIndex, 2);
+      expect(document.paragraphAt(1).hasImage, isTrue);
+      final paginator = NovelReaderPaginator(document: document, spec: _spec());
+      while (paginator.buildMore()) {}
+      final anchor = document.anchorFor(1);
+      final imagePage = paginator.pageForAnchor(anchor)!;
+      final slice = paginator.pages[imagePage].slices.single;
+      expect(imagePage, 1);
+      expect(slice.itemIndex, 1);
+      expect(slice.hasTitle, isFalse);
+      expect(paginator.sliceHeight(slice), closeTo(359.5, 0.01));
+      expect(paginator.anchorForPage(imagePage).paragraphIndex, 2);
+      expect(_structure(paginator).map((page) => page.single.first), [0, 1, 2]);
+    },
+  );
+
+  test('chapter gap takes space on the same page but not on a new page', () {
+    final document = NovelReaderDocument(const [
+      NovelReaderEntry(
+        entryIndex: 0,
+        entry: NovelContentEntry(name: 'EPUB', contentType: 1),
+        paragraphs: ['前章', '后章'],
+        showTitle: false,
+      ),
+    ]);
+    for (final (height, pageCount, gap) in [
+      (108.0, 1, 32.0),
+      (100.0, 2, 0.0),
+    ]) {
+      final paginator = NovelReaderPaginator(
+        document: document,
+        spec: _spec(
+          size: Size(360, height),
+          paragraphSpacing: 0,
+          chapterStart: (_) => true,
+        ),
+      );
+      while (paginator.buildMore()) {}
+      expect(paginator.pages.first.slices.first.chapterGap, 0);
+      expect(paginator.pages.length, pageCount);
+      final last = paginator.pages.last.slices.last;
+      expect(last.chapterGap, gap);
+      expect(
+        _pageHeight(paginator, paginator.pages.last) + last.chapterGap,
+        lessThanOrEqualTo(height),
+      );
+    }
   });
 
   test('a long paragraph splits across pages at line boundaries', () {

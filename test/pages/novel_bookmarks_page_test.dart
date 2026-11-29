@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,7 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kira/models/novel_reading_progress.dart';
 import 'package:kira/pages/bookmarks_page.dart';
+import 'package:kira/providers/epub_providers.dart';
 import 'package:kira/providers/novel_providers.dart';
+import 'package:kira/repositories/epub_library.dart';
 import 'package:kira/routing/app_router.dart';
 import 'package:kira/utils/bookmark_store.dart';
 import 'package:kira/utils/novel_bookmark_store.dart';
@@ -116,6 +120,239 @@ void main() {
       prefs.getString('${NovelReadingStore.prefix}novel-a'),
       historyBefore,
     );
+  });
+
+  testWidgets('已有 EPUB 书签按书籍 ID 显示本地封面，缺失时用占位', (tester) async {
+    await seedBookmarks();
+    final directory = Directory.systemTemp.createTempSync('epub-cover-test-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final cover = File('${directory.path}/cover.png')
+      ..writeAsBytesSync(
+        base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=',
+        ),
+      );
+    final available = 'epub-${'a' * 64}';
+    final missing = 'epub-${'b' * 64}';
+    final library = _CoverLibrary({available: cover});
+    for (final id in [available, missing]) {
+      await novelStore.toggle(
+        progress: _position().copyWith(
+          pathWord: id,
+          name: id == available ? '有封面的书' : '已移除的书',
+          volumeId: EpubLibrary.volumeId,
+        ),
+      );
+    }
+    await _pump(tester, novelStore, library: library);
+    await _showNovels(tester);
+    final epubCover = find.descendant(
+      of: _header(available),
+      matching: find.byType(NovelCover),
+    );
+    expect(tester.widget<NovelCover>(epubCover).localPath, cover.path);
+    expect(
+      find.descendant(of: epubCover, matching: find.byType(Image)),
+      findsOneWidget,
+    );
+    final placeholder = find.descendant(
+      of: _header(missing),
+      matching: find.byType(NovelCover),
+    );
+    expect(tester.widget<NovelCover>(placeholder).localPath, '');
+    expect(
+      find.descendant(of: placeholder, matching: find.byType(Image)),
+      findsNothing,
+    );
+    expect(library.lookups, unorderedEquals([available, missing]));
+    expect(
+      novelStore.bookmarks.every((bookmark) => bookmark.cover.isEmpty),
+      isTrue,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final legacyGroups in [false, true]) {
+    testWidgets('${legacyGroups ? '旧版多卷组头' : '仅登记代表卷'}合并为一个作品，续读取所有卷的最新断点', (
+      tester,
+    ) async {
+      await seedBookmarks();
+      final books = _seriesBooks();
+      for (final book in legacyGroups ? books : books.take(1)) {
+        await novelStore.addGroup(pathWord: book.id, name: book.title);
+      }
+      final groupsBefore = novelStore.groups.map((g) => g.toJson()).toList();
+      final history = NovelReadingStore(prefs: Future.value(prefs));
+      for (var index = 0; index < books.length; index++) {
+        final book = books[index];
+        await history.saveProgress(
+          _position().copyWith(
+            pathWord: book.id,
+            name: book.title,
+            volumeId: EpubLibrary.volumeId,
+            volumeName: book.title,
+            entryIndex: index + 6,
+            paragraphIndex: index + 31,
+            progress: index == 1 ? 0.75 : 0.42,
+            updatedAt: DateTime.utc(2026, 11, index == 1 ? 5 : index + 2),
+          ),
+        );
+      }
+      final router = await _pump(
+        tester,
+        novelStore,
+        library: _CoverLibrary({}, books: books),
+      );
+      await _showNovels(tester);
+      final representative = books.first.id;
+      final resume = find.byKey(
+        ValueKey('novel_bookmark_continue_$representative'),
+      );
+      expect(find.text('同一作品'), findsOneWidget);
+      expect(_header(representative), findsOneWidget);
+      for (final book in books.skip(1)) {
+        expect(_header(book.id), findsNothing);
+        expect(
+          find.byKey(ValueKey('novel_bookmark_continue_${book.id}')),
+          findsNothing,
+        );
+      }
+      expectBookmarkResume(
+        tester,
+        header: _header(representative),
+        resume: resume,
+        title: '同一作品',
+        progress: '75.00%',
+      );
+      expect(novelStore.groups.map((g) => g.toJson()), groupsBefore);
+      await tester.tap(resume);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'reader:${books[1].id}:${EpubLibrary.volumeId}:7:32:-0.35:false',
+        ),
+        findsOneWidget,
+      );
+      await history.saveProgress(
+        _position().copyWith(
+          pathWord: books.last.id,
+          name: books.last.title,
+          volumeId: EpubLibrary.volumeId,
+          volumeName: books.last.title,
+          entryIndex: 44,
+          paragraphIndex: 55,
+          progress: 0.9,
+          updatedAt: DateTime.utc(2026, 11, 6),
+        ),
+      );
+      router.pop();
+      await tester.pumpAndSettle();
+      expectBookmarkResume(
+        tester,
+        header: _header(representative),
+        resume: resume,
+        title: '同一作品',
+        progress: '90.00%',
+      );
+      await tester.tap(resume);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'reader:${books.last.id}:${EpubLibrary.volumeId}:44:55:-0.35:false',
+        ),
+        findsOneWidget,
+      );
+      expect(novelStore.groups.map((g) => g.toJson()), groupsBefore);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('合并作品的置顶、删除和撤销覆盖各卷，段落仍跳到原始文件', (tester) async {
+    setBookmarkTestWidth(tester, 360);
+    await seedBookmarks();
+    final books = _seriesBooks();
+    for (var index = 0; index < books.length; index++) {
+      final book = books[index];
+      await novelStore.toggle(
+        progress: _position().copyWith(
+          pathWord: book.id,
+          name: book.title,
+          volumeId: EpubLibrary.volumeId,
+          volumeName: book.title,
+          paragraphIndex: index + 101,
+        ),
+      );
+    }
+    await novelStore.setGroupPinned(books[1].id, true);
+    final router = await _pump(
+      tester,
+      novelStore,
+      library: _CoverLibrary({}, books: books),
+    );
+    await _showNovels(tester);
+    final header = _header(books.first.id);
+    await revealBookmarkActions(tester, header, pinned: true);
+    await tester.tap(find.text('取消置顶').hitTestable());
+    await _settleBookmarks(tester, novelStore);
+    expect(novelStore.groups.every((g) => !g.pinned), isTrue);
+    await revealBookmarkActions(tester, header);
+    await tester.tap(find.text('置顶').hitTestable());
+    await _settleBookmarks(tester, novelStore);
+    expect(
+      novelStore.groups
+          .where((g) => EpubLibrary.isBookId(g.pathWord))
+          .every((g) => g.pinned),
+      isTrue,
+    );
+    expect(
+      novelStore.groups.firstWhere((g) => g.pathWord == 'novel-a').pinned,
+      isFalse,
+    );
+    final bookmarksBefore = novelStore.bookmarks
+        .map((b) => b.toJson())
+        .toList();
+    final groupsBefore = novelStore.groups.map((g) => g.toJson()).toList();
+    final saved = novelStore.bookmarks.firstWhere(
+      (b) => b.pathWord == books.last.id,
+    );
+    await revealBookmarkActions(tester, header, pinned: true);
+    await tester.tap(find.text('删除').hitTestable());
+    await _settleBookmarks(tester, novelStore);
+    expect(novelStore.bookmarks.single.pathWord, 'novel-a');
+    expect(novelStore.groups.single.pathWord, 'novel-a');
+    expect(find.text('同一作品'), findsNothing);
+    expect(BookmarkStore().bookmarks, hasLength(1));
+    await novelStore.reload();
+    await tester.pumpAndSettle();
+    expect(novelStore.groups.single.pathWord, 'novel-a');
+    await tester.tap(find.text('撤销'));
+    await _settleBookmarks(tester, novelStore);
+    expect(novelStore.bookmarks.map((b) => b.toJson()), bookmarksBefore);
+    expect(
+      novelStore.groups.map((g) => g.toJson()),
+      unorderedEquals(groupsBefore),
+    );
+    expect(find.text('同一作品'), findsOneWidget);
+    await novelStore.reload();
+    await tester.pumpAndSettle();
+    expect(
+      novelStore.groups.map((g) => g.toJson()),
+      unorderedEquals(groupsBefore),
+    );
+    final open = find.byKey(ValueKey('novel_bookmark_open_${saved.id}'));
+    await tester.ensureVisible(open);
+    await tester.tap(open);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'reader:${saved.pathWord}:${saved.volumeId}:${saved.entryIndex}:${saved.paragraphIndex}:-0.35:false',
+      ),
+      findsOneWidget,
+    );
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(BookmarkStore().bookmarks, hasLength(1));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('novel group header opens details', (tester) async {
@@ -526,6 +763,16 @@ void main() {
   });
 }
 
+List<EpubBook> _seriesBooks() => [
+  for (var index = 1; index <= 3; index++)
+    EpubBook(
+      id: 'epub-${'$index' * 64}',
+      title: '同一作品 第$index卷',
+      seriesTitle: '同一作品',
+      seriesPosition: index.toDouble(),
+    ),
+];
+
 Finder _header(String pathWord) =>
     find.byKey(ValueKey('novel_bookmark_group_$pathWord'));
 
@@ -544,7 +791,11 @@ Future<void> _showNovels(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<GoRouter> _pump(WidgetTester tester, NovelBookmarkStore store) async {
+Future<GoRouter> _pump(
+  WidgetTester tester,
+  NovelBookmarkStore store, {
+  EpubLibrary? library,
+}) async {
   final router = GoRouter(
     routes: [
       GoRoute(path: '/', builder: (_, _) => const BookmarksPage()),
@@ -578,7 +829,10 @@ Future<GoRouter> _pump(WidgetTester tester, NovelBookmarkStore store) async {
   addTearDown(router.dispose);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [novelBookmarkStoreProvider.overrideWithValue(store)],
+      overrides: [
+        novelBookmarkStoreProvider.overrideWithValue(store),
+        epubLibraryProvider.overrideWithValue(library ?? _CoverLibrary({})),
+      ],
       child: wrapWithApp(
         Theme(
           data: ThemeData(cardTheme: const CardThemeData(elevation: 8)),
@@ -590,6 +844,23 @@ Future<GoRouter> _pump(WidgetTester tester, NovelBookmarkStore store) async {
   );
   await tester.pumpAndSettle();
   return router;
+}
+
+class _CoverLibrary extends EpubLibrary {
+  _CoverLibrary(this.covers, {this.books = const []});
+
+  final Map<String, File> covers;
+  final List<EpubBook> books;
+  final lookups = <String>[];
+
+  @override
+  Future<List<EpubBook>> listBooks() async => List.of(books);
+
+  @override
+  Future<File?> coverFile(String id) async {
+    lookups.add(id);
+    return covers[id];
+  }
 }
 
 class _ControlledPreferences implements SharedPreferences {

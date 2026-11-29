@@ -12,26 +12,25 @@ import '../models/novel_reading_progress.dart';
 import '../providers/novel_providers.dart';
 import '../routing/app_router.dart';
 import '../theme/app_icon_sizes.dart';
-import '../theme/app_radius.dart';
-import '../theme/app_spacing.dart';
 import '../utils/app_logger.dart';
 import '../utils/cover_brightness_filter.dart';
 import '../utils/novel_download_manager.dart';
 import '../utils/toast.dart';
-import '../widgets/comic_info_chips.dart';
 import '../widgets/local_content_list_page.dart';
-import 'comic_detail_page.dart'
-    show ChapterCard, chapterTileExtent, comicDetailUsesTwoPane;
+import '../widgets/local_novel_detail_layout.dart';
+import 'comic_detail_page.dart' show ChapterCard, comicDetailUsesTwoPane;
 
 /// 本机永久保存的轻小说；不按当前账号过滤，和漫画本地书架保持一致。
 class LocalNovelsPage extends ConsumerStatefulWidget {
   const LocalNovelsPage({
     super.key,
     this.embedded = false,
+    this.asSliver = false,
     this.trailingAction,
-  });
+  }) : assert(!asSliver || embedded);
 
   final bool embedded;
+  final bool asSliver;
   final Widget? trailingAction;
 
   @override
@@ -48,6 +47,7 @@ class _LocalNovelsPageState extends ConsumerState<LocalNovelsPage> {
     final l10n = AppLocalizations.of(context)!;
     return LocalContentListPage(
       embedded: widget.embedded,
+      asSliver: widget.asSliver,
       trailingAction: widget.trailingAction,
       title: l10n.novelLocalTitle,
       emptyTitle: l10n.novelNoLocalTitle,
@@ -250,45 +250,6 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
         : null;
   }
 
-  String? get _resumePercent {
-    final progress = _progress;
-    if (progress == null) return null;
-    final ratio = progress.progress;
-    if (ratio == 0 &&
-        (progress.entryIndex > 0 ||
-            progress.paragraphIndex > 0 ||
-            progress.paragraphAlignment < 0)) {
-      return null;
-    }
-    if (ratio == 1) return '100.00';
-    final percent = ratio * 100;
-    final capped = ratio < 1 && percent > 99.99 ? 99.99 : percent;
-    return capped.toStringAsFixed(2);
-  }
-
-  Widget _buildResumeButton(String volumeId) {
-    final l10n = AppLocalizations.of(context)!;
-    final volume = _downloads.localVolumeInfo(widget.pathWord, volumeId);
-    final percent = _resumePercent;
-    final label = [
-      volume?.volume.name ?? '',
-      if (percent != null) '$percent%',
-    ].where((part) => part.isNotEmpty).join(' · ');
-    return FloatingActionButton.extended(
-      heroTag: 'local_novel_continue_reading',
-      onPressed: () => unawaited(_openVolume(volumeId)),
-      icon: const Icon(Icons.play_arrow, size: AppIconSize.lg),
-      label: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 220),
-        child: Text(
-          label.isEmpty ? l10n.novelContinueReading : label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -309,72 +270,25 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
     };
     final size = MediaQuery.sizeOf(context);
     final isWide = comicDetailUsesTwoPane(size);
-    final authors = book.authors
-        .where((author) => author.name.trim().isNotEmpty)
-        .toList();
-
     final infoSlivers = <Widget>[
       SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: AppRadius.mdR,
-                child: SizedBox(
-                  width: 120,
-                  height: 160,
-                  child:
-                      local.coverPath != null &&
-                          File(local.coverPath!).existsSync()
-                      ? CoverBrightnessFilter(
-                          child: Image.file(
-                            File(local.coverPath!),
-                            fit: BoxFit.cover,
-                          ),
-                        )
-                      : ColoredBox(
-                          color: cs.surfaceContainerHighest,
-                          child: Icon(
-                            Icons.menu_book_outlined,
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
+        child: LocalNovelDetailHeader(
+          title: book.name,
+          authors: [
+            for (final author in book.authors)
+              if (author.name.trim().isNotEmpty) author.name,
+          ],
+          cover: local.coverPath != null && File(local.coverPath!).existsSync()
+              ? CoverBrightnessFilter(
+                  child: Image.file(File(local.coverPath!), fit: BoxFit.cover),
+                )
+              : ColoredBox(
+                  color: cs.surfaceContainerHighest,
+                  child: Icon(
+                    Icons.menu_book_outlined,
+                    color: cs.onSurfaceVariant,
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      book.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: tt.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final author in authors)
-                          InfoChip(
-                            icon: Icons.person_outline,
-                            label: author.name,
-                            color: cs.primaryContainer,
-                            textColor: cs.onPrimaryContainer,
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
         ),
       ),
       if (book.brief.isNotEmpty)
@@ -399,125 +313,78 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
         ),
     ];
 
-    final volumeSlivers = <Widget>[
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Row(
-            children: [
-              Text(
-                l10n.novelLocalVolumesTitle(volumes.length),
-                style: tt.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const Spacer(),
-              IconButton(
-                onPressed: () => setState(() => _reversed = !_reversed),
-                icon: Icon(
-                  _reversed ? Icons.arrow_downward : Icons.arrow_upward,
-                  size: AppIconSize.lg,
-                ),
-                tooltip: _reversed ? l10n.sortReverse : l10n.sortNormal,
-              ),
-            ],
-          ),
+    final volumeGrid = LocalNovelVolumeGrid(
+      title: l10n.novelLocalVolumesTitle(volumes.length),
+      trailing: IconButton(
+        onPressed: () => setState(() => _reversed = !_reversed),
+        icon: Icon(
+          _reversed ? Icons.arrow_downward : Icons.arrow_upward,
+          size: AppIconSize.lg,
         ),
+        tooltip: _reversed ? l10n.sortReverse : l10n.sortNormal,
       ),
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        sliver: SliverGrid(
-          delegate: SliverChildBuilderDelegate((_, index) {
-            final volume = displayVolumes[index];
-            final selected = _selectedVolumeIds.contains(volume.id);
-            final info = local.downloaded[volume.id];
-            final needsRepair = info?.needsRepair == true;
-            final card = ChapterCard(
-              name: volume.name,
-              subtitle: needsRepair
-                  ? l10n.novelDownloadNeedsRepair
-                  : info == null || info.total <= 1
-                  ? null
-                  : '${info.completed}/${info.total}',
-              isSelected: selected,
-              isLastRead: _progress?.volumeId == volume.id,
-              isRead: readVolumeIds.contains(volume.id),
-              isDownloaded: info?.isDownloaded == true,
-              onTap: () {
-                if (_selectionMode) {
-                  setState(() {
-                    if (selected) {
-                      _selectedVolumeIds.remove(volume.id);
-                    } else {
-                      _selectedVolumeIds.add(volume.id);
-                    }
-                    if (_selectedVolumeIds.isEmpty) _selectionMode = false;
-                  });
-                  return;
+      itemCount: displayVolumes.length,
+      itemBuilder: (_, index) {
+        final volume = displayVolumes[index];
+        final selected = _selectedVolumeIds.contains(volume.id);
+        final info = local.downloaded[volume.id];
+        final needsRepair = info?.needsRepair == true;
+        final card = ChapterCard(
+          name: volume.name,
+          subtitle: needsRepair
+              ? l10n.novelDownloadNeedsRepair
+              : info == null || info.total <= 1
+              ? null
+              : '${info.completed}/${info.total}',
+          isSelected: selected,
+          isLastRead: _progress?.volumeId == volume.id,
+          isRead: readVolumeIds.contains(volume.id),
+          isDownloaded: info?.isDownloaded == true,
+          onTap: () {
+            if (_selectionMode) {
+              setState(() {
+                if (selected) {
+                  _selectedVolumeIds.remove(volume.id);
+                } else {
+                  _selectedVolumeIds.add(volume.id);
                 }
-                unawaited(_openVolume(volume.id));
-              },
-              onLongPress: () => setState(() {
-                _selectionMode = true;
-                _selectedVolumeIds.add(volume.id);
-              }),
-            );
-            if (!needsRepair || _selectionMode) return card;
-            // 待修复的卷不能阅读，只能重下；卡片右上角给一个明确入口。
-            return Stack(
-              children: [
-                card,
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  child: IconButton(
-                    visualDensity: VisualDensity.compact,
-                    tooltip: l10n.retryButton,
-                    onPressed: () => unawaited(_retryVolume(volume.id)),
-                    icon: Icon(
-                      Icons.refresh,
-                      size: AppIconSize.md,
-                      color: cs.primary,
-                    ),
-                  ),
+                if (_selectedVolumeIds.isEmpty) _selectionMode = false;
+              });
+              return;
+            }
+            unawaited(_openVolume(volume.id));
+          },
+          onLongPress: () => setState(() {
+            _selectionMode = true;
+            _selectedVolumeIds.add(volume.id);
+          }),
+        );
+        if (!needsRepair || _selectionMode) return card;
+        // 待修复的卷不能阅读，只能重下；保留卡片角上的明确入口。
+        return Stack(
+          children: [
+            card,
+            Positioned(
+              left: 0,
+              top: 0,
+              child: IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: l10n.retryButton,
+                onPressed: () => unawaited(_retryVolume(volume.id)),
+                icon: Icon(
+                  Icons.refresh,
+                  size: AppIconSize.md,
+                  color: cs.primary,
                 ),
-              ],
-            );
-          }, childCount: displayVolumes.length),
-          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 150,
-            mainAxisExtent: chapterTileExtent(
-              MediaQuery.textScalerOf(context).scale(1),
+              ),
             ),
-            mainAxisSpacing: 6,
-            crossAxisSpacing: 6,
-          ),
-        ),
-      ),
-    ];
-
-    final Widget bodyContent;
-    if (isWide) {
-      bodyContent = Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: (size.width * 0.36).clamp(300.0, 420.0),
-            child: CustomScrollView(slivers: infoSlivers),
-          ),
-          VerticalDivider(
-            width: 1,
-            thickness: 1,
-            color: cs.outlineVariant.withValues(alpha: 0.6),
-          ),
-          Expanded(child: CustomScrollView(slivers: volumeSlivers)),
-        ],
-      );
-    } else {
-      bodyContent = CustomScrollView(
-        slivers: [...infoSlivers, ...volumeSlivers],
-      );
-    }
+          ],
+        );
+      },
+    );
 
     final resumeVolumeId = _resumeVolumeId;
+    final progress = _progress;
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -572,16 +439,22 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
           ],
         ],
       ),
-      body: Stack(
-        children: [
-          bodyContent,
-          if (resumeVolumeId != null)
-            Positioned(
-              right: 16,
-              bottom: 16,
-              child: _buildResumeButton(resumeVolumeId),
-            ),
-        ],
+      body: LocalNovelDetailLayout(
+        infoSlivers: infoSlivers,
+        volumeSlivers: [volumeGrid],
+        resumeButton: resumeVolumeId == null || progress == null
+            ? null
+            : LocalNovelResumeButton(
+                heroTag: 'local_novel_continue_reading',
+                locationName:
+                    _downloads
+                        .localVolumeInfo(widget.pathWord, resumeVolumeId)
+                        ?.volume
+                        .name ??
+                    '',
+                progress: progress,
+                onPressed: () => unawaited(_openVolume(resumeVolumeId)),
+              ),
       ),
     );
   }

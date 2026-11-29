@@ -11,11 +11,14 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../api/novel/novel_api.dart';
 import '../l10n/app_localizations.dart';
 import '../models/novel.dart';
+import '../models/novel_reader_rich.dart';
 import '../models/novel_reader_settings.dart';
 import '../models/novel_reader_status_settings.dart';
 import '../models/novel_reading_progress.dart';
 import '../models/reader_settings.dart';
+import '../providers/epub_providers.dart';
 import '../providers/novel_providers.dart';
+import '../repositories/epub_library.dart';
 import '../repositories/novel_reader_source.dart';
 import '../repositories/novel_repository.dart';
 import '../routing/app_router.dart';
@@ -27,6 +30,7 @@ import '../utils/adaptive_motion.dart';
 import '../utils/app_logger.dart';
 import '../utils/app_platform.dart';
 import '../utils/novel_bookmark_store.dart';
+import '../utils/novel_chapter_display.dart';
 import '../utils/novel_reading_store.dart';
 import '../utils/reader_system_ui.dart';
 import '../utils/reading_stats.dart';
@@ -39,14 +43,17 @@ import 'novel_reader/novel_focus_mask.dart';
 import 'novel_reader/novel_reader_contents_sheet.dart';
 import 'novel_reader/novel_reader_dialogue.dart';
 import 'novel_reader/novel_reader_document.dart';
+import 'novel_reader/novel_reader_epub_contents.dart';
 import 'novel_reader/novel_reader_font.dart';
 import 'novel_reader/novel_reader_illustrations.dart';
+import 'novel_reader/novel_reader_original_epub.dart';
 import 'novel_reader/novel_reader_page_view.dart';
 import 'novel_reader/novel_reader_settings_sheet.dart';
 import 'novel_reader/novel_reader_viewport.dart';
 import 'novel_reader/novel_visible_text_range.dart';
 
 part 'novel_reader_page_parts/continuous.dart';
+part 'novel_reader_page_parts/epub_layout.dart';
 part 'novel_reader_page_parts/reading_stats.dart';
 part 'novel_reader_page_parts/view.dart';
 
@@ -127,6 +134,12 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
   /// 只读缓存的预取结果：与实际阅读加载分开，缓存未命中不能挡住正常加载。
   final _stackPrefetches = <String, Future<NovelVolumeContent>>{};
   NovelReaderStack? _stack;
+  EpubOriginalLayout? _epubLayout;
+  Set<int> _epubFallbackEntries = const {};
+  _EpubChapterStarts _epubChapterStarts = const {};
+  NovelReaderWindow? _epubWindow;
+  // Restoring a position in a different layout is not a reading action.
+  bool _preserveLayoutLanding = false;
   int _contentRevision = 0;
   bool _appending = false;
   bool _prepending = false;
@@ -135,6 +148,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
   Object? _headSeamError;
   bool _headSeamUnavailable = false;
   NovelReaderLocation? _location;
+  NovelReaderAnchor? _linkOrigin;
   NovelReaderAnchor _target = const NovelReaderAnchor(entryIndex: 0);
   NovelReadingProgress? _pendingProgress;
   List<NovelVolume> _volumes = [];
@@ -272,17 +286,29 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
 
   // ── 阅读视图（滚动 / 翻页二选一）──
 
-  bool get _paged => _settings.mode == NovelReaderMode.paged;
+  bool get _usesOriginalLayout =>
+      _isOriginalEntry(_target.entryIndex, _epubLayout, _settings);
+
+  bool get _paged =>
+      !_usesOriginalLayout && _settings.mode == NovelReaderMode.paged;
 
   /// 当前生效视图的位置快照；恢复中返回 null（由调用方回退到上次快照）。
-  NovelReaderLocation? get _viewerLocation => _paged
-      ? _pageViewKey.currentState?.currentLocation
-      : _viewportKey.currentState?.currentLocation;
+  NovelReaderLocation? get _viewerLocation => _usesOriginalLayout
+      ? _location
+      : _fullLocation(
+          _paged
+              ? _pageViewKey.currentState?.currentLocation
+              : _viewportKey.currentState?.currentLocation,
+        );
 
   /// 当前生效视图垂直中点处的段落（工具栏书签以此为准）。
-  NovelReaderLocation? get _viewerCenter => _paged
-      ? _pageViewKey.currentState?.anchorAtViewportCenter()
-      : _viewportKey.currentState?.anchorAtViewportCenter();
+  NovelReaderLocation? get _viewerCenter => _usesOriginalLayout
+      ? _location
+      : _fullLocation(
+          _paged
+              ? _pageViewKey.currentState?.anchorAtViewportCenter()
+              : _viewportKey.currentState?.anchorAtViewportCenter(),
+        );
 
   // ── 音量键翻页（仅翻页模式且开关开启时拦截）──
 
@@ -506,8 +532,14 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     _loading = true;
     _content = null;
     _document = null;
+    _epubLayout = null;
+    _epubWindow = null;
+    _epubFallbackEntries = const {};
+    _epubChapterStarts = const {};
+    _preserveLayoutLanding = false;
     _accessDetail = null;
     _location = null;
+    _linkOrigin = null;
     _pendingProgress = null;
     _error = null;
     _volumes = [];
@@ -542,6 +574,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     final volume = _volumeId;
     final request = _request;
     var anchor = initial;
+    var restoringProgress = false;
     try {
       final settings = await NovelReaderSettings.load();
       final fontFamily = await _loadContentFont(settings.fontFamily);
@@ -563,6 +596,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
         if (progress != null &&
             progress.pathWord == path &&
             progress.volumeId == volume) {
+          restoringProgress = true;
           anchor = NovelReaderAnchor(
             entryIndex: progress.entryIndex,
             paragraphIndex: progress.paragraphIndex,
@@ -591,7 +625,11 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     }
     if (!_active(session) || request != _request) return;
     unawaited(_loadVolumes(session, path));
-    await _loadVolume(volume, anchor: anchor);
+    await _loadVolume(
+      volume,
+      anchor: anchor,
+      preserveLanding: restoringProgress,
+    );
   }
 
   Future<List<NovelVolume>> _ensureVolumes(int session, String path) {
@@ -635,6 +673,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     bool refresh = false,
     bool cachedOnly = false,
     bool lastEntry = false,
+    bool preserveLanding = false,
   }) async {
     unawaited(_flush());
     // 异常/空卷页为返回而展开的工具栏，重试时重新收起；正常换卷不重置。
@@ -651,6 +690,11 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
       _loading = true;
       _content = null;
       _document = null;
+      _epubLayout = null;
+      _epubWindow = null;
+      _epubFallbackEntries = const {};
+      _epubChapterStarts = const {};
+      _preserveLayoutLanding = false;
       _location = null;
       _accessDetail = null;
       _error = null;
@@ -687,7 +731,20 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
         return;
       }
       if (content.detail.isLocked) throw NovelAccessException(content.detail);
-      await _prepareDialogueContent(content);
+      final source = _source;
+      final epubLayout = source is EpubNovelReaderSource
+          ? await source.loadOriginalLayout(
+              path,
+              allowLegacy:
+                  _settings.epubOriginalLayout &&
+                  NovelReaderOriginalEpub.supported,
+            )
+          : null;
+      final preferOriginal =
+          epubLayout != null &&
+          _settings.epubOriginalLayout &&
+          NovelReaderOriginalEpub.supported;
+      if (!preferOriginal) await _prepareDialogueContent(content);
       if (!_active(session) || request != _request) return;
       _volumeDetails[volume] = content.detail;
       // 卷栈以当前卷起步；滚动模式下可原位追加下一卷 / 拼接上一卷。
@@ -696,13 +753,17 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
         volumeName: content.detail.volume.name,
         document: NovelReaderDocument(
           content.entries,
-          ignoreBlankParagraphs: _settings.ignoreBlankParagraphs,
+          ignoreBlankParagraphs:
+              !preferOriginal && _settings.ignoreBlankParagraphs,
         ),
       );
       final stack = NovelReaderStack([stackVolume]);
       final document = stack;
       setState(() {
         _content = content;
+        _epubLayout = epubLayout;
+        _indexEpubReading(content, epubLayout);
+        _preserveLayoutLanding = epubLayout != null && preserveLanding;
         _stackVolumes
           ..clear()
           ..add(stackVolume);
@@ -743,6 +804,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
             }
           });
         }
+        _updateEpubWindow();
       });
     } catch (error, stack) {
       _warn(error, stack, 'volume.load');
@@ -755,6 +817,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     } finally {
       if (_active(session) && request == _request) {
         setState(() => _loading = false);
+        _updateVolumeIntercept();
         if (_error != null || _document == null || _document!.itemCount == 0) {
           _setToolbarVisible(true);
         }
@@ -780,7 +843,13 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
       cover: book.cover.isEmpty ? _fallbackCover : book.cover,
       volumeId: volume.id.isEmpty ? _volumeId : volume.id,
       volumeName: volume.name,
-      chapterName: document.paragraphAt(location.itemIndex).entry.name,
+      chapterName: detail.toc == null
+          ? document.paragraphAt(location.itemIndex).entry.name
+          : epubChapterName(
+              detail,
+              entryIndex: location.anchor.entryIndex,
+              paragraphIndex: location.anchor.paragraphIndex,
+            ),
       entryIndex: location.anchor.entryIndex,
       paragraphIndex: location.anchor.paragraphIndex,
       paragraphAlignment: location.anchor.alignment,
@@ -794,11 +863,14 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     NovelReaderLocation location, {
     bool rebuild = true,
     bool debounce = true,
+    bool releaseLanding = false,
   }) {
     final content = _content;
     final document = _document;
     if (_disposed || content == null || document == null || _loading) return;
     final previous = _location;
+    final released = releaseLanding && _preserveLayoutLanding;
+    if (released) _preserveLayoutLanding = false;
     _location = location;
     // 连续阅读时 entryIndex 会跨卷重复，卷 id 必须一起比较。
     final changed =
@@ -806,19 +878,23 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
         previous.anchor.entryIndex != location.anchor.entryIndex ||
         previous.anchor.paragraphIndex != location.anchor.paragraphIndex ||
         previous.anchor.volumeId != location.anchor.volumeId ||
-        (previous.anchor.alignment - location.anchor.alignment).abs() > 0.0001;
-    if (!changed) return;
-    final now = DateTime.now();
-    _lastTimestamp = now.isAfter(_lastTimestamp)
-        ? now
-        : _lastTimestamp.add(const Duration(microseconds: 1));
-    _pendingProgress = _progressAt(location, _lastTimestamp);
-    if (debounce) {
-      _saveTimer?.cancel();
-      _saveTimer = Timer(
-        const Duration(milliseconds: 350),
-        () => unawaited(_flush(flushStats: false)),
-      );
+        (previous.anchor.alignment - location.anchor.alignment).abs() >
+            0.0001 ||
+        (_usesOriginalLayout && previous.progress != location.progress);
+    if (!changed && !released) return;
+    if (!_preserveLayoutLanding) {
+      final now = DateTime.now();
+      _lastTimestamp = now.isAfter(_lastTimestamp)
+          ? now
+          : _lastTimestamp.add(const Duration(microseconds: 1));
+      _pendingProgress = _progressAt(location, _lastTimestamp);
+      if (debounce) {
+        _saveTimer?.cancel();
+        _saveTimer = Timer(
+          const Duration(milliseconds: 350),
+          () => unawaited(_flush(flushStats: false)),
+        );
+      }
     }
     if (rebuild &&
         mounted &&
@@ -863,6 +939,22 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     return finish();
   }
 
+  void _releaseLayoutLanding() {
+    if (!_preserveLayoutLanding) return;
+    final current = _viewerLocation ?? _location;
+    if (current != null) {
+      _recordLocation(current, releaseLanding: true);
+    } else {
+      _preserveLayoutLanding = false;
+    }
+  }
+
+  void _stepOriginal(int direction) {
+    final entry = _epubLayout?.adjacent(_target.entryIndex, direction);
+    if (entry == null) return;
+    _stepEpub(entry, direction);
+  }
+
   void _onSliderValueChanged(double value) {
     setState(() => _sliderValue = value);
   }
@@ -870,16 +962,58 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
   void _jumpTo(NovelReaderAnchor anchor) {
     final document = _document;
     if (document == null || document.itemCount == 0) return;
+    final wasPaged = _paged;
     unawaited(_flush());
     _clearHighlight();
     setState(() {
+      _preserveLayoutLanding = false;
+      final wasOriginal = _usesOriginalLayout;
+      final window = _epubWindow;
+      final entry = anchor.entryIndex;
+      final layout = _epubLayout;
+      final landing =
+          _isOriginalEntry(entry, layout, _settings) && layout!.isFixed(entry)
+          ? NovelReaderAnchor(entryIndex: entry, volumeId: anchor.volumeId)
+          : anchor;
       _target = document.anchorFor(
-        document.itemFor(anchor),
-        alignment: anchor.alignment,
+        document.itemFor(landing),
+        alignment: landing.alignment,
       );
+      _updateEpubWindow();
+      if (wasOriginal ||
+          _usesOriginalLayout ||
+          !identical(window, _epubWindow)) {
+        _location = null;
+      }
       ++_jumpRevision;
       _sliderValue = null;
     });
+    if (wasPaged != _paged) _updateVolumeIntercept();
+  }
+
+  void _followLocalLink(NovelReaderTarget target) {
+    if (_document == null) return;
+    final origin = _viewerLocation?.anchor ?? _location?.anchor ?? _target;
+    final destination = NovelReaderAnchor(
+      entryIndex: target.entryIndex,
+      paragraphIndex: target.paragraphIndex,
+      volumeId: _currentVolumeId,
+    );
+    if (_isSameAnchor(origin, destination)) return;
+    if (_isSameAnchor(_linkOrigin, destination)) {
+      _returnToLinkOrigin();
+      return;
+    }
+    _linkOrigin ??= origin;
+    _setToolbarVisible(false);
+    _jumpTo(destination);
+  }
+
+  void _returnToLinkOrigin() {
+    final origin = _linkOrigin;
+    if (origin == null) return;
+    _linkOrigin = null;
+    _jumpTo(origin);
   }
 
   String? _adjacentVolume(int direction) =>
@@ -932,6 +1066,34 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
   Future<void> _showContents() async {
     final session = _session;
     final current = _currentVolumeId;
+    final toc = _currentVolumeDetail?.toc;
+    final document = _document;
+    if (toc != null && document != null) {
+      final target = await showAppSheet<NovelReaderTarget>(
+        context,
+        heightFactor: 0.85,
+        child: NovelReaderEpubContents(
+          items: toc,
+          document: document,
+          position: _viewerLocation?.anchor ?? _location?.anchor ?? _target,
+        ),
+      );
+      if (!_active(session)) return;
+      _syncSystemUi();
+      if (target != null) {
+        _linkOrigin = null;
+        _setToolbarVisible(false);
+        _jumpTo(
+          NovelReaderAnchor(
+            entryIndex: target.entryIndex,
+            paragraphIndex: target.paragraphIndex,
+            volumeId: current,
+          ),
+        );
+      }
+      return;
+    }
+    if (_source is EpubNovelReaderSource) return;
     final selection = await showAppSheet<Object?>(
       context,
       heightFactor: 0.85,
@@ -1024,9 +1186,41 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
         ? _contentFontFamily
         : await _loadContentFont(settings.fontFamily);
     if (!_active(session) || revision != _settingsRevision) return;
-    if (settings.dialogueEnabled &&
+    final source = _source;
+    var layout = _epubLayout;
+    if (source is EpubNovelReaderSource &&
+        layout == null &&
+        settings.epubOriginalLayout &&
+        NovelReaderOriginalEpub.supported) {
+      try {
+        layout = await source.loadOriginalLayout(_pathWord, allowLegacy: true);
+      } catch (error, stack) {
+        _warn(error, stack, 'epub.layout.load');
+        if (mounted && _active(session) && revision == _settingsRevision) {
+          showToast(
+            context,
+            epubErrorMessage(error, l10n: AppLocalizations.of(context)!),
+            isError: true,
+          );
+        }
+        return;
+      }
+      if (!_active(session) || revision != _settingsRevision) return;
+    }
+    final original =
+        layout != null &&
+        settings.epubOriginalLayout &&
+        NovelReaderOriginalEpub.supported;
+    final switchingLayout =
+        original !=
+        (_epubLayout != null &&
+            _settings.epubOriginalLayout &&
+            NovelReaderOriginalEpub.supported);
+    if (!original &&
+        settings.dialogueEnabled &&
         !settings.dialogueQuotes.isEmpty &&
-        (!_settings.dialogueEnabled ||
+        (switchingLayout ||
+            !_settings.dialogueEnabled ||
             settings.dialogueQuotes != _settings.dialogueQuotes)) {
       int contentRevision;
       do {
@@ -1039,17 +1233,26 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     }
     unawaited(_flush());
     // 切换阅读模式：以当前位置为锚点，新视图接管后进度与落点连续。
-    final anchor = settings.mode != _settings.mode
+    final anchor = switchingLayout && _preserveLayoutLanding
+        ? _target
+        : switchingLayout || settings.mode != _settings.mode
         ? (_viewerLocation?.anchor ?? _location?.anchor)
         : null;
     // 空行显隐改变文档形状：以当前位置为落点重建，锚点身份不变。
     // 连续阅读的卷栈逐卷重建，已追加的下一卷不会被丢掉。
     final reflow =
-        settings.ignoreBlankParagraphs != _settings.ignoreBlankParagraphs;
+        switchingLayout ||
+        !original &&
+            settings.ignoreBlankParagraphs != _settings.ignoreBlankParagraphs;
     final current = _document;
     setState(() {
       _settings = settings;
+      _epubLayout = layout;
       _contentFontFamily = fontFamily;
+      if (switchingLayout) {
+        _location = null;
+        _preserveLayoutLanding = true;
+      }
       if (anchor != null) _target = anchor;
       if (reflow &&
           _stackVolumes.isNotEmpty &&
@@ -1057,7 +1260,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
           current.itemCount > 0) {
         for (var index = 0; index < _stackVolumes.length; index++) {
           _stackVolumes[index] = _stackVolumes[index].rebuilt(
-            ignoreBlankParagraphs: settings.ignoreBlankParagraphs,
+            ignoreBlankParagraphs: !original && settings.ignoreBlankParagraphs,
           );
         }
         _stack = NovelReaderStack(List.of(_stackVolumes));
@@ -1071,6 +1274,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
           alignment: base.alignment,
         );
       }
+      _updateEpubWindow();
     });
     _setScreenOn(settings.keepScreenOn);
     _updateVolumeIntercept();
@@ -1105,6 +1309,9 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
               fontFamily: _contentFontFamily,
               systemBrightness: MediaQuery.platformBrightnessOf(context),
               dragPreview: dragPreview,
+              showEpubLayout:
+                  _source is EpubNovelReaderSource &&
+                  NovelReaderOriginalEpub.supported,
               onChanged: _changeSettings,
             );
           },
@@ -1423,6 +1630,19 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
                       if (_statusSettings.statusOverlay &&
                           _settings.focusKeepStatusVisible)
                         _buildStatusOverlay(),
+                      if (_linkOrigin != null && !_toolbarVisible)
+                        PositionedDirectional(
+                          top: (_systemPadding?.top ?? 0) + AppSpacing.sm,
+                          end: AppSpacing.md,
+                          child: IconButton.filledTonal(
+                            key: const ValueKey('epub-return-to-text'),
+                            tooltip: AppLocalizations.of(
+                              context,
+                            )!.epubReturnToText,
+                            onPressed: _returnToLinkOrigin,
+                            icon: const Icon(Icons.reply_outlined),
+                          ),
+                        ),
                       // 显隐都留在树里做滑动过渡（与漫画阅读器同一套规则）。
                       Positioned(
                         top: 0,

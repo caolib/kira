@@ -712,18 +712,10 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
             ],
           );
         }, childCount: filtered.length),
-        gridDelegate: _gridDelegate(cardExtent),
+        gridDelegate: novelBookshelfGridDelegate(cardExtent),
       ),
     );
   }
-
-  SliverGridDelegate _gridDelegate(double extent) =>
-      SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: extent,
-        childAspectRatio: 0.55,
-        mainAxisSpacing: AppSpacing.md,
-        crossAxisSpacing: AppSpacing.md,
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -801,7 +793,7 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
                                 const ShimmerShell(child: ComicCardSkeleton()),
                             childCount: 12,
                           ),
-                          gridDelegate: _gridDelegate(cardExtent),
+                          gridDelegate: novelBookshelfGridDelegate(cardExtent),
                         ),
                       )
                     else if (_failed && _items.isEmpty)

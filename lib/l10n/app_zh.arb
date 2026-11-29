@@ -2337,6 +2337,130 @@
   "backupEmptyCategory": "没有内容，恢复后将清空",
   "novelBookshelf": "小说书架",
   "novelSearchHint": "搜索轻小说",
+  "epubLibraryTitle": "本地书库",
+  "bookshelfLocalTab": "本地",
+  "bookshelfLocalImportedSection": "本地导入",
+  "bookshelfLocalStateFailed": "折叠状态出错：{error}",
+  "@bookshelfLocalStateFailed": {
+    "placeholders": {"error": {"type": "String"}}
+  },
+  "epubVolumeNumber": "第 {number} 卷",
+  "@epubVolumeNumber": {
+    "placeholders": {"number": {"type": "String"}}
+  },
+  "epubEmptyLibrary": "还没有导入 EPUB",
+  "epubImportBook": "导入 EPUB",
+  "epubImportMode": "导入方式",
+  "epubImportCopy": "复制",
+  "epubImportCopyDetail": "在应用内保存副本，不依赖原文件。",
+  "epubImportLink": "链接",
+  "epubImportLinkDetail": "不保留 EPUB 副本，阅读时需要能访问原文件。",
+  "epubDeleteLinkedContent": "确定从本地书库移除《{title}》的链接吗？",
+  "@epubDeleteLinkedContent": {"placeholders": {"title": {"type": "String"}}},
+  "epubDeleteLinkedWorksContent": "确定删除选中的 {count} 部作品吗？系列的所有已导入分卷都会移除。",
+  "@epubDeleteLinkedWorksContent": {"placeholders": {"count": {"type": "int"}}},
+  "epubDeleteOriginal": "删除原文件",
+  "epubErrorSourceDeleteDenied": "文件提供方不允许删除原文件，书库链接已保留。",
+  "epubErrorOriginalDeleted": "原文件已删除，但移除书库链接失败。请取消勾选后重试。",
+  "epubImportModeConflict": "此文件已经用另一种方式导入。要更换方式，请先移除书库条目。",
+  "epubDeleteOriginalDetail": "仅删除链接书籍的原文件，复制导入的原文件不受影响。",
+  "epubErrorSourceChanged": "链接的原文件已变化，请重新导入。",
+  "epubErrorSourceUnavailable": "无法访问链接的原文件，可能已移动、删除或被撤销授权。",
+  "epubImporting": "正在导入 EPUB…",
+  "epubImportBatchProgress": "正在导入 EPUB（{current}/{total}）…",
+  "@epubImportBatchProgress": {
+    "placeholders": {"current": {"type": "int"}, "total": {"type": "int"}}
+  },
+  "epubImportBatchFailure": "已处理 {total} 个文件，{failed} 个导入失败",
+  "@epubImportBatchFailure": {
+    "placeholders": {"total": {"type": "int"}, "failed": {"type": "int"}}
+  },
+  "epubDeleting": "正在删除书籍…",
+  "epubDeleteTitle": "删除本地书籍",
+  "epubDeleteBookTooltip": "删除《{title}》",
+  "@epubDeleteBookTooltip": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "epubDeleteContent": "确定从本地书库删除《{title}》吗？不会删除原文件。",
+  "@epubDeleteContent": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "epubDeleteWorksContent": "确定删除选中的 {count} 部作品吗？系列的所有已导入分卷都会删除，原文件不受影响。",
+  "@epubDeleteWorksContent": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "epubDeleteWorksSuccess": "已删除 {count} 部作品",
+  "@epubDeleteWorksSuccess": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "epubDeleteBatchFailure": "所选 {total} 个 EPUB 文件中，{failed} 个删除失败",
+  "@epubDeleteBatchFailure": {
+    "placeholders": {"total": {"type": "int"}, "failed": {"type": "int"}}
+  },
+  "epubDeleteVolumesContent": "确定删除选中的 {count} 卷吗？不会删除原文件。",
+  "@epubDeleteVolumesContent": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "epubDeleteLinkedVolumesContent": "确定删除选中的 {count} 卷吗？链接书籍的原文件默认保留。",
+  "@epubDeleteLinkedVolumesContent": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "epubDeleteVolumesSuccess": "已删除 {count} 卷",
+  "@epubDeleteVolumesSuccess": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "epubDeleteVolumesBatchFailure": "所选 {total} 卷中，{failed} 卷删除失败",
+  "@epubDeleteVolumesBatchFailure": {
+    "placeholders": {"total": {"type": "int"}, "failed": {"type": "int"}}
+  },
+  "epubPublisher": "出版社：{publisher}",
+  "@epubPublisher": {
+    "placeholders": {"publisher": {"type": "String"}}
+  },
+  "epubDescriptionTitle": "简介",
+  "epubSelectDescriptionVolume": "选择简介分卷",
+  "epubVolumeDescription": "{volume} · 简介",
+  "@epubVolumeDescription": {
+    "placeholders": {"volume": {"type": "String"}}
+  },
+  "epubUnread": "未读",
+  "epubRead": "有阅读记录",
+  "epubReadingProgress": "读至 {percent}%",
+  "@epubReadingProgress": {
+    "placeholders": {"percent": {"type": "String"}}
+  },
+  "epubSourceFileUnavailable": "无法读取所选文件，请选择可访问的本地 EPUB 文件。",
+  "epubUnsupportedFile": "请选择 .epub 文件。",
+  "epubErrorDrm": "此 EPUB 受 DRM 保护，无法导入或阅读。",
+  "epubErrorTooLarge": "此 EPUB 或其中的内容超过大小限制。",
+  "epubErrorCorrupted": "EPUB 格式无效或文件已损坏。",
+  "epubErrorNotFound": "本地书籍文件不存在，请重新导入。",
+  "epubErrorIo": "无法读取或写入本地书籍文件。",
+  "epubErrorIoDetail": "无法读取或写入本地书籍文件：{detail}",
+  "@epubErrorIoDetail": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "epubReturnToText": "返回原文",
+  "epubImageUnavailable": "插图无法显示",
+  "epubOriginalLayout": "原书排版",
+  "epubPreviousPage": "上一页",
+  "epubNextPage": "下一页",
+  "epubPreviousChapter": "上一章",
+  "epubNextChapter": "下一章",
+  "epubOriginalLayoutUnavailable": "当前平台无法显示原书排版",
+  "epubPageSizeUnavailable": "无法确定固定版式页面尺寸",
   "novelSearchEmpty": "没有找到相关轻小说，换个关键词试试",
   "novelSearchFailed": "搜索失败，请重试",
   "continueReadingComic": "继续阅读漫画",

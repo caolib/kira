@@ -12,6 +12,7 @@ import '../models/api_ordering.dart';
 import '../models/comic.dart' hide Theme;
 import '../models/user_manager.dart';
 import '../providers/app_providers.dart';
+import '../providers/local_bookshelf_providers.dart';
 import '../providers/repository_providers.dart';
 import '../repositories/bookshelf_repository.dart';
 import '../routing/app_router.dart';
@@ -33,17 +34,18 @@ import '../widgets/login_expired_dialog.dart';
 import '../widgets/ordering_tile.dart';
 import '../widgets/update_badge.dart';
 import 'home_page.dart';
+import 'local_bookshelf_page.dart';
 import 'novel_bookshelf_page.dart';
 
 part 'bookshelf/bookshelf_grids.dart';
 part 'bookshelf/bookshelf_toolbar.dart';
 
-enum BookshelfTab { comic, novel }
+enum BookshelfTab { comic, novel, local }
 
 class BookshelfPage extends StatefulWidget {
-  final BookshelfTab initialTab;
-
   const BookshelfPage({super.key, this.initialTab = BookshelfTab.comic});
+
+  final BookshelfTab initialTab;
 
   @override
   State<BookshelfPage> createState() => _BookshelfRootState();
@@ -51,64 +53,91 @@ class BookshelfPage extends StatefulWidget {
 
 class _BookshelfRootState extends State<BookshelfPage> {
   @override
-  Widget build(BuildContext context) {
-    final user = UserManager();
-    return ListenableBuilder(
-      listenable: user,
-      builder: (context, _) {
-        // 通用页「轻小说」开关关闭时隐藏 tab 组件，只展示漫画书架。
-        if (!user.showNovel) {
-          return const Scaffold(body: _ComicBookshelfPage(active: true));
-        }
-        return _BookshelfDualTabs(initialTab: widget.initialTab);
-      },
-    );
-  }
+  Widget build(BuildContext context) => Consumer(
+    builder: (context, ref, _) {
+      final user = ref.watch(userManagerProvider);
+      return ListenableBuilder(
+        listenable: user,
+        builder: (_, _) => _BookshelfTabs(
+          initialTab: widget.initialTab,
+          showNovel: user.showNovel,
+        ),
+      );
+    },
+  );
 }
 
-class _BookshelfDualTabs extends StatefulWidget {
-  final BookshelfTab initialTab;
+class _BookshelfTabs extends ConsumerStatefulWidget {
+  const _BookshelfTabs({required this.initialTab, required this.showNovel});
 
-  const _BookshelfDualTabs({required this.initialTab});
+  final BookshelfTab initialTab;
+  final bool showNovel;
 
   @override
-  State<_BookshelfDualTabs> createState() => _BookshelfTabsState();
+  ConsumerState<_BookshelfTabs> createState() => _BookshelfTabsState();
 }
 
-class _BookshelfTabsState extends State<_BookshelfDualTabs>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs;
-  late int _selected;
-  final _visited = [false, false];
-  final _totals = [0, 0];
+class _BookshelfTabsState extends ConsumerState<_BookshelfTabs>
+    with TickerProviderStateMixin, BranchDeferredInit {
+  late TabController _tabs;
+  late BookshelfTab _selected;
+  final _visited = <BookshelfTab>{};
+  final _totals = <BookshelfTab, int>{};
+
+  List<BookshelfTab> get _available => [
+    BookshelfTab.comic,
+    if (widget.showNovel) BookshelfTab.novel,
+    BookshelfTab.local,
+  ];
+
+  BookshelfTab _availableOrComic(BookshelfTab tab) =>
+      !widget.showNovel && tab == BookshelfTab.novel ? BookshelfTab.comic : tab;
+
+  TabController _createTabs() {
+    final available = _available;
+    return TabController(
+      length: available.length,
+      initialIndex: available.indexOf(_selected),
+      vsync: this,
+    );
+  }
 
   @override
   void initState() {
     super.initState();
-    _selected = widget.initialTab.index;
-    _visited[_selected] = true;
-    _tabs = TabController(length: 2, vsync: this, initialIndex: _selected);
+    _selected = _availableOrComic(widget.initialTab);
+    _visited.add(_selected);
+    _tabs = _createTabs();
+    deferInitialLoadToBranchActivation();
   }
 
   @override
-  void didUpdateWidget(covariant _BookshelfDualTabs oldWidget) {
+  void onBranchFirstActivated() => setState(() {});
+
+  @override
+  void didUpdateWidget(covariant _BookshelfTabs oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialTab != oldWidget.initialTab) {
-      _tabs.index = widget.initialTab.index;
-      _select(_tabs.index);
+    final target = widget.initialTab != oldWidget.initialTab
+        ? widget.initialTab
+        : _selected;
+    _selected = _availableOrComic(target);
+    _visited.add(_selected);
+    if (widget.showNovel != oldWidget.showNovel) {
+      if (!widget.showNovel) {
+        _visited.remove(BookshelfTab.novel);
+        _totals.remove(BookshelfTab.novel);
+      }
+      _tabs.dispose();
+      _tabs = _createTabs();
+    } else if (widget.initialTab != oldWidget.initialTab) {
+      final index = _available.indexOf(_selected);
+      if (_tabs.index != index) _tabs.index = index;
     }
   }
 
-  void _select(int index) {
-    setState(() {
-      _selected = index;
-      _visited[index] = true;
-    });
-  }
-
-  void _updateTotal(int index, int total) {
-    if (!mounted || _totals[index] == total) return;
-    setState(() => _totals[index] = total);
+  void _updateTotal(BookshelfTab tab, int total) {
+    if (!mounted || _totals[tab] == total) return;
+    setState(() => _totals[tab] = total);
   }
 
   @override
@@ -120,50 +149,67 @@ class _BookshelfTabsState extends State<_BookshelfDualTabs>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final available = _available;
+    // Count all offline sources without mounting unvisited lists or starting
+    // disk I/O for the preloaded, inactive branch.
+    final localTotal = branchInitialLoadStarted
+        ? ref.watch(localBookshelfTotalProvider)
+        : 0;
+    String label(BookshelfTab tab) {
+      final text = switch (tab) {
+        BookshelfTab.comic => l10n.comicTabLabel,
+        BookshelfTab.novel => l10n.novelTitle,
+        BookshelfTab.local => l10n.bookshelfLocalTab,
+      };
+      final total = tab == BookshelfTab.local ? localTotal : _totals[tab] ?? 0;
+      return total > 0 ? '$text ($total)' : text;
+    }
+
     return Scaffold(
-      // 顶部不放「书架」大标题，TabBar 直接顶到状态栏下方。
       appBar: AppBar(
         automaticallyImplyLeading: false,
         toolbarHeight: 0,
         bottom: TabBar(
           controller: _tabs,
-          onTap: _select,
+          labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          onTap: (index) => setState(() {
+            _selected = available[index];
+            _visited.add(_selected);
+          }),
           tabs: [
-            Tab(
-              text: _totals[0] > 0
-                  ? '${l10n.comicTabLabel} (${_totals[0]})'
-                  : l10n.comicTabLabel,
-            ),
-            Tab(
-              text: _totals[1] > 0
-                  ? '${l10n.novelTitle} (${_totals[1]})'
-                  : l10n.novelTitle,
-            ),
+            for (final tab in available)
+              Tab(
+                child: Text(
+                  label(tab),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
           ],
         ),
       ),
-      // Only load a shelf after it is selected, then preserve its scroll state.
+      // 延迟加载未选中的书架，切换后保留已访问页的滚动位置。
       body: IndexedStack(
-        index: _selected,
+        index: _selected.index,
         children: [
-          _visited[0]
-              ? TickerMode(
-                  enabled: _selected == 0,
-                  child: _ComicBookshelfPage(
-                    active: _selected == 0,
-                    onTotalChanged: (total) => _updateTotal(0, total),
+          for (final tab in BookshelfTab.values)
+            if (_visited.contains(tab))
+              TickerMode(
+                enabled: _selected == tab,
+                child: switch (tab) {
+                  BookshelfTab.comic => _ComicBookshelfPage(
+                    active: _selected == tab,
+                    onTotalChanged: (total) => _updateTotal(tab, total),
                   ),
-                )
-              : const SizedBox.shrink(),
-          _visited[1]
-              ? TickerMode(
-                  enabled: _selected == 1,
-                  child: NovelBookshelfPage(
-                    active: _selected == 1,
-                    onTotalChanged: (total) => _updateTotal(1, total),
+                  BookshelfTab.novel => NovelBookshelfPage(
+                    active: _selected == tab,
+                    onTotalChanged: (total) => _updateTotal(tab, total),
                   ),
-                )
-              : const SizedBox.shrink(),
+                  BookshelfTab.local => const LocalBookshelfPage(),
+                },
+              )
+            else
+              const SizedBox.shrink(),
         ],
       ),
     );

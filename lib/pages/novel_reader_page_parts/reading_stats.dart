@@ -64,7 +64,7 @@ extension _NovelReaderStatsPart on _NovelReaderPageState {
         if (tags.isNotEmpty) break;
       }
     }
-    final localTags = tags.isEmpty
+    final localTags = tags.isEmpty && _source is! EpubNovelReaderSource
         ? (_localStatsTags ??= ref.read(localNovelTagsProvider)(pathWord))
         : null;
     _statsQueue = _statsQueue.then((_) async {

@@ -205,6 +205,88 @@ void main() {
     expect(store.groups.single.pinned, isTrue);
   });
 
+  test('多组置顶一次提交，不改写段落条目，重建后可取消且保留其他组', () async {
+    for (final id in ['novel-a', 'novel-b', 'other']) {
+      await store.toggle(progress: _position().copyWith(pathWord: id));
+    }
+    final beforeItems = prefs.getString(NovelBookmarkStore.storageKey);
+    final beforeGroups = store.groups.map((g) => g.toJson()).toList();
+    final controlled = _ControlledPreferences(prefs);
+    store.dispose();
+    store = NovelBookmarkStore.forTesting(prefs: Future.value(controlled));
+    var notifications = 0;
+    store.addListener(() => notifications++);
+    await store.setGroupsPinned([
+      'novel-a',
+      'novel-b',
+      'novel-a',
+      'missing',
+    ], true);
+    await store.setGroupsPinned(['novel-a', 'novel-b'], true);
+    await store.setGroupsPinned(['missing'], true);
+    expect(controlled.writes, 1);
+    expect(notifications, 1);
+    expect(prefs.getString(NovelBookmarkStore.storageKey), beforeItems);
+    expect(store.groups.map((g) => g.toJson()), [
+      for (final group in beforeGroups)
+        {...group, 'pinned': group['pathWord'] != 'other'},
+    ]);
+    final reopened = NovelBookmarkStore.forTesting(prefs: Future.value(prefs));
+    addTearDown(reopened.dispose);
+    await reopened.ensureLoaded();
+    expect(
+      reopened.groups.map((g) => g.toJson()),
+      store.groups.map((g) => g.toJson()),
+    );
+    await reopened.setGroupsPinned(['novel-a', 'novel-b'], false);
+    await store.reload();
+    expect(store.groups.map((g) => g.toJson()), beforeGroups);
+    expect(prefs.getString(NovelBookmarkStore.storageKey), beforeItems);
+  });
+
+  test('多组置顶失败保留原始异常与快照，不通知且可重建重试', () async {
+    for (final id in ['novel-a', 'novel-b', 'other']) {
+      await store.toggle(progress: _position().copyWith(pathWord: id));
+    }
+    final beforeItems = prefs.getString(NovelBookmarkStore.storageKey);
+    final beforeGroups = prefs.getString(NovelBookmarkStore.groupsStorageKey);
+    final controlled = _ControlledPreferences(prefs)
+      ..failKeyOnce = NovelBookmarkStore.groupsStorageKey;
+    store.dispose();
+    store = NovelBookmarkStore.forTesting(prefs: Future.value(controlled));
+    var notifications = 0;
+    store.addListener(() => notifications++);
+    await expectLater(
+      store.setGroupsPinned(['novel-a', 'novel-b'], true),
+      throwsStateError,
+    );
+    final error = StateError('group write exception');
+    controlled.nextError = error;
+    await expectLater(
+      store.setGroupsPinned(['novel-a', 'novel-b'], true),
+      throwsA(same(error)),
+    );
+    expect(notifications, 0);
+    expect(store.groups.every((g) => !g.pinned), isTrue);
+    expect(prefs.getString(NovelBookmarkStore.storageKey), beforeItems);
+    expect(prefs.getString(NovelBookmarkStore.groupsStorageKey), beforeGroups);
+    final reopened = NovelBookmarkStore.forTesting(prefs: Future.value(prefs));
+    addTearDown(reopened.dispose);
+    await reopened.ensureLoaded();
+    expect(reopened.groups.every((g) => !g.pinned), isTrue);
+    await store.setGroupsPinned(['novel-a', 'novel-b'], true);
+    expect(notifications, 1);
+    expect(
+      store.groups.where((g) => g.pathWord != 'other').every((g) => g.pinned),
+      isTrue,
+    );
+    expect(
+      store.groups.firstWhere((g) => g.pathWord == 'other').pinned,
+      isFalse,
+    );
+    expect(prefs.getString(NovelBookmarkStore.storageKey), beforeItems);
+  });
+
   test('空分组可删除并持久化，撤销恢复原始元数据但不覆盖新分组', () async {
     await store.addGroup(pathWord: 'novel-a', name: '小说 A');
     await store.addGroup(pathWord: 'novel-b', name: '小说 B');
@@ -241,6 +323,140 @@ void main() {
     expect(store.hasGroup('novel-a'), isTrue);
     await store.removeGroup('novel-a');
     await store.reload();
+    expect(store.groups, isEmpty);
+  });
+
+  test('多文件分组一次保存，重建可恢复且保留已有组与置顶信息', () async {
+    await store.toggle(progress: _position());
+    await store.setGroupPinned('novel-a', true);
+    final original = store.groups.single;
+    final b = NovelBookmarkGroup(
+      pathWord: 'novel-b',
+      name: '小说 B',
+      updatedAt: DateTime.utc(2026, 11),
+    );
+    var notifications = 0;
+    store.addListener(() => notifications++);
+    await store.addGroups([
+      NovelBookmarkGroup(
+        pathWord: 'novel-a',
+        name: '不应覆盖旧名称',
+        updatedAt: DateTime.utc(2026, 11),
+      ),
+      b,
+      b,
+      NovelBookmarkGroup(
+        pathWord: 'novel-c',
+        name: '小说 C',
+        updatedAt: DateTime.utc(2026, 11),
+      ),
+    ]);
+    expect(notifications, 1);
+    expect(
+      store.groups.map((group) => group.pathWord),
+      unorderedEquals(['novel-a', 'novel-b', 'novel-c']),
+    );
+    expect(
+      store.groups.firstWhere((g) => g.pathWord == 'novel-a').toJson(),
+      original.toJson(),
+    );
+    final reopened = NovelBookmarkStore.forTesting(prefs: Future.value(prefs));
+    addTearDown(reopened.dispose);
+    await reopened.ensureLoaded();
+    expect(
+      reopened.groups.map((group) => group.toJson()),
+      store.groups.map((group) => group.toJson()),
+    );
+    expect(reopened.bookmarks, hasLength(1));
+    final removed = await reopened.removeGroups([
+      'novel-a',
+      'novel-b',
+      'novel-a',
+      'missing',
+    ]);
+    expect(removed, hasLength(1));
+    await store.reload();
+    expect(store.bookmarks, isEmpty);
+    expect(store.groups.single.pathWord, 'novel-c');
+  });
+
+  test('多组添加写失败不留下部分分组，重建与重试保持一致', () async {
+    await store.addGroup(pathWord: 'other', name: '其他作品');
+    final before = prefs.getString(NovelBookmarkStore.groupsStorageKey);
+    final controlled = _ControlledPreferences(prefs)
+      ..failKeyOnce = NovelBookmarkStore.groupsStorageKey;
+    store.dispose();
+    store = NovelBookmarkStore.forTesting(prefs: Future.value(controlled));
+    final groups = [
+      for (final id in ['novel-a', 'novel-b'])
+        NovelBookmarkGroup(
+          pathWord: id,
+          name: id,
+          updatedAt: DateTime.utc(2026, 11),
+        ),
+    ];
+    await expectLater(store.addGroups(groups), throwsStateError);
+    expect(store.groups.single.pathWord, 'other');
+    expect(prefs.getString(NovelBookmarkStore.groupsStorageKey), before);
+    final reopened = NovelBookmarkStore.forTesting(prefs: Future.value(prefs));
+    addTearDown(reopened.dispose);
+    await reopened.ensureLoaded();
+    expect(reopened.groups.single.pathWord, 'other');
+    await store.addGroups(groups);
+    await store.reload();
+    expect(store.groups, hasLength(3));
+  });
+
+  test('多组删除在第二个键失败时恢复书签和分组，不产生部分删除', () async {
+    for (final id in ['novel-a', 'novel-b', 'other']) {
+      await store.toggle(progress: _position().copyWith(pathWord: id));
+    }
+    final beforeItems = prefs.getString(NovelBookmarkStore.storageKey);
+    final beforeGroups = prefs.getString(NovelBookmarkStore.groupsStorageKey);
+    final controlled = _ControlledPreferences(prefs)
+      ..failKeyOnce = NovelBookmarkStore.groupsStorageKey;
+    store.dispose();
+    store = NovelBookmarkStore.forTesting(prefs: Future.value(controlled));
+    var notifications = 0;
+    store.addListener(() => notifications++);
+    await expectLater(
+      store.removeGroups(['novel-a', 'novel-b']),
+      throwsStateError,
+    );
+    expect(store.bookmarks, hasLength(3));
+    expect(store.groups, hasLength(3));
+    expect(notifications, 0);
+    expect(prefs.getString(NovelBookmarkStore.storageKey), beforeItems);
+    expect(prefs.getString(NovelBookmarkStore.groupsStorageKey), beforeGroups);
+    final reopened = NovelBookmarkStore.forTesting(prefs: Future.value(prefs));
+    addTearDown(reopened.dispose);
+    await reopened.ensureLoaded();
+    expect(reopened.bookmarks, hasLength(3));
+    expect(reopened.groups, hasLength(3));
+    final removed = await store.removeGroups(['novel-a', 'novel-b']);
+    expect(removed, hasLength(2));
+    expect(store.bookmarks.single.pathWord, 'other');
+    expect(store.groups.single.pathWord, 'other');
+  });
+
+  test('备份恢复闸关闭时多组增删与置顶不写回旧数据', () async {
+    await store.addGroup(pathWord: 'novel-a', name: '小说 A');
+    final before = prefs.getString(NovelBookmarkStore.groupsStorageKey);
+    await store.pauseForRestore();
+    await store.addGroups([
+      NovelBookmarkGroup(
+        pathWord: 'novel-b',
+        name: '小说 B',
+        updatedAt: DateTime.utc(2026, 11),
+      ),
+    ]);
+    await store.removeGroups(['novel-a']);
+    await store.setGroupsPinned(['novel-a'], true);
+    expect(store.groups.single.pathWord, 'novel-a');
+    expect(store.groups.single.pinned, isFalse);
+    expect(prefs.getString(NovelBookmarkStore.groupsStorageKey), before);
+    store.resumeAfterRestore();
+    await store.removeGroups(['novel-a']);
     expect(store.groups, isEmpty);
   });
 
@@ -352,10 +568,11 @@ void main() {
         progress: _position().copyWith(paragraphIndex: 50),
       );
       final queuedPin = store.setGroupPinned('novel-a', true);
+      final queuedGroupPins = store.setGroupsPinned(['novel-a'], true);
       final paused = store.pauseForRestore();
       gate.complete();
       await Future.wait([active, pending]);
-      await queuedPin;
+      await Future.wait([queuedPin, queuedGroupPins]);
       await paused;
       expect(store.bookmarks, hasLength(1));
       expect(store.groups.single.pinned, isFalse);
@@ -414,6 +631,7 @@ class _ControlledPreferences implements SharedPreferences {
   final started = Completer<void>();
   Completer<void>? writeGate;
   bool failNextWrite = false;
+  String? failKeyOnce;
   Object? nextError;
   int writes = 0;
 
@@ -435,8 +653,9 @@ class _ControlledPreferences implements SharedPreferences {
       nextError = null;
       throw error;
     }
-    if (failNextWrite) {
+    if (failNextWrite || key == failKeyOnce) {
       failNextWrite = false;
+      failKeyOnce = null;
       return false;
     }
     return delegate.setString(key, value);

@@ -466,14 +466,28 @@ class NovelDialogueText extends StatelessWidget {
       textScaler: textScaler,
       textWidthBasis: textWidthBasis,
     );
-    final fill = presentation.background;
-    if (fill == null || fill.a == 0) return text;
-    return _DialogueBackground(
-      color: fill,
-      selections: paragraph.selections(start, stop),
-      child: text,
+    return withNovelDialogueBackground(
+      text,
+      paragraph: paragraph,
+      presentation: presentation,
+      start: start,
+      end: stop,
     );
   }
+}
+
+Widget withNovelDialogueBackground(
+  Widget text, {
+  required NovelDialogueParagraph? paragraph,
+  required NovelDialoguePresentation? presentation,
+  required int start,
+  required int end,
+}) {
+  final fill = presentation?.background;
+  if (fill == null || fill.a == 0 || paragraph == null) return text;
+  final selections = paragraph.selections(start, end);
+  if (selections.isEmpty) return text;
+  return _DialogueBackground(color: fill, selections: selections, child: text);
 }
 
 class _DialogueBackground extends SingleChildRenderObjectWidget {

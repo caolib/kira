@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../models/comic.dart' hide Theme;
@@ -19,6 +20,8 @@ import '../pages/copy_topic_detail_page.dart';
 import '../pages/copy_topic_list_page.dart';
 import '../pages/disclaimer_page.dart' show DisclaimerPage;
 import '../pages/download_center_page.dart';
+import '../pages/epub_library_page.dart';
+import '../pages/epub_series_detail_page.dart';
 import '../pages/general_page.dart';
 import '../pages/home_page.dart';
 import '../pages/license_page.dart';
@@ -39,6 +42,8 @@ import '../pages/recommend_page.dart';
 import '../pages/search_page.dart';
 import '../pages/stats_page.dart';
 import '../pages/webview_login_page.dart';
+import '../providers/epub_providers.dart';
+import '../repositories/epub_library.dart';
 import '../utils/kira_links.dart';
 import '../widgets/comic_hero_tags.dart';
 import '../widgets/novel_hero_tags.dart';
@@ -62,6 +67,8 @@ final class AppRoutes {
   static const novelDetail = 'novel_detail';
   static const novelFilter = 'novel_filter';
   static const novelReader = 'novel_reader';
+  static const epubLibrary = 'epub_library';
+  static const epubSeries = 'epub_series';
   static const novelBookshelf = 'novel_bookshelf';
   static const novelHistory = 'novel_history';
   static const recommend = 'recommend';
@@ -232,9 +239,11 @@ GoRouter createAppRouter() {
                 path: '/bookshelf',
                 name: AppRoutes.bookshelf,
                 builder: (_, state) => BookshelfPage(
-                  initialTab: state.uri.queryParameters['type'] == 'novel'
-                      ? BookshelfTab.novel
-                      : BookshelfTab.comic,
+                  initialTab: switch (state.uri.queryParameters['type']) {
+                    'novel' => BookshelfTab.novel,
+                    'local' => BookshelfTab.local,
+                    _ => BookshelfTab.comic,
+                  },
                 ),
               ),
             ],
@@ -326,8 +335,28 @@ GoRouter createAppRouter() {
         builder: (_, _) => const NovelHistoryPage(),
       ),
       GoRoute(
+        path: '/epub-library',
+        name: AppRoutes.epubLibrary,
+        builder: (_, _) => const EpubLibraryPage(),
+      ),
+      GoRoute(
+        path: '/epub-series/:bookId',
+        name: AppRoutes.epubSeries,
+        builder: (_, state) =>
+            EpubSeriesDetailPage(bookId: state.pathParameters['bookId']!),
+      ),
+      GoRoute(
         path: '/novel/:pathWord',
         name: AppRoutes.novelDetail,
+        redirect: (_, state) {
+          final bookId = state.pathParameters['pathWord']!;
+          return EpubLibrary.isBookId(bookId)
+              ? state.namedLocation(
+                  AppRoutes.epubSeries,
+                  pathParameters: {'bookId': bookId},
+                )
+              : null;
+        },
         pageBuilder: (context, state) {
           final extra = state.extra as NovelDetailExtra?;
           return CustomTransitionPage(
@@ -370,12 +399,14 @@ GoRouter createAppRouter() {
         path: '/novel-reader/:pathWord/:volumeId',
         name: AppRoutes.novelReader,
         builder: (_, state) {
+          final pathWord = state.pathParameters['pathWord']!;
+          final isEpub = EpubLibrary.isBookId(pathWord);
           final extra = state.extra;
           final options = extra is NovelReaderExtra
               ? extra
-              : const NovelReaderExtra();
-          return NovelReaderPage(
-            pathWord: state.pathParameters['pathWord']!,
+              : NovelReaderExtra(resume: isEpub, noDetailBelow: isEpub);
+          Widget reader({EpubNovelReaderSource? source}) => NovelReaderPage(
+            pathWord: pathWord,
             volumeId: state.pathParameters['volumeId']!,
             name: options.name,
             cover: options.cover,
@@ -384,10 +415,17 @@ GoRouter createAppRouter() {
             initialParagraphIndex: options.initialParagraphIndex,
             initialParagraphAlignment: options.initialParagraphAlignment,
             resume: options.resume,
-            preferDownloads: options.preferDownloads,
+            preferDownloads: !isEpub && options.preferDownloads,
             noDetailBelow: options.noDetailBelow,
             highlightOnEntry: options.highlightParagraph,
+            source: source,
           );
+          return isEpub
+              ? Consumer(
+                  builder: (_, ref, _) =>
+                      reader(source: ref.watch(epubReaderSourceProvider)),
+                )
+              : reader();
         },
       ),
       GoRoute(

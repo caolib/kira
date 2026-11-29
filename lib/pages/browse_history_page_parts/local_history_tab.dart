@@ -252,11 +252,18 @@ class _LocalReadingHistoryTabState
     final cs = Theme.of(context).colorScheme;
     final hp = ScreenLayout.horizontalPadding(MediaQuery.sizeOf(context).width);
     final query = _searchController.text.trim().toLowerCase();
-    final visible = _items
-        .where(
-          (item) => query.isEmpty || item.name.toLowerCase().contains(query),
-        )
-        .toList();
+    final groupTitles =
+        query.isNotEmpty &&
+            widget.novel &&
+            _items.any((item) => EpubLibrary.isBookId(item.pathWord))
+        ? ref.watch(epubGroupsByBookProvider)
+        : const <String, EpubBookGroup>{};
+    final visible = _items.where((item) {
+      return query.isEmpty ||
+          item.name.toLowerCase().contains(query) ||
+          (groupTitles[item.pathWord]?.title.toLowerCase().contains(query) ??
+              false);
+    }).toList();
     return Column(
       children: [
         Padding(
@@ -419,7 +426,7 @@ class _LocalHistoryEntry {
   final NovelReadingProgress? novel;
 }
 
-class _LocalHistoryCard extends StatelessWidget {
+class _LocalHistoryCard extends ConsumerWidget {
   const _LocalHistoryCard({
     super.key,
     required this.entry,
@@ -434,18 +441,40 @@ class _LocalHistoryCard extends StatelessWidget {
   final VoidCallback? onRemove;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final comic = entry.comic;
     final novel = entry.novel;
+    var title = entry.name;
+    var volume = novel?.volumeName ?? '';
+    var chapter = novel?.chapterName ?? comic?.chapterName ?? '';
+    if (novel != null && EpubLibrary.isBookId(novel.pathWord)) {
+      final detail = ref.watch(epubHistoryIndexProvider(novel.pathWord)).value;
+      if (detail != null) {
+        chapter = epubChapterName(
+          detail,
+          entryIndex: novel.entryIndex,
+          paragraphIndex: novel.paragraphIndex,
+        );
+      }
+      final group = ref.watch(epubGroupsByBookProvider)[novel.pathWord];
+      if (group != null) {
+        final book = group.books.firstWhere(
+          (book) => book.id == novel.pathWord,
+        );
+        title = group.title;
+        volume = epubVolumeLabel(book, group, l10n);
+      }
+    }
     final location = novel == null
-        ? comic?.chapterName ?? ''
-        : [
-            novel.volumeName,
-            novel.chapterName,
-          ].where((part) => part.trim().isNotEmpty).join(' · ');
+        ? chapter
+        : novelHistoryLocation(
+            bookName: title,
+            volumeName: volume,
+            chapterName: chapter,
+          );
     final updatedAt = novel?.updatedAt ?? comic?.updatedAt;
     final progress = novel == null
         ? (comic != null && comic.totalPage > 0
@@ -467,7 +496,7 @@ class _LocalHistoryCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      entry.name,
+                      title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: tt.titleSmall,

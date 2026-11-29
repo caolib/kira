@@ -17,6 +17,9 @@ import flutter_foreground_task
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let messenger = engineBridge.applicationRegistrar.messenger()
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KiraEpubSource") {
+      EpubSourceChannel.register(registrar)
+    }
     let channel = FlutterMethodChannel(
       name: "io.github.caolib.kira/app_icon",
       binaryMessenger: messenger

@@ -6671,6 +6671,360 @@ abstract class AppLocalizations {
   /// **'搜索轻小说'**
   String get novelSearchHint;
 
+  /// No description provided for @epubLibraryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地书库'**
+  String get epubLibraryTitle;
+
+  /// No description provided for @bookshelfLocalTab.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地'**
+  String get bookshelfLocalTab;
+
+  /// No description provided for @bookshelfLocalImportedSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地导入'**
+  String get bookshelfLocalImportedSection;
+
+  /// No description provided for @bookshelfLocalStateFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'折叠状态出错：{error}'**
+  String bookshelfLocalStateFailed(String error);
+
+  /// No description provided for @epubVolumeNumber.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {number} 卷'**
+  String epubVolumeNumber(String number);
+
+  /// No description provided for @epubEmptyLibrary.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有导入 EPUB'**
+  String get epubEmptyLibrary;
+
+  /// No description provided for @epubImportBook.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入 EPUB'**
+  String get epubImportBook;
+
+  /// No description provided for @epubImportMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入方式'**
+  String get epubImportMode;
+
+  /// No description provided for @epubImportCopy.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制'**
+  String get epubImportCopy;
+
+  /// No description provided for @epubImportCopyDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'在应用内保存副本，不依赖原文件。'**
+  String get epubImportCopyDetail;
+
+  /// No description provided for @epubImportLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'链接'**
+  String get epubImportLink;
+
+  /// No description provided for @epubImportLinkDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'不保留 EPUB 副本，阅读时需要能访问原文件。'**
+  String get epubImportLinkDetail;
+
+  /// No description provided for @epubDeleteLinkedContent.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定从本地书库移除《{title}》的链接吗？'**
+  String epubDeleteLinkedContent(String title);
+
+  /// No description provided for @epubDeleteLinkedWorksContent.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定删除选中的 {count} 部作品吗？系列的所有已导入分卷都会移除。'**
+  String epubDeleteLinkedWorksContent(int count);
+
+  /// No description provided for @epubDeleteOriginal.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除原文件'**
+  String get epubDeleteOriginal;
+
+  /// No description provided for @epubErrorSourceDeleteDenied.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件提供方不允许删除原文件，书库链接已保留。'**
+  String get epubErrorSourceDeleteDenied;
+
+  /// No description provided for @epubErrorOriginalDeleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'原文件已删除，但移除书库链接失败。请取消勾选后重试。'**
+  String get epubErrorOriginalDeleted;
+
+  /// No description provided for @epubImportModeConflict.
+  ///
+  /// In zh, this message translates to:
+  /// **'此文件已经用另一种方式导入。要更换方式，请先移除书库条目。'**
+  String get epubImportModeConflict;
+
+  /// No description provided for @epubDeleteOriginalDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅删除链接书籍的原文件，复制导入的原文件不受影响。'**
+  String get epubDeleteOriginalDetail;
+
+  /// No description provided for @epubErrorSourceChanged.
+  ///
+  /// In zh, this message translates to:
+  /// **'链接的原文件已变化，请重新导入。'**
+  String get epubErrorSourceChanged;
+
+  /// No description provided for @epubErrorSourceUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法访问链接的原文件，可能已移动、删除或被撤销授权。'**
+  String get epubErrorSourceUnavailable;
+
+  /// No description provided for @epubImporting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在导入 EPUB…'**
+  String get epubImporting;
+
+  /// No description provided for @epubImportBatchProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在导入 EPUB（{current}/{total}）…'**
+  String epubImportBatchProgress(int current, int total);
+
+  /// No description provided for @epubImportBatchFailure.
+  ///
+  /// In zh, this message translates to:
+  /// **'已处理 {total} 个文件，{failed} 个导入失败'**
+  String epubImportBatchFailure(int total, int failed);
+
+  /// No description provided for @epubDeleting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在删除书籍…'**
+  String get epubDeleting;
+
+  /// No description provided for @epubDeleteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除本地书籍'**
+  String get epubDeleteTitle;
+
+  /// No description provided for @epubDeleteBookTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除《{title}》'**
+  String epubDeleteBookTooltip(String title);
+
+  /// No description provided for @epubDeleteContent.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定从本地书库删除《{title}》吗？不会删除原文件。'**
+  String epubDeleteContent(String title);
+
+  /// No description provided for @epubDeleteWorksContent.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定删除选中的 {count} 部作品吗？系列的所有已导入分卷都会删除，原文件不受影响。'**
+  String epubDeleteWorksContent(int count);
+
+  /// No description provided for @epubDeleteWorksSuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'已删除 {count} 部作品'**
+  String epubDeleteWorksSuccess(int count);
+
+  /// No description provided for @epubDeleteBatchFailure.
+  ///
+  /// In zh, this message translates to:
+  /// **'所选 {total} 个 EPUB 文件中，{failed} 个删除失败'**
+  String epubDeleteBatchFailure(int total, int failed);
+
+  /// No description provided for @epubDeleteVolumesContent.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定删除选中的 {count} 卷吗？不会删除原文件。'**
+  String epubDeleteVolumesContent(int count);
+
+  /// No description provided for @epubDeleteLinkedVolumesContent.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定删除选中的 {count} 卷吗？链接书籍的原文件默认保留。'**
+  String epubDeleteLinkedVolumesContent(int count);
+
+  /// No description provided for @epubDeleteVolumesSuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'已删除 {count} 卷'**
+  String epubDeleteVolumesSuccess(int count);
+
+  /// No description provided for @epubDeleteVolumesBatchFailure.
+  ///
+  /// In zh, this message translates to:
+  /// **'所选 {total} 卷中，{failed} 卷删除失败'**
+  String epubDeleteVolumesBatchFailure(int total, int failed);
+
+  /// No description provided for @epubPublisher.
+  ///
+  /// In zh, this message translates to:
+  /// **'出版社：{publisher}'**
+  String epubPublisher(String publisher);
+
+  /// No description provided for @epubDescriptionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'简介'**
+  String get epubDescriptionTitle;
+
+  /// No description provided for @epubSelectDescriptionVolume.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择简介分卷'**
+  String get epubSelectDescriptionVolume;
+
+  /// No description provided for @epubVolumeDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'{volume} · 简介'**
+  String epubVolumeDescription(String volume);
+
+  /// No description provided for @epubUnread.
+  ///
+  /// In zh, this message translates to:
+  /// **'未读'**
+  String get epubUnread;
+
+  /// No description provided for @epubRead.
+  ///
+  /// In zh, this message translates to:
+  /// **'有阅读记录'**
+  String get epubRead;
+
+  /// No description provided for @epubReadingProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'读至 {percent}%'**
+  String epubReadingProgress(String percent);
+
+  /// No description provided for @epubSourceFileUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取所选文件，请选择可访问的本地 EPUB 文件。'**
+  String get epubSourceFileUnavailable;
+
+  /// No description provided for @epubUnsupportedFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择 .epub 文件。'**
+  String get epubUnsupportedFile;
+
+  /// No description provided for @epubErrorDrm.
+  ///
+  /// In zh, this message translates to:
+  /// **'此 EPUB 受 DRM 保护，无法导入或阅读。'**
+  String get epubErrorDrm;
+
+  /// No description provided for @epubErrorTooLarge.
+  ///
+  /// In zh, this message translates to:
+  /// **'此 EPUB 或其中的内容超过大小限制。'**
+  String get epubErrorTooLarge;
+
+  /// No description provided for @epubErrorCorrupted.
+  ///
+  /// In zh, this message translates to:
+  /// **'EPUB 格式无效或文件已损坏。'**
+  String get epubErrorCorrupted;
+
+  /// No description provided for @epubErrorNotFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地书籍文件不存在，请重新导入。'**
+  String get epubErrorNotFound;
+
+  /// No description provided for @epubErrorIo.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取或写入本地书籍文件。'**
+  String get epubErrorIo;
+
+  /// No description provided for @epubErrorIoDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取或写入本地书籍文件：{detail}'**
+  String epubErrorIoDetail(String detail);
+
+  /// No description provided for @epubReturnToText.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回原文'**
+  String get epubReturnToText;
+
+  /// No description provided for @epubImageUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'插图无法显示'**
+  String get epubImageUnavailable;
+
+  /// No description provided for @epubOriginalLayout.
+  ///
+  /// In zh, this message translates to:
+  /// **'原书排版'**
+  String get epubOriginalLayout;
+
+  /// No description provided for @epubPreviousPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一页'**
+  String get epubPreviousPage;
+
+  /// No description provided for @epubNextPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一页'**
+  String get epubNextPage;
+
+  /// No description provided for @epubPreviousChapter.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一章'**
+  String get epubPreviousChapter;
+
+  /// No description provided for @epubNextChapter.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一章'**
+  String get epubNextChapter;
+
+  /// No description provided for @epubOriginalLayoutUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前平台无法显示原书排版'**
+  String get epubOriginalLayoutUnavailable;
+
+  /// No description provided for @epubPageSizeUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法确定固定版式页面尺寸'**
+  String get epubPageSizeUnavailable;
+
   /// No description provided for @novelSearchEmpty.
   ///
   /// In zh, this message translates to:

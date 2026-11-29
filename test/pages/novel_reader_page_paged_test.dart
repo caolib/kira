@@ -1,24 +1,35 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/api/novel/novel_api.dart';
 import 'package:kira/models/novel.dart';
+import 'package:kira/models/novel_reader_rich.dart';
 import 'package:kira/models/novel_reader_settings.dart';
 import 'package:kira/models/novel_reader_status_settings.dart';
 import 'package:kira/models/novel_reading_progress.dart';
+import 'package:kira/pages/novel_reader/novel_reader_chapter_divider.dart';
 import 'package:kira/pages/novel_reader/novel_reader_document.dart';
+import 'package:kira/pages/novel_reader/novel_reader_original_epub.dart';
 import 'package:kira/pages/novel_reader/novel_reader_page_view.dart';
 import 'package:kira/pages/novel_reader/novel_reader_viewport.dart';
 import 'package:kira/pages/novel_reader_page.dart';
 import 'package:kira/providers/novel_providers.dart';
+import 'package:kira/repositories/epub_library.dart';
 import 'package:kira/repositories/novel_repository.dart';
+import 'package:kira/theme/novel_reader_theme.dart';
 import 'package:kira/utils/novel_bookmark_store.dart';
 import 'package:kira/utils/novel_reading_store.dart';
 import 'package:kira/widgets/novel_page_curl.dart';
 import 'package:kira/widgets/reader_status_overlay.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test_helpers.dart';
@@ -145,6 +156,230 @@ NovelVolumeContent _volume({
   );
 }
 
+class _BookWebViewPlatform extends InAppWebViewPlatform {
+  final pages = <_BookWebView>[];
+
+  @override
+  PlatformInAppWebViewWidget createPlatformInAppWebViewWidget(
+    PlatformInAppWebViewWidgetCreationParams params,
+  ) {
+    final page = _BookWebView(params);
+    pages.add(page);
+    return page;
+  }
+}
+
+class _BookWebView extends PlatformInAppWebViewWidget {
+  _BookWebView(super.params) : super.implementation();
+
+  final fake = _BookWebController();
+  late final controller = InAppWebViewController.fromPlatform(platform: fake);
+
+  void created() => params.onWebViewCreated!(controller);
+
+  void loaded([WebUri? url]) =>
+      params.onLoadStop!(controller, url ?? WebUri('about:blank'));
+
+  void ready() {
+    created();
+    loaded();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
+
+  @override
+  T controllerFromPlatform<T>(PlatformInAppWebViewController controller) =>
+      params.controllerFromPlatform!.call(controller) as T;
+
+  @override
+  void dispose() {}
+}
+
+class _BookWebController extends PlatformInAppWebViewController {
+  _BookWebController()
+    : super.implementation(
+        const PlatformInAppWebViewControllerCreationParams(id: 0),
+      );
+
+  late JavaScriptHandlerCallback post;
+  String? script;
+  WebUri? requestedUrl;
+
+  @override
+  Future<void> loadUrl({
+    required URLRequest urlRequest,
+    Uri? iosAllowingReadAccessTo,
+    WebUri? allowingReadAccessTo,
+  }) async {
+    requestedUrl = urlRequest.url;
+  }
+
+  @override
+  void addJavaScriptHandler({
+    required String handlerName,
+    required JavaScriptHandlerCallback callback,
+  }) {
+    post = callback;
+  }
+
+  @override
+  Future<dynamic> evaluateJavascript({
+    required String source,
+    ContentWorld? contentWorld,
+  }) async {
+    script = source;
+    return null;
+  }
+}
+
+class _PreparedEpubSource extends EpubNovelReaderSource {
+  _PreparedEpubSource(super.library, this.content, this.layout, this.pages);
+
+  final NovelVolumeContent content;
+  final EpubOriginalLayout layout;
+  final List<EpubOriginalDocument> pages;
+
+  @override
+  Future<List<NovelVolume>> loadVolumes(String pathWord) async => [
+    content.detail.volume,
+  ];
+
+  @override
+  Future<NovelVolumeContent?> loadContent(
+    String pathWord,
+    String volumeId, {
+    bool refresh = false,
+    bool cachedOnly = false,
+  }) async => content;
+
+  @override
+  Future<EpubOriginalLayout?> loadOriginalLayout(
+    String id, {
+    required bool allowLegacy,
+  }) async => layout;
+
+  @override
+  Future<EpubOriginalDocument> loadOriginalDocument(
+    String id,
+    EpubOriginalLayout layout,
+    int entry,
+  ) async => pages[entry];
+}
+
+// Valid RGB PNG kept large with uncompressed scanlines. Its data URL crosses
+// WebView2's old HTML string limit while remaining within EPUB budgets.
+Uint8List _largePagePng() {
+  const width = 800;
+  const height = 960;
+  final header = ByteData(13)
+    ..setUint32(0, width)
+    ..setUint32(4, height)
+    ..setUint8(8, 8)
+    ..setUint8(9, 2);
+  final png = BytesBuilder()..add([137, 80, 78, 71, 13, 10, 26, 10]);
+  void chunk(String type, List<int> data) {
+    final body = Uint8List.fromList([...ascii.encode(type), ...data]);
+    final length = ByteData(4)..setUint32(0, data.length);
+    final crc = ByteData(4)..setUint32(0, getCrc32(body));
+    png
+      ..add(length.buffer.asUint8List())
+      ..add(body)
+      ..add(crc.buffer.asUint8List());
+  }
+
+  chunk('IHDR', header.buffer.asUint8List());
+  chunk(
+    'IDAT',
+    ZLibCodec(level: 0).encode(Uint8List((1 + width * 3) * height)),
+  );
+  chunk('IEND', []);
+  return png.takeBytes();
+}
+
+class _EpubPagePaths extends PathProviderPlatform {
+  _EpubPagePaths(this.cache);
+
+  final Directory cache;
+
+  @override
+  Future<String?> getTemporaryPath() async => cache.path;
+}
+
+Future<(EpubBook, _PreparedEpubSource)> _originalBook({
+  required bool mixed,
+  bool largePage = false,
+  bool hybrid = false,
+}) async {
+  final dir = Directory.systemTemp.createTempSync('kira-original-reader-');
+  addTearDown(() => dir.deleteSync(recursive: true));
+  final library = EpubLibrary(
+    rootDirectory: () async => Directory('${dir.path}/library'),
+  );
+  final archive = Archive();
+  for (final entry in <String, String>{
+    'mimetype': 'application/epub+zip',
+    'META-INF/container.xml':
+        '<container><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',
+    'book.opf':
+        '''
+<package version="3.0"><metadata><title>样书</title></metadata><manifest>
+<item id="intro" href="intro.xhtml" media-type="application/xhtml+xml"/>
+<item id="page" href="page.xhtml" media-type="application/xhtml+xml"/>
+${largePage || hybrid ? '<item id="image" href="page.png" media-type="image/png"/>' : ''}
+${hybrid ? '''<item id="complex" href="complex.xhtml" media-type="application/xhtml+xml"/>
+<item id="tail" href="tail.xhtml" media-type="application/xhtml+xml"/>''' : ''}
+</manifest><spine page-progression-direction="rtl"><itemref idref="intro"/>
+<itemref idref="page" ${mixed ? 'properties="rendition:layout-pre-paginated"' : ''}/>
+${hybrid ? '<itemref idref="complex" properties="rendition:layout-pre-paginated"/><itemref idref="image" properties="rendition:layout-pre-paginated"/><itemref idref="tail"/>' : ''}
+</spine></package>''',
+    'intro.xhtml':
+        '<html><head><title>序章</title></head><body><p>序章第一段</p><p>序章第二段</p></body></html>',
+    'page.xhtml': '''<html><head><title>第二章</title>
+<meta name="viewport" content="width=640,height=960"/></head>
+<body>${hybrid ? '  <div><svg width="100%" height="100%" viewBox="0 0 640 960"><image href="page.png" width="640" height="960" aria-label="整页插画"/></svg></div>' : '<p>第二章正文</p>${largePage ? '<img src="page.png"/>' : ''}'}</body></html>''',
+    if (hybrid) ...{
+      'complex.xhtml': '''<html><head><title>复杂页</title>
+<meta name="viewport" content="width=640,height=960"/></head>
+<body><p style="position:absolute;left:120px">不能重排</p></body></html>''',
+      'tail.xhtml':
+          '<html><head><title>末章</title></head><body><p>末章正文</p></body></html>',
+    },
+  }.entries) {
+    final file = ArchiveFile.bytes(entry.key, utf8.encode(entry.value));
+    if (entry.key == 'mimetype') file.compression = CompressionType.none;
+    archive.addFile(file);
+  }
+  if (largePage || hybrid) {
+    archive.addFile(
+      ArchiveFile.bytes(
+        'page.png',
+        largePage
+            ? _largePagePng()
+            : base64Decode(
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=',
+              ),
+      ),
+    );
+  }
+  final file = File('${dir.path}/book.epub')
+    ..writeAsBytesSync(ZipEncoder().encodeBytes(archive));
+  final book = await library.importFile(file.path, fileName: 'book.epub');
+  final source = EpubNovelReaderSource(library);
+  final content = (await source.loadContent(book.id, EpubLibrary.volumeId))!;
+  final layout = (await source.loadOriginalLayout(
+    book.id,
+    allowLegacy: false,
+  ))!;
+  return (
+    book,
+    _PreparedEpubSource(library, content, layout, [
+      for (var i = 0; i < layout.length; i++)
+        await source.loadOriginalDocument(book.id, layout, i),
+    ]),
+  );
+}
+
 late NovelBookmarkStore _bookmarks;
 
 /// 生成 [counts] 指定的各章节段落文本（内容仅用于区分段落）。
@@ -177,6 +412,8 @@ Future<void> _mount(
   String book = 'book',
   String volume = 'v1',
   bool settle = true,
+  EpubNovelReaderSource? source,
+  bool resume = false,
 }) async {
   await _seedSettings(
     tester,
@@ -194,7 +431,12 @@ Future<void> _mount(
         novelApiProvider.overrideWithValue(_Api()),
       ],
       child: wrapWithApp(
-        NovelReaderPage(pathWord: book, volumeId: volume),
+        NovelReaderPage(
+          pathWord: book,
+          volumeId: volume,
+          source: source,
+          resume: resume,
+        ),
         wrapInScaffold: false,
       ),
     ),
@@ -315,6 +557,623 @@ void main() {
   });
 
   tearDown(teardownSecureCredentialStoreForTest);
+
+  for (final mode in NovelReaderMode.values) {
+    testWidgets(
+      'EPUB chapter divider stays centered and themed (${mode.name})',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(375, 812);
+        addTearDown(tester.view.reset);
+        final dispatcher = tester.platformDispatcher;
+        dispatcher.platformBrightnessTestValue = Brightness.light;
+        addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+        final (book, source) = (await tester.runAsync(
+          () => _originalBook(mixed: false),
+        ))!;
+        final settings = NovelReaderSettings(
+          mode: mode,
+          lightThemeId: 'green',
+          darkThemeId: 'dark',
+        );
+        await _mount(
+          tester,
+          repository: repository,
+          store: store,
+          source: source,
+          book: book.id,
+          volume: EpubLibrary.volumeId,
+          settings: settings,
+        );
+        final divider = find.byType(NovelReaderChapterDivider);
+        final ornament = find.descendant(
+          of: divider,
+          matching: find.byType(CustomPaint),
+        );
+        expect(divider, findsOneWidget);
+        expect(tester.getSize(divider).height, 32);
+        final bounds = tester.getRect(ornament);
+        expect(bounds.size, const Size(88, 10));
+        expect(bounds.center, tester.getCenter(divider));
+        expect(bounds.center.dx, 375 / 2);
+        expect(
+          bounds.top,
+          greaterThan(tester.getBottomLeft(find.text('序章第二段')).dy),
+        );
+        expect(
+          bounds.bottom,
+          lessThan(tester.getTopLeft(find.text('第二章正文')).dy),
+        );
+
+        void expectOrnament(Brightness brightness) {
+          final color = NovelReaderPalette.resolve(
+            settings,
+            brightness,
+          ).foreground;
+          final pattern = paints
+            ..path(color: color, includes: [const Offset(44, 5)]);
+          for (final distance in const [13.0, 26.0, 39.0]) {
+            pattern
+              ..circle(x: 44 - distance, y: 5, radius: 2.5, color: color)
+              ..circle(x: 44 + distance, y: 5, radius: 2.5, color: color);
+          }
+          expect(tester.renderObject(ornament), pattern);
+        }
+
+        expectOrnament(Brightness.light);
+        dispatcher.platformBrightnessTestValue = Brightness.dark;
+        await _settle(tester);
+        expect(tester.getRect(ornament), bounds);
+        expectOrnament(Brightness.dark);
+        await _remove(tester);
+      },
+    );
+  }
+
+  for (final paged in [false, true]) {
+    testWidgets(
+      'mixed EPUB only opens complex pages in WebView (paged=$paged)',
+      (tester) async {
+        final (book, source) = (await tester.runAsync(
+          () => _originalBook(mixed: true, hybrid: true),
+        ))!;
+        final platform = _BookWebViewPlatform();
+        final previousPlatform = InAppWebViewPlatform.instance;
+        InAppWebViewPlatform.instance = platform;
+        if (previousPlatform != null) {
+          addTearDown(() => InAppWebViewPlatform.instance = previousPlatform);
+        }
+        await _mount(
+          tester,
+          repository: repository,
+          store: store,
+          source: source,
+          book: book.id,
+          volume: EpubLibrary.volumeId,
+          paged: paged,
+        );
+        expect(platform.pages, isEmpty);
+        expect(find.text('序章第一段'), findsOneWidget);
+
+        if (paged) {
+          _pager(tester).nextPage();
+          await _settle(tester);
+          expect(_pagedLocation(tester).anchor.entryIndex, 1);
+          expect(find.bySemanticsLabel('整页插画'), findsOneWidget);
+          expect(find.byType(NovelReaderChapterDivider), findsNothing);
+          _pager(tester).nextPage();
+        } else {
+          expect(
+            find.byKey(const ValueKey('novel-chapter-gap')),
+            findsOneWidget,
+          );
+          expect(find.bySemanticsLabel('整页插画'), findsOneWidget);
+          final next = find.byKey(const ValueKey(('epub-section-step', 1)));
+          await tester.drag(
+            find.byType(NovelReaderViewport),
+            const Offset(0, -460),
+          );
+          await _settle(tester);
+          await tester.tap(next.hitTestable());
+        }
+        await tester.pump();
+        await tester.pump();
+        final original = find.byType(NovelReaderOriginalEpub);
+        expect(tester.widget<NovelReaderOriginalEpub>(original).entry, 2);
+        final webView = platform.pages.single;
+        expect(webView.params.initialData!.data, contains('position:absolute'));
+        webView.ready();
+        await _settle(tester);
+
+        // Moving forward restores the Kira view, including another fixed image.
+        await tester.tapAt(tester.getCenter(original));
+        await _settle(tester);
+        final webViewsBeforeLeaving = platform.pages.length;
+        await tester.tap(find.byKey(const ValueKey('novel-reader-next')));
+        await _settle(tester);
+        expect(original, findsNothing);
+        expect(platform.pages, hasLength(webViewsBeforeLeaving));
+        expect(
+          find.byKey(const ValueKey('novel-paragraph-3-0')),
+          paged ? findsNothing : findsOneWidget,
+        );
+        if (paged) {
+          expect(_pagedLocation(tester).anchor.entryIndex, 3);
+          _pager(tester).prevPage();
+        } else {
+          await tester.tap(
+            find.byKey(const ValueKey(('epub-section-step', -1))),
+          );
+        }
+        await tester.pump();
+        await tester.pump();
+        expect(tester.widget<NovelReaderOriginalEpub>(original).entry, 2);
+        expect(platform.pages.length, greaterThan(webViewsBeforeLeaving));
+        platform.pages.last.ready();
+        await _settle(tester);
+        await _remove(tester);
+      },
+    );
+  }
+
+  testWidgets('mixed EPUB follows chapter end and bookmarks a fixed page', (
+    tester,
+  ) async {
+    final (book, source) = (await tester.runAsync(
+      () => _originalBook(mixed: true),
+    ))!;
+    final platform = _BookWebViewPlatform();
+    final previousPlatform = InAppWebViewPlatform.instance;
+    InAppWebViewPlatform.instance = platform;
+    if (previousPlatform != null) {
+      addTearDown(() => InAppWebViewPlatform.instance = previousPlatform);
+    }
+    await _mount(
+      tester,
+      repository: repository,
+      store: store,
+      source: source,
+      book: book.id,
+      volume: EpubLibrary.volumeId,
+      settings: const NovelReaderSettings(epubOriginalLayout: true),
+      settle: false,
+    );
+    for (var i = 0; i < 8 && platform.pages.isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    final intro = platform.pages.single;
+    expect(intro.params.initialSettings!.javaScriptEnabled, isTrue);
+    expect(intro.params.initialSettings!.blockNetworkLoads, isTrue);
+    intro.ready();
+    intro.fake.post(['position', 1, 0.25, true, false]);
+    await _settle(tester);
+    final next = find.byKey(const ValueKey('epub-original-next-chapter'));
+    expect(next, findsOneWidget);
+    final original = find.byType(NovelReaderOriginalEpub);
+    expect(tester.widget<NovelReaderOriginalEpub>(original).entry, 0);
+    await tester.tap(next);
+    await tester.pump();
+    await tester.pump();
+    final fixed = platform.pages.last;
+    expect(fixed, isNot(same(intro)));
+    expect(fixed.params.initialSettings!.javaScriptEnabled, isFalse);
+    fixed.ready();
+    await _settle(tester);
+    expect(tester.widget<NovelReaderOriginalEpub>(original).entry, 1);
+    await tester.tapAt(tester.getCenter(original));
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('novel-reader-bookmark')));
+    await _settle(tester);
+    expect(
+      _bookmarks.isBookmarked(
+        pathWord: book.id,
+        volumeId: EpubLibrary.volumeId,
+        entryIndex: 1,
+        paragraphIndex: 0,
+      ),
+      isTrue,
+    );
+    final previous = find.byKey(const ValueKey('novel-reader-previous'));
+    expect(
+      tester.getCenter(previous).dx,
+      greaterThan(
+        tester.getCenter(find.byKey(const ValueKey('novel-reader-next'))).dx,
+      ),
+    );
+    await _remove(tester);
+    expect(store.writes.last.entryIndex, 1);
+    expect(store.writes.last.paragraphIndex, 0);
+  });
+
+  testWidgets(
+    'Windows stages a large fixed EPUB page and isolates its URL',
+    (tester) async {
+      final platform = _BookWebViewPlatform();
+      final previousPlatform = InAppWebViewPlatform.instance;
+      InAppWebViewPlatform.instance = platform;
+      if (previousPlatform != null) {
+        addTearDown(() => InAppWebViewPlatform.instance = previousPlatform);
+      }
+
+      await tester.runAsync(() async {
+        final cache = await Directory.systemTemp.createTemp('kira epub 测试 ');
+        addTearDown(() => cache.deleteSync(recursive: true));
+        final previousPaths = PathProviderPlatform.instance;
+        PathProviderPlatform.instance = _EpubPagePaths(cache);
+        addTearDown(() => PathProviderPlatform.instance = previousPaths);
+        final (_, source) = await _originalBook(mixed: true, largePage: true);
+        final page = source.pages[1];
+        expect(page.html.length, greaterThan(2 * 1024 * 1024));
+        expect(page.html.contains('data:image/png;base64,'), isTrue);
+        final document = NovelReaderDocument(source.content.entries);
+        final positions = <NovelReaderLocation>[];
+        var errors = 0;
+
+        Future<void> mount(int entry) => tester.pumpWidget(
+          wrapWithApp(
+            NovelReaderOriginalEpub(
+              key: ValueKey(entry),
+              entry: entry,
+              load: () async => source.pages[entry],
+              layout: source.layout,
+              target: NovelReaderAnchor(entryIndex: entry),
+              document: document,
+              padding: EdgeInsets.zero,
+              toolbarVisible: false,
+              onPosition: (position, {required moved}) {
+                expect(moved, isFalse);
+                positions.add(position);
+              },
+              onStep: (_) {},
+              onTap: () {},
+              onScroll: () {},
+              onLink: (_) {},
+              onError: () => errors++,
+            ),
+          ),
+        );
+
+        Future<void> waitFor(bool Function() done) async {
+          for (var i = 0; i < 200 && !done(); i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+            await tester.pump();
+          }
+          expect(done(), isTrue);
+        }
+
+        Future<_BookWebView> currentWebView() async {
+          final finder = find.byType(InAppWebView);
+          await waitFor(() => finder.evaluate().isNotEmpty);
+          final view = tester.widget<InAppWebView>(finder).platform;
+          return view as _BookWebView;
+        }
+
+        await mount(1);
+        final fixed = await currentWebView();
+        expect(fixed.params.initialData, isNull);
+        expect(fixed.params.initialUrlRequest, isNull);
+        fixed.created();
+        final url = fixed.fake.requestedUrl!;
+        final file = File.fromUri(url.uriValue);
+        expect(fixed.params.initialSettings!.javaScriptEnabled, isFalse);
+        expect(fixed.params.initialSettings!.allowFileAccess, isFalse);
+        expect(fixed.params.initialSettings!.blockNetworkLoads, isTrue);
+        expect(fixed.params.initialSettings!.useShouldInterceptRequest, isTrue);
+        expect(file.parent.parent.path, cache.path);
+        expect(await file.readAsString() == page.html, isTrue);
+
+        Future<NavigationActionPolicy?> navigate(
+          WebUri uri, {
+          bool mainFrame = true,
+        }) => fixed.params.shouldOverrideUrlLoading!(
+          fixed.controller,
+          NavigationAction(
+            request: URLRequest(url: uri),
+            isForMainFrame: mainFrame,
+          ),
+        );
+        Future<WebResourceResponse?> request(
+          WebUri uri, {
+          String method = 'GET',
+        }) => fixed.params.shouldInterceptRequest!(
+          fixed.controller,
+          WebResourceRequest(url: uri, method: method),
+        );
+
+        expect(await navigate(url), NavigationActionPolicy.ALLOW);
+        expect(
+          await navigate(url, mainFrame: false),
+          NavigationActionPolicy.CANCEL,
+        );
+        expect(await request(url), isNull);
+        expect((await request(url, method: 'POST'))!.data, isEmpty);
+        expect(await request(WebUri('data:image/png;base64,')), isNull);
+        for (final denied in [
+          WebUri.uri(file.parent.uri.resolve('other.html')),
+          WebUri('file://example.invalid/shared/page.html'),
+          WebUri('https://example.invalid/page'),
+          WebUri.uri(url.replace(query: 'extra=1')),
+        ]) {
+          expect(await navigate(denied), NavigationActionPolicy.CANCEL);
+          expect((await request(denied))!.data, isEmpty);
+        }
+
+        fixed.loaded(); // the initial blank document must not advance progress
+        expect(positions, isEmpty);
+        fixed.loaded(url);
+        await tester.pump();
+        expect(positions.single.anchor.entryIndex, 1);
+        expect(positions.single.anchor.paragraphIndex, 0);
+
+        fixed.params.onReceivedError!(
+          fixed.controller,
+          WebResourceRequest(url: url, isForMainFrame: true),
+          WebResourceError(
+            description: 'local page failed',
+            type: WebResourceErrorType.UNKNOWN,
+          ),
+        );
+        await waitFor(() => errors == 1 && !file.parent.existsSync());
+        expect(find.text('local page failed'), findsOneWidget);
+        expect(await navigate(url), NavigationActionPolicy.CANCEL);
+        expect((await request(url))!.data, isEmpty);
+
+        await tester.tap(find.text('重试'));
+        final retry = await currentWebView();
+        retry.created();
+        final retryUrl = retry.fake.requestedUrl!;
+        final retryFile = File.fromUri(retryUrl.uriValue);
+        expect(retryUrl, isNot(url));
+        // Turn again before the retried page has finished loading.
+        await mount(0);
+        final intro = await currentWebView();
+        await waitFor(() => !retryFile.parent.existsSync());
+        retry.loaded(retryUrl);
+        expect(positions, hasLength(1));
+        intro.created();
+        final introUrl = intro.fake.requestedUrl!;
+        final introFile = File.fromUri(introUrl.uriValue);
+        intro.loaded(introUrl);
+        expect(intro.fake.script, isNotNull);
+        await tester.pumpWidget(const SizedBox());
+        await waitFor(() => !introFile.parent.existsSync());
+        expect(await cache.list().isEmpty, isTrue);
+      });
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'EPUB layout toggle preserves old progress when position has no counterpart',
+    (tester) async {
+      final (book, source) = (await tester.runAsync(
+        () => _originalBook(mixed: false),
+      ))!;
+      final platform = _BookWebViewPlatform();
+      final previousPlatform = InAppWebViewPlatform.instance;
+      InAppWebViewPlatform.instance = platform;
+      // The plugin's setter cannot restore null; each test file has its own isolate.
+      if (previousPlatform != null) {
+        addTearDown(() => InAppWebViewPlatform.instance = previousPlatform);
+      }
+      await tester.runAsync(
+        () => store.saveProgress(
+          NovelReadingProgress(
+            pathWord: book.id,
+            name: book.title,
+            cover: '',
+            volumeId: EpubLibrary.volumeId,
+            volumeName: book.title,
+            chapterName: '序章',
+            paragraphIndex: 1,
+            updatedAt: DateTime(2026, 11),
+          ),
+        ),
+      );
+      await _mount(
+        tester,
+        repository: repository,
+        store: store,
+        source: source,
+        book: book.id,
+        volume: EpubLibrary.volumeId,
+        resume: true,
+        settings: const NovelReaderSettings(),
+      );
+      expect(find.byType(NovelReaderViewport), findsOneWidget);
+      await _openSettings(tester);
+      final toggle = find.byKey(const ValueKey('epub-original-layout'));
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+      tester.widget<SwitchListTile>(toggle).onChanged!(true);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      final webView = platform.pages.single;
+      webView.ready();
+      await tester.pump();
+      expect(webView.fake.script, contains(')(1, '));
+      webView.fake.post(['position', 0, 0, false, false]);
+      await _settle(tester);
+      final writeCount = store.writes.length;
+      await _remove(tester);
+      expect(store.writes.length, writeCount);
+      expect((await store.readProgress(book.id))!.paragraphIndex, 1);
+    },
+  );
+
+  for (final paged in [false, true]) {
+    testWidgets('EPUB paints images in body order (paged=$paged)', (
+      tester,
+    ) async {
+      final dir = Directory.systemTemp.createTempSync('kira-epub-reader-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}${Platform.pathSeparator}illustration.png')
+        ..writeAsBytesSync(
+          base64Decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=',
+          ),
+        );
+      const chapter = NovelContentEntry(name: 'Chapter', contentType: 1);
+      final content = NovelVolumeContent(
+        detail: const NovelVolumeDetail(
+          book: NovelBook(pathWord: 'book', name: 'Imported book'),
+          volume: NovelVolume(
+            id: 'v1',
+            name: 'Imported book',
+            contents: [chapter],
+          ),
+          toc: [],
+        ),
+        entries: [
+          NovelReaderEntry(
+            entryIndex: 0,
+            entry: chapter,
+            showTitle: false,
+            paragraphs: const ['Before image', '', 'After image'],
+            richParagraphs: {
+              1: NovelReaderRichParagraph(
+                imagePath: file.path,
+                imageAlt: 'Book illustration',
+                imageAspectRatio: 8,
+              ),
+            },
+          ),
+        ],
+      );
+      await _mount(
+        tester,
+        repository: _Repository({'v1': content}),
+        store: store,
+        settings: NovelReaderSettings(
+          mode: paged ? NovelReaderMode.paged : NovelReaderMode.scroll,
+          ignoreBlankParagraphs: true,
+        ),
+      );
+      final illustration = find.byWidgetPredicate(
+        (widget) =>
+            widget is Image && widget.semanticLabel == 'Book illustration',
+      );
+      expect(illustration, findsOneWidget);
+      final bounds = tester.getRect(illustration);
+      expect(
+        bounds.top,
+        greaterThan(tester.getBottomLeft(find.text('Before image')).dy),
+      );
+      expect(
+        bounds.bottom,
+        lessThan(tester.getTopLeft(find.text('After image')).dy),
+      );
+      expect(tester.takeException(), isNull);
+      await _remove(tester);
+    });
+
+    testWidgets('EPUB link, return and nested TOC (paged=$paged)', (
+      tester,
+    ) async {
+      final entries = <NovelReaderEntry>[
+        NovelReaderEntry(
+          entryIndex: 0,
+          entry: const NovelContentEntry(name: 'Chapter', contentType: 1),
+          showTitle: false,
+          paragraphs: [
+            'Open footnote',
+            ..._texts('body', [32]).single,
+          ],
+          richParagraphs: const {
+            0: NovelReaderRichParagraph(
+              runs: [
+                NovelReaderTextRun(
+                  start: 0,
+                  end: 13,
+                  target: NovelReaderTarget(entryIndex: 1, paragraphIndex: 1),
+                ),
+              ],
+            ),
+          },
+        ),
+        const NovelReaderEntry(
+          entryIndex: 1,
+          entry: NovelContentEntry(name: 'Imported book', contentType: 1),
+          showTitle: false,
+          paragraphs: ['First note', 'Target note'],
+        ),
+        NovelReaderEntry(
+          entryIndex: 2,
+          entry: const NovelContentEntry(name: 'Imported book', contentType: 1),
+          showTitle: false,
+          paragraphs: _texts('nested', [80]).single,
+        ),
+      ];
+      final content = NovelVolumeContent(
+        detail: NovelVolumeDetail(
+          book: const NovelBook(pathWord: 'book', name: 'Imported book'),
+          volume: NovelVolume(
+            id: 'v1',
+            name: 'Imported book',
+            contents: [for (final entry in entries) entry.entry],
+          ),
+          toc: const [
+            NovelReaderTocItem(
+              title: 'Chapter',
+              target: NovelReaderTarget(entryIndex: 0),
+            ),
+            NovelReaderTocItem(
+              title: 'Nested entry',
+              depth: 1,
+              target: NovelReaderTarget(entryIndex: 1, paragraphIndex: 1),
+            ),
+          ],
+        ),
+        entries: entries,
+      );
+      await _mount(
+        tester,
+        repository: _Repository({'v1': content}),
+        store: store,
+        paged: paged,
+      );
+      final link = find.text('Open footnote', findRichText: true);
+      expect(link, findsOneWidget);
+      await tester.tapAt(tester.getTopLeft(link) + const Offset(15, 14));
+      await _settle(tester);
+      expect(find.text('Target note').hitTestable(), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('epub-return-to-text')));
+      await _settle(tester);
+      expect(link.hitTestable(), findsOneWidget);
+      await _showToolbar(tester);
+      await tester.tap(find.byKey(const ValueKey('novel-reader-contents')));
+      await _settle(tester);
+      final chapterTile = tester.widget<ListTile>(
+        find.byKey(const ValueKey('epub-toc-0')),
+      );
+      final nestedTile = tester.widget<ListTile>(
+        find.byKey(const ValueKey('epub-toc-1')),
+      );
+      expect(
+        nestedTile.contentPadding!.horizontal,
+        greaterThan(chapterTile.contentPadding!.horizontal),
+      );
+      await tester.tap(find.text('Nested entry'));
+      await _settle(tester);
+      expect(find.text('Target note').hitTestable(), findsOneWidget);
+      if (paged) {
+        // The TOC jump shows the containing page, but its first line may
+        // precede the heading. The next page is entirely in the chapter.
+        final surface = find.byKey(const ValueKey('novel-page-surface'));
+        final bounds = tester.getRect(surface);
+        await tester.tapAt(Offset(bounds.right - 20, bounds.center.dy));
+        await _settle(tester);
+      }
+      expect(tester.takeException(), isNull);
+      await _remove(tester);
+      expect(store.writes.last.chapterName, 'Nested entry');
+      if (!paged) {
+        expect(store.writes.last.entryIndex, 1);
+        expect(store.writes.last.paragraphIndex, 1);
+      }
+    });
+  }
 
   testWidgets('dragging the sheet curls it and settles on release', (
     tester,

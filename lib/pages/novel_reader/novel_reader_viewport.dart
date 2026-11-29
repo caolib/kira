@@ -6,15 +6,18 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../models/novel_reader_rich.dart';
 import '../../models/novel_reader_settings.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/novel_reader_theme.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/fling_brake_tap_guard.dart';
+import 'novel_reader_chapter_divider.dart';
 import 'novel_reader_dialogue.dart';
 import 'novel_reader_document.dart';
 import 'novel_reader_font.dart';
 import 'novel_reader_paginator.dart' show novelPageMetricsFor;
+import 'novel_reader_rich_text.dart';
 import 'novel_visible_text_range.dart';
 
 /// Owns layout restoration, so neither initial layout nor a font/viewport change
@@ -32,6 +35,7 @@ class NovelReaderViewport extends StatefulWidget {
     this.onVisibleText,
     this.canSampleVisibleText,
     this.onParagraphLongPress,
+    this.onLink,
     this.highlight,
     this.highlightOpacity,
     this.onScroll,
@@ -44,8 +48,10 @@ class NovelReaderViewport extends StatefulWidget {
     this.onApproachStart,
     this.onReachStart,
     this.fontFamily,
+    this.chapterStart,
   });
 
+  final bool Function(NovelReaderParagraph)? chapterStart;
   final NovelTextDocument document;
   final NovelReaderSettings settings;
   final String? fontFamily;
@@ -63,6 +69,7 @@ class NovelReaderViewport extends StatefulWidget {
   /// 供菜单定位。点按仍然只切换工具栏（由外层 surface 统一处理）。
   final void Function(NovelReaderParagraph paragraph, Offset position)?
   onParagraphLongPress;
+  final ValueChanged<NovelReaderTarget>? onLink;
 
   /// 短暂高亮的书签段落（书签指向处进入/打书签成功时闪光提示）。
   /// 由阅读页持有定时清除，viewport 只按参数渲染，不改变布局。
@@ -701,7 +708,33 @@ class NovelReaderViewportState extends State<NovelReaderViewport> {
         ? l10n.novelReaderEmptyChapter
         : (paragraph.text.isEmpty ? ' ' : paragraph.text);
     final styled = novelParagraphDialogue(paragraph, _dialogue);
-    Widget body = styled == null || styled.ranges.isEmpty
+    Widget body = paragraph.hasImage
+        ? LayoutBuilder(
+            builder: (context, constraints) => NovelInlineImage(
+              paragraph: paragraph,
+              height: novelInlineImageHeight(
+                paragraph,
+                constraints.maxWidth,
+                (_size?.height ?? 0) - widget.contentPadding.vertical,
+              ),
+            ),
+          )
+        : paragraph.rich != null
+        ? NovelRichText(
+            paragraph: paragraph,
+            text: styled?.text ?? bodyText,
+            style: style,
+            dialogue: styled,
+            presentation: _dialogue,
+            onLink: widget.onLink == null
+                ? null
+                : (target) {
+                    if (!_flingBrakeGuard.consumeTap()) {
+                      widget.onLink!(target);
+                    }
+                  },
+          )
+        : styled == null || styled.ranges.isEmpty
         ? Text(styled?.text ?? bodyText, style: style)
         : NovelDialogueText(
             paragraph: styled,
@@ -760,7 +793,12 @@ class NovelReaderViewportState extends State<NovelReaderViewport> {
         children: [
           if (index == 0 && widget.headSeam != null)
             KeyedSubtree(key: _headSeamKey, child: widget.headSeam!),
-          if (paragraph.paragraphIndex == 0 && entry.name.isNotEmpty)
+          if (index > 0 && widget.chapterStart?.call(paragraph) == true)
+            NovelReaderChapterDivider(
+              key: const ValueKey('novel-chapter-gap'),
+              color: widget.palette.foreground,
+            ),
+          if (paragraph.hasTitle)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
               child: Text(entry.name, style: _titleStyle(context)),

@@ -4,14 +4,17 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 
+import '../../models/novel_reader_rich.dart';
 import '../../models/novel_reader_settings.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/novel_reader_theme.dart';
 import '../../widgets/novel_page_curl.dart';
+import 'novel_reader_chapter_divider.dart';
 import 'novel_reader_dialogue.dart';
 import 'novel_reader_document.dart';
 import 'novel_reader_font.dart';
 import 'novel_reader_paginator.dart';
+import 'novel_reader_rich_text.dart';
 import 'novel_visible_text_range.dart';
 
 /// 整页翻页视图：把整卷正文按可用区域切分成页，横向左到右翻页。
@@ -36,13 +39,16 @@ class NovelReaderPageView extends StatefulWidget {
     required this.toolbarVisible,
     required this.onTap,
     this.onParagraphLongPress,
+    this.onLink,
     this.highlight,
     this.highlightOpacity,
     this.onPageTurned,
     this.onBoundary,
     this.fontFamily,
+    this.chapterStart,
   });
 
+  final bool Function(NovelReaderParagraph)? chapterStart;
   final NovelTextDocument document;
   final NovelReaderSettings settings;
   final String? fontFamily;
@@ -66,6 +72,7 @@ class NovelReaderPageView extends StatefulWidget {
   /// 长按段落（复制/书签菜单）；回携带落点全局坐标供菜单定位。
   final void Function(NovelReaderParagraph paragraph, Offset position)?
   onParagraphLongPress;
+  final ValueChanged<NovelReaderTarget>? onLink;
 
   /// 短暂高亮的书签段落。
   final NovelReaderAnchor? highlight;
@@ -445,6 +452,7 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
       titleSpacing: AppSpacing.xxl,
       emptyChapterText: widget.emptyChapterText,
       dialogue: _dialogue,
+      chapterStart: widget.chapterStart,
     );
   }
 
@@ -819,6 +827,15 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
       final isLastOfPage = sliceIndex == slices.length - 1;
       final paragraph = widget.document.paragraphAt(slice.itemIndex);
       final entry = paragraph.entry;
+      if (slice.chapterGap > 0) {
+        children.add(
+          NovelReaderChapterDivider(
+            key: ValueKey(('novel-chapter-gap', slice.itemIndex)),
+            height: slice.chapterGap,
+            color: widget.palette.foreground,
+          ),
+        );
+      }
       if (slice.hasTitle) {
         children.add(
           Padding(
@@ -833,8 +850,25 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
           novelParagraphDisplayText(paragraph, widget.emptyChapterText);
       final start = slice.startOffset.clamp(0, display.length);
       final end = slice.endOffset.clamp(start, display.length);
-      final isFinalSlice = end >= display.length;
-      Widget body = styled == null || styled.ranges.isEmpty
+      final isFinalSlice = paragraph.hasImage || end >= display.length;
+      Widget body = paragraph.hasImage
+          ? NovelInlineImage(
+              paragraph: paragraph,
+              height: paginator.sliceHeight(slice),
+            )
+          : paragraph.rich != null
+          ? NovelRichText(
+              paragraph: paragraph,
+              text: display,
+              style: style,
+              dialogue: styled,
+              presentation: _dialogue,
+              start: start,
+              end: end,
+              textScaler: _textScaler,
+              onLink: _turnTarget == null ? widget.onLink : null,
+            )
+          : styled == null || styled.ranges.isEmpty
           ? Text(
               display.substring(start, end),
               style: style,

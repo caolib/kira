@@ -39,10 +39,12 @@ class NovelReaderSettingsSheet extends StatefulWidget {
     required this.systemBrightness,
     this.fontFamily,
     this.dragPreview,
+    this.showEpubLayout = false,
   });
 
   final NovelReaderSettings settings;
   final ValueChanged<NovelReaderSettings> onChanged;
+  final bool showEpubLayout;
 
   /// 宿主已加载的正文有效字体族；null 跟随应用字体。
   final String? fontFamily;
@@ -133,6 +135,7 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final tt = Theme.of(context).textTheme;
+    final original = widget.showEpubLayout && _settings.epubOriginalLayout;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
@@ -144,153 +147,173 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
             style: tt.titleMedium?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: AppSpacing.xl),
-          SegmentedButton<NovelReaderMode>(
-            showSelectedIcon: false,
-            key: const ValueKey('novel-reader-mode'),
-            segments: [
-              ButtonSegment(
-                value: NovelReaderMode.scroll,
-                icon: const Icon(Icons.view_day),
-                label: Text(l10n.readerScrollMode),
+          if (widget.showEpubLayout) ...[
+            SettingsSection(
+              child: SwitchListTile.adaptive(
+                key: const ValueKey('epub-original-layout'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.epubOriginalLayout),
+                value: _settings.epubOriginalLayout,
+                onChanged: (value) =>
+                    _change(_settings.copyWith(epubOriginalLayout: value)),
               ),
-              ButtonSegment(
-                value: NovelReaderMode.paged,
-                icon: const Icon(Icons.auto_stories),
-                label: Text(l10n.readerPageMode),
-              ),
-            ],
-            selected: {_settings.mode},
-            onSelectionChanged: (selection) =>
-                _change(_settings.copyWith(mode: selection.first)),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          SettingsSection(
-            child: ListTile(
-              key: const ValueKey('novel-theme-settings-entry'),
-              contentPadding: EdgeInsets.zero,
-              leading: _cardIcon(Icons.palette_outlined),
-              minLeadingWidth: AppIconSize.lg,
-              horizontalTitleGap: AppSpacing.sm,
-              title: Text(l10n.novelReaderTheme),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: _openThemeSettings,
             ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          ReaderSettingsFold(
-            key: const ValueKey('novel-typography-card'),
-            title: l10n.novelReaderTypography,
-            titleStyle: tt.bodyLarge,
-            icon: Icons.text_fields_outlined,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                  child: Row(
-                    key: const ValueKey('novel-font-family'),
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l10n.novelReaderFontFamily,
-                          style: tt.bodyMedium,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Flexible(
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: SelectTile<String>(
-                            value: _settings.fontFamily,
-                            items: [
-                              SelectItem('', l10n.novelReaderFontFollowApp),
-                              SelectItem(
-                                FontManager.defaultFontId,
-                                l10n.appearanceSystemDefault,
-                              ),
-                              for (final font in _fonts) SelectItem(font, font),
-                              if (_settings.fontFamily.isNotEmpty &&
-                                  _settings.fontFamily !=
-                                      FontManager.defaultFontId &&
-                                  !_fonts.contains(_settings.fontFamily))
-                                SelectItem(
-                                  _settings.fontFamily,
-                                  _loadingFonts
-                                      ? _settings.fontFamily
-                                      : l10n.novelReaderFontUnavailable(
-                                          _settings.fontFamily,
-                                        ),
-                                ),
-                            ],
-                            onChanged: (value) =>
-                                _change(_settings.copyWith(fontFamily: value)),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          if (!original) ...[
+            SegmentedButton<NovelReaderMode>(
+              showSelectedIcon: false,
+              key: const ValueKey('novel-reader-mode'),
+              segments: [
+                ButtonSegment(
+                  value: NovelReaderMode.scroll,
+                  icon: const Icon(Icons.view_day),
+                  label: Text(l10n.readerScrollMode),
                 ),
-                _slider(
-                  key: const ValueKey('novel-font-size'),
-                  label: l10n.novelReaderFontSize,
-                  value: _settings.fontSize,
-                  min: NovelReaderSettings.minFontSize,
-                  max: NovelReaderSettings.maxFontSize,
-                  divisions:
-                      (NovelReaderSettings.maxFontSize -
-                              NovelReaderSettings.minFontSize)
-                          .round(),
-                  onChanged: (value) =>
-                      _change(_settings.copyWith(fontSize: value)),
-                ),
-                _slider(
-                  key: const ValueKey('novel-line-height'),
-                  label: l10n.novelReaderLineHeight,
-                  value: _settings.lineHeight,
-                  min: NovelReaderSettings.minLineHeight,
-                  max: NovelReaderSettings.maxLineHeight,
-                  divisions: 20,
-                  onChanged: (value) =>
-                      _change(_settings.copyWith(lineHeight: value)),
-                ),
-                _slider(
-                  key: const ValueKey('novel-paragraph-spacing'),
-                  label: l10n.novelReaderParagraphSpacing,
-                  value: _settings.paragraphSpacing,
-                  min: NovelReaderSettings.minParagraphSpacing,
-                  max: NovelReaderSettings.maxParagraphSpacing,
-                  divisions: 32,
-                  onChanged: (value) =>
-                      _change(_settings.copyWith(paragraphSpacing: value)),
-                ),
-                _slider(
-                  key: const ValueKey('novel-content-width'),
-                  label: l10n.novelReaderContentWidth,
-                  value: _settings.contentWidth,
-                  min: NovelReaderSettings.minContentWidth,
-                  max: NovelReaderSettings.maxContentWidth,
-                  divisions: 22,
-                  format: (value) => '${value.round()} dp',
-                  onChanged: (value) =>
-                      _change(_settings.copyWith(contentWidth: value)),
-                ),
-                SwitchListTile.adaptive(
-                  key: const ValueKey('novel-ignore-blank-paragraphs'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.novelReaderIgnoreBlankParagraphs),
-                  subtitle:
-                      _settings.ignoreBlankParagraphs &&
-                          _settings.paragraphSpacing < 20
-                      ? Text(l10n.novelReaderIgnoreBlankParagraphsDenseHint)
-                      : null,
-                  value: _settings.ignoreBlankParagraphs,
-                  onChanged: (value) =>
-                      _change(_settings.copyWith(ignoreBlankParagraphs: value)),
+                ButtonSegment(
+                  value: NovelReaderMode.paged,
+                  icon: const Icon(Icons.auto_stories),
+                  label: Text(l10n.readerPageMode),
                 ),
               ],
+              selected: {_settings.mode},
+              onSelectionChanged: (selection) =>
+                  _change(_settings.copyWith(mode: selection.first)),
             ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacing.sm),
+            SettingsSection(
+              child: ListTile(
+                key: const ValueKey('novel-theme-settings-entry'),
+                contentPadding: EdgeInsets.zero,
+                leading: _cardIcon(Icons.palette_outlined),
+                minLeadingWidth: AppIconSize.lg,
+                horizontalTitleGap: AppSpacing.sm,
+                title: Text(l10n.novelReaderTheme),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _openThemeSettings,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ReaderSettingsFold(
+              key: const ValueKey('novel-typography-card'),
+              title: l10n.novelReaderTypography,
+              titleStyle: tt.bodyLarge,
+              icon: Icons.text_fields_outlined,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.sm,
+                    ),
+                    child: Row(
+                      key: const ValueKey('novel-font-family'),
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.novelReaderFontFamily,
+                            style: tt.bodyMedium,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Flexible(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: SelectTile<String>(
+                              value: _settings.fontFamily,
+                              items: [
+                                SelectItem('', l10n.novelReaderFontFollowApp),
+                                SelectItem(
+                                  FontManager.defaultFontId,
+                                  l10n.appearanceSystemDefault,
+                                ),
+                                for (final font in _fonts)
+                                  SelectItem(font, font),
+                                if (_settings.fontFamily.isNotEmpty &&
+                                    _settings.fontFamily !=
+                                        FontManager.defaultFontId &&
+                                    !_fonts.contains(_settings.fontFamily))
+                                  SelectItem(
+                                    _settings.fontFamily,
+                                    _loadingFonts
+                                        ? _settings.fontFamily
+                                        : l10n.novelReaderFontUnavailable(
+                                            _settings.fontFamily,
+                                          ),
+                                  ),
+                              ],
+                              onChanged: (value) => _change(
+                                _settings.copyWith(fontFamily: value),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _slider(
+                    key: const ValueKey('novel-font-size'),
+                    label: l10n.novelReaderFontSize,
+                    value: _settings.fontSize,
+                    min: NovelReaderSettings.minFontSize,
+                    max: NovelReaderSettings.maxFontSize,
+                    divisions:
+                        (NovelReaderSettings.maxFontSize -
+                                NovelReaderSettings.minFontSize)
+                            .round(),
+                    onChanged: (value) =>
+                        _change(_settings.copyWith(fontSize: value)),
+                  ),
+                  _slider(
+                    key: const ValueKey('novel-line-height'),
+                    label: l10n.novelReaderLineHeight,
+                    value: _settings.lineHeight,
+                    min: NovelReaderSettings.minLineHeight,
+                    max: NovelReaderSettings.maxLineHeight,
+                    divisions: 20,
+                    onChanged: (value) =>
+                        _change(_settings.copyWith(lineHeight: value)),
+                  ),
+                  _slider(
+                    key: const ValueKey('novel-paragraph-spacing'),
+                    label: l10n.novelReaderParagraphSpacing,
+                    value: _settings.paragraphSpacing,
+                    min: NovelReaderSettings.minParagraphSpacing,
+                    max: NovelReaderSettings.maxParagraphSpacing,
+                    divisions: 32,
+                    onChanged: (value) =>
+                        _change(_settings.copyWith(paragraphSpacing: value)),
+                  ),
+                  _slider(
+                    key: const ValueKey('novel-content-width'),
+                    label: l10n.novelReaderContentWidth,
+                    value: _settings.contentWidth,
+                    min: NovelReaderSettings.minContentWidth,
+                    max: NovelReaderSettings.maxContentWidth,
+                    divisions: 22,
+                    format: (value) => '${value.round()} dp',
+                    onChanged: (value) =>
+                        _change(_settings.copyWith(contentWidth: value)),
+                  ),
+                  SwitchListTile.adaptive(
+                    key: const ValueKey('novel-ignore-blank-paragraphs'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.novelReaderIgnoreBlankParagraphs),
+                    subtitle:
+                        _settings.ignoreBlankParagraphs &&
+                            _settings.paragraphSpacing < 20
+                        ? Text(l10n.novelReaderIgnoreBlankParagraphsDenseHint)
+                        : null,
+                    value: _settings.ignoreBlankParagraphs,
+                    onChanged: (value) => _change(
+                      _settings.copyWith(ignoreBlankParagraphs: value),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
           SettingsSection(
             key: const ValueKey('novel-focus-card'),
             child: Column(
@@ -374,7 +397,7 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
               ],
             ),
           ),
-          if (_settings.mode == NovelReaderMode.paged) ...[
+          if (!original && _settings.mode == NovelReaderMode.paged) ...[
             const SizedBox(height: AppSpacing.sm),
             ReaderSettingsFold(
               key: const ValueKey('novel-page-turn-settings'),

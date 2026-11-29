@@ -11,6 +11,7 @@ import '../theme/app_spacing.dart';
 import '../utils/cover_brightness_filter.dart';
 import '../utils/download_manager.dart' show LocalComicEntry;
 import '../utils/toast.dart';
+import 'cover_selection_badge.dart';
 
 /// Abstraction over local content entries for the list page.
 abstract class LocalContentEntry {
@@ -52,6 +53,9 @@ class ComicLocalContentEntry implements LocalContentEntry {
 class LocalContentListPage extends StatefulWidget {
   final bool embedded;
 
+  /// Joins a parent scroll view while preserving the same cards and actions.
+  final bool asSliver;
+
   /// 内嵌于下载中心时的尾部悬浮按钮（如下载设置），与"打开下载位置"
   /// 按钮同行排布、位于其右侧。
   final Widget? trailingAction;
@@ -82,6 +86,7 @@ class LocalContentListPage extends StatefulWidget {
   const LocalContentListPage({
     super.key,
     this.embedded = false,
+    this.asSliver = false,
     this.trailingAction,
     required this.title,
     required this.emptyTitle,
@@ -100,7 +105,7 @@ class LocalContentListPage extends StatefulWidget {
     required this.getLocalItems,
     required this.deleteLocalItems,
     required this.onOpenDetail,
-  });
+  }) : assert(!asSliver || embedded);
 
   @override
   State<LocalContentListPage> createState() => _LocalContentListPageState();
@@ -221,11 +226,87 @@ class _LocalContentListPageState extends State<LocalContentListPage> {
     );
   }
 
+  Widget _selectionToolbar(List<LocalContentEntry> items) {
+    final l10n = AppLocalizations.of(context)!;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            l10n.selectedItems(_selectedPathWords.length),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+        ),
+        IconButton(
+          onPressed: items.isEmpty ? null : () => _toggleSelectAll(items),
+          icon: const Icon(Icons.select_all),
+          tooltip: l10n.selectAll,
+        ),
+        IconButton(
+          onPressed: _selectedPathWords.isEmpty ? null : _deleteSelected,
+          icon: const Icon(Icons.delete_outline),
+          tooltip: l10n.deleteButton,
+        ),
+        IconButton(
+          onPressed: () => setState(() {
+            _selectionMode = false;
+            _selectedPathWords.clear();
+          }),
+          icon: const Icon(Icons.close),
+          tooltip: l10n.cancelButton,
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final items = widget.getLocalItems();
+
+    final grid = SliverPadding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      sliver: SliverGrid.builder(
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 150,
+          childAspectRatio: widget.gridAspectRatio,
+          mainAxisSpacing: AppSpacing.md,
+          crossAxisSpacing: AppSpacing.md,
+        ),
+        itemCount: items.length,
+        itemBuilder: (_, index) {
+          final item = items[index];
+          final pathWord = item.pathWord;
+          final selected = _selectedPathWords.contains(pathWord);
+          return _LocalContentCard(
+            entry: item,
+            unitLabel: widget.unitLabel,
+            selected: selected,
+            selectionMode: _selectionMode,
+            onTap: () {
+              if (_selectionMode) {
+                setState(() {
+                  if (selected) {
+                    _selectedPathWords.remove(pathWord);
+                  } else {
+                    _selectedPathWords.add(pathWord);
+                  }
+                  if (_selectedPathWords.isEmpty) _selectionMode = false;
+                });
+                return;
+              }
+              widget.onOpenDetail(context, pathWord);
+            },
+            onLongPress: () => setState(() {
+              _selectionMode = true;
+              _selectedPathWords.add(pathWord);
+            }),
+          );
+        },
+      ),
+    );
 
     final body = _loading
         ? const Center(child: ExpressiveLoadingIndicator())
@@ -249,47 +330,41 @@ class _LocalContentListPageState extends State<LocalContentListPage> {
               ],
             ),
           )
-        : GridView.builder(
-            padding: const EdgeInsets.all(16),
-            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 150,
-              childAspectRatio: widget.gridAspectRatio,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
+        : CustomScrollView(slivers: [grid]);
+
+    if (widget.asSliver) {
+      final trailing = widget.trailingAction;
+      return SliverMainAxisGroup(
+        slivers: [
+          if (_selectionMode || trailing != null)
+            PinnedHeaderSliver(
+              child: Material(
+                color: Theme.of(context).scaffoldBackgroundColor,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  child: _selectionMode
+                      ? _selectionToolbar(items)
+                      : Align(
+                          alignment: Alignment.centerRight,
+                          child: trailing,
+                        ),
+                ),
+              ),
             ),
-            itemCount: items.length,
-            itemBuilder: (_, index) {
-              final item = items[index];
-              final pathWord = item.pathWord;
-              final selected = _selectedPathWords.contains(pathWord);
-              return _LocalContentCard(
-                entry: item,
-                unitLabel: widget.unitLabel,
-                selected: selected,
-                selectionMode: _selectionMode,
-                onTap: () {
-                  if (_selectionMode) {
-                    setState(() {
-                      if (selected) {
-                        _selectedPathWords.remove(pathWord);
-                      } else {
-                        _selectedPathWords.add(pathWord);
-                      }
-                      if (_selectedPathWords.isEmpty) {
-                        _selectionMode = false;
-                      }
-                    });
-                    return;
-                  }
-                  widget.onOpenDetail(context, pathWord);
-                },
-                onLongPress: () => setState(() {
-                  _selectionMode = true;
-                  _selectedPathWords.add(pathWord);
-                }),
-              );
-            },
-          );
+          if (_loading || items.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: body,
+              ),
+            )
+          else
+            grid,
+        ],
+      );
+    }
 
     if (widget.embedded) {
       final l10n = AppLocalizations.of(context)!;
@@ -311,37 +386,7 @@ class _LocalContentListPageState extends State<LocalContentListPage> {
                     horizontal: 8,
                     vertical: 4,
                   ),
-                  child: Row(
-                    children: [
-                      Text(
-                        l10n.selectedItems(_selectedPathWords.length),
-                        style: tt.labelLarge,
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        onPressed: items.isEmpty
-                            ? null
-                            : () => _toggleSelectAll(items),
-                        icon: const Icon(Icons.select_all),
-                        tooltip: l10n.selectAll,
-                      ),
-                      IconButton(
-                        onPressed: _selectedPathWords.isEmpty
-                            ? null
-                            : _deleteSelected,
-                        icon: const Icon(Icons.delete_outline),
-                        tooltip: l10n.deleteButton,
-                      ),
-                      IconButton(
-                        onPressed: () => setState(() {
-                          _selectionMode = false;
-                          _selectedPathWords.clear();
-                        }),
-                        icon: const Icon(Icons.close),
-                        tooltip: l10n.cancelButton,
-                      ),
-                    ],
-                  ),
+                  child: _selectionToolbar(items),
                 ),
               ),
             ),
@@ -495,23 +540,10 @@ class _LocalContentCard extends StatelessWidget {
                       ),
                     ),
                     if (selectionMode)
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: selected ? cs.primary : Colors.black45,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: Icon(
-                              selected ? Icons.check : Icons.circle_outlined,
-                              size: 16,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
+                      PositionedDirectional(
+                        top: AppSpacing.sm,
+                        end: AppSpacing.sm,
+                        child: CoverSelectionBadge(selected: selected),
                       ),
                   ],
                 ),

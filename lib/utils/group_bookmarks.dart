@@ -11,11 +11,23 @@ List<BookmarkSection<T>> groupBookmarks<T>({
   groups,
   required String Function(T) pathWordOf,
   required DateTime? Function(T) dateOf,
+  String Function(String)? groupPathWord,
 }) {
+  String keyOf(String pathWord) => groupPathWord?.call(pathWord) ?? pathWord;
   final items = <String, List<T>>{};
-  final metadata = {for (final group in groups) group.pathWord: group};
+  final metadata = <String, ({bool pinned, DateTime updatedAt})>{};
+  for (final group in groups) {
+    final key = keyOf(group.pathWord);
+    final previous = metadata[key];
+    metadata[key] = (
+      pinned: group.pinned || previous?.pinned == true,
+      updatedAt: previous != null && previous.updatedAt.isAfter(group.updatedAt)
+          ? previous.updatedAt
+          : group.updatedAt,
+    );
+  }
   for (final bookmark in bookmarks) {
-    (items[pathWordOf(bookmark)] ??= []).add(bookmark);
+    (items[keyOf(pathWordOf(bookmark))] ??= []).add(bookmark);
   }
   for (final key in metadata.keys) {
     items.putIfAbsent(key, () => []);

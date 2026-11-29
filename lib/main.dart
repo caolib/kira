@@ -18,6 +18,9 @@ import 'models/theme_settings.dart';
 import 'models/user_manager.dart';
 import 'providers/app_providers.dart';
 import 'providers/backup_providers.dart';
+import 'providers/epub_providers.dart';
+import 'repositories/epub_incoming_documents.dart';
+import 'repositories/epub_library.dart';
 import 'repositories/novel_bookshelf_repository.dart';
 import 'routing/app_router.dart';
 import 'theme/app_radius.dart';
@@ -328,6 +331,49 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
   // 每次 UserManager 通知（任意设置变化都会触发）都会重建 GoRouter，
   // 导致导航栈被重置到 initialLocation '/'（跳回首页）。
   late final GoRouter _router = createAppRouter();
+  EpubIncomingDocuments? _incomingEpubs;
+
+  void _listenForEpubs() {
+    if (!mounted || kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return;
+    final invalidate = ref.read(epubLibraryInvalidatorProvider);
+    final incoming = EpubIncomingDocuments(
+      library: ref.read(epubLibraryProvider),
+      onImported: (book) => invalidate([book.id]),
+      onOpened: (book) {
+        unawaited(
+          _router.pushNamed<void>(
+            AppRoutes.novelReader,
+            pathParameters: {
+              'pathWord': book.id,
+              'volumeId': EpubLibrary.volumeId,
+            },
+            extra: NovelReaderExtra(
+              name: book.title,
+              resume: true,
+              noDetailBelow: true,
+            ),
+          ),
+        );
+      },
+      onError: (error, stack) {
+        unawaited(
+          AppLogger.instance.recordWarning(
+            error,
+            stackTrace: stack,
+            source: 'epub_system_open',
+          ),
+        );
+        final messenger = _messengerKey.currentState;
+        if (messenger == null) return;
+        final l10n = AppLocalizations.of(messenger.context)!;
+        messenger.showSnackBar(
+          SnackBar(content: Text(epubErrorMessage(error, l10n: l10n))),
+        );
+      },
+    );
+    _incomingEpubs = incoming;
+    unawaited(incoming.start());
+  }
 
   @override
   void initState() {
@@ -343,6 +389,7 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
     unawaited(_loadDynamicPalettes());
     // 开启自动识别后，冷启动检测剪贴板分享链接；默认不读取剪贴板。
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _listenForEpubs();
       unawaited(_checkSharedLinkClipboard());
     });
   }
@@ -409,6 +456,7 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _incomingEpubs?.dispose();
     _user.removeListener(_onChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();

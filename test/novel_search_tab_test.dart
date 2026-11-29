@@ -14,6 +14,8 @@ import 'package:kira/widgets/load_more_footer.dart';
 import 'package:kira/widgets/shimmer_skeleton.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'test_helpers.dart';
+
 const _book = NovelBook(pathWord: 'book', name: '浏览小说');
 const _hit = NovelBook(pathWord: 'hit', name: '搜索命中');
 
@@ -126,7 +128,16 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() => SharedPreferences.setMockInitialValues({}));
   setUp(() async {
+    setupSecureCredentialStoreForTest();
     await (await AppStorage.sharedPreferences()).clear();
+  });
+  tearDown(teardownSecureCredentialStoreForTest);
+
+  testWidgets('轻小说浏览页不再显示本地书库入口', (tester) async {
+    await _pump(tester, _Api());
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchBar), findsOneWidget);
+    expect(find.byTooltip('本地书库'), findsNothing);
   });
 
   for (final searching in [false, true]) {

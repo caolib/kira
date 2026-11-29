@@ -151,6 +151,7 @@ class NovelReaderSettings {
     this.realisticPageTurn = true,
     this.instantPageTurn = false,
     this.volumeKey = true,
+    this.epubOriginalLayout = defaultEpubOriginalLayout,
     this.ignoreBlankParagraphs = defaultIgnoreBlankParagraphs,
     this.focusModeEnabled = defaultFocusModeEnabled,
     this.focusKeepStatusVisible = defaultFocusKeepStatusVisible,
@@ -229,6 +230,7 @@ class NovelReaderSettings {
       realisticPageTurn = base.realisticPageTurn,
       instantPageTurn = base.instantPageTurn,
       volumeKey = base.volumeKey,
+      epubOriginalLayout = base.epubOriginalLayout,
       ignoreBlankParagraphs = base.ignoreBlankParagraphs,
       focusModeEnabled = base.focusModeEnabled,
       focusKeepStatusVisible = base.focusKeepStatusVisible,
@@ -267,6 +269,10 @@ class NovelReaderSettings {
   /// 源数据与段落下标不变。
   static const defaultIgnoreBlankParagraphs = false;
 
+  /// EPUB 固定版式：按原书版面显示，而不是重排为可调字号的正文。
+  /// 仅对支持固定版式的 EPUB 生效，普通 EPUB 保持重排。
+  static const defaultEpubOriginalLayout = false;
+
   /// 专注模式：上下黑遮罩夹出中间可见区，两边界至少相隔 10% 屏高。
   static const defaultFocusModeEnabled = false;
   static const defaultFocusKeepStatusVisible = false;
@@ -302,6 +308,9 @@ class NovelReaderSettings {
 
   /// 翻页模式下允许音量键翻页（音量+上一页、音量-下一页）。
   final bool volumeKey;
+
+  /// EPUB 是否按原书固定版式显示；默认重排正文。
+  final bool epubOriginalLayout;
 
   /// 隐藏正文里的空白段落（仅影响显示，不改变段落下标与锚点身份）。
   final bool ignoreBlankParagraphs;
@@ -431,6 +440,8 @@ class NovelReaderSettings {
       realisticPageTurn: jsonBool(json, 'realisticPageTurn', fallback: true),
       instantPageTurn: jsonBool(json, 'instantPageTurn'),
       volumeKey: jsonBool(json, 'volumeKey', fallback: true),
+      // 旧记录没有该键时保持默认重排。
+      epubOriginalLayout: jsonBool(json, 'epubOriginalLayout'),
       // 旧记录没有该键时保持默认（保留空行）。
       ignoreBlankParagraphs: jsonBool(json, 'ignoreBlankParagraphs'),
       // 旧记录没有专注模式各键时：默认关闭、默认区域与浓度。
@@ -483,6 +494,7 @@ class NovelReaderSettings {
     'realisticPageTurn': realisticPageTurn,
     'instantPageTurn': instantPageTurn,
     'volumeKey': volumeKey,
+    'epubOriginalLayout': epubOriginalLayout,
     'ignoreBlankParagraphs': ignoreBlankParagraphs,
     'focusModeEnabled': focusModeEnabled,
     'focusKeepStatusVisible': focusKeepStatusVisible,
@@ -509,6 +521,7 @@ class NovelReaderSettings {
     bool? realisticPageTurn,
     bool? instantPageTurn,
     bool? volumeKey,
+    bool? epubOriginalLayout,
     bool? ignoreBlankParagraphs,
     bool? focusModeEnabled,
     bool? focusKeepStatusVisible,
@@ -548,6 +561,7 @@ class NovelReaderSettings {
       realisticPageTurn: realisticPageTurn ?? this.realisticPageTurn,
       instantPageTurn: instantPageTurn ?? this.instantPageTurn,
       volumeKey: volumeKey ?? this.volumeKey,
+      epubOriginalLayout: epubOriginalLayout ?? this.epubOriginalLayout,
       ignoreBlankParagraphs:
           ignoreBlankParagraphs ?? this.ignoreBlankParagraphs,
       focusModeEnabled:
@@ -668,6 +682,7 @@ class NovelReaderSettings {
       realisticPageTurn == other.realisticPageTurn &&
       instantPageTurn == other.instantPageTurn &&
       volumeKey == other.volumeKey &&
+      epubOriginalLayout == other.epubOriginalLayout &&
       ignoreBlankParagraphs == other.ignoreBlankParagraphs &&
       focusModeEnabled == other.focusModeEnabled &&
       focusKeepStatusVisible == other.focusKeepStatusVisible &&
@@ -705,6 +720,7 @@ class NovelReaderSettings {
       dialogueQuotes,
       lightDialogueStyle,
       darkDialogueStyle,
+      epubOriginalLayout,
     ),
   );
 }

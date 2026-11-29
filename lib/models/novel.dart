@@ -1,4 +1,5 @@
 import '../utils/json_helpers.dart';
+import 'novel_reader_rich.dart';
 
 List<T> _models<T>(
   Map<String, dynamic> json,
@@ -392,16 +393,21 @@ class NovelVolumeDetail extends NovelAccess {
   final NovelBook book;
   final NovelVolume volume;
 
+  /// Optional book-defined navigation; online volumes use the flat contents.
+  final List<NovelReaderTocItem>? toc;
+
   const NovelVolumeDetail({
     required this.book,
     required this.volume,
+    this.toc,
     super.isLocked,
     super.isLoggedIn,
     super.isMobileBound,
     super.isVip,
   });
 
-  bool get hasText => volume.txtAddr.isNotEmpty && volume.contents.isNotEmpty;
+  bool get hasText =>
+      (volume.txtAddr.isNotEmpty || toc != null) && volume.contents.isNotEmpty;
 
   factory NovelVolumeDetail.fromJson(Map<String, dynamic> json) =>
       NovelVolumeDetail(
@@ -428,10 +434,17 @@ class NovelReaderEntry {
   /// Original text lines, including whitespace and empty lines; never trimmed.
   final List<String> paragraphs;
 
+  final Map<int, NovelReaderRichParagraph> richParagraphs;
+
+  /// EPUB headings already appear at their original positions in the body.
+  final bool showTitle;
+
   const NovelReaderEntry({
     required this.entryIndex,
     required this.entry,
     this.paragraphs = const [],
+    this.richParagraphs = const {},
+    this.showTitle = true,
   });
 
   String get name => entry.name;

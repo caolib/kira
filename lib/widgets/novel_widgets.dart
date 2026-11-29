@@ -15,6 +15,7 @@ import 'app_hero.dart';
 import 'comic_card_surface.dart';
 import 'cover_image.dart';
 import 'cover_placeholder.dart';
+import 'cover_selection_badge.dart';
 import 'novel_hero_tags.dart';
 
 /// The same cover treatment as manga cards, without rewriting CDN URLs.
@@ -23,6 +24,7 @@ class NovelCover extends StatelessWidget {
     super.key,
     required this.url,
     this.localPath,
+    this.localCacheWidth,
     this.withSurface = true,
   });
 
@@ -30,6 +32,7 @@ class NovelCover extends StatelessWidget {
 
   /// 非 null 表示明确的本地来源；空路径或坏文件只显示占位，不回退联网。
   final String? localPath;
+  final int? localCacheWidth;
   final bool withSurface;
 
   @override
@@ -44,6 +47,8 @@ class NovelCover extends StatelessWidget {
               width: double.infinity,
               height: double.infinity,
               fit: BoxFit.cover,
+              cacheWidth: localCacheWidth,
+              excludeFromSemantics: true,
               errorBuilder: (_, _, _) => const CoverPlaceholder.error(),
             );
     } else {
@@ -62,6 +67,15 @@ class NovelCover extends StatelessWidget {
   }
 }
 
+/// The cover grid used by online and imported novel shelves.
+SliverGridDelegate novelBookshelfGridDelegate(double extent) =>
+    SliverGridDelegateWithMaxCrossAxisExtent(
+      maxCrossAxisExtent: extent,
+      childAspectRatio: 0.55,
+      mainAxisSpacing: AppSpacing.md,
+      crossAxisSpacing: AppSpacing.md,
+    );
+
 class NovelBookCard extends StatelessWidget {
   const NovelBookCard({
     super.key,
@@ -70,12 +84,28 @@ class NovelBookCard extends StatelessWidget {
     this.subtitle,
     this.onLongPress,
     this.heroTagBase,
+    this.cover,
+    this.selected,
+    this.footerText,
+    this.footerLabel,
+    this.reserveSubtitleLine = false,
+    this.reserveFooterLine = false,
   });
 
   final NovelBook book;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final Widget? cover;
   final String? subtitle;
   final VoidCallback? onLongPress;
+
+  /// Null outside selection mode; otherwise show the state on the cover.
+  final bool? selected;
+  final String? footerText;
+  final String? footerLabel;
+
+  /// Align optional metadata across a grid without adding placeholder labels.
+  final bool reserveSubtitleLine;
+  final bool reserveFooterLine;
 
   /// 非 null 时封面参与进详情页的 Hero 动画。
   final String? heroTagBase;
@@ -99,21 +129,49 @@ class NovelBookCard extends StatelessWidget {
     final metaStyle = AppTypography.meta(
       theme.textTheme,
     )?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final titleStyle = theme.textTheme.bodySmall;
+    final alignLines = reserveSubtitleLine || reserveFooterLine;
+    final metaStrut = alignLines && metaStyle != null
+        ? StrutStyle.fromTextStyle(metaStyle, forceStrutHeight: true)
+        : null;
+    final titleStrut = alignLines && titleStyle != null
+        ? StrutStyle.fromTextStyle(titleStyle, forceStrutHeight: true)
+        : null;
+    final blankMetaLine = ExcludeSemantics(
+      child: Text(' ', maxLines: 1, style: metaStyle, strutStyle: metaStrut),
+    );
     final meta =
         subtitle ?? book.authors.map((author) => author.name).join(' / ');
-    return InkWell(
+    final coverWidget = _buildHero(cover ?? NovelCover(url: book.cover));
+    final selection = selected;
+    final card = InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: _buildHero(NovelCover(url: book.cover))),
+          Expanded(
+            child: selection == null
+                ? coverWidget
+                : Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      coverWidget,
+                      PositionedDirectional(
+                        top: AppSpacing.sm,
+                        end: AppSpacing.sm,
+                        child: CoverSelectionBadge(selected: selection),
+                      ),
+                    ],
+                  ),
+          ),
           const SizedBox(height: 6),
           Text(
             book.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall,
+            style: titleStyle,
+            strutStyle: titleStrut,
           ),
           const SizedBox(height: AppSpacing.xs),
           if (meta.isNotEmpty || book.datetimeUpdated.isNotEmpty)
@@ -126,6 +184,7 @@ class NovelBookCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: metaStyle,
+                      strutStyle: metaStrut,
                     ),
                   ),
                 if (meta.isNotEmpty && book.datetimeUpdated.isNotEmpty)
@@ -136,12 +195,34 @@ class NovelBookCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: metaStyle,
+                    strutStyle: metaStrut,
                   ),
               ],
-            ),
+            )
+          else if (reserveSubtitleLine)
+            blankMetaLine,
+          if (footerText case final text?)
+            Tooltip(
+              message: footerLabel ?? text,
+              triggerMode: TooltipTriggerMode.manual,
+              excludeFromSemantics: true,
+              child: Text(
+                text,
+                semanticsLabel: footerLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: metaStyle,
+                strutStyle: metaStrut,
+              ),
+            )
+          else if (reserveFooterLine)
+            blankMetaLine,
         ],
       ),
     );
+    return selection == null
+        ? card
+        : Semantics(selected: selection, child: card);
   }
 }
 

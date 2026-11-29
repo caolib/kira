@@ -107,6 +107,14 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
                   ),
                 ),
               ),
+              if (_linkOrigin != null && _toolbarVisible)
+                IconButton(
+                  key: const ValueKey('epub-return-to-text'),
+                  tooltip: l10n.epubReturnToText,
+                  color: ReaderChrome.onSurface,
+                  onPressed: _returnToLinkOrigin,
+                  icon: const Icon(Icons.reply_outlined),
+                ),
               if (_hasCurrentVolumeIllustrations)
                 IconButton(
                   key: const ValueKey('novel-reader-illustrations'),
@@ -160,23 +168,70 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
       _settings,
       MediaQuery.platformBrightnessOf(context),
     );
+    final window = _epubWindow;
+    bool isCurrentView() =>
+        _request == request &&
+        identical(_document, document) &&
+        identical(_epubWindow, window);
     void onPosition(NovelReaderLocation location) {
-      if (_request == request && identical(_document, document)) {
-        _recordLocation(location);
+      if (isCurrentView() && !_usesOriginalLayout) {
+        _recordLocation(window?.toSourceLocation(location) ?? location);
       }
     }
 
     void onVisibleText(List<NovelVisibleTextRange> ranges) {
-      if (_request == request && identical(_document, document)) {
-        _recordVisibleText(ranges);
-      }
+      if (isCurrentView() && !_usesOriginalLayout) _recordVisibleText(ranges);
+    }
+
+    final layout = _epubLayout;
+    final source = _source;
+    if (_usesOriginalLayout &&
+        layout != null &&
+        source is EpubNovelReaderSource) {
+      final entry = _target.entryIndex;
+      final jump = _jumpRevision;
+      final path = _pathWord;
+      return NovelReaderOriginalEpub(
+        key: ValueKey((request, jump)),
+        entry: entry,
+        load: () => source.loadOriginalDocument(path, layout, entry),
+        layout: layout,
+        target: _target,
+        document: document,
+        padding: _systemPadding ?? EdgeInsets.zero,
+        toolbarVisible: _toolbarVisible,
+        onPosition: (location, {required moved}) {
+          if (_request == request &&
+              _jumpRevision == jump &&
+              identical(_document, document)) {
+            _recordLocation(location, releaseLanding: moved);
+          }
+        },
+        onTap: () => _setToolbarVisible(!_toolbarVisible),
+        onScroll: () => _setToolbarVisible(false),
+        onStep: _stepOriginal,
+        onLink: _followLocalLink,
+        onError: () {
+          if (_request == request && _jumpRevision == jump) {
+            _refresh(() => _location = null);
+            _setToolbarVisible(true);
+          }
+        },
+      );
     }
 
     final collectStats = _canCollectReadingStats;
+    final readingDocument = window ?? document;
+    final chapterStart = source is EpubNovelReaderSource
+        ? _epubChapterStart
+        : null;
+    final previous = _adjacentEpubSection(-1);
+    final next = _adjacentEpubSection(1);
     if (_paged) {
       return NovelReaderPageView(
         key: _pageViewKey,
-        document: document,
+        document: readingDocument,
+        chapterStart: chapterStart,
         settings: _settings,
         fontFamily: _contentFontFamily,
         palette: palette,
@@ -185,6 +240,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
         emptyChapterText: l10n.novelReaderEmptyChapter,
         contentPadding: _systemPadding ?? EdgeInsets.zero,
         onPosition: onPosition,
+        onLink: _followLocalLink,
         onVisibleText: collectStats ? onVisibleText : null,
         canSampleVisibleText: () => _canCollectReadingStats,
         toolbarVisible: _toolbarVisible,
@@ -194,16 +250,40 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
         highlight: _highlight,
         highlightOpacity: _highlightFade,
         onPageTurned: () {
+          _releaseLayoutLanding();
           _clearHighlight();
           _setToolbarVisible(false);
         },
-        // 卷末继续翻页进入下一卷首页；卷首回翻进入上一卷末页。
-        onBoundary: (forward) => _stepVolume(forward ? 1 : -1),
+        onBoundary: (forward) {
+          if (!isCurrentView()) return;
+          final direction = forward ? 1 : -1;
+          final entry = forward ? next : previous;
+          if (entry != null) {
+            _stepEpub(entry, direction);
+          } else {
+            _stepVolume(direction);
+          }
+        },
       );
     }
+    Widget sectionButton(int entry, int direction) => Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+        child: FilledButton.tonal(
+          key: ValueKey(('epub-section-step', direction)),
+          onPressed: () {
+            if (isCurrentView()) _stepEpub(entry, direction);
+          },
+          child: Text(
+            direction < 0 ? l10n.epubPreviousChapter : l10n.epubNextChapter,
+          ),
+        ),
+      ),
+    );
     return NovelReaderViewport(
       key: _viewportKey,
-      document: document,
+      document: readingDocument,
+      chapterStart: chapterStart,
       settings: _settings,
       fontFamily: _contentFontFamily,
       contentPadding: _systemPadding ?? EdgeInsets.zero,
@@ -211,21 +291,27 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
       target: _target,
       jumpRevision: _jumpRevision,
       contentRevision: _contentRevision,
-      seam: _buildSeam(),
-      headSeam: _buildHeadSeam(),
-      onApproachEnd: _prefetchNextVolume,
-      onReachSeam: () => unawaited(_appendNextVolume()),
-      onApproachStart: _prefetchPreviousVolume,
-      onReachStart: () => unawaited(_prependPreviousVolume()),
+      seam: next == null ? _buildSeam() : sectionButton(next, 1),
+      headSeam: previous == null
+          ? _buildHeadSeam()
+          : sectionButton(previous, -1),
+      onApproachEnd: layout == null ? _prefetchNextVolume : null,
+      onReachSeam: layout == null ? () => unawaited(_appendNextVolume()) : null,
+      onApproachStart: layout == null ? _prefetchPreviousVolume : null,
+      onReachStart: layout == null
+          ? () => unawaited(_prependPreviousVolume())
+          : null,
       highlight: _highlight,
       highlightOpacity: _highlightFade,
       onPosition: onPosition,
+      onLink: _followLocalLink,
       onVisibleText: collectStats ? onVisibleText : null,
       canSampleVisibleText: () => _canCollectReadingStats,
       onTap: () => _setToolbarVisible(!_toolbarVisible),
       onParagraphLongPress: (paragraph, position) =>
           unawaited(_showParagraphMenu(paragraph, position)),
       onScroll: () {
+        _releaseLayoutLanding();
         _clearHighlight();
         _setToolbarVisible(false);
       },
@@ -261,10 +347,19 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
     if (document == null || document.itemCount == 0) {
       return _accessDetail?.volume.name ?? l10n.novelReaderTitle;
     }
-    final entry = document.paragraphAt(item).entry;
-    return entry.name.isEmpty
+    final paragraph = document.paragraphAt(item);
+    final detail = _currentVolumeDetail;
+    if (detail?.toc != null) {
+      final chapter = epubChapterName(
+        detail!,
+        entryIndex: paragraph.entry.entryIndex,
+        paragraphIndex: paragraph.paragraphIndex,
+      );
+      return chapter.isEmpty ? detail.volume.name : chapter;
+    }
+    return paragraph.entry.name.isEmpty
         ? l10n.novelReaderUnnamedChapter(document.entrySlotFor(item) + 1)
-        : entry.name;
+        : paragraph.entry.name;
   }
 
   Widget _buildToolbar() {
@@ -295,6 +390,24 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
         ? (count > 1 ? value.round() / (count - 1) : 0.0)
         : (_location?.progress ?? (count > 1 ? current / (count - 1) : 0.0));
     final progressLabel = _progressLabel(progress);
+    final original = _usesOriginalLayout ? _epubLayout : null;
+    final entry = _target.entryIndex;
+    final rtl = original?.rightToLeft ?? false;
+    Widget stepButton(int direction) {
+      final previous = direction < 0;
+      final fixed = original!.isFixed(entry);
+      return IconButton(
+        key: ValueKey(previous ? 'novel-reader-previous' : 'novel-reader-next'),
+        tooltip: previous
+            ? (fixed ? l10n.epubPreviousPage : l10n.epubPreviousChapter)
+            : (fixed ? l10n.epubNextPage : l10n.epubNextChapter),
+        onPressed: original.adjacent(entry, direction) == null
+            ? null
+            : () => _stepOriginal(direction),
+        icon: Icon(previous != rtl ? Icons.chevron_left : Icons.chevron_right),
+      );
+    }
+
     return ColoredBox(
       color: ReaderChrome.surface,
       // 工具栏位于全屏 Stack 底部顶层（延伸到导航栏底下），内部避开系统栏。
@@ -375,24 +488,30 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    IconButton(
-                      key: const ValueKey('novel-reader-previous'),
-                      tooltip: l10n.novelReaderPrevious,
-                      onPressed: _canStepVolume(-1)
-                          ? () => _stepVolume(-1)
-                          : null,
-                      // 与漫画阅读器底栏一致：颜色显式指定，禁用态仍可见。
-                      icon: Icon(
-                        Icons.skip_previous,
-                        color: _canStepVolume(-1)
-                            ? ReaderChrome.onSurface
-                            : ReaderChrome.onSurfaceFaint,
+                    if (original != null)
+                      stepButton(rtl ? 1 : -1)
+                    else
+                      IconButton(
+                        key: const ValueKey('novel-reader-previous'),
+                        tooltip: l10n.novelReaderPrevious,
+                        onPressed: _canStepVolume(-1)
+                            ? () => _stepVolume(-1)
+                            : null,
+                        // 与漫画阅读器底栏一致：颜色显式指定，禁用态仍可见。
+                        icon: Icon(
+                          Icons.skip_previous,
+                          color: _canStepVolume(-1)
+                              ? ReaderChrome.onSurface
+                              : ReaderChrome.onSurfaceFaint,
+                        ),
                       ),
-                    ),
                     IconButton(
                       key: const ValueKey('novel-reader-contents'),
                       tooltip: l10n.novelReaderContents,
-                      onPressed: _showContents,
+                      onPressed:
+                          _source is EpubNovelReaderSource && _document == null
+                          ? null
+                          : _showContents,
                       icon: const Icon(Icons.format_list_bulleted),
                     ),
                     IconButton(
@@ -417,19 +536,22 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
                       onPressed: _loading ? null : _showSettings,
                       icon: const Icon(Icons.settings_outlined),
                     ),
-                    IconButton(
-                      key: const ValueKey('novel-reader-next'),
-                      tooltip: l10n.novelReaderNext,
-                      onPressed: _canStepVolume(1)
-                          ? () => _stepVolume(1)
-                          : null,
-                      icon: Icon(
-                        Icons.skip_next,
-                        color: _canStepVolume(1)
-                            ? ReaderChrome.onSurface
-                            : ReaderChrome.onSurfaceFaint,
+                    if (original != null)
+                      stepButton(rtl ? -1 : 1)
+                    else
+                      IconButton(
+                        key: const ValueKey('novel-reader-next'),
+                        tooltip: l10n.novelReaderNext,
+                        onPressed: _canStepVolume(1)
+                            ? () => _stepVolume(1)
+                            : null,
+                        icon: Icon(
+                          Icons.skip_next,
+                          color: _canStepVolume(1)
+                              ? ReaderChrome.onSurface
+                              : ReaderChrome.onSurfaceFaint,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ],
@@ -449,7 +571,14 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
         unauthorized ||
         (error is NovelAccessException &&
             (!error.detail.isLoggedIn || !_api.hasCopyToken));
-    final message = error is NovelDownloadUnavailableException
+    final epub = _source is EpubNovelReaderSource;
+    final message = epub
+        ? epubErrorMessage(
+            error,
+            l10n: l10n,
+            fallback: l10n.novelReaderLoadFailed,
+          )
+        : error is NovelDownloadUnavailableException
         ? l10n.novelDownloadUnavailable
         : locked
         ? l10n.novelReaderLocked
@@ -479,7 +608,20 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
               icon: const Icon(Icons.login),
               label: Text(l10n.novelReaderCopyLogin),
             ),
-          if (_source.localOnly)
+          if (epub)
+            TextButton.icon(
+              key: const ValueKey('novel-reader-open-epub-library'),
+              onPressed: () async {
+                final session = _session;
+                await context.pushNamed(AppRoutes.epubLibrary);
+                if (_active(session)) {
+                  await _loadVolume(_volumeId, anchor: _target);
+                }
+              },
+              icon: const Icon(Icons.library_books_outlined),
+              label: Text(l10n.epubLibraryTitle),
+            )
+          else if (_source.localOnly)
             TextButton.icon(
               key: const ValueKey('novel-reader-open-downloads'),
               onPressed: () async {
