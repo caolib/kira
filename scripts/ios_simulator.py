@@ -20,6 +20,9 @@ PACKAGE_SPEC = importlib.util.spec_from_file_location("kira_ios_package", Path(_
 package = importlib.util.module_from_spec(PACKAGE_SPEC)
 PACKAGE_SPEC.loader.exec_module(package)
 
+# Request both runtimes and devices; the selector filters by isAvailable below.
+SIMULATOR_LIST_COMMAND = ["xcrun", "simctl", "list", "-j"]
+
 
 def run_versioned_flutter_test(command, log_path, timeout, pubspec="pubspec.yaml"):
     # Flutter 3.44.2 TestCommand has no --build-name/--build-number options.
@@ -67,7 +70,7 @@ def select_simulator(listing):
 
 
 def list_simulators(output):
-    result = subprocess.run(["xcrun", "simctl", "list", "-j", "available"], check=True,
+    result = subprocess.run(SIMULATOR_LIST_COMMAND, check=True,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60)
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -104,7 +107,7 @@ def diagnostics(output):
     selected_path = output / "selected-simulator.json"
     selected_udid = json.loads(selected_path.read_text(encoding="utf-8"))["udid"] if selected_path.is_file() else "booted"
     for label, command in (
-            ("simulator-list-final", ["xcrun", "simctl", "list", "-j", "available"]),
+            ("simulator-list-final", SIMULATOR_LIST_COMMAND),
             ("simulator-unified-log", ["xcrun", "simctl", "spawn", selected_udid, "log", "show", "--last", "20m",
                                        "--style", "compact", "--predicate", 'process == "Runner"'])):
         try:

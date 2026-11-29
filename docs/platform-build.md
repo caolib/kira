@@ -26,6 +26,7 @@ Do **not** "fix" this by giving `MainActivity` a LAUNCHER intent-filter: that ad
 
 ### 工具链与原生启动
 
+- 正式版手动续发仍从不可变标签构建应用；仅从 workflow 提交单独读取 `scripts/ios_simulator.py`，不覆盖应用快照。产物附带应用与模拟器脚本各自的提交 SHA，全量测试与启动烟测照常执行。
 - Flutter 以 `.flutter-version` 为准；独立 Actions 使用 macOS 15 与 Xcode 26.3。Windows 只能跑 Dart/Widget 与脚本测试，不能代替 Xcode 编译或 iPhone 验收。
 - 最低 iOS **14.0**，统一于 `ios/Podfile`、Runner/RunnerTests 和 Project 的三种配置。锁定的 `file_picker_darwin` 要求 14，不通过降低插件声明绕过。
 - 项目在 `pubspec.yaml` 的 `flutter.config` 关闭 SwiftPM，使用 CocoaPods；Debug/Release/Profile 各自引用对应 Pods xcconfig，再引用 Generated 配置。首次 macOS 构建生成 `ios/Podfile.lock` 并保存为诊断 artifact；将真实生成的锁纳入版本控制后，后续构建按 deployment 模式检查，不在 Windows 伪造锁文件。

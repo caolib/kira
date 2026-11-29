@@ -55,7 +55,10 @@ class ReleaseWorkflowTest(unittest.TestCase):
 
     def test_every_application_and_release_checkout_stays_on_the_tag(self):
         self.assertEqual(set(self.jobs), {"release-target", "build-android", "build-windows", "build-ios", "release", "sync-ci-release"})
-        self.assertEqual(self.jobs["build-ios"]["with"]["source_ref"], "${{ needs.release-target.outputs.source_sha }}")
+        self.assertEqual(self.jobs["build-ios"]["with"], {
+            "source_ref": "${{ needs.release-target.outputs.source_sha }}",
+            "simulator_tools_ref": "${{ github.event_name == 'workflow_dispatch' && github.workflow_sha || '' }}",
+        })
         target = self.jobs["release-target"]
         self.assertEqual(target["outputs"]["source_sha"], "${{ steps.capabilities.outputs.source_sha }}")
         self.assertIn('"$(git rev-parse HEAD)"', target["steps"][1]["run"])

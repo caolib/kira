@@ -7,6 +7,10 @@ on:
         description: Immutable application source commit SHA
         type: string
         required: true
+      simulator_tools_ref:
+        description: Optional immutable workflow commit for manual release recovery
+        type: string
+        default: ""
     secrets:
       COPY_AUTH_KEY:
         required: false
@@ -202,12 +206,37 @@ jobs:
           python3 -I scripts/ios_ci.py run --timeout 60 --log artifacts/ios-diagnostics/native-settings.log -- \
             xcodebuild -showBuildSettings -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release -sdk iphoneos
 
+      - name: Checkout simulator tool for manual release recovery
+        if: ${{ inputs.simulator_tools_ref != '' }}
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.simulator_tools_ref }}
+          path: .release-ios-tools
+          persist-credentials: false
+          sparse-checkout: scripts/ios_simulator.py
+          sparse-checkout-cone-mode: false
+
+      - name: Prepare simulator tool with helpers from the source snapshot
+        id: simulator-tools
+        if: ${{ inputs.simulator_tools_ref != '' }}
+        run: |
+          set -euo pipefail
+          test -f .release-ios-tools/scripts/ios_simulator.py
+          cp -- scripts/ios_ci.py scripts/package_ios.py .release-ios-tools/scripts/
+          printf 'script=.release-ios-tools/scripts/ios_simulator.py\n' >> "$GITHUB_OUTPUT"
+          {
+            printf 'Application source SHA: %s\n' "$(git rev-parse HEAD)"
+            printf 'Simulator tool SHA: %s\n' "$(git -C .release-ios-tools rev-parse HEAD)"
+          } | tee artifacts/ios-provenance/simulator-source.txt >> "$GITHUB_STEP_SUMMARY"
+
       - name: Flutter startup gate on an installed iPhone simulator
         id: smoke
         timeout-minutes: 40
+        env:
+          SIMULATOR_SCRIPT: ${{ steps.simulator-tools.outputs.script || 'scripts/ios_simulator.py' }}
         run: |
           set -euo pipefail
-          python3 -I scripts/ios_simulator.py smoke --boot-timeout 240 --test-timeout 1800
+          python3 -I "$SIMULATOR_SCRIPT" smoke --boot-timeout 240 --test-timeout 1800
 
       - name: Require exact source version restoration after simulator smoke
         if: ${{ always() }}
@@ -219,7 +248,9 @@ jobs:
         if: ${{ always() }}
         continue-on-error: true
         timeout-minutes: 5
-        run: python3 -I scripts/ios_simulator.py diagnostics
+        env:
+          SIMULATOR_SCRIPT: ${{ steps.simulator-tools.outputs.script || 'scripts/ios_simulator.py' }}
+        run: python3 -I "$SIMULATOR_SCRIPT" diagnostics
 
       - name: Build production device Release archive (no signing or export)
         id: archive

@@ -69,6 +69,7 @@ jobs:
       contents: read
     with:
       source_ref: ${{ needs.release-target.outputs.source_sha }}
+      simulator_tools_ref: ${{ github.event_name == 'workflow_dispatch' && github.workflow_sha || '' }}
     secrets:
       COPY_AUTH_KEY: ${{ secrets.COPY_AUTH_KEY }}
 

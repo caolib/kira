@@ -40,7 +40,7 @@
 
 ## 发布与重试
 
-1. 标签推送与手动发布都检出 `refs/tags/<tag>`；手动入口使用输入标签。创建前要求标签与 `pubspec.yaml` 的正式版本一致，并通过 `--verify-tag` 禁止自动创建缺失标签。
+1. 标签推送与手动发布都检出 `refs/tags/<tag>`；手动入口使用输入标签。若因 iOS 模拟器脚本失败而续发，手动入口只从 workflow 提交读取修复后的 `scripts/ios_simulator.py`，不改动标签、应用源码、版本或日志，也不跳过烟测。创建前要求标签与 `pubspec.yaml` 的正式版本一致，并通过 `--verify-tag` 禁止自动创建缺失标签。
 2. 采用 iOS 构建流程的正式标签要求全部 3 种 APK、Windows 安装包和 iOS 未签名 IPA。IPA 文件名为 `kira-<pubspec 完整版本>-ios-unsigned.ipa`，例如 `kira-1.7.8+670-ios-unsigned.ipa`。工作流在发布 job 复验 IPA 和构建时生成的 SHA-256，仅将 IPA 加入正式 Release；`.ipa.sha256` 留在 Actions artifact。
 3. 手动续发根据目标标签内是否包含 `build-ios-package.yml` 判断该快照是否已纳入 iOS 正式发布。已有清单脚本的旧标签续发时仍运行其快照内的脚本，只校验该标签原有的 Android 和 Windows 安装包，不给旧 Release 补 IPA。早于清单功能的标签不适用这套清单续发流程。新脚本不会将缺失 IPA 自动当作历史版本；`create` 和 `upload` 的调用参数不变。
 4. 已存在的公开正式 Release 直接复用，不覆盖安装包。清单缺失时补传；已有清单与生成结果一致时跳过上传。包缺失、版本不一致、上传未完成或已有清单内容不同，均失败并保留远端现状。网络、认证和权限错误不当作 Release 不存在。

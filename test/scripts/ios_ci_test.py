@@ -1,5 +1,7 @@
 import importlib.util
+import json
 import os
+import subprocess
 import plistlib
 import sys
 import tempfile
@@ -146,6 +148,19 @@ class IosSimulatorTest(unittest.TestCase):
                                                 "isAvailable": True, "state": "Shutdown"}]
         return result
 
+    def test_list_requests_devices_and_runtimes_without_bare_available_filter(self):
+        listing = self.listing()
+        listing["runtimes"][1]["isAvailable"] = False
+        stdout = json.dumps(listing)
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "simulators.json"
+            with patch.object(simulator.subprocess, "run", return_value=subprocess.CompletedProcess(
+                    ["xcrun", "simctl", "list", "-j"], 0, stdout, "")) as run:
+                self.assertEqual(simulator.select_simulator(simulator.list_simulators(output))["version"], "27.0")
+            run.assert_called_once_with(["xcrun", "simctl", "list", "-j"], check=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60)
+            self.assertEqual(output.read_text(encoding="utf-8"), stdout)
+
     def test_dynamic_selection_prefers_installed_ios26_iphone(self):
         listing = self.listing()
         selected = simulator.select_simulator(listing)
@@ -253,6 +268,7 @@ class IosSimulatorTest(unittest.TestCase):
             with patch.object(simulator.Path, "home", return_value=home), \
                     patch.object(simulator.ci, "run_logged", return_value=0) as run:
                 simulator.diagnostics(output)
+            self.assertEqual(run.call_args_list[0].args[0], ["xcrun", "simctl", "list", "-j"])
             self.assertEqual(run.call_args_list[1].args[0][3], "selected-id")
             self.assertTrue(any((output / "simulator-xcresult").rglob("Data")))
             report = (output / "simulator-diagnostics.json").read_text(encoding="utf-8")
@@ -282,7 +298,9 @@ class IosWorkflowTest(unittest.TestCase):
 
     def test_only_beta_can_publish_and_no_entry_can_skip_tests(self):
         self.assertEqual(set(self.workflow["on"]), {"workflow_call"})
-        self.assertEqual(set(self.workflow["on"]["workflow_call"]["inputs"]), {"source_ref"})
+        inputs = self.workflow["on"]["workflow_call"]["inputs"]
+        self.assertEqual(set(inputs), {"source_ref", "simulator_tools_ref"})
+        self.assertEqual(inputs["simulator_tools_ref"]["default"], "")
         self.assertEqual(self.workflow["permissions"], {"contents": "read"})
         self.assertEqual(set(self.jobs), {"verify", "build-ios"})
         self.assertTrue(all("permissions" not in job for job in self.jobs.values()))
@@ -329,6 +347,28 @@ class IosWorkflowTest(unittest.TestCase):
         self.assertEqual(outputs["artifact_id"]["value"], "${{ jobs.build-ios.outputs.artifact-id }}")
         self.assertEqual(self.jobs["build-ios"]["outputs"]["artifact-id"], "${{ steps.upload-ipa.outputs.artifact-id }}")
 
+    def test_manual_recovery_uses_only_the_workflow_simulator_script(self):
+        steps = self.jobs["build-ios"]["steps"]
+        checkout = next(step for step in steps if step.get("name") == "Checkout simulator tool for manual release recovery")
+        self.assertEqual(checkout["if"], "${{ inputs.simulator_tools_ref != '' }}")
+        self.assertEqual(checkout["with"], {
+            "ref": "${{ inputs.simulator_tools_ref }}",
+            "path": ".release-ios-tools",
+            "persist-credentials": "false",
+            "sparse-checkout": "scripts/ios_simulator.py",
+            "sparse-checkout-cone-mode": "false",
+        })
+        prepare = self.step("build-ios", "simulator-tools")
+        self.assertEqual(prepare["if"], checkout["if"])
+        self.assertIn("cp -- scripts/ios_ci.py scripts/package_ios.py .release-ios-tools/scripts/", prepare["run"])
+        smoke = self.step("build-ios", "smoke")
+        diagnostics = next(step for step in steps if step.get("name") == "Simulator diagnostics before introducing the business define")
+        self.assertLess(steps.index(checkout), steps.index(prepare))
+        self.assertLess(steps.index(prepare), steps.index(smoke))
+        for step, command in ((smoke, "smoke"), (diagnostics, "diagnostics")):
+            self.assertEqual(step["env"]["SIMULATOR_SCRIPT"], "${{ steps.simulator-tools.outputs.script || 'scripts/ios_simulator.py' }}")
+            self.assertIn(f'python3 -I "$SIMULATOR_SCRIPT" {command}', step["run"])
+
     def test_pinned_tools_locked_pubdeps_and_production_target(self):
         self.assertEqual(self.jobs["build-ios"]["runs-on"], "macos-15")
         self.assertEqual(self.jobs["build-ios"]["env"]["DEVELOPER_DIR"], "/Applications/Xcode_26.3.app/Contents/Developer")
@@ -366,7 +406,7 @@ class IosWorkflowTest(unittest.TestCase):
     def test_diagnostic_snapshot_precedes_sensitive_release_build(self):
         steps = self.jobs["build-ios"]["steps"]
         diagnostic_index = next(index for index, step in enumerate(steps)
-                                if step.get("run") == "python3 -I scripts/ios_simulator.py diagnostics")
+                                if step.get("name") == "Simulator diagnostics before introducing the business define")
         archive_index = steps.index(self.step("build-ios", "archive"))
         self.assertLess(diagnostic_index, archive_index)
         uploads = [step for step in steps if step.get("uses", "").startswith("actions/upload-artifact")]
