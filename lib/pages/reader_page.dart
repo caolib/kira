@@ -250,6 +250,27 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   DoublePageLayout? _doublePageLayoutCache;
   int? _doublePageLayoutSignature;
 
+  /// 续读锚点：上次停留的章节 uuid 与该章内的图片索引。
+  ///
+  /// 进场时保存的页码必须是「某个跨页的首页」，否则当这一页本身是尚未
+  /// 解码的横向大图时，它会先被并进相邻跨页、随后重排就落错位置。
+  String? _doublePageAnchorChapterUuid;
+  int? _doublePageAnchorImageIndex;
+
+  /// 已确认是横向大图的图片源（宽高比 ≥ [DoublePageLayout.wideAspectThreshold]）。
+  ///
+  /// 单独成集、不与 [_imageNaturalSizes] 的 120 条 LRU 绑定：尺寸缓存淘汰
+  /// 掉旧图后，宽图集合若跟着变化，跨页编号会在长会话里悄悄漂移。
+  /// 只在整章重载或章节被窗口裁剪时清理。
+  final Set<String> _wideImageSources = {};
+
+  /// 上一次实际生效的双页状态。用于识别「外部把双页开关改了」：
+  /// 开→关时 PageController 的索引口径要从跨页序号换回全局页序号。
+  bool? _lastAppliedDoublePageMode;
+
+  /// 翻页拖动/动画进行中收到的重排请求，挂起到静止后再执行。
+  bool _spreadReanchorPending = false;
+
   /// 正在异步解析真实尺寸的跨页图片（避免重复 resolve 与重复重建）。
   final Set<String> _spreadSizePending = {};
 
@@ -363,6 +384,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     // 阅读器读了 readerMode / 滚动方向 / 音量翻页 / 评论预载等一批设置，
     // 此前只靠设置面板手动回调刷新——从其他入口改设置时阅读页不会更新。
     _user.addListener(_onUserSettingsChanged);
+    _lastAppliedDoublePageMode = _isDoublePageMode;
     _loadChapter();
     _systemUi.enter();
     _systemUi.setToolbarVisible(_showToolbar);
@@ -680,6 +702,9 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                   _isDraggingSlider = false;
                   // 拖进度条期间不允许重建列表，松手后补做被推迟的链首裁剪。
                   _flushPendingChainPrune();
+                  // 同理：拖动期间若解码出横向大图改变了跨页分组，重定位会被
+                  // 挂起；松手后立刻补做，别等到下一次滚动才纠正。
+                  _flushPendingSpreadReanchor();
                 },
                 onPrevChapter: _detail!.prev != null
                     ? () => _goChapter(_detail!.prev)

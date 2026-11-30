@@ -321,6 +321,41 @@ void main() {
     );
   });
 
+  test(
+    'double page preferences round-trip through export and import',
+    () async {
+      final user = UserManager();
+      await user.init();
+      final service = createService();
+
+      // 先改到非默认值，导出，再改成另一组值确认导入能把它覆盖回去。
+      await user.setReaderDoublePage(true);
+      await user.setReaderDoublePageCoverAlone(false);
+      final backup = await service.exportPlainText();
+      final preferences = preferencesOf(decodeBackup(backup));
+      expect(preferences['reader_double_page'], {
+        'type': 'bool',
+        'value': true,
+      });
+      expect(preferences['reader_double_page_cover_alone'], {
+        'type': 'bool',
+        'value': false,
+      });
+
+      await user.setReaderDoublePage(false);
+      await user.setReaderDoublePageCoverAlone(true);
+      await service.importPlainText(
+        backup,
+        categories: {BackupCategory.settings},
+      );
+      user.reader.resetPrefsCache();
+      await user.init(persistMigrations: false);
+
+      expect(user.readerDoublePage, isTrue);
+      expect(user.readerDoublePageCoverAlone, isFalse);
+    },
+  );
+
   test('import overrides user settings and keeps cache untouched', () async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('user_token', 'old-token');

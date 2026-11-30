@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -50,6 +51,7 @@ ChapterDetail _chapter(
   String? next,
   int pages = 1,
   bool downloaded = true,
+  List<String>? contents,
 }) {
   return ChapterDetail(
     uuid: uuid,
@@ -57,7 +59,9 @@ ChapterDetail _chapter(
     name: uuid,
     prev: prev,
     next: next,
-    contents: List.filled(pages, File('assets/ic_launcher.png').absolute.path),
+    contents:
+        contents ??
+        List.filled(pages, File('assets/ic_launcher.png').absolute.path),
     isDownloaded: downloaded,
   );
 }
@@ -65,6 +69,49 @@ ChapterDetail _chapter(
 /// 当前上屏的 PageView 控制器（分组变化时会换新控制器，必须每次重新取）。
 PageController _controller(WidgetTester tester) {
   return tester.widget<PageView>(find.byType(PageView)).controller!;
+}
+
+/// 测试用临时目录（setUpAll 里创建，供生成的测试图片落盘）。
+late Directory _tempDirectory;
+
+/// setUpAll 里预生成的测试图：竖页与横向跨页大图。
+///
+/// `Picture.toImage` 依赖真实事件循环，只能放在 setUpAll（testWidgets 的
+/// 假时钟区域内 await 它会永远挂住）。
+late String _portraitPath;
+late String _widePath;
+
+/// 生成指定像素尺寸的纯色 PNG 落盘，用来模拟「竖页」与「横向跨页大图」。
+///
+/// 双页排版靠真实宽高比决定并排宽度与是否独占跨页，正方形图标测不出来。
+Future<String> _pageImage(int width, int height) async {
+  final path = '${_tempDirectory.path}/page_${width}x$height.png';
+  final existing = File(path);
+  if (await existing.exists()) return existing.absolute.path;
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  canvas.drawRect(
+    Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+    Paint()..color = const Color(0xFF2E7D32),
+  );
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(width, height);
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  picture.dispose();
+  image.dispose();
+  await existing.writeAsBytes(data!.buffer.asUint8List());
+  return existing.absolute.path;
+}
+
+/// 等图片解码、尺寸解析与随后的重排都跑完。
+Future<void> _settleImages(WidgetTester tester) async {
+  for (var round = 0; round < 8; round++) {
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+    });
+    await tester.pump();
+  }
+  await tester.pumpAndSettle();
 }
 
 Future<void> _pumpUntilPageView(WidgetTester tester) async {
@@ -135,24 +182,25 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late ApiClient originalApi;
-  late Directory tempDirectory;
   const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
 
   setUpAll(() async {
-    tempDirectory = await Directory.systemTemp.createTemp(
+    _tempDirectory = await Directory.systemTemp.createTemp(
       'kira-reader-double-',
     );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           pathProvider,
-          (_) async => tempDirectory.path,
+          (_) async => _tempDirectory.path,
         );
+    _portraitPath = await _pageImage(1200, 1700);
+    _widePath = await _pageImage(2400, 1200);
   });
 
   tearDownAll(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathProvider, null);
-    await tempDirectory.delete(recursive: true);
+    await _tempDirectory.delete(recursive: true);
   });
 
   setUp(() async {
@@ -174,29 +222,30 @@ void main() {
     teardownSecureCredentialStoreForTest();
   });
 
-  testWidgets('非首页续读：initialPage 定位到所属跨页（首图单页）', (tester) async {
-    // 20 页 + 首图单页 → 跨页分组 [0] [1,2] [3,4] [5,6] [7,8] [9,10] …；
-    // 第 11 页（下标 10）属于跨页 5，跨页首页是第 10 页。
+  testWidgets('非首页续读：initialPage 成为跨页首页，不丢那一页', (tester) async {
+    // 20 页 + 首图单页：自然分组是 [0] [1,2] [3,4] [5,6] [7,8] [9,10]…。
+    // 续读传入第 11 页（下标 10）后，它被登记为锚点：下标 9 拆成落单页，
+    // 跨页 6 以第 11 页开头，页码也直接沿用 11，不再被改写成 10。
     await _openDoublePageReader(
       tester,
       chapters: {'only': _chapter('only', pages: 20)},
       initialPage: 11,
     );
 
-    expect(_controller(tester).page, 5);
-    final slider = tester.widget<Slider>(find.byType(Slider));
-    // 页码、进度条与书签口径统一取跨页首页：11 → 10。
-    expect(slider.value, 10);
+    expect(_controller(tester).page, 6);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 11);
   });
 
   testWidgets('关闭「首图单独成页」后画面与页码同步重定位', (tester) async {
-    // 20 页 + 首图单页，第 4 页（下标 3）在 [3,4] → 跨页 2。
+    // 20 页 + 首图单页，滑到第 4 页（下标 3）落在 [3,4] → 跨页 2。
     final user = await _openDoublePageReader(
       tester,
       chapters: {'only': _chapter('only', pages: 20)},
-      initialPage: 4,
     );
+    tester.widget<Slider>(find.byType(Slider)).onChanged!(4);
+    await tester.pumpAndSettle();
     expect(_controller(tester).page, 2);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 4);
 
     // 取消首图单页后 [0,1] [2,3]：同一个第 4 页落在跨页 1，跨页首页是第 3 页。
     await user.setReaderDoublePageCoverAlone(false);
@@ -246,7 +295,7 @@ void main() {
       chapters: {'only': _chapter('only', pages: 20)},
       initialPage: 11,
     );
-    expect(_controller(tester).page, 5);
+    expect(_controller(tester).page, 6);
 
     // 轻点屏幕中间唤出工具栏（单击要等双击超时后才回调）。
     await tester.tapAt(const Offset(400, 300));
@@ -258,9 +307,11 @@ void main() {
     });
     await tester.pumpAndSettle();
 
-    // 刷新沿用 previousPage，双页下必须换算回同一个跨页。
-    expect(_controller(tester).page, 5);
-    expect(tester.widget<Slider>(find.byType(Slider)).value, 10);
+    // 刷新沿用 previousPage，双页下必须换算回同一个跨页；这一轮重载还会
+    // 命中图片缓存（尺寸解析同步回调），不能在布局阶段抛 setState 异常。
+    expect(_controller(tester).page, 6);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 11);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('跨页内两根手指可以捏合缩放并锁定翻页', (tester) async {
@@ -332,5 +383,181 @@ void main() {
     expect(manga.requestedChapters, contains('boom'));
     expect(_controller(tester).page, 1);
     expect(find.byType(ReaderPage), findsOneWidget);
+  });
+
+  testWidgets('续读目标页本身是横向大图时仍停在那张图', (tester) async {
+    // 20 页，第 11 页（下标 10）就是横向跨页大图。
+    final contents = [
+      for (var i = 0; i < 20; i++) i == 10 ? _widePath : _portraitPath,
+    ];
+
+    await _openDoublePageReader(
+      tester,
+      chapters: {'only': _chapter('only', pages: 20, contents: contents)},
+      initialPage: 11,
+    );
+    await _settleImages(tester);
+
+    // 锚点让第 11 页成为跨页 6 的首页；解码发现它是大图后只把内容换成
+    // 「独占整屏」，落点不能挪到相邻页（旧代码会落到第 10 页那一屏）。
+    expect(_controller(tester).page, 6);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 11);
+    expect(tester.takeException(), isNull);
+    // 大图铺满整屏：图片构件宽度等于视口宽度。
+    final viewport = tester.getSize(find.byType(PageView));
+    final wideBox = tester.getSize(
+      find.descendant(
+        of: find.byKey(const ValueKey('reader-image-only-10')),
+        matching: find.byType(Image),
+      ),
+    );
+    expect(wideBox.width, closeTo(viewport.width, 1));
+  });
+
+  testWidgets('落单竖页按阅读方向贴边，另一侧留等宽空白', (tester) async {
+    // 11 页 + 不启用「首图单独成页」：自然分组 [0,1] [2,3] [4,5] [6,7]…
+    // 下标 5 是横向大图，解码后它独占一屏，下标 4 就成了落单的竖页。
+    final contents = [
+      for (var i = 0; i < 11; i++) i == 5 ? _widePath : _portraitPath,
+    ];
+
+    await _openDoublePageReader(
+      tester,
+      chapters: {'only': _chapter('only', pages: 11, contents: contents)},
+      coverAlone: false,
+    );
+    tester.widget<Slider>(find.byType(Slider)).onChanged!(5);
+    await _settleImages(tester);
+
+    // 落单的第 4 页独占跨页 2（[0,1] [2,3] [4] [5] [6,7]…）。
+    expect(_controller(tester).page, 2);
+    final loneBox = tester.getSize(
+      find.descendant(
+        of: find.byKey(const ValueKey('reader-image-only-4')),
+        matching: find.byType(Image),
+      ),
+    );
+    final loneOrigin = tester.getTopLeft(
+      find.byKey(const ValueKey('reader-image-only-4')),
+    );
+    // 竖页只占两个等宽槽位之一（1200×1700 的图在 800×600 视口约 400 宽），
+    // 左到右阅读时贴在左边缘，右侧留空白。
+    expect(loneBox.width, closeTo(400, 3));
+    expect(loneOrigin.dx, closeTo(0, 3));
+  });
+
+  testWidgets('右到左阅读时落单竖页贴在右边缘', (tester) async {
+    final contents = [
+      for (var i = 0; i < 11; i++) i == 5 ? _widePath : _portraitPath,
+    ];
+
+    await _openDoublePageReader(
+      tester,
+      chapters: {'only': _chapter('only', pages: 11, contents: contents)},
+      coverAlone: false,
+      direction: 1,
+    );
+    tester.widget<Slider>(find.byType(Slider)).onChanged!(5);
+    await _settleImages(tester);
+
+    expect(_controller(tester).page, 2);
+    final loneOrigin = tester.getTopLeft(
+      find.byKey(const ValueKey('reader-image-only-4')),
+    );
+    // 800 宽的视口里占满右侧槽位：起点在 400 附近，左侧留空白。
+    expect(loneOrigin.dx, closeTo(400, 3));
+  });
+
+  testWidgets('本地图片持续解析失败时不会反复重排', (tester) async {
+    // 全部指向不存在的文件：尺寸解析必然失败，旧实现会「失败→重建→再请求」
+    // 无界循环，pumpAndSettle 永远等不到静止。
+    final missing = [
+      for (var i = 0; i < 20; i++)
+        File('${_tempDirectory.path}/missing-$i.png').absolute.path,
+    ];
+
+    await _openDoublePageReader(
+      tester,
+      chapters: {'only': _chapter('only', pages: 20, contents: missing)},
+      initialPage: 11,
+    );
+    await tester.pumpAndSettle(
+      const Duration(milliseconds: 100),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 20),
+    );
+
+    expect(_controller(tester).page, 6);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 11);
+    expect(find.byType(ReaderPage), findsOneWidget);
+  });
+
+  testWidgets('外部关闭双页后按单页索引重建控制器', (tester) async {
+    // 回归：设置面板之外的入口（如 UserManager 监听）关掉双页时，
+    // _pageController 必须从跨页索引换回单页索引，否则画面停在错误位置。
+    final user = await _openDoublePageReader(
+      tester,
+      chapters: {'only': _chapter('only', pages: 20)},
+      initialPage: 11,
+    );
+    expect(_controller(tester).page, 6);
+
+    await user.setReaderDoublePage(false);
+    await tester.pumpAndSettle();
+
+    final key = tester.widget<PageView>(find.byType(PageView)).key!;
+    expect(
+      (key as ValueKey<String>).value,
+      startsWith('page-continuous-'),
+      reason: '关闭双页后应回到单页 PageView',
+    );
+    // 第 11 页在单页模式下的索引 = 链内全局页序号 10。
+    expect(_controller(tester).page, 10);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 11);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('首图单独成页时同样按阅读方向贴边', (tester) async {
+    // coverAlone 的单页和章末落单页走同一条排版分支：都按阅读方向靠边，
+    // 不居中，保证与相邻双页尺度一致。
+    await _openDoublePageReader(
+      tester,
+      chapters: {'only': _chapter('only', pages: 20)},
+    );
+    await _settleImages(tester);
+
+    final image = find.byKey(const ValueKey('reader-image-only-0'));
+    expect(image, findsOneWidget);
+    final box = tester.getRect(image);
+    expect(box.width, closeTo(400, 2));
+    expect(box.left, closeTo(0, 1));
+  });
+
+  testWidgets('续读锚点在章中时，往回翻仍是一整屏两页', (tester) async {
+    // 回归：锚点若用「自然配对 + 把紧邻锚点那页拆出来」的写法，会在这个
+    // 锚点前面留下一个只有单页的跨页；续读后往回翻看到的是一半画面空白。
+    await _openDoublePageReader(
+      tester,
+      chapters: {'only': _chapter('only', pages: 20)},
+      initialPage: 11,
+    );
+    await _settleImages(tester);
+    expect(_controller(tester).page, 6);
+
+    // 拖回第 9 页（下标 8），它应与下标 9 并排，而不是单独占一屏。
+    tester.widget<Slider>(find.byType(Slider)).onChanged!(9);
+    await tester.pumpAndSettle();
+    await _settleImages(tester);
+
+    final left = tester.getRect(
+      find.byKey(const ValueKey('reader-image-only-8')),
+    );
+    final right = tester.getRect(
+      find.byKey(const ValueKey('reader-image-only-9')),
+    );
+    expect(left.width, closeTo(400, 2));
+    expect(right.width, closeTo(400, 2));
+    expect(left.right, closeTo(right.left, 1));
+    expect(tester.takeException(), isNull);
   });
 }

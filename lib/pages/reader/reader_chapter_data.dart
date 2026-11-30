@@ -17,8 +17,19 @@ extension _ReaderChapterData on _ReaderPageState {
   /// 双页模式下跨页分组由「首图单页」设置与章节页数决定：分组真的变了
   /// （例如从外部切换首图单页），必须重定位控制器，否则 PageView 会沿用
   /// 旧的滚动位置，画面停在错误的跨页、页码也对不上。
+  ///
+  /// 「双页」本身的开关如果是从别的入口（设置页等）改的，PageController 的
+  /// 索引口径会从「页」变成「跨页」或反之，必须整段重建，不能只重定位。
   void _onUserSettingsChanged() {
     if (!mounted) return;
+    final doublePage = _isDoublePageMode;
+    final doublePageChanged = _lastAppliedDoublePageMode != doublePage;
+    _lastAppliedDoublePageMode = doublePage;
+    if (doublePageChanged && _detail != null && _chain.isNotEmpty) {
+      // 完整重建：换算页码口径 + 重建 PageController + 递增版本号。
+      _onSettingsChanged();
+      return;
+    }
     if (!_user.readerAutoScrollEnabled && _autoScrollEnabled) {
       _setAutoScroll(false);
       // 已经开始的位移动画不会因取消下一段回调而停止。
@@ -107,8 +118,10 @@ extension _ReaderChapterData on _ReaderPageState {
         _imageRetryCounts.clear();
         _imageRetryTokens.clear();
         _imageNaturalSizes.clear();
+        _wideImageSources.clear();
         _spreadSizePending.clear();
         _spreadSizeFailures.clear();
+        _spreadReanchorPending = false;
         _doublePageLayoutCache = null;
         _doublePageLayoutSignature = null;
         // 重置连续阅读链：首项即当前章节。
@@ -121,13 +134,16 @@ extension _ReaderChapterData on _ReaderPageState {
         // 整章重置：丢弃上一章遗留的滚动状态与待裁剪登记。
         _chainPrunePending = false;
         _rebuildChainStructure();
-        // 双页模式下页码统一取「跨页首页」：initialPage/续读给的是原始页码，
-        // 若直接沿用，页码、书签与历史会和实际停留的跨页不一致。
-        if (_isDoublePageMode) {
-          final layout = _doublePageLayout();
-          final spread = layout.spreadIndexOf(0, _currentPage - 1);
-          _currentPage = layout.spreadStart(spread).imageIndex + 1;
-        }
+        // 双页续读：把保存的页码登记为分组锚点，该页一定成为所在跨页的首页。
+        //
+        // 这里不把 _currentPage 改写成跨页首页：进场时所有尺寸都是空的，
+        // 分不出哪些页是横向大图。目标页本身是大图、或它前面有大图时，
+        // 先入组再改写页码，等尺寸解码后重排就会落到相邻页——正好丢掉
+        // 用户续读的那一页。锚点把落点交给分组模型解决。
+        _doublePageAnchorChapterUuid = detail.uuid.isNotEmpty
+            ? detail.uuid
+            : _currentUuid;
+        _doublePageAnchorImageIndex = startPage - 1;
         // 整章切换：重建图片归属注册表（供阅读统计埋点反查）
         _registerChapterStatsUrls(detail, clearFirst: true);
         _scrollModeInitialIndex = _scrollItemIndexFor(

@@ -104,6 +104,13 @@ extension _ReaderImagePipeline on _ReaderPageState {
   /// 记录单张图片的原始尺寸，供占位符/错误 Widget 估算高度。
   void _recordImageNaturalSize(String source, Size size) {
     if (size.isEmpty) return;
+    // 宽图判定单独成集：尺寸缓存是 120 条 LRU，长会话里旧图会被淘汰，
+    // 若宽图判定也依赖它，跨页编号与配对会在中途漂移。
+    if (size.width / size.height >= DoublePageLayout.wideAspectThreshold) {
+      _wideImageSources.add(source);
+    } else {
+      _wideImageSources.remove(source);
+    }
     // 重新插入可刷新插入序，避免活跃图片被 LRU 误淘汰。
     _imageNaturalSizes.remove(source);
     _imageNaturalSizes[source] = size;
@@ -124,7 +131,13 @@ extension _ReaderImagePipeline on _ReaderPageState {
     VoidCallback? onResolved,
     VoidCallback? onFailed,
   }) {
-    if (_imageNaturalSizes.containsKey(source)) return;
+    // 尺寸已在缓存里：不再重复解析，但要通知调用方「这次已经拿到尺寸了」，
+    // 否则跨页那边预先登记的 pending 键会永远留在集合里，等这条尺寸被 LRU
+    // 淘汰后，同一张图就再也不会被请求解析，宽高比一直停在兜底值。
+    if (_imageNaturalSizes.containsKey(source)) {
+      onResolved?.call();
+      return;
+    }
     late final ImageStreamListener listener;
     final stream = provider.resolve(ImageConfiguration.empty);
     listener = ImageStreamListener(

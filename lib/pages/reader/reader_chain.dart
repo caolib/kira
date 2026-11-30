@@ -72,11 +72,22 @@ extension _ReaderChain on _ReaderPageState {
 
   /// 清理被裁剪章节关联的缓存状态。
   void _discardPrunedChapters(List<ChapterDetail> prunedChapters) {
+    // 只在「这一源已经完全不在这条链里」时才清理宽图登记：不同话可能引用
+    // 同一个图片地址（占位图、重复上传），按章节无脑删除会把保留下来的那一页
+    // 的宽图标记一起抹掉，分组随之退化，等它重新解码才恢复。
+    final liveSources = <String>{
+      for (final chapter in _chain)
+        for (final source in chapter.contents) source,
+    };
     for (final chapter in prunedChapters) {
       _commentCache.remove(chapter.uuid);
       _commentTotalCache.remove(chapter.uuid);
       for (final source in chapter.contents) {
         _imageNaturalSizes.remove(source);
+        // 宽图登记与章节同寿命：章节被窗口裁掉才清，避免长会话里越积越多。
+        if (!liveSources.contains(source)) {
+          _wideImageSources.remove(source);
+        }
       }
     }
   }

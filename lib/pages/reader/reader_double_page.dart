@@ -10,7 +10,8 @@ extension _ReaderDoublePage on _ReaderPageState {
     return _isPageMode && _user.readerDoublePage && !_isVerticalPageMode;
   }
 
-  /// 章节链的跨页分组，按链结构 + 「首图单页」设置 + 已知的横向大图缓存。
+  /// 章节链的跨页分组，按链结构 + 「首图单页」设置 + 已知的横向大图
+  /// + 续读锚点生成。
   ///
   /// 链会在连续阅读中追加/裁剪章节，键取各章页数之和即可命中变化；
   /// 图片真实尺寸是异步解析的，解析出新的大图会让分组变化，因此也要进签名。
@@ -20,10 +21,12 @@ extension _ReaderDoublePage on _ReaderPageState {
     final wideKeys = [
       for (final anchor in widePages) anchor.$1 * 100000 + anchor.$2,
     ]..sort();
+    final anchor = _doublePageAnchor();
     final signature = Object.hash(
       Object.hashAll(pageCounts),
       _user.readerDoublePageCoverAlone,
       Object.hashAll(wideKeys),
+      anchor,
     );
     final cached = _doublePageLayoutCache;
     if (cached != null && _doublePageLayoutSignature == signature) {
@@ -33,24 +36,48 @@ extension _ReaderDoublePage on _ReaderPageState {
       pageCounts,
       coverAlone: _user.readerDoublePageCoverAlone,
       widePages: widePages,
+      anchor: anchor,
     );
     _doublePageLayoutCache = layout;
     _doublePageLayoutSignature = signature;
     return layout;
   }
 
-  /// 已知尺寸里「本身已经是横向跨页」的页面。尺寸未解析时不算，
+  /// 续读锚点：上次保留的「章节 + 章节内图片索引」。
+  ///
+  /// 章节可能因为链裁剪/追加而换位置，所以按 uuid 现算章节索引。
+  DoublePageAnchor? _doublePageAnchor() {
+    final uuid = _doublePageAnchorChapterUuid;
+    final imageIndex = _doublePageAnchorImageIndex;
+    if (uuid == null || imageIndex == null || _chain.isEmpty) return null;
+    final chapterIndex = _chain.indexWhere((chapter) => chapter.uuid == uuid);
+    if (chapterIndex < 0) return null;
+    final pages = _chain[chapterIndex].contents.length;
+    if (pages <= 0) return null;
+    return (
+      chapterIndex: chapterIndex,
+      imageIndex: imageIndex.clamp(0, pages - 1),
+    );
+  }
+
+  /// 该页是否已确认是横向大图。
+  bool _isWidePage(DoublePageAnchor anchor) {
+    final chapter = _chain[anchor.chapterIndex];
+    if (anchor.imageIndex < 0 || anchor.imageIndex >= chapter.contents.length) {
+      return false;
+    }
+    return _wideImageSources.contains(chapter.contents[anchor.imageIndex]);
+  }
+
+  /// 已确认是「本身即为横向跨页」的页面。尺寸未解析时不算，
   /// 解析完成后由 [_scheduleSpreadSizeRebuild] 重新分组。
   Set<(int, int)> _wideSpreadAnchors() {
     final result = <(int, int)>{};
+    if (_wideImageSources.isEmpty) return result;
     for (var ci = 0; ci < _chain.length; ci++) {
       final contents = _chain[ci].contents;
       for (var li = 0; li < contents.length; li++) {
-        final size = _imageNaturalSizes[contents[li]];
-        if (size == null || size.height <= 0) {
-          continue;
-        }
-        if (size.width / size.height >= DoublePageLayout.wideAspectThreshold) {
+        if (_wideImageSources.contains(contents[li])) {
           result.add((ci, li));
         }
       }
@@ -62,15 +89,32 @@ extension _ReaderDoublePage on _ReaderPageState {
   ///
   /// 跨页编号是「链内全局」的：前面插入一个大图跨页，后面所有跨页序号都会
   /// 后移。不重定位的话，用户会突然看到别的页面。
+  ///
+  /// 翻页拖动、惯性或动画进行中不重排：替换 PageController + 换 PageView key
+  /// 会把正在进行的滑动/动画掐断。这时只登记挂起，等 ScrollEnd 再补做。
   void _reanchorDoublePageController() {
     if (!_isPageMode || !_isDoublePageMode) return;
     if (_chain.isEmpty || _chainIndex >= _chain.length) return;
+    if (_scrollInProgress || _isDraggingSlider) {
+      _spreadReanchorPending = true;
+      return;
+    }
     final chapterPages = _chain[_chainIndex].contents.length;
     if (chapterPages <= 0) return;
     final page = _currentPage.clamp(1, chapterPages);
     final layout = _doublePageLayout();
     final target = layout.spreadIndexOf(_chainIndex, page - 1);
     final anchor = layout.spreadStart(target);
+    _spreadReanchorPending = false;
+    final current = _pageController.hasClients ? _pageController.page : null;
+    if (current != null && current.round() == target) {
+      // 目标跨页序号没变：只需按新分组重建内容，不换控制器、不动缩放，
+      // 正在播放的翻页动画不会被打断。
+      _setState(() {
+        _currentPage = anchor.imageIndex + 1;
+      });
+      return;
+    }
     final oldController = _pageController;
     _pageController = PageController(initialPage: target);
     _setState(() {
@@ -82,6 +126,15 @@ extension _ReaderDoublePage on _ReaderPageState {
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       oldController.dispose();
+    });
+  }
+
+  /// 翻页手势/动画静止后，补做被推迟的跨页重排。
+  void _flushPendingSpreadReanchor() {
+    if (!_spreadReanchorPending) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_spreadReanchorPending) return;
+      _reanchorDoublePageController();
     });
   }
 
@@ -228,6 +281,13 @@ extension _ReaderDoublePage on _ReaderPageState {
     final pageView = NotificationListener<ScrollNotification>(
       onNotification: (n) {
         _recordFlingBrakeScroll(n);
+        // 拖动/惯性/动画期间不重排跨页（会掐断翻页手势），静止后再补做。
+        if (n is ScrollStartNotification) {
+          _scrollInProgress = true;
+        } else if (n is ScrollEndNotification) {
+          _scrollInProgress = false;
+          _flushPendingSpreadReanchor();
+        }
         if (n is OverscrollNotification && n.overscroll < 0) {
           _maybePrependPrevForPageMode();
         }
@@ -351,8 +411,11 @@ extension _ReaderDoublePage on _ReaderPageState {
 
   /// 一个跨页的内容：两页并排，按阅读方向决定左右顺序。
   ///
-  /// 右到左（日漫习惯）时前一页在右、后一页在左；只有一页时铺满整屏居中，
-  /// 与单页模式观感一致。
+  /// 右到左（日漫习惯）时前一页在右、后一页在左。
+  ///
+  /// 只有一页时分两种：横向大图本身就是一整幅跨页，铺满整屏；落单的竖页
+  /// （章末落单、横向大图之前的落单页）只占两个槽位中的一个，另一侧留
+  /// 等宽空白，视尺度与阅读动线和相邻双页保持一致。
   ///
   /// 两页按「同一高度 + 各自真实宽高比」定宽，因此左右紧贴、中间不留黑缝，
   /// 观感是一幅完整跨页；两页总宽超出屏幕时按宽度等比缩小，仍然贴合。
@@ -362,14 +425,14 @@ extension _ReaderDoublePage on _ReaderPageState {
   }) {
     if (pages.length == 1) {
       final anchor = pages.first;
-      return Center(
-        child: _buildReaderImageGesture(
-          _chain[anchor.chapterIndex],
-          anchor.imageIndex,
-          retryKey: _spreadImageRetryKey(anchor),
-          zoomActive: zoomActive,
-        ),
+      final image = _buildReaderImageGesture(
+        _chain[anchor.chapterIndex],
+        anchor.imageIndex,
+        retryKey: _spreadImageRetryKey(anchor),
+        zoomActive: zoomActive,
       );
+      if (_isWidePage(anchor)) return Center(child: image);
+      return _buildLoneSpreadSlot(anchor, image);
     }
     final ordered = _user.readerScrollDirection == 1
         ? pages.reversed.toList()
@@ -423,6 +486,43 @@ extension _ReaderDoublePage on _ReaderPageState {
       // 「右页缩回 1x 就把仍放大的左页一并解锁」。
       onZoomChanged: _handlePageZoomChanged,
       child: content,
+    );
+  }
+
+  /// 落单竖页：按双页的同一基准定尺，只占两个槽位中的一个。
+  ///
+  /// 只居中不补空白的话，章末落单页会占满整屏、横向大图前的落单页会跳到
+  /// 屏幕正中，与相邻双页的尺度和阅读动线对不上。这里用物理坐标把图片贴到
+  /// 当前阅读方向的起始侧（左到右靠左、右到左靠右），另一侧自然留出等宽
+  /// 空白，翻到下一跨页时首图正好落在该在的位置。
+  Widget _buildLoneSpreadSlot(DoublePageAnchor anchor, Widget image) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth;
+        final maxHeight = constraints.hasBoundedHeight
+            ? constraints.maxHeight
+            : MediaQuery.sizeOf(context).height;
+        final aspect = _spreadAspectRatio(anchor);
+        if (aspect <= 0 || maxWidth <= 0) return Center(child: image);
+        // 与双页同基准：两槽等高，槽宽 = 高度 × 单页宽高比。
+        final height = math.min(maxHeight, maxWidth / (aspect * 2));
+        if (height <= 0) return Center(child: image);
+        final slotWidth = height * aspect;
+        final rtl = _user.readerScrollDirection == 1;
+        // 用物理坐标贴边（Stack + Positioned），不依赖 Row 的排列方向，
+        // 保证左右到两种阅读方向下都能落到预期一侧，另一侧自然留空。
+        return Stack(
+          children: [
+            Positioned(
+              top: (maxHeight - height) / 2,
+              left: rtl ? math.max(0, maxWidth - slotWidth) : 0,
+              width: slotWidth,
+              height: height,
+              child: image,
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -491,6 +591,7 @@ extension _ReaderDoublePage on _ReaderPageState {
       _doublePageLayoutSignature = null;
       _doublePageLayout();
       if (_doublePageLayoutSignature != previousSignature) {
+        // 重定位自带「翻页进行中则挂起」的判断，这里不必重复。
         _reanchorDoublePageController();
         return;
       }

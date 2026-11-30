@@ -15,6 +15,16 @@ typedef DoublePageAnchor = ({int chapterIndex, int imageIndex});
 /// [wideAspectThreshold] 的页面）。这类图片与相邻单页并排时会被压到
 /// 半屏高，看起来明显偏小，因此一律独占一个跨页、铺满整屏；它前后的
 /// 单页按剩余顺序继续两两配对，不会因为它的插入而错位。
+///
+/// [anchor] 是续读锚点：指定某章某页必须成为所在跨页的首页。锚点起正向
+/// 两两分组，锚点之前则【从锚点往回】两两分组，因此整章的奇偶只有一套，
+/// 只有章首剩下的一页会单独成页——章节中间不会凭空多出一个只有单页的
+/// 空白跨页，往回翻也不会有半屏空白。
+///
+/// 续读/刷新时用它锁定「上次停留的那一页」：进场时所有图片尺寸都还没解析，
+/// 分不出哪些页是横向大图，先按锚点分组就能直接落到正确的位置；等尺寸补齐、
+/// 前面的大图被识别出来时，也只是重新分组锚点之前的区间，锚点及其后的跨页
+/// 编号不受影响，不会整体错位一页。
 class DoublePageLayout {
   DoublePageLayout._(
     this._groups,
@@ -27,6 +37,7 @@ class DoublePageLayout {
     List<int> pageCounts, {
     bool coverAlone = true,
     Set<(int, int)> widePages = const {},
+    DoublePageAnchor? anchor,
   }) {
     final groups = <List<DoublePageAnchor>>[];
     final starts = <int>[];
@@ -38,6 +49,9 @@ class DoublePageLayout {
         pages: pageCounts[ci],
         coverAlone: coverAlone,
         widePages: widePages,
+        anchorImageIndex: anchor != null && anchor.chapterIndex == ci
+            ? anchor.imageIndex
+            : null,
       );
       groups.addAll(chapterGroups);
       total += chapterGroups.length;
@@ -73,29 +87,65 @@ class DoublePageLayout {
     required int pages,
     required bool coverAlone,
     required Set<(int, int)> widePages,
+    int? anchorImageIndex,
   }) {
     final groups = <List<DoublePageAnchor>>[];
     if (pages <= 0) return groups;
-    var index = 0;
-    // 首图单页：它独占第一个跨页，其余页面从第 2 页起继续分组。
-    if (coverAlone) {
-      groups.add([(chapterIndex: chapterIndex, imageIndex: 0)]);
-      index = 1;
+
+    bool isWide(int index) => widePages.contains((chapterIndex, index));
+    bool isCoverAlone(int index) => coverAlone && index == 0;
+    DoublePageAnchor anchorOf(int index) =>
+        (chapterIndex: chapterIndex, imageIndex: index);
+
+    // [anchor] 指定「哪一页必须成为所在跨页的首页」，续读时用来锁定
+    // 用户上次停留的那一页；缺省等于从章节开头分组（原有规则）。
+    final anchor = anchorImageIndex == null
+        ? 0
+        : anchorImageIndex.clamp(0, pages - 1);
+
+    // 锚点之前：从锚点往回两两配对，与锚点起的分组共用同一套奇偶。
+    //
+    // 不能像「自然顺序配对 + 把紧邻锚点的页面拆出来」那样处理：那会在章节
+    // 中间留下一个只有单页的跨页（其余一侧是空白），续读后往回翻就会看到
+    // 半屏空白。倒着配对则把落单页集中到章首——那里本来就允许单页（封面、
+    // 扉页），也是唯一不会打断连续阅读的位置。
+    final before = <List<DoublePageAnchor>>[];
+    var end = anchor;
+    while (end > 0) {
+      final last = end - 1;
+      if (isWide(last) || isCoverAlone(last)) {
+        before.add([anchorOf(last)]);
+        end = last;
+        continue;
+      }
+      final prev = last - 1;
+      if (prev >= 0 && !isWide(prev) && !isCoverAlone(prev)) {
+        before.add([anchorOf(prev), anchorOf(last)]);
+        end = prev;
+        continue;
+      }
+      // 往前的邻页缺位（章首）或不能配对（横向大图/首图单页）：这一页单独成组。
+      before.add([anchorOf(last)]);
+      end = last;
     }
+    groups.addAll(before.reversed);
+
+    // 锚点及其之后的页面正向分组。
+    var index = anchor;
     while (index < pages) {
-      final anchor = (chapterIndex: chapterIndex, imageIndex: index);
-      final next = index + 1;
-      // 横向大图（自身已是跨页）独占一屏；下一张单页紧接其后重新配对。
-      if (widePages.contains((chapterIndex, index))) {
-        groups.add([anchor]);
+      final current = anchorOf(index);
+      // 横向大图（自身已是跨页）独占一屏；首图单页同理。
+      if (isWide(index) || isCoverAlone(index)) {
+        groups.add([current]);
         index++;
         continue;
       }
-      if (next < pages && !widePages.contains((chapterIndex, next))) {
-        groups.add([anchor, (chapterIndex: chapterIndex, imageIndex: next)]);
+      final next = index + 1;
+      if (next < pages && !isWide(next)) {
+        groups.add([current, anchorOf(next)]);
         index += 2;
       } else {
-        groups.add([anchor]);
+        groups.add([current]);
         index++;
       }
     }
