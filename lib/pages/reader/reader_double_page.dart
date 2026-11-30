@@ -95,7 +95,7 @@ extension _ReaderDoublePage on _ReaderPageState {
   void _reanchorDoublePageController() {
     if (!_isPageMode || !_isDoublePageMode) return;
     if (_chain.isEmpty || _chainIndex >= _chain.length) return;
-    if (_scrollInProgress || _isDraggingSlider) {
+    if (_spreadScrollInProgress || _isDraggingSlider) {
       _spreadReanchorPending = true;
       return;
     }
@@ -283,9 +283,11 @@ extension _ReaderDoublePage on _ReaderPageState {
         _recordFlingBrakeScroll(n);
         // 拖动/惯性/动画期间不重排跨页（会掐断翻页手势），静止后再补做。
         if (n is ScrollStartNotification) {
-          _scrollInProgress = true;
+          _spreadScrollInProgress = true;
         } else if (n is ScrollEndNotification) {
-          _scrollInProgress = false;
+          _spreadScrollInProgress = false;
+          // 跨页静止：先补做被推迟的链首裁剪（可能改写跨页编号），再补做重排。
+          _flushPendingChainPrune();
           _flushPendingSpreadReanchor();
         }
         if (n is OverscrollNotification && n.overscroll < 0) {

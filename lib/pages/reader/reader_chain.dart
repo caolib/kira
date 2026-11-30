@@ -93,8 +93,13 @@ extension _ReaderChain on _ReaderPageState {
   }
 
   /// 滚动列表此刻能否安全重建：没有拖动、惯性，也没有在拖进度条。
+  ///
+  /// 翻页模式下没有竖向 Scrollable，[_scrollingPosition] 恒为空，因此额外看
+  /// 跨页 PageView 自己的滚动标记，否则跨页拖动途中裁剪链首会掐断手势。
   bool get _canRebuildScrollList =>
-      _scrollingPosition == null && !_isDraggingSlider;
+      _scrollingPosition == null &&
+      !_spreadScrollInProgress &&
+      !_isDraggingSlider;
 
   /// 按「前1后1」窗口裁剪连续阅读链，限制长会话内存与列表规模。
   /// 返回是否实际裁剪。调用方负责随后 setState。

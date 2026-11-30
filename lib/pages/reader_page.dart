@@ -242,9 +242,6 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   bool _loadingNextChainChapter = false;
   bool _loadingPrevChainChapter = false;
 
-  /// 仅在正文滚动期间持有，用于原位停止自动滚动，并推迟链首裁剪。
-  ScrollPosition? _scrollingPosition;
-
   // 双页阅读：跨页分组缓存。链结构或「首图单页」设置变化时按签名重建，
   // 见 reader_double_page.dart 的 _doublePageLayout。
   DoublePageLayout? _doublePageLayoutCache;
@@ -281,9 +278,13 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   /// 跨页尺寸解析完成后已排入一次帧末重建（合并同帧内的多次通知）。
   bool _spreadSizeRebuildScheduled = false;
 
-  /// 滚动列表是否正在滚动（拖动或惯性），由 ScrollStart/EndNotification 维护。
-  /// 滚动途中重建列表会打断手势，链首裁剪因此推迟到静止时执行。
-  bool _scrollInProgress = false;
+  /// 跨页 PageView 是否正在滚动（拖动或惯性），由双页跨页的
+  /// ScrollStart/EndNotification 维护。滚动途中重建列表会打断翻页手势，
+  /// 跨页重排与链首裁剪因此推迟到静止时执行。
+  bool _spreadScrollInProgress = false;
+
+  /// 仅在正文滚动期间持有，用于原位停止自动滚动，并推迟链首裁剪。
+  ScrollPosition? _scrollingPosition;
 
   /// 有待补做的链首裁剪（滚动途中被推迟）。
   bool _chainPrunePending = false;
