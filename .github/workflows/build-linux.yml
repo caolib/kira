@@ -1,0 +1,68 @@
+name: Build Linux x86_64
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+      - "!v*-beta*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux:
+    name: Build Linux (tar.gz)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libstdc++-12-dev
+
+      - name: Set up Flutter and locked dependencies
+        uses: ./.github/actions/setup-flutter
+
+      - name: Build Linux
+        run: flutter build linux --release
+
+      - name: Package Linux bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          VERSION=$(sed -n 's/^version: //p' pubspec.yaml)
+          SHA=$(git rev-parse HEAD)
+          BUNDLE=build/linux/x64/release/bundle
+
+          test -n "$VERSION"
+          test -x "$BUNDLE/kira"
+          test -f "$BUNDLE/lib/libapp.so"
+          test -f "$BUNDLE/lib/libflutter_linux_gtk.so"
+          test -d "$BUNDLE/data/flutter_assets"
+
+          mkdir -p dist
+
+          tar -czf "dist/kira-${VERSION}-linux-x64.tar.gz" \
+            -C "$BUNDLE" .
+
+          printf '%s\n' "$SHA" > dist/source-commit.txt
+
+          cd dist
+          sha256sum *.tar.gz > SHA256SUMS
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: linux-x64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
