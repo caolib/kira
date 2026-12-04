@@ -517,20 +517,182 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('首图单独成页时同样按阅读方向贴边', (tester) async {
-    // coverAlone 的单页和章末落单页走同一条排版分支：都按阅读方向靠边，
-    // 不居中，保证与相邻双页尺度一致。
+  testWidgets('首图单独成页：左到右时空白补在左侧、图在右槽', (tester) async {
     await _openDoublePageReader(
       tester,
       chapters: {'only': _chapter('only', pages: 20)},
     );
     await _settleImages(tester);
 
-    final image = find.byKey(const ValueKey('reader-image-only-0'));
-    expect(image, findsOneWidget);
-    final box = tester.getRect(image);
-    expect(box.width, closeTo(400, 2));
-    expect(box.left, closeTo(0, 1));
+    final ltrImage = find.byKey(const ValueKey('reader-image-only-0'));
+    expect(ltrImage, findsOneWidget);
+    final ltrBox = tester.getRect(ltrImage);
+    expect(ltrBox.width, closeTo(400, 2));
+    // 左到右：空白在左侧，首图在右侧槽位（起点 400）。
+    expect(ltrBox.left, closeTo(400, 2));
+  });
+
+  testWidgets('首图单独成页：右到左时空白补在右侧、图在左槽', (tester) async {
+    await _openDoublePageReader(
+      tester,
+      chapters: {'only': _chapter('only', pages: 20)},
+      direction: 1,
+    );
+    await _settleImages(tester);
+
+    final rtlImage = find.byKey(const ValueKey('reader-image-only-0'));
+    expect(rtlImage, findsOneWidget);
+    final rtlBox = tester.getRect(rtlImage);
+    expect(rtlBox.width, closeTo(400, 2));
+    // 右到左：空白在右侧，首图在左侧槽位（起点 0）。
+    expect(rtlBox.left, closeTo(0, 2));
+  });
+
+  testWidgets('宽屏下落单竖页与居中双页槽位对齐，且缩放容器占满视口', (tester) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await _openDoublePageReader(
+      tester,
+      chapters: {
+        'only': _chapter(
+          'only',
+          pages: 6,
+          contents: List.filled(6, _portraitPath),
+        ),
+      },
+      direction: 1,
+    );
+    await _settleImages(tester);
+
+    // 1600×900 屏，竖图 1200×1700：双页总宽 ≈ 1270.6，居中后中缝在 x = 800。
+    // 右到左首图在左槽（右缘贴中缝 800，左缘 ≈ 164.7，不是 0）。
+    final coverBox = tester.getRect(
+      find.byKey(const ValueKey('reader-image-only-0')),
+    );
+    expect(coverBox.right, closeTo(800, 2));
+    expect(coverBox.left, greaterThan(150));
+
+    // 单页 PinchZoomable 位于全屏外层，不被半屏槽位裁切。
+    final zoomBox = tester.getSize(find.byType(PinchZoomable).first);
+    expect(zoomBox.width, closeTo(1600, 1));
+    expect(zoomBox.height, closeTo(900, 1));
+
+    // 翻到下一跨页 [1, 2]（右到左：右槽 1、左槽 2），验证与首图槽位像素级对齐。
+    tester.widget<Slider>(find.byType(Slider)).onChanged!(2);
+    await tester.pumpAndSettle();
+    await _settleImages(tester);
+
+    final leftSpreadBox = tester.getRect(
+      find.byKey(const ValueKey('reader-image-only-2')),
+    );
+    final rightSpreadBox = tester.getRect(
+      find.byKey(const ValueKey('reader-image-only-1')),
+    );
+    expect(leftSpreadBox.left, closeTo(coverBox.left, 2));
+    expect(leftSpreadBox.right, closeTo(coverBox.right, 2));
+    expect(rightSpreadBox.left, closeTo(800, 2));
+  });
+
+  testWidgets('续读第 4 页后关闭「首页单独显示」清除锚点并重排', (tester) async {
+    final user = await _openDoublePageReader(
+      tester,
+      chapters: {'only': _chapter('only', pages: 10)},
+      initialPage: 4,
+    );
+    await _settleImages(tester);
+    // 初始 coverAlone=true，第 4 页（下标 3）位于 [3, 4]（跨页 2）。
+    expect(_controller(tester).page, 2);
+
+    await user.setReaderDoublePageCoverAlone(false);
+    await tester.pumpAndSettle();
+    await _settleImages(tester);
+
+    // 锚点清除后按 coverAlone=false 重排：[0, 1]、[2, 3]、[4, 5]…
+    // 第 4 页（下标 3）归入跨页 1，页码取该跨页首页 3。
+    expect(_controller(tester).page, 1);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 3);
+  });
+
+  testWidgets('设置面板双页开关在顶部卡片、开启时禁用上到下且仅重建一次', (tester) async {
+    final user = await _openDoublePageReader(
+      tester,
+      chapters: {'only': _chapter('only', pages: 10)},
+      direction: 2,
+      doublePage: false,
+    );
+    await _settleImages(tester);
+
+    int versionOfPageView() {
+      final key =
+          (tester.widget<PageView>(find.byType(PageView)).key!
+                  as ValueKey<String>)
+              .value;
+      return int.parse(key.split('-').last);
+    }
+
+    final versionBefore = versionOfPageView();
+
+    // 呼出工具栏并打开阅读设置。
+    await tester.tapAt(const Offset(400, 300));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.settings));
+    await tester.pumpAndSettle();
+
+    final modeCard = find.byKey(const ValueKey('reader-mode-card'));
+    expect(
+      find.descendant(of: modeCard, matching: find.text('双页模式')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: modeCard, matching: find.text('上到下')),
+      findsOneWidget,
+    );
+
+    // 在「上到下」下开启双页模式：自动切左到右并将「上到下」置为不可用，且仅重建一次。
+    await tester.tap(
+      find.descendant(of: modeCard, matching: find.text('双页模式')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(user.readerDoublePage, isTrue);
+    expect(user.readerScrollDirection, 0);
+    final directionButton = tester.widget<SegmentedButton<int>>(
+      find
+          .descendant(of: modeCard, matching: find.byType(SegmentedButton<int>))
+          .last,
+    );
+    final topToBottomSegment = directionButton.segments.firstWhere(
+      (s) => s.value == 2,
+    );
+    expect(topToBottomSegment.enabled, isFalse);
+    expect(
+      find.descendant(of: modeCard, matching: find.text('首页单独显示')),
+      findsOneWidget,
+    );
+    expect(versionOfPageView(), versionBefore + 1);
+  });
+
+  testWidgets('双页末页仅保留单行提示，不渲染大按钮操作栏', (tester) async {
+    await _openDoublePageReader(
+      tester,
+      chapters: {'only': _chapter('only', pages: 3)},
+    );
+    await _settleImages(tester);
+
+    // 跳到末跨页 [1, 2]（第 2~3 页）。
+    tester.widget<Slider>(find.byType(Slider)).onChanged!(3);
+    await tester.pumpAndSettle();
+    await _settleImages(tester);
+
+    expect(find.text('当前已无下一话'), findsOneWidget);
+    expect(find.byType(OutlinedButton), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
   });
 
   testWidgets('续读锚点在章中时，往回翻仍是一整屏两页', (tester) async {

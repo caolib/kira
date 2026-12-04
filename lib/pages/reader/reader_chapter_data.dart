@@ -25,6 +25,11 @@ extension _ReaderChapterData on _ReaderPageState {
     final doublePage = _isDoublePageMode;
     final doublePageChanged = _lastAppliedDoublePageMode != doublePage;
     _lastAppliedDoublePageMode = doublePage;
+    final coverAlone = _user.readerDoublePageCoverAlone;
+    if (_lastAppliedDoublePageCoverAlone != coverAlone) {
+      _lastAppliedDoublePageCoverAlone = coverAlone;
+      _clearDoublePageAnchor();
+    }
     if (doublePageChanged && _detail != null && _chain.isNotEmpty) {
       // 完整重建：换算页码口径 + 重建 PageController + 递增版本号。
       _onSettingsChanged();
@@ -38,11 +43,11 @@ extension _ReaderChapterData on _ReaderPageState {
     }
     _updateVolumeIntercept();
     if (_isDoublePageMode && _detail != null) {
-      final previousSignature = _doublePageLayoutSignature;
+      final previousKey = _doublePageLayoutKey;
       _doublePageLayoutCache = null;
-      _doublePageLayoutSignature = null;
+      _doublePageLayoutKey = null;
       _doublePageLayout();
-      if (_doublePageLayoutSignature != previousSignature) {
+      if (previousKey != null && _doublePageLayoutKey != previousKey) {
         _reanchorDoublePageController();
         return;
       }
@@ -123,7 +128,7 @@ extension _ReaderChapterData on _ReaderPageState {
         _spreadSizeFailures.clear();
         _spreadReanchorPending = false;
         _doublePageLayoutCache = null;
-        _doublePageLayoutSignature = null;
+        _doublePageLayoutKey = null;
         // 重置连续阅读链：首项即当前章节。
         _chain
           ..clear()

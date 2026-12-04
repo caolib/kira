@@ -104,6 +104,8 @@ extension _ReaderImagePipeline on _ReaderPageState {
   /// 记录单张图片的原始尺寸，供占位符/错误 Widget 估算高度。
   void _recordImageNaturalSize(String source, Size size) {
     if (size.isEmpty) return;
+    _spreadSizeFailures.remove(source);
+    _spreadSizePending.remove(source);
     // 宽图判定单独成集：尺寸缓存是 120 条 LRU，长会话里旧图会被淘汰，
     // 若宽图判定也依赖它，跨页编号与配对会在中途漂移。
     if (size.width / size.height >= DoublePageLayout.wideAspectThreshold) {
@@ -121,8 +123,8 @@ extension _ReaderImagePipeline on _ReaderPageState {
 
   /// 解析并缓存图片原始尺寸，完成后释放 ImageInfo / listener。
   ///
-  /// [onResolved] 仅在本次真正解析出尺寸后回调；尺寸已在缓存中时直接返回，
-  /// 不回调。[onFailed] 在解析失败（404 / 断网 / 本地文件缺失）时回调，
+  /// [onResolved] 在拿到尺寸后回调（含尺寸已命中缓存的情况，供调用方清理
+  /// pending 登记）。[onFailed] 在解析失败（404 / 断网 / 本地文件缺失）时回调，
   /// 由调用方决定是否重试——不能把失败当成「已解析」再触发一次重建，
   /// 否则失败会形成「重建 → 重新请求 → 再失败」的无界循环。
   void _resolveAndCacheImageSize(
@@ -362,8 +364,13 @@ extension _ReaderImagePipeline on _ReaderPageState {
           // 图片首帧渲染后，异步解析原始尺寸并缓存。
           if (frame == 0 && !_imageNaturalSizes.containsKey(imageSource)) {
             _resolveAndCacheImageSize(
-              FileImage(File(imageSource)),
+              ResizeImage.resizeIfNeeded(
+                _isHorizontalScrollMode ? null : memCacheWidth,
+                _isHorizontalScrollMode ? memCacheWidth : null,
+                FileImage(File(imageSource)),
+              ),
               imageSource,
+              onResolved: _isDoublePageMode ? _scheduleSpreadSizeRebuild : null,
             );
           }
           // 解码是异步的：首帧前 Image.file 尺寸为 0，而 0 尺寸 item 不会
@@ -432,7 +439,15 @@ extension _ReaderImagePipeline on _ReaderPageState {
         imageBuilder: (_, imageProvider) {
           _clearImageRetryState(key);
           // 图片加载成功后，异步解析其原始尺寸并缓存。
-          _resolveAndCacheImageSize(imageProvider, imageSource);
+          // 双页模式下若此前尺寸解析失败（如首轮网络抖动），自动重试成功后
+          // 补一次重排，避免宽高比和宽图分组停留在兜底值。
+          final needsSpreadRebuild =
+              _isDoublePageMode && !_imageNaturalSizes.containsKey(imageSource);
+          _resolveAndCacheImageSize(
+            imageProvider,
+            imageSource,
+            onResolved: needsSpreadRebuild ? _scheduleSpreadSizeRebuild : null,
+          );
           final loadedImage = Image(
             image: imageProvider,
             fit: imageFit,

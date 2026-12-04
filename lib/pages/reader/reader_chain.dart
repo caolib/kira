@@ -84,9 +84,11 @@ extension _ReaderChain on _ReaderPageState {
       _commentTotalCache.remove(chapter.uuid);
       for (final source in chapter.contents) {
         _imageNaturalSizes.remove(source);
-        // 宽图登记与章节同寿命：章节被窗口裁掉才清，避免长会话里越积越多。
+        // 宽图与失败/挂起登记与章节同寿命：章节被窗口裁掉才清，避免长会话里越积越多。
         if (!liveSources.contains(source)) {
           _wideImageSources.remove(source);
+          _spreadSizeFailures.remove(source);
+          _spreadSizePending.remove(source);
         }
       }
     }

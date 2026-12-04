@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/gestures.dart' show PointerDeviceKind, VelocityTracker;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -242,10 +243,10 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   bool _loadingNextChainChapter = false;
   bool _loadingPrevChainChapter = false;
 
-  // 双页阅读：跨页分组缓存。链结构或「首图单页」设置变化时按签名重建，
+  // 双页阅读：跨页分组缓存。链结构、宽图集合、锚点或「首图单页」变化时重建，
   // 见 reader_double_page.dart 的 _doublePageLayout。
   DoublePageLayout? _doublePageLayoutCache;
-  int? _doublePageLayoutSignature;
+  _DoublePageLayoutKey? _doublePageLayoutKey;
 
   /// 续读锚点：上次停留的章节 uuid 与该章内的图片索引。
   ///
@@ -264,6 +265,10 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   /// 上一次实际生效的双页状态。用于识别「外部把双页开关改了」：
   /// 开→关时 PageController 的索引口径要从跨页序号换回全局页序号。
   bool? _lastAppliedDoublePageMode;
+
+  /// 上一次实际生效的「首图单独成页」设置。用于识别用户切换该开关时
+  /// 清除续读锚点，避免旧锚点锁定奇偶导致开关失效。
+  bool? _lastAppliedDoublePageCoverAlone;
 
   /// 翻页拖动/动画进行中收到的重排请求，挂起到静止后再执行。
   bool _spreadReanchorPending = false;
@@ -386,6 +391,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     // 此前只靠设置面板手动回调刷新——从其他入口改设置时阅读页不会更新。
     _user.addListener(_onUserSettingsChanged);
     _lastAppliedDoublePageMode = _isDoublePageMode;
+    _lastAppliedDoublePageCoverAlone = _user.readerDoublePageCoverAlone;
     _loadChapter();
     _systemUi.enter();
     _systemUi.setToolbarVisible(_showToolbar);
@@ -487,6 +493,12 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   String? _cachedComicName;
   void _onSettingsChanged() {
     var page = _currentPage;
+    _lastAppliedDoublePageMode = _isDoublePageMode;
+    final coverAlone = _user.readerDoublePageCoverAlone;
+    if (_lastAppliedDoublePageCoverAlone != coverAlone) {
+      _lastAppliedDoublePageCoverAlone = coverAlone;
+      _clearDoublePageAnchor();
+    }
     _updateVolumeIntercept();
     if (_isPageMode && _autoScrollEnabled) {
       _setAutoScroll(false);
@@ -684,15 +696,19 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                       );
                       final anchor = layout.spreadStart(spread);
                       _setState(() => _currentPage = anchor.imageIndex + 1);
-                      _pageController.jumpToPage(spread);
+                      if (_pageController.hasClients) {
+                        _pageController.jumpToPage(spread);
+                      }
                       _saveReadingHistory();
                       return;
                     }
                     setState(() => _currentPage = page);
                     // 翻页模式下控制器索引统一由 _pageControllerIndexFor 换算。
-                    _pageController.jumpToPage(
-                      _pageControllerIndexFor(_chainIndex, page - 1),
-                    );
+                    if (_pageController.hasClients) {
+                      _pageController.jumpToPage(
+                        _pageControllerIndexFor(_chainIndex, page - 1),
+                      );
+                    }
                     return;
                   }
                   setState(() => _currentPage = page);

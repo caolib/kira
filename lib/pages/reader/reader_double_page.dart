@@ -1,5 +1,38 @@
 part of '../reader_page.dart';
 
+/// 跨页分组缓存键：按结构字段精确比较，避免仅比哈希值产生碰撞。
+class _DoublePageLayoutKey {
+  const _DoublePageLayoutKey({
+    required this.pageCounts,
+    required this.coverAlone,
+    required this.widePages,
+    required this.anchor,
+  });
+
+  final List<int> pageCounts;
+  final bool coverAlone;
+  final Set<(int, int)> widePages;
+  final DoublePageAnchor? anchor;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is _DoublePageLayoutKey &&
+        other.coverAlone == coverAlone &&
+        other.anchor == anchor &&
+        listEquals(other.pageCounts, pageCounts) &&
+        setEquals(other.widePages, widePages);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    Object.hashAll(pageCounts),
+    coverAlone,
+    Object.hashAllUnordered(widePages),
+    anchor,
+  );
+}
+
 /// 双页阅读：翻页模式下每屏并排显示同一话的两页，一次翻过一个跨页。
 ///
 /// 只在横向翻页生效。竖排（上到下）翻页时两页只能上下堆叠，没有并排
@@ -10,26 +43,30 @@ extension _ReaderDoublePage on _ReaderPageState {
     return _isPageMode && _user.readerDoublePage && !_isVerticalPageMode;
   }
 
+  /// 清除续读锚点：用户显式改变分组设置（如切换「首图单独成页」）后，
+  /// 按新规则重新分组，不再受进场/刷新时的旧锚点锁死奇偶。
+  void _clearDoublePageAnchor() {
+    _doublePageAnchorChapterUuid = null;
+    _doublePageAnchorImageIndex = null;
+  }
+
   /// 章节链的跨页分组，按链结构 + 「首图单页」设置 + 已知的横向大图
   /// + 续读锚点生成。
   ///
-  /// 链会在连续阅读中追加/裁剪章节，键取各章页数之和即可命中变化；
-  /// 图片真实尺寸是异步解析的，解析出新的大图会让分组变化，因此也要进签名。
+  /// 链会在连续阅读中追加/裁剪章节；图片真实尺寸是异步解析的，解析出新的
+  /// 大图会让分组变化，因此全部纳入缓存键精确比较。
   DoublePageLayout _doublePageLayout() {
     final pageCounts = [for (final chapter in _chain) chapter.contents.length];
     final widePages = _wideSpreadAnchors();
-    final wideKeys = [
-      for (final anchor in widePages) anchor.$1 * 100000 + anchor.$2,
-    ]..sort();
     final anchor = _doublePageAnchor();
-    final signature = Object.hash(
-      Object.hashAll(pageCounts),
-      _user.readerDoublePageCoverAlone,
-      Object.hashAll(wideKeys),
-      anchor,
+    final key = _DoublePageLayoutKey(
+      pageCounts: pageCounts,
+      coverAlone: _user.readerDoublePageCoverAlone,
+      widePages: widePages,
+      anchor: anchor,
     );
     final cached = _doublePageLayoutCache;
-    if (cached != null && _doublePageLayoutSignature == signature) {
+    if (cached != null && _doublePageLayoutKey == key) {
       return cached;
     }
     final layout = DoublePageLayout.fromPageCounts(
@@ -39,7 +76,7 @@ extension _ReaderDoublePage on _ReaderPageState {
       anchor: anchor,
     );
     _doublePageLayoutCache = layout;
-    _doublePageLayoutSignature = signature;
+    _doublePageLayoutKey = key;
     return layout;
   }
 
@@ -394,18 +431,33 @@ extension _ReaderDoublePage on _ReaderPageState {
     final zoomActive = index == _currentSpreadIndex(layout);
     final spread = _buildSpreadContent(pages, zoomActive: zoomActive);
     if (!isChapterLastPage) return spread;
-    // 每章末页均显示底部操作（目录/评论/下一章），便于随时切换。
+    // 双页末页仅保留一行轻量提示，避免完整按钮栏大幅压缩横屏双页高度。
+    final l10n = AppLocalizations.of(context)!;
     return Column(
       children: [
         Expanded(child: spread),
-        _PageModeEndActions(
-          hasNext: chapter.next != null,
-          commentCount: _commentCountFor(chapter),
-          onCatalog: _exitToCatalog,
-          onComments: () => _showChapterComments(chapter: chapter),
-          onNextChapter: chapter.next != null
-              ? () => _goChapter(chapter.next)
-              : null,
+        ColoredBox(
+          color: ReaderChrome.surface,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.xs,
+              ),
+              child: Center(
+                child: Text(
+                  chapter.next != null
+                      ? l10n.readerContinuePageNextChapter
+                      : l10n.readerAlreadyLastChapter,
+                  style: const TextStyle(
+                    color: ReaderChrome.onSurfaceSubtle,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ],
     );
@@ -427,14 +479,27 @@ extension _ReaderDoublePage on _ReaderPageState {
   }) {
     if (pages.length == 1) {
       final anchor = pages.first;
+      if (_isWidePage(anchor)) {
+        final image = _buildReaderImageGesture(
+          _chain[anchor.chapterIndex],
+          anchor.imageIndex,
+          retryKey: _spreadImageRetryKey(anchor),
+          zoomActive: zoomActive,
+        );
+        return Center(child: image);
+      }
       final image = _buildReaderImageGesture(
         _chain[anchor.chapterIndex],
         anchor.imageIndex,
         retryKey: _spreadImageRetryKey(anchor),
         zoomActive: zoomActive,
+        enablePinchZoom: false,
       );
-      if (_isWidePage(anchor)) return Center(child: image);
-      return _buildLoneSpreadSlot(anchor, image);
+      return PinchZoomable(
+        active: zoomActive,
+        onZoomChanged: _handlePageZoomChanged,
+        child: _buildLoneSpreadSlot(anchor, image),
+      );
     }
     final ordered = _user.readerScrollDirection == 1
         ? pages.reversed.toList()
@@ -458,25 +523,28 @@ extension _ReaderDoublePage on _ReaderPageState {
         // 两页等高 → 总宽 = 高度 × 宽高比之和；取能同时装下两页的缩放。
         final height = math.min(maxHeight, maxWidth / totalAspect);
         if (height <= 0) return const SizedBox.expand();
-        return Center(
-          child: SizedBox(
-            height: height,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < ordered.length; i++)
-                  SizedBox(
-                    width: height * aspects[i],
-                    height: height,
-                    child: _buildReaderImageGesture(
-                      _chain[ordered[i].chapterIndex],
-                      ordered[i].imageIndex,
-                      retryKey: _spreadImageRetryKey(ordered[i]),
-                      zoomActive: zoomActive,
-                      enablePinchZoom: false,
+        return ColoredBox(
+          color: Colors.transparent,
+          child: Center(
+            child: SizedBox(
+              height: height,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < ordered.length; i++)
+                    SizedBox(
+                      width: height * aspects[i],
+                      height: height,
+                      child: _buildReaderImageGesture(
+                        _chain[ordered[i].chapterIndex],
+                        ordered[i].imageIndex,
+                        retryKey: _spreadImageRetryKey(ordered[i]),
+                        zoomActive: zoomActive,
+                        enablePinchZoom: false,
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         );
@@ -491,12 +559,13 @@ extension _ReaderDoublePage on _ReaderPageState {
     );
   }
 
-  /// 落单竖页：按双页的同一基准定尺，只占两个槽位中的一个。
+  /// 落单竖页：按双页的同一基准定尺，占居中双页槽位中的一侧，另一侧补等宽空白。
   ///
-  /// 只居中不补空白的话，章末落单页会占满整屏、横向大图前的落单页会跳到
-  /// 屏幕正中，与相邻双页的尺度和阅读动线对不上。这里用物理坐标把图片贴到
-  /// 当前阅读方向的起始侧（左到右靠左、右到左靠右），另一侧自然留出等宽
-  /// 空白，翻到下一跨页时首图正好落在该在的位置。
+  /// - 首图单独成页（封面）按实体书装订逻辑，空白补在阅读起始侧：右到左时图在左、
+  ///   空白在右；左到右时图在右、空白在左。
+  /// - 其余落单竖页（章末落单、横向大图前落单）按阅读动线放起始侧，空白补在
+  ///   末尾侧：右到左时图在右、空白在左；左到右时图在左、空白在右。
+  /// - 整组（两槽宽度之和）在视口中居中，与相邻双页槽位及书脊像素级对齐。
   Widget _buildLoneSpreadSlot(DoublePageAnchor anchor, Widget image) {
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -511,18 +580,29 @@ extension _ReaderDoublePage on _ReaderPageState {
         if (height <= 0) return Center(child: image);
         final slotWidth = height * aspect;
         final rtl = _user.readerScrollDirection == 1;
-        // 用物理坐标贴边（Stack + Positioned），不依赖 Row 的排列方向，
-        // 保证左右到两种阅读方向下都能落到预期一侧，另一侧自然留空。
-        return Stack(
-          children: [
-            Positioned(
-              top: (maxHeight - height) / 2,
-              left: rtl ? math.max(0, maxWidth - slotWidth) : 0,
-              width: slotWidth,
+        final isCoverSpread =
+            _user.readerDoublePageCoverAlone && anchor.imageIndex == 0;
+        final placeOnRight = isCoverSpread ? !rtl : rtl;
+        final pageSlot = SizedBox(
+          width: slotWidth,
+          height: height,
+          child: image,
+        );
+        final blankSlot = SizedBox(width: slotWidth, height: height);
+        return ColoredBox(
+          color: Colors.transparent,
+          child: Center(
+            child: SizedBox(
+              width: slotWidth * 2,
               height: height,
-              child: image,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: placeOnRight
+                    ? [blankSlot, pageSlot]
+                    : [pageSlot, blankSlot],
+              ),
             ),
-          ],
+          ),
         );
       },
     );
@@ -556,12 +636,23 @@ extension _ReaderDoublePage on _ReaderPageState {
     if (_spreadSizeFailures.contains(source)) return;
     if (!_spreadSizePending.add(source)) return;
     final chapter = _chain[anchor.chapterIndex];
-    final ImageProvider<Object> imageProvider = chapter.isDownloaded
+    final screenSize = MediaQuery.maybeSizeOf(context);
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context);
+    final memCacheWidth = screenSize != null && dpr != null
+        ? (screenSize.width * dpr).round()
+        : null;
+    final ImageProvider<Object> baseProvider = chapter.isDownloaded
         ? FileImage(File(source))
         : CachedNetworkImageProvider(
             source,
             cacheManager: _readerImageCacheManager,
           );
+    // 与 _buildImage 共用相同的 ResizeImage 缓存键，避免同一张图按原图再解码一遍。
+    final ImageProvider<Object> imageProvider = ResizeImage.resizeIfNeeded(
+      memCacheWidth != null && memCacheWidth > 0 ? memCacheWidth : null,
+      null,
+      baseProvider,
+    );
     _resolveAndCacheImageSize(
       imageProvider,
       source,
@@ -588,11 +679,11 @@ extension _ReaderDoublePage on _ReaderPageState {
       _spreadSizeRebuildScheduled = false;
       if (!mounted) return;
       if (!_isDoublePageMode || _chain.isEmpty) return;
-      final previousSignature = _doublePageLayoutSignature;
+      final previousKey = _doublePageLayoutKey;
       _doublePageLayoutCache = null;
-      _doublePageLayoutSignature = null;
+      _doublePageLayoutKey = null;
       _doublePageLayout();
-      if (_doublePageLayoutSignature != previousSignature) {
+      if (previousKey != null && _doublePageLayoutKey != previousKey) {
         // 重定位自带「翻页进行中则挂起」的判断，这里不必重复。
         _reanchorDoublePageController();
         return;
