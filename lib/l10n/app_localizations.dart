@@ -4008,6 +4008,18 @@ abstract class AppLocalizations {
   /// **'无动画翻页'**
   String get readerInstantPageTurn;
 
+  /// No description provided for @readerDoublePage.
+  ///
+  /// In zh, this message translates to:
+  /// **'双页模式'**
+  String get readerDoublePage;
+
+  /// No description provided for @readerDoublePageCoverAlone.
+  ///
+  /// In zh, this message translates to:
+  /// **'首页单独显示'**
+  String get readerDoublePageCoverAlone;
+
   /// No description provided for @readerLongPressZoom.
   ///
   /// In zh, this message translates to:

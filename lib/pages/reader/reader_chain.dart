@@ -72,18 +72,36 @@ extension _ReaderChain on _ReaderPageState {
 
   /// 清理被裁剪章节关联的缓存状态。
   void _discardPrunedChapters(List<ChapterDetail> prunedChapters) {
+    // 只在「这一源已经完全不在这条链里」时才清理宽图登记：不同话可能引用
+    // 同一个图片地址（占位图、重复上传），按章节无脑删除会把保留下来的那一页
+    // 的宽图标记一起抹掉，分组随之退化，等它重新解码才恢复。
+    final liveSources = <String>{
+      for (final chapter in _chain)
+        for (final source in chapter.contents) source,
+    };
     for (final chapter in prunedChapters) {
       _commentCache.remove(chapter.uuid);
       _commentTotalCache.remove(chapter.uuid);
       for (final source in chapter.contents) {
         _imageNaturalSizes.remove(source);
+        // 宽图与失败/挂起登记与章节同寿命：章节被窗口裁掉才清，避免长会话里越积越多。
+        if (!liveSources.contains(source)) {
+          _wideImageSources.remove(source);
+          _spreadSizeFailures.remove(source);
+          _spreadSizePending.remove(source);
+        }
       }
     }
   }
 
   /// 滚动列表此刻能否安全重建：没有拖动、惯性，也没有在拖进度条。
+  ///
+  /// 翻页模式下没有竖向 Scrollable，[_scrollingPosition] 恒为空，因此额外看
+  /// 跨页 PageView 自己的滚动标记，否则跨页拖动途中裁剪链首会掐断手势。
   bool get _canRebuildScrollList =>
-      _scrollingPosition == null && !_isDraggingSlider;
+      _scrollingPosition == null &&
+      !_spreadScrollInProgress &&
+      !_isDraggingSlider;
 
   /// 按「前1后1」窗口裁剪连续阅读链，限制长会话内存与列表规模。
   /// 返回是否实际裁剪。调用方负责随后 setState。
@@ -140,7 +158,7 @@ extension _ReaderChain on _ReaderPageState {
       _detail?.contents.isNotEmpty == true ? _detail!.contents.length : 1,
     );
     if (_isPageMode) {
-      final initialIndex = _chainChapterStart(_chainIndex) + (page - 1);
+      final initialIndex = _pageControllerIndexFor(_chainIndex, page - 1);
       final oldController = _pageController;
       _pageController = PageController(initialPage: initialIndex);
       _bumpScrollWidgetVersion();
@@ -240,11 +258,14 @@ extension _ReaderChain on _ReaderPageState {
 
   /// 连续阅读：在链尾追加下一话。仅滚动/翻页构建逻辑需要在末尾追加更多内容时调用。
   /// 加载完成后触发 setState，由 PageView/ScrollablePositionedList 增量渲染新页。
-  Future<void> _appendNextChapterToChain() async {
-    if (_loadingNextChainChapter) return;
+  ///
+  /// 返回是否真的追加成功。调用方据此决定要不要跳到「新章首页」——
+  /// 加载失败时链尾仍是当前话，无条件跳转会把用户弹回本章第一页。
+  Future<bool> _appendNextChapterToChain() async {
+    if (_loadingNextChainChapter) return false;
     final lastChapter = _chain.last;
     final nextUuid = lastChapter.next;
-    if (nextUuid == null) return;
+    if (nextUuid == null) return false;
     _loadingNextChainChapter = true;
     try {
       final next =
@@ -256,7 +277,7 @@ extension _ReaderChain on _ReaderPageState {
       if (next.contents.isEmpty) {
         throw StateError('Chapter has no readable pages');
       }
-      if (!mounted) return;
+      if (!mounted) return false;
       _setState(() {
         _chain.add(next);
         // 不在这里解除加载锁：见 _scheduleChainLoadingReset。
@@ -269,6 +290,7 @@ extension _ReaderChain on _ReaderPageState {
       // 追加后立即预加载该话评论，使分隔区评论按钮能显示数量
       if (_user.commentPreload) unawaited(_preloadComments(chapter: next));
       _scheduleChainLoadingReset(isPrev: false);
+      return true;
     } catch (e, stack) {
       _loadingNextChainChapter = false;
       // 追加失败保持链不变，用户可手动重试（继续翻页会再次触发）。
@@ -288,6 +310,7 @@ extension _ReaderChain on _ReaderPageState {
           isError: true,
         );
       }
+      return false;
     }
   }
 
@@ -339,7 +362,7 @@ extension _ReaderChain on _ReaderPageState {
           1,
           _detail?.contents.isNotEmpty == true ? _detail!.contents.length : 1,
         );
-        final initialIndex = _chainChapterStart(_chainIndex) + (page - 1);
+        final initialIndex = _pageControllerIndexFor(_chainIndex, page - 1);
         final oldController = _pageController;
         _pageController = PageController(initialPage: initialIndex);
         _bumpScrollWidgetVersion();

@@ -2180,6 +2180,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get readerInstantPageTurn => '无动画翻页';
 
   @override
+  String get readerDoublePage => '双页模式';
+
+  @override
+  String get readerDoublePageCoverAlone => '首页单独显示';
+
+  @override
   String get readerLongPressZoom => '长按缩放';
 
   @override
@@ -6551,6 +6557,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get readerInstantPageTurn => '無動畫翻頁';
+
+  @override
+  String get readerDoublePage => '雙頁模式';
+
+  @override
+  String get readerDoublePageCoverAlone => '首頁單獨顯示';
 
   @override
   String get readerLongPressZoom => '長按縮放';
