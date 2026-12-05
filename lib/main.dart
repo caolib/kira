@@ -569,13 +569,12 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
       );
     }
 
-    // 暗色分层收敛：M3 的 surfaceBright 是 T24（最高浮层色阶），铺在 T6 的
-    // 页面背景上比底部导航栏（surfaceContainer T12）还亮 12 档，且中性色调
-    // 近乎无色相，大面积看过去就是一块「泛白」的灰。降一档到 T17，卡片仍
-    // 明显高于页面与导航栏，层次不变，只是不再刺眼。
+    // 暗色分层与前景收敛：M3 的 surfaceBright 是 T24（最高浮层色阶），铺在 T6 的
+    // 页面背景上比底部导航栏（surfaceContainer T12）还亮 12 档，降到 T17 让卡片
+    // 不泛白；同时把 T90/T80 的全局文字色阶同步收敛到柔和档，褪去暗光下的刺眼感。
     if (brightness == Brightness.dark) {
-      colorScheme = colorScheme.copyWith(
-        surfaceBright: colorScheme.surfaceContainerHigh,
+      colorScheme = AppTypography.softenDarkColorScheme(
+        colorScheme.copyWith(surfaceBright: colorScheme.surfaceContainerHigh),
       );
     }
 
@@ -600,6 +599,9 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
       colorScheme: colorScheme,
       useMaterial3: true,
       scaffoldBackgroundColor: pageColor,
+      iconTheme: brightness == Brightness.dark
+          ? IconThemeData(color: colorScheme.onSurface)
+          : null,
       appBarTheme: AppBarTheme(
         backgroundColor: pageColor,
         scrolledUnderElevation: 0,

@@ -140,7 +140,14 @@ class _MangaBannerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tt = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final tt = theme.textTheme;
+    final isDark = cs.brightness == Brightness.dark;
+    final titleColor = isDark ? cs.onSurface : Colors.white;
+    final briefColor = isDark
+        ? cs.onSurfaceVariant
+        : Colors.white.withValues(alpha: 0.85);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -187,7 +194,7 @@ class _MangaBannerCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: tt.titleMedium?.copyWith(
-                        color: Colors.white,
+                        color: titleColor,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -197,9 +204,7 @@ class _MangaBannerCard extends StatelessWidget {
                       item.brief,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: tt.bodySmall?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.85),
-                      ),
+                      style: tt.bodySmall?.copyWith(color: briefColor),
                     ),
                   ],
                 ],
