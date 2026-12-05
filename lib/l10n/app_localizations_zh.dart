@@ -309,18 +309,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateBadge => '更新';
 
   @override
+  String get unread => '未读';
+
+  @override
   String refreshedAt(String time) {
     return '刷新于 $time';
   }
 
   @override
-  String get sortByUpdate => '按更新';
+  String get sortByUpdate => '更新';
 
   @override
-  String get sortByFavorite => '按收藏';
+  String get sortByFavorite => '收藏';
 
   @override
-  String get sortByRead => '按阅读';
+  String get sortByRead => '阅读';
 
   @override
   String get sortLabel => '排序';
@@ -363,7 +366,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noComicUpdates => '没有漫画更新';
 
   @override
+  String get noUnreadComics => '没有未读漫画';
+
+  @override
+  String get noComicUpdatesOrUnread => '没有有更新或未读的漫画';
+
+  @override
   String get noNovelUpdates => '没有轻小说更新';
+
+  @override
+  String get noUnreadNovels => '没有未读轻小说';
+
+  @override
+  String get noNovelUpdatesOrUnread => '没有有更新或未读的轻小说';
 
   @override
   String get backToTop => '回到顶部';
@@ -4688,18 +4703,21 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get updateBadge => '更新';
 
   @override
+  String get unread => '未讀';
+
+  @override
   String refreshedAt(String time) {
     return '重新整理於 $time';
   }
 
   @override
-  String get sortByUpdate => '按更新';
+  String get sortByUpdate => '更新';
 
   @override
-  String get sortByFavorite => '按收藏';
+  String get sortByFavorite => '收藏';
 
   @override
-  String get sortByRead => '按閱讀';
+  String get sortByRead => '閱讀';
 
   @override
   String get sortLabel => '排序';
@@ -4742,7 +4760,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get noComicUpdates => '沒有漫畫更新';
 
   @override
+  String get noUnreadComics => '沒有未讀漫畫';
+
+  @override
+  String get noComicUpdatesOrUnread => '沒有有更新或未讀的漫畫';
+
+  @override
   String get noNovelUpdates => '沒有輕小說更新';
+
+  @override
+  String get noUnreadNovels => '沒有未讀輕小說';
+
+  @override
+  String get noNovelUpdatesOrUnread => '沒有有更新或未讀的輕小說';
 
   @override
   String get backToTop => '回到頂部';

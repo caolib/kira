@@ -18,35 +18,44 @@ extension _BookshelfToolbar on _BookshelfPageState {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final cacheLabel = _cacheTimeLabel;
     return Padding(
       padding: EdgeInsets.fromLTRB(hp, 4, hp, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              FilterChip(
-                label: Text(l10n.hasUpdate),
-                selected: _showUpdateOnly,
-                onSelected: _setShowUpdateOnly,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                _cacheTimeLabel,
-                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-              ),
-              const Spacer(),
-              ActionChip(
-                avatar: const Icon(Icons.sort, size: 18),
-                label: Text(
-                  _BookshelfPageState._orderingLabel(
-                    AppLocalizations.of(context)!,
-                    _ordering,
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  FilterChip(
+                    label: Text(l10n.hasUpdate),
+                    selected: _showUpdateOnly,
+                    onSelected: _setShowUpdateOnly,
                   ),
-                ),
-                onPressed: () => _showOrderingSheet(context),
+                  const SizedBox(width: AppSpacing.sm),
+                  FilterChip(
+                    label: Text(l10n.unread),
+                    selected: _showUnread,
+                    onSelected: _setShowUnread,
+                  ),
+                  if (cacheLabel.isNotEmpty) ...[
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(
+                      cacheLabel,
+                      maxLines: 1,
+                      style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  ],
+                ],
               ),
-            ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          ActionChip(
+            avatar: const Icon(Icons.swap_vert, size: AppIconSize.md),
+            label: Text(_BookshelfPageState._orderingLabel(l10n, _ordering)),
+            onPressed: () => _showOrderingSheet(context),
           ),
         ],
       ),

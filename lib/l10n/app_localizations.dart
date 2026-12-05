@@ -643,6 +643,12 @@ abstract class AppLocalizations {
   /// **'更新'**
   String get updateBadge;
 
+  /// No description provided for @unread.
+  ///
+  /// In zh, this message translates to:
+  /// **'未读'**
+  String get unread;
+
   /// No description provided for @refreshedAt.
   ///
   /// In zh, this message translates to:
@@ -652,19 +658,19 @@ abstract class AppLocalizations {
   /// No description provided for @sortByUpdate.
   ///
   /// In zh, this message translates to:
-  /// **'按更新'**
+  /// **'更新'**
   String get sortByUpdate;
 
   /// No description provided for @sortByFavorite.
   ///
   /// In zh, this message translates to:
-  /// **'按收藏'**
+  /// **'收藏'**
   String get sortByFavorite;
 
   /// No description provided for @sortByRead.
   ///
   /// In zh, this message translates to:
-  /// **'按阅读'**
+  /// **'阅读'**
   String get sortByRead;
 
   /// No description provided for @sortLabel.
@@ -739,11 +745,35 @@ abstract class AppLocalizations {
   /// **'没有漫画更新'**
   String get noComicUpdates;
 
+  /// No description provided for @noUnreadComics.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有未读漫画'**
+  String get noUnreadComics;
+
+  /// No description provided for @noComicUpdatesOrUnread.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有有更新或未读的漫画'**
+  String get noComicUpdatesOrUnread;
+
   /// No description provided for @noNovelUpdates.
   ///
   /// In zh, this message translates to:
   /// **'没有轻小说更新'**
   String get noNovelUpdates;
+
+  /// No description provided for @noUnreadNovels.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有未读轻小说'**
+  String get noUnreadNovels;
+
+  /// No description provided for @noNovelUpdatesOrUnread.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有有更新或未读的轻小说'**
+  String get noNovelUpdatesOrUnread;
 
   /// No description provided for @backToTop.
   ///

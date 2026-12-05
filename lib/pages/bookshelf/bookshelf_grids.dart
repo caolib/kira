@@ -31,7 +31,15 @@ extension _BookshelfGrids on _BookshelfPageState {
     );
   }
 
+  String _noFilteredMessage(AppLocalizations l10n) {
+    if (_showUpdateOnly && _showUnread) {
+      return l10n.noComicUpdatesOrUnread;
+    }
+    return _showUnread ? l10n.noUnreadComics : l10n.noComicUpdates;
+  }
+
   Widget _buildNoUpdates(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     return Center(
@@ -45,7 +53,7 @@ extension _BookshelfGrids on _BookshelfPageState {
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            AppLocalizations.of(context)!.noComicUpdates,
+            _noFilteredMessage(l10n),
             style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
           ),
         ],
@@ -54,8 +62,8 @@ extension _BookshelfGrids on _BookshelfPageState {
   }
 
   Widget _buildComicGrid(BuildContext context, double hp) {
-    final filtered = _showUpdateOnly
-        ? _items.where(_hasUpdate).toList()
+    final filtered = _isFiltering
+        ? _items.where(_matchesFilter).toList()
         : _items;
     final skeletonCount = _loadingMore ? 6 : 0;
     final totalCount = filtered.length + skeletonCount;
@@ -67,8 +75,9 @@ extension _BookshelfGrids on _BookshelfPageState {
             return const ComicCardSkeleton();
           }
           final item = filtered[i];
+          final state = _readState(item);
           final heroTagBase = ComicHeroTags.base(
-            scope: _showUpdateOnly ? 'bookshelf-updates' : 'bookshelf',
+            scope: _isFiltering ? 'bookshelf-updates' : 'bookshelf',
             pathWord: item.comic.pathWord,
             index: i,
           );
@@ -79,7 +88,10 @@ extension _BookshelfGrids on _BookshelfPageState {
                 heroTagBase: heroTagBase,
                 onTap: () => _openComicDetail(item, heroTagBase),
               ),
-              if (_hasUpdate(item)) const UpdateBadge(),
+              if (state == BookshelfReadState.hasUpdate)
+                const UpdateBadge()
+              else if (state == BookshelfReadState.unread)
+                const UnreadBadge(),
             ],
           );
         }, childCount: totalCount),

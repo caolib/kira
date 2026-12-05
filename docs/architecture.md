@@ -52,9 +52,9 @@ CI 从 `secrets.COPY_AUTH_KEY` 注入（四个 workflow 均已接好）。
 - Each repository defines: `cacheKey`, `ttl`, `skipApiIfCacheFresh`, `deserialize`/`serialize`, `fetchFromApi()`.
 - Strategies: parallel (default), sequential, TTL-gate (`skipApiIfCacheFresh`) and API-transparent — configured via constructor params.
 
-## 书架更新标记
+## 书架更新与未读标记
 
-- 漫画与轻小说统一使用「本地已读优先、远端兜底」：本地累计已读包含最新章/卷时隐藏标记；否则沿用 `BookshelfItem.hasUpdate` / `NovelShelfEntry.hasUpdate` 的远端 ID 比较。标记与「有更新」筛选共用页面的 `_hasUpdate`，不把续读断点改成最新章/卷，也不将派生判断写入书架缓存。
+- 漫画与轻小说共用 `lib/utils/bookshelf_read_state.dart` 的 `resolveBookshelfReadState` 判定三态互斥状态（仅在 `lastChapterId` 非空时生效）：云端 `last_browse` 与本机累计已读均为空时为「未读」（`UnreadBadge`）；任一侧有阅读记录且云端与本机均未覆盖最新章/卷时为「有更新」（`UpdateBadge`）；其余为已追平。顶栏「有更新」「未读」两个 `FilterChip` 支持多选求并集并独立持久化（旧版已开 `show_update_only` 时首次升级自动迁移为双勾），不把续读断点改成最新章/卷，也不将派生判断写入书架缓存。
 - 漫画通过 `lib/utils/reading_history.dart` 的 `ReadingHistory.readChapterUuidsForComics` 跨分组合并累计已读；小说通过 `lib/utils/novel_reading_store.dart` 的 `NovelReadingStore.readVolumeIdsForBooks` 查询累计已读卷。沿用保存过进度即已读、本机跨账号共用的语义，旧记录的当前章/卷同样计入。
 - 首次加载、缓存命中、分页与刷新均重新读取本地状态；阅读历史变更通知只刷新本地判定，不增加网络请求。删除本地记录后失去纠正依据，重新由远端兜底。
 

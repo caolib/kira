@@ -151,6 +151,7 @@
   "comicLabel": "漫画",
   "hasUpdate": "有更新",
   "updateBadge": "更新",
+  "unread": "未读",
   "refreshedAt": "刷新于 {time}",
   "@refreshedAt": {
     "placeholders": {
@@ -159,9 +160,9 @@
       }
     }
   },
-  "sortByUpdate": "按更新",
-  "sortByFavorite": "按收藏",
-  "sortByRead": "按阅读",
+  "sortByUpdate": "更新",
+  "sortByFavorite": "收藏",
+  "sortByRead": "阅读",
   "sortLabel": "排序",
   "sortMethod": "排序方式",
   "sortByUpdateTime": "作品更新时间",
@@ -188,7 +189,11 @@
   },
   "refreshButton": "刷新",
   "noComicUpdates": "没有漫画更新",
+  "noUnreadComics": "没有未读漫画",
+  "noComicUpdatesOrUnread": "没有有更新或未读的漫画",
   "noNovelUpdates": "没有轻小说更新",
+  "noUnreadNovels": "没有未读轻小说",
+  "noNovelUpdatesOrUnread": "没有有更新或未读的轻小说",
   "backToTop": "回到顶部",
   "refreshSuccess": "刷新成功",
   "refreshFailed": "刷新失败",

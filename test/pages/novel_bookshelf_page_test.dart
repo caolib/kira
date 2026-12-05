@@ -657,4 +657,88 @@ void main() {
     expect(find.text('没有轻小说更新'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('未读徽标、并集筛选、空态文案及旧版自动双勾迁移', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'local_novel_bookshelf_show_update_only': true,
+    });
+    final h = _Harness();
+    h.api.respond = (_, _, _) async => _page([
+      const NovelShelfEntry(
+        uuid: 1,
+        book: NovelBook(
+          uuid: '新小说',
+          pathWord: '新小说',
+          name: '新小说',
+          lastChapterId: 'new',
+        ),
+      ),
+      _entry('已追平'),
+    ]);
+    await h.pump(tester);
+    await _settle(tester);
+
+    expect(
+      tester
+          .widget<FilterChip>(find.widgetWithText(FilterChip, '有更新'))
+          .selected,
+      isTrue,
+    );
+    expect(
+      tester.widget<FilterChip>(find.widgetWithText(FilterChip, '未读')).selected,
+      isTrue,
+    );
+    expect(find.text('新小说'), findsOneWidget);
+    expect(find.text('已追平'), findsNothing);
+    expect(find.byType(UnreadBadge), findsOneWidget);
+    expect(find.byType(UpdateBadge), findsNothing);
+
+    // 本机读过旧卷后（云端仍无记录），从「未读」转为「有更新」。
+    await _readVolume(tester, '新小说', 'old');
+    expect(find.byType(UnreadBadge), findsNothing);
+    expect(find.byType(UpdateBadge), findsOneWidget);
+
+    // 读完最新卷后，双勾显示组合空状态文案。
+    await _readVolume(tester, '新小说', 'new');
+    expect(find.text('没有有更新或未读的轻小说'), findsOneWidget);
+
+    // 只勾「未读」显示未读空状态文案。
+    await tester.tap(find.widgetWithText(FilterChip, '有更新'));
+    await _settle(tester);
+    expect(find.text('没有未读轻小说'), findsOneWidget);
+
+    // 切换为只勾「有更新」后重建页面，保持只勾「有更新」。
+    await tester.tap(find.widgetWithText(FilterChip, '未读'));
+    await _settle(tester);
+    await tester.tap(find.widgetWithText(FilterChip, '有更新'));
+    await _settle(tester);
+    expect(find.text('没有轻小说更新'), findsOneWidget);
+
+    final rebuilt = _Harness();
+    rebuilt.api.respond = (_, _, _) async => _page([
+      const NovelShelfEntry(
+        uuid: 2,
+        book: NovelBook(
+          uuid: '新小说2',
+          pathWord: '新小说2',
+          name: '新小说2',
+          lastChapterId: 'new',
+        ),
+      ),
+    ]);
+    await rebuilt.pump(tester);
+    await _settle(tester);
+    expect(
+      tester
+          .widget<FilterChip>(find.widgetWithText(FilterChip, '有更新'))
+          .selected,
+      isTrue,
+    );
+    expect(
+      tester.widget<FilterChip>(find.widgetWithText(FilterChip, '未读')).selected,
+      isFalse,
+    );
+    expect(find.text('没有轻小说更新'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
