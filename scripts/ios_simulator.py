@@ -22,6 +22,9 @@ PACKAGE_SPEC.loader.exec_module(package)
 
 # Request both runtimes and devices; the selector filters by isAvailable below.
 SIMULATOR_LIST_COMMAND = ["xcrun", "simctl", "list", "-j"]
+SIMULATOR_LIST_ATTEMPTS = 3
+SIMULATOR_LIST_TIMEOUT = 60
+SIMULATOR_LIST_RETRY_DELAY = 5
 
 
 def run_versioned_flutter_test(command, log_path, timeout, pubspec="pubspec.yaml"):
@@ -69,9 +72,23 @@ def select_simulator(listing):
     return max(candidates, key=lambda candidate: candidate[0])[1]
 
 
-def list_simulators(output):
-    result = subprocess.run(SIMULATOR_LIST_COMMAND, check=True,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60)
+def list_simulators(output, attempts=SIMULATOR_LIST_ATTEMPTS, timeout=SIMULATOR_LIST_TIMEOUT,
+                    retry_delay=SIMULATOR_LIST_RETRY_DELAY):
+    # CoreSimulator occasionally hangs on fresh macOS runners; a bounded retry
+    # avoids failing the whole iOS channel on a transient 60s timeout.
+    result = None
+    for attempt in range(1, attempts + 1):
+        try:
+            result = subprocess.run(SIMULATOR_LIST_COMMAND, check=True,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=timeout)
+            break
+        except subprocess.TimeoutExpired:
+            if attempt == attempts:
+                raise
+            print(f"simctl list timed out after {timeout:g}s (attempt {attempt}/{attempts}); "
+                  f"retrying in {retry_delay:g}s", file=sys.stderr, flush=True)
+            time.sleep(retry_delay)
+            retry_delay *= 2
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(result.stdout, encoding="utf-8")

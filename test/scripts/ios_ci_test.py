@@ -161,6 +161,33 @@ class IosSimulatorTest(unittest.TestCase):
                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60)
             self.assertEqual(output.read_text(encoding="utf-8"), stdout)
 
+    def test_list_retries_transient_timeout_before_succeeding(self):
+        stdout = json.dumps(self.listing())
+        completed = subprocess.CompletedProcess(["xcrun", "simctl", "list", "-j"], 0, stdout, "")
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "simulators.json"
+            with patch.object(simulator.subprocess, "run",
+                              side_effect=[subprocess.TimeoutExpired(simulator.SIMULATOR_LIST_COMMAND, 60),
+                                           completed]) as run, \
+                    patch.object(simulator.time, "sleep") as sleep:
+                self.assertEqual(simulator.select_simulator(simulator.list_simulators(output))["version"], "26.2")
+            self.assertEqual(run.call_count, 2)
+            sleep.assert_called_once_with(simulator.SIMULATOR_LIST_RETRY_DELAY)
+            self.assertEqual(output.read_text(encoding="utf-8"), stdout)
+
+    def test_list_retry_is_bounded_and_reraises_timeout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "simulators.json"
+            with patch.object(simulator.subprocess, "run",
+                              side_effect=subprocess.TimeoutExpired(simulator.SIMULATOR_LIST_COMMAND, 60)) as run, \
+                    patch.object(simulator.time, "sleep") as sleep:
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    simulator.list_simulators(output)
+            self.assertEqual(run.call_count, simulator.SIMULATOR_LIST_ATTEMPTS)
+            self.assertEqual([call.args[0] for call in sleep.call_args_list],
+                             [simulator.SIMULATOR_LIST_RETRY_DELAY, simulator.SIMULATOR_LIST_RETRY_DELAY * 2])
+            self.assertFalse(output.exists())
+
     def test_dynamic_selection_prefers_installed_ios26_iphone(self):
         listing = self.listing()
         selected = simulator.select_simulator(listing)
