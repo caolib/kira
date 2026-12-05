@@ -34,6 +34,16 @@ Do **not** "fix" this by giving `MainActivity` a LAUNCHER intent-filter: that ad
 - Bundle ID 为 `io.github.caolib.kira`。主图标与备用图标都需编译入包，发布 PNG 不带 alpha。`app_icon` 通道校验索引、平台切换能力与 UIKit 错误，不手改生成插件注册器。
 - `ios/Runner/PrivacyInfo.xcprivacy` 声明应用实际使用的 UserDefaults（CA92.1）与沙盒文件时间戳（C617.1）。照片仅请求 add-only；局域网说明用于本地代理/服务，ATS 仅放行 local networking。清单存在不等于已通过 App Store 隐私审核。
 
+## Linux（实验性）
+
+- Linux x86_64 构建通过独立的 `.github/workflows/build-linux.yml` 完成。
+- 使用 Ubuntu 24.04 Runner，Flutter 版本以 `.flutter-version` 为准，依赖使用 `pubspec.lock` 严格锁定。
+- Linux 构建失败不阻塞其他平台的正式发布。
+- 构建产物为 tar.gz 格式的完整 Flutter Linux bundle，附 SHA-256 校验值及源码 Commit SHA。
+- 解压后运行 `./kira`，无需安装 Flutter SDK；应保留完整的 `lib/` 和 `data/` 目录。
+- Linux 桌面端属于实验性支持范围，尚不保证所有发行版、显示后端及平台插件的兼容性。
+- 已在 Arch Linux / Niri / Wayland 环境中验证启动、窗口缩放、登录、漫画及轻小说阅读等核心功能。
+
 ### 发布入口与产物
 
 - 非 beta 正式标签触发 `.github/workflows/release.yml`：与 Android、Windows 一起发布未签名 IPA，纳入正式 Release 的 `release.json`；不更新 `ios-build`。
