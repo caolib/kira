@@ -172,15 +172,23 @@ class BackupController extends ChangeNotifier {
         (client, cancel) => client.testConnection(cancel: cancel),
       );
 
+  /// 读取远端目录列表属于只读拉取，不占用 [_run] 互斥锁，避免切入 WebDAV 页签
+  /// 或慢速 PROPFIND 阻塞页面交互、手动备份与后台定时备份。
   Future<List<WebDavBackupEntry>> list(
     WebDavConfig config,
-    WebDavCredentials credentials,
-  ) => _remote(
-    BackupOperation.listing,
-    config,
-    credentials,
-    (client, cancel) => client.list(cancel: cancel),
-  );
+    WebDavCredentials credentials, {
+    CancelToken? cancel,
+  }) async {
+    final token = cancel ?? CancelToken();
+    final client = _createClient(config: config, credentials: credentials);
+    try {
+      final entries = await client.list(cancel: token);
+      if (token.isCancelled) backupCancelled();
+      return entries;
+    } finally {
+      client.close();
+    }
+  }
 
   Future<WebDavBackupEntry> upload(
     WebDavConfig config,

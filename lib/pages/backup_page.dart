@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,9 +41,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   late final BackupScheduler _scheduler;
   late final BackupSettings _settings;
 
-  /// Every category is selected by default, for export and for the restore
-  /// dialog: the「全选」row is what most users want, and both lists are still
-  /// fully editable before anything is written.
+  /// 持久化备份内容勾选，首次或未保存过时默认全选；手动与定时备份共用。
   final _selected = BackupCategory.values.toSet();
   Map<BackupCategory, int>? _sizes;
   BackupSchedule _schedule = const BackupSchedule();
@@ -56,12 +55,25 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   String _password = '';
   bool _remember = false;
   bool _encrypted = true;
+  bool _autoAllowUnencryptedSensitive = false;
   bool _webDav = false;
   bool _webDavEnabled = false;
   bool _working = true;
   bool _listed = false;
+  CancelToken? _listingCancel;
+  int _listGeneration = 0;
   Object? _loadError;
   String? _listError;
+  Future<void> _selectionWriteChain = Future<void>.value();
+  int _selectionRevision = 0;
+
+  bool get _listing => _listingCancel != null;
+
+  void _cancelListing() {
+    _listGeneration++;
+    _listingCancel?.cancel();
+    _listingCancel = null;
+  }
 
   @override
   void initState() {
@@ -75,6 +87,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 
   @override
   void dispose() {
+    _listingCancel?.cancel();
     _controller.removeListener(_onChanged);
     super.dispose();
   }
@@ -86,10 +99,40 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   /// 定时备份也在跑同一个控制器，此时页面上的按钮一并禁用、显示其进度。
   bool get _busy => _working || _controller.busy;
 
-  /// 加密开启时，定时备份必须有可用密码（记住的或本次运行内输入的），否则
-  /// 每轮都只能跳过——这种情况不允许开启开关。
-  bool get _scheduleReady =>
+  /// 加密开启时，定时备份必须有可用密码（记住的或本次运行内输入的）。
+  bool get _passwordReady =>
       !_encrypted || _password.isNotEmpty || _settings.sessionPassword != null;
+
+  /// 开启定时备份的前置条件：至少勾选一个分类，且加密开启时有可用密码。
+  bool get _scheduleReady => _selected.isNotEmpty && _passwordReady;
+
+  /// 与 [BackupSettingsData.effectiveAutoCategories] 保持一致，判断定时备份
+  /// 实际可上传的分类是否为空。
+  Set<BackupCategory> get _effectiveAutoCategories => {
+    for (final category in _selected)
+      if (_encrypted || _autoAllowUnencryptedSensitive || !category.isSensitive)
+        category,
+  };
+
+  /// 升级前已开启「未加密 + 定时备份」但尚未确认明文敏感项时展示确认入口。
+  bool get _hasUnconfirmedAutoSensitive =>
+      _webDavEnabled &&
+      _schedule.enabled &&
+      !_encrypted &&
+      !_autoAllowUnencryptedSensitive &&
+      _selected.any((category) => category.isSensitive);
+
+  String? _scheduleHint(AppLocalizations l10n) {
+    if (_schedule.enabled) {
+      if (_selected.isEmpty) return l10n.backupScheduleEmptyHint;
+      return null;
+    }
+    if (_selected.isEmpty) return l10n.backupScheduleCategoryRequired;
+    if (_encrypted && !_passwordReady) {
+      return l10n.backupSchedulePasswordRequired;
+    }
+    return null;
+  }
 
   Future<void> _loadSettings() async {
     setState(() {
@@ -107,6 +150,10 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       _remember = data.rememberedPassword != null;
       _schedule = data.schedule;
       _retentionLimit = data.retentionLimit;
+      _selected
+        ..clear()
+        ..addAll(data.selectedCategories);
+      _autoAllowUnencryptedSensitive = data.autoAllowUnencryptedSensitive;
     } catch (error) {
       _loadError = error;
     } finally {
@@ -193,13 +240,106 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     return true;
   }
 
+  Future<bool> _confirmAndSaveAutoSensitive() async {
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await _confirm(
+      l10n.backupScheduleSensitiveWarningTitle,
+      l10n.backupScheduleSensitiveWarning,
+      l10n.backupAcceptRisk,
+    );
+    if (!confirmed || !mounted) return false;
+    await _settings.saveAutoAllowUnencryptedSensitive(true);
+    if (!mounted) return false;
+    setState(() => _autoAllowUnencryptedSensitive = true);
+    return true;
+  }
+
+  Future<void> _confirmUnencryptedSensitiveFromBanner() => _perform(() async {
+    if (await _confirmAndSaveAutoSensitive()) {
+      _scheduler.poke();
+    }
+  });
+
+  Future<void> _updateSelected(Set<BackupCategory> next) async {
+    if (_busy) return;
+    final addsSensitive = next.any(
+      (category) => category.isSensitive && !_selected.contains(category),
+    );
+    if (addsSensitive &&
+        _webDavEnabled &&
+        _schedule.enabled &&
+        !_encrypted &&
+        !_autoAllowUnencryptedSensitive) {
+      var allowed = false;
+      await _perform(() async {
+        allowed = await _confirmAndSaveAutoSensitive();
+      });
+      if (!allowed || !mounted) return;
+    }
+    final wasEffectiveEmpty = _effectiveAutoCategories.isEmpty;
+    final revision = ++_selectionRevision;
+    setState(() {
+      _selected
+        ..clear()
+        ..addAll(next);
+    });
+    final isEffectiveEmpty = _effectiveAutoCategories.isEmpty;
+    final snapshot = Set<BackupCategory>.of(next);
+    _selectionWriteChain = _selectionWriteChain.catchError((Object _) {}).then((
+      _,
+    ) async {
+      try {
+        await _settings.saveSelectedCategories(snapshot);
+        if (wasEffectiveEmpty != isEffectiveEmpty) {
+          _scheduler.poke();
+        }
+      } catch (error, stack) {
+        _recordFailure(error, stack);
+        if (!mounted) return;
+        showToast(
+          context,
+          backupErrorMessage(error, AppLocalizations.of(context)!),
+          isError: true,
+        );
+        if (revision == _selectionRevision) {
+          try {
+            final persisted = await _settings.load();
+            if (!mounted || revision != _selectionRevision) return;
+            setState(() {
+              _selected
+                ..clear()
+                ..addAll(persisted.selectedCategories);
+            });
+          } catch (reloadError, reloadStack) {
+            _recordFailure(reloadError, reloadStack);
+          }
+        }
+      }
+    });
+    await _selectionWriteChain;
+  }
+
   /// 不走 [_perform]：开关与间隔是逐键提交的，短暂置忙会让输入框失焦。
   Future<void> _updateSchedule(BackupSchedule schedule) async {
+    final enabling = !_schedule.enabled && schedule.enabled;
+    if (enabling &&
+        _webDavEnabled &&
+        !_encrypted &&
+        !_autoAllowUnencryptedSensitive &&
+        _selected.any((category) => category.isSensitive)) {
+      var allowed = false;
+      await _perform(() async {
+        allowed = await _confirmAndSaveAutoSensitive();
+      });
+      if (!allowed || !mounted) return;
+    }
+    final previous = _schedule;
     setState(() => _schedule = schedule);
     try {
       await _settings.saveSchedule(schedule);
     } catch (error, stack) {
       if (mounted) {
+        setState(() => _schedule = previous);
         showToast(
           context,
           backupErrorMessage(error, AppLocalizations.of(context)!),
@@ -223,6 +363,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     final config = choice.$1;
     // 连接设置留空保存 = 清除：地址与账号密码一起删掉。
     if (config == null) {
+      _cancelListing();
       await _settings.clearConnection();
       if (!mounted) return;
       setState(() {
@@ -236,6 +377,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       _scheduler.poke();
       return;
     }
+    _cancelListing();
     await _settings.saveConnection(config, choice.$2);
     if (!mounted) return;
     setState(() {
@@ -248,6 +390,17 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   }
 
   Future<void> _toggleWebDav(bool value) async {
+    if (value &&
+        _schedule.enabled &&
+        !_encrypted &&
+        !_autoAllowUnencryptedSensitive &&
+        _selected.any((category) => category.isSensitive)) {
+      var allowed = false;
+      await _perform(() async {
+        allowed = await _confirmAndSaveAutoSensitive();
+      });
+      if (!allowed || !mounted) return;
+    }
     setState(() => _webDavEnabled = value);
     try {
       await _settings.saveEnabled(value);
@@ -265,8 +418,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     // 关掉开关会取消已排期的定时器——没有这一步，关闭前武装的那一次仍会上传。
     if (value) {
       _scheduler.poke();
-      if (_config != null) unawaited(_perform(_refreshRemote));
+      if (_config != null) unawaited(_refreshRemote());
     } else {
+      _cancelListing();
       _scheduler.suspend();
     }
   }
@@ -347,7 +501,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       }
       if (!mounted) return;
       setState(() => _entries = [entry, ..._entries]);
-      await _refreshRemote();
+      unawaited(_refreshRemote());
     } else {
       final saved = await FilePicker.saveFile(
         fileName: BackupCodec.uniqueFileName(encoded.extension),
@@ -408,25 +562,50 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     if (mounted) _toast(AppLocalizations.of(context)!.backupRestored);
   }
 
+  /// 非阻塞拉取远端文件列表：仅在 WebDAV 列表区展示加载或错误态，不锁住整页。
   Future<void> _refreshRemote() async {
+    final config = _config;
+    if (config == null || !_webDavEnabled) return;
+    _listingCancel?.cancel();
+    final cancel = CancelToken();
+    final generation = ++_listGeneration;
+    setState(() {
+      _listingCancel = cancel;
+      _listError = null;
+    });
     try {
-      final entries = await _controller.list(_config!, _credentials);
-      if (!mounted) return;
+      final entries = await _controller.list(
+        config,
+        _credentials,
+        cancel: cancel,
+      );
+      if (!mounted || generation != _listGeneration || cancel.isCancelled) {
+        return;
+      }
       setState(() {
         _entries = entries;
         _listed = true;
         _listError = null;
       });
-    } catch (error) {
-      if (mounted) {
-        setState(
-          () => _listError = backupErrorMessage(
-            error,
-            AppLocalizations.of(context)!,
-          ),
-        );
+    } catch (error, stack) {
+      if (cancel.isCancelled ||
+          (error is SettingsBackupException &&
+              error.code == SettingsBackupErrorCode.cancelled)) {
+        return;
       }
-      rethrow;
+      _recordFailure(error, stack);
+      if (!mounted || generation != _listGeneration) return;
+      setState(
+        () => _listError = backupErrorMessage(
+          error,
+          AppLocalizations.of(context)!,
+        ),
+      );
+    } finally {
+      if (generation == _listGeneration) {
+        _listingCancel = null;
+        if (mounted) setState(() {});
+      }
     }
   }
 
@@ -441,6 +620,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       l10n.deleteButton,
     );
     if (!confirmed || !mounted) return;
+    _cancelListing();
     await _controller.deleteMany(
       _config!,
       _credentials,
@@ -494,11 +674,12 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                           ? null
                           : (value) {
                               setState(() => _webDav = value.single);
-                              // 切到 WebDAV 页签时自动拉取一次远端列表。
+                              // 切到 WebDAV 页签时自动拉取一次远端列表，不阻塞整页操作。
                               if (_webDav &&
                                   _webDavEnabled &&
-                                  _config != null) {
-                                unawaited(_perform(_refreshRemote));
+                                  _config != null &&
+                                  !_listing) {
+                                unawaited(_refreshRemote());
                               }
                             },
                     ),
@@ -561,24 +742,37 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                         encrypted: _encrypted,
                         passwordSet: _password.isNotEmpty,
                         passwordRemembered: _remember,
-                        onSelect: (category, selected) => setState(() {
+                        onSelect: (category, selected) {
+                          final next = Set<BackupCategory>.of(_selected);
                           if (selected) {
-                            _selected.add(category);
+                            next.add(category);
                           } else {
-                            _selected.remove(category);
+                            next.remove(category);
                           }
-                        }),
-                        onSelectAll: (value) => setState(() {
-                          _selected.clear();
-                          if (value) _selected.addAll(BackupCategory.values);
-                        }),
+                          unawaited(_updateSelected(next));
+                        },
+                        onSelectAll: (value) => unawaited(
+                          _updateSelected(
+                            value ? BackupCategory.values.toSet() : {},
+                          ),
+                        ),
                         onEncryptionChanged: (value) => _perform(() async {
+                          if (!value &&
+                              _webDavEnabled &&
+                              _schedule.enabled &&
+                              !_autoAllowUnencryptedSensitive &&
+                              _selected.any((c) => c.isSensitive)) {
+                            if (!await _confirmAndSaveAutoSensitive()) return;
+                          }
                           await _settings.saveEncryption(
                             encrypted: value,
                             remember: _remember,
                             password: _password,
                           );
                           if (mounted) setState(() => _encrypted = value);
+                          if (!value && _webDavEnabled && _schedule.enabled) {
+                            _scheduler.poke();
+                          }
                         }),
                         onPassword: () => _perform(() async {
                           await _editPassword();
@@ -600,10 +794,13 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                           interactive: !_busy,
                           canUpload: _selected.isNotEmpty,
                           listed: _listed,
+                          listing: _listing,
                           schedule: _schedule,
                           scheduleReady: _scheduleReady,
-                          scheduleHint: _encrypted && !_scheduleReady
-                              ? l10n.backupSchedulePasswordRequired
+                          scheduleHint: _scheduleHint(l10n),
+                          onConfirmUnencryptedSensitive:
+                              _hasUnconfirmedAutoSensitive
+                              ? _confirmUnencryptedSensitiveFromBanner
                               : null,
                           error: _listError,
                           onToggle: _toggleWebDav,
@@ -613,7 +810,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                             _toast(l10n.backupTestSucceeded);
                           }),
                           onUpload: () => _perform(() => _export(remote: true)),
-                          onRefresh: () => _perform(_refreshRemote),
+                          onRefresh: () => unawaited(_refreshRemote()),
                           onRestore: (entry) => _perform(() async {
                             final bytes = await _controller.download(
                               _config!,

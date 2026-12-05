@@ -1,12 +1,23 @@
+import 'dart:async';
 import 'dart:convert';
 
 import '../models/secure_credential_store.dart';
 import '../utils/app_logger.dart';
+import 'backup_category.dart';
 import 'backup_preferences.dart';
 import 'backup_schedule.dart';
 import 'webdav_config.dart';
 
 class BackupSettingsData {
+  static const defaultCategories = <BackupCategory>{
+    BackupCategory.settings,
+    BackupCategory.readingHistory,
+    BackupCategory.readingStatistics,
+    BackupCategory.bookmarks,
+    BackupCategory.account,
+    BackupCategory.aiConnection,
+  };
+
   final WebDavConfig? connection;
   final WebDavCredentials credentials;
 
@@ -19,6 +30,13 @@ class BackupSettingsData {
   final int retentionLimit; // 0 表示不限，仅用于远端备份。
   final DateTime? lastAutoBackupAt;
 
+  /// 用户持久化的备份内容勾选；手动（本地/WebDAV）与定时备份共用。
+  final Set<BackupCategory> selectedCategories;
+
+  /// 是否已在本机确认过允许定时备份未加密上传敏感分类（账号 / AI 连接）。
+  /// 仅影响定时备份，手动未加密导出仍每次提示。
+  final bool autoAllowUnencryptedSensitive;
+
   const BackupSettingsData({
     this.connection,
     this.credentials = const WebDavCredentials(username: '', password: ''),
@@ -28,7 +46,23 @@ class BackupSettingsData {
     this.schedule = const BackupSchedule(),
     this.retentionLimit = 0,
     this.lastAutoBackupAt,
+    this.selectedCategories = defaultCategories,
+    this.autoAllowUnencryptedSensitive = false,
   });
+
+  /// 定时备份实际会上传的分类：遵循持久化勾选；未加密且尚未确认明文风险时
+  /// 跳过敏感分类（兼容升级前已开启未加密定时的老用户）。
+  Set<BackupCategory> get effectiveAutoCategories => {
+    for (final category in selectedCategories)
+      if (encrypted || autoAllowUnencryptedSensitive || !category.isSensitive)
+        category,
+  };
+
+  /// 勾选含敏感分类、未加密且本机尚未确认允许明文定时上传。
+  bool get hasUnconfirmedAutoSensitive =>
+      !encrypted &&
+      !autoAllowUnencryptedSensitive &&
+      selectedCategories.any((category) => category.isSensitive);
 }
 
 /// backup_* is local-only user configuration, not business cache.
@@ -43,6 +77,9 @@ class BackupSettings {
   static const scheduleUnitKey = 'backup_auto_interval_unit';
   static const lastAutoBackupKey = 'backup_auto_last_at';
   static const retentionLimitKey = 'backup_webdav_retention_limit';
+  static const selectedCategoriesKey = 'backup_selected_categories_v1';
+  static const autoAllowUnencryptedSensitiveKey =
+      'backup_auto_allow_unencrypted_sensitive';
   final BackupPreferences _preferences;
   final SecureCredentialStore _secrets;
 
@@ -115,7 +152,25 @@ class BackupSettings {
       lastAutoBackupAt: rawLast is int
           ? DateTime.fromMillisecondsSinceEpoch(rawLast)
           : null,
+      selectedCategories: _parseSelectedCategories(
+        prefs[selectedCategoriesKey],
+      ),
+      autoAllowUnencryptedSensitive:
+          prefs[autoAllowUnencryptedSensitiveKey] == true,
     );
+  }
+
+  /// 未保存过或值损坏（非列表）时默认全选；显式保存空列表时返回空集合；
+  /// 忽略未知枚举名以兼容版本切换。
+  static Set<BackupCategory> _parseSelectedCategories(Object? raw) {
+    if (raw is! List) return BackupCategory.values.toSet();
+    final byName = {
+      for (final category in BackupCategory.values) category.name: category,
+    };
+    return {
+      for (final item in raw)
+        if (item is String) ?byName[item],
+    };
   }
 
   /// 保存连接设置。凭据写在服务器地址之前：中途失败时，地址一变就认不出旧
@@ -175,25 +230,55 @@ class BackupSettings {
 
   Future<void> saveRetentionLimit(int limit) async {
     RangeError.checkNotNegative(limit, 'limit');
+    await _writeDurable(
+      retentionLimitKey,
+      limit,
+      sourcePrefix: 'backup.retention',
+    );
+  }
+
+  /// 保存已选备份分类（显式白名单，按枚举顺序持久化，未来新增分类不自动勾选）。
+  Future<void> saveSelectedCategories(Set<BackupCategory> categories) =>
+      _writeDurable(selectedCategoriesKey, [
+        for (final category in BackupCategory.values)
+          if (categories.contains(category)) category.name,
+      ], sourcePrefix: 'backup.categories');
+
+  /// 保存「本机允许定时备份未加密上传敏感分类」的确认状态。
+  Future<void> saveAutoAllowUnencryptedSensitive(bool allow) => _writeDurable(
+    autoAllowUnencryptedSensitiveKey,
+    allow,
+    sourcePrefix: 'backup.auto_sensitive',
+  );
+
+  Future<void> _writeDurable(
+    String key,
+    Object value, {
+    required String sourcePrefix,
+  }) async {
     try {
-      await _preferences.write(retentionLimitKey, limit);
+      await _preferences.write(key, value);
     } catch (error, stack) {
-      await AppLogger.instance.recordWarning(
-        error,
-        stackTrace: stack,
-        source: 'backup.retention.save',
-      );
       if (_preferences case final SharedBackupPreferences prefs) {
         try {
           await prefs.reloadFromDisk();
         } catch (reloadError, reloadStack) {
-          await AppLogger.instance.recordWarning(
-            reloadError,
-            stackTrace: reloadStack,
-            source: 'backup.retention.reload',
+          unawaited(
+            AppLogger.instance.recordWarning(
+              reloadError,
+              stackTrace: reloadStack,
+              source: '$sourcePrefix.reload',
+            ),
           );
         }
       }
+      unawaited(
+        AppLogger.instance.recordWarning(
+          error,
+          stackTrace: stack,
+          source: '$sourcePrefix.save',
+        ),
+      );
       rethrow;
     }
   }

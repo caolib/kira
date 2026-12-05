@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../backup/backup_schedule.dart';
 import '../../backup/webdav_config.dart';
 import '../../l10n/app_localizations.dart';
+import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_status_colors.dart';
 import '../../theme/app_typography.dart';
@@ -23,14 +24,20 @@ class WebDavPanel extends StatefulWidget {
   final bool interactive;
   final bool canUpload;
   final bool listed;
+
+  /// 仅远端备份列表正在拉取中：不锁整页开关、设置或上传，只在列表区展示加载态。
+  final bool listing;
   final BackupSchedule schedule;
   final int retentionLimit;
 
   /// 定时备份的开启条件：服务器已配置，且加密开启时有可用密码。
   final bool scheduleReady;
 
-  /// 定时备份不可开启时的原因提示，可为空。
+  /// 定时备份不可开启或当前跳过执行的原因提示，可为空。
   final String? scheduleHint;
+
+  /// 未加密定时备份尚未确认明文敏感项时提供点击确认入口；否则为空。
+  final VoidCallback? onConfirmUnencryptedSensitive;
   final String? error;
   final ValueChanged<bool>? onToggle;
   final VoidCallback onConfigure;
@@ -51,11 +58,13 @@ class WebDavPanel extends StatefulWidget {
     required this.interactive,
     required this.canUpload,
     required this.listed,
+    this.listing = false,
     required this.schedule,
     required this.retentionLimit,
     required this.scheduleReady,
     required this.error,
     this.scheduleHint,
+    this.onConfirmUnencryptedSensitive,
     required this.onToggle,
     required this.onConfigure,
     required this.onTest,
@@ -83,7 +92,10 @@ class _WebDavPanelState extends State<WebDavPanel> {
   void didUpdateWidget(WebDavPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!_selecting) return;
-    if (!widget.enabled || widget.config == null || widget.entries.isEmpty) {
+    if (widget.listing ||
+        !widget.enabled ||
+        widget.config == null ||
+        widget.entries.isEmpty) {
       _clearSelection();
     } else if (_selected.isNotEmpty) {
       // 父页可能就地修改 entries。只移除已消失的文件，取消确认或部分失败时仍可重试。
@@ -98,7 +110,7 @@ class _WebDavPanelState extends State<WebDavPanel> {
   }
 
   void _refresh() {
-    if (!_interactive || widget.config == null) return;
+    if (!_interactive || widget.listing || widget.config == null) return;
     if (_selecting) setState(_clearSelection);
     widget.onRefresh();
   }
@@ -290,6 +302,7 @@ class _WebDavPanelState extends State<WebDavPanel> {
             canEnable: connected && widget.scheduleReady,
             enabled: _interactive,
             hint: widget.scheduleHint,
+            onConfirmUnencryptedSensitive: widget.onConfirmUnencryptedSensitive,
             onChanged: widget.onScheduleChanged,
           ),
           const SizedBox(height: AppSpacing.md),
@@ -310,11 +323,17 @@ class _WebDavPanelState extends State<WebDavPanel> {
                 label: Text(l10n.backupUpload),
               ),
               OutlinedButton.icon(
-                onPressed: connected ? _refresh : null,
-                icon: const Icon(Icons.refresh_rounded),
+                onPressed: connected && !widget.listing ? _refresh : null,
+                icon: widget.listing
+                    ? const SizedBox.square(
+                        dimension: AppIconSize.sm,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh_rounded),
                 label: Text(l10n.refreshButton),
               ),
               if (!_selecting &&
+                  !widget.listing &&
                   widget.entries.isNotEmpty &&
                   widget.error == null)
                 OutlinedButton.icon(
@@ -331,6 +350,21 @@ class _WebDavPanelState extends State<WebDavPanel> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
               child: ErrorRetryView(message: message, onRetry: _refresh),
+            )
+          else if (widget.listing && widget.entries.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const SizedBox.square(
+                    dimension: AppIconSize.sm,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(child: Text(l10n.backupListing)),
+                ],
+              ),
             )
           else if (widget.entries.isEmpty && connected)
             Padding(

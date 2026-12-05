@@ -165,6 +165,68 @@ void main() {
     },
   );
 
+  test(
+    'selected categories and unencrypted auto consent persist locally and survive clearConnection',
+    () async {
+      final prefs = MemoryBackupPreferences();
+      final settings = BackupSettings(
+        preferences: prefs,
+        secrets: InMemorySecureCredentialStore(),
+      );
+      final initial = await settings.load();
+      expect(initial.selectedCategories, BackupCategory.values.toSet());
+      expect(initial.autoAllowUnencryptedSensitive, isFalse);
+
+      // 显式部分选择与确认状态持久化。
+      final partial = {
+        BackupCategory.readingHistory,
+        BackupCategory.bookmarks,
+        BackupCategory.account,
+      };
+      await settings.saveSelectedCategories(partial);
+      await settings.saveAutoAllowUnencryptedSensitive(true);
+      await settings.saveConnection(
+        WebDavConfig(serverUrl: 'https://dav.example/dav/'),
+        const WebDavCredentials(username: 'u', password: 'p'),
+      );
+      await settings.clearConnection();
+
+      final afterClear = await settings.load();
+      expect(afterClear.selectedCategories, partial);
+      expect(afterClear.autoAllowUnencryptedSensitive, isTrue);
+
+      // 显式空列表保留为空集合（不会退回全选）。
+      await settings.saveSelectedCategories({});
+      expect((await settings.load()).selectedCategories, isEmpty);
+
+      // 未知枚举名忽略，损坏非列表值回退默认全选。
+      prefs.values[BackupSettings.selectedCategoriesKey] = [
+        'readingHistory',
+        'future_unknown_category',
+      ];
+      expect((await settings.load()).selectedCategories, {
+        BackupCategory.readingHistory,
+      });
+      prefs.values[BackupSettings.selectedCategoriesKey] = 'corrupt';
+      expect(
+        (await settings.load()).selectedCategories,
+        BackupCategory.values.toSet(),
+      );
+
+      // 本机配置，不纳入备份白名单。
+      expect(
+        BackupSchema.categoryOf(BackupSettings.selectedCategoriesKey),
+        isNull,
+      );
+      expect(
+        BackupSchema.categoryOf(
+          BackupSettings.autoAllowUnencryptedSensitiveKey,
+        ),
+        isNull,
+      );
+    },
+  );
+
   group('default prefs-backed persistence', () {
     late AccountPreferencesPlatform platform;
 
@@ -239,6 +301,41 @@ void main() {
         await settings.saveRetentionLimit(0);
         SharedPreferences.resetStatic();
         expect((await BackupSettings().load()).retentionLimit, 0);
+      },
+    );
+
+    test(
+      'selected categories and auto sensitive consent survive restart and reject failed writes',
+      () async {
+        final settings = BackupSettings();
+        final partial = {
+          BackupCategory.readingHistory,
+          BackupCategory.bookmarks,
+        };
+        await settings.saveSelectedCategories(partial);
+        await settings.saveAutoAllowUnencryptedSensitive(true);
+        SharedPreferences.resetStatic();
+        final reloaded = await BackupSettings().load();
+        expect(reloaded.selectedCategories, partial);
+        expect(reloaded.autoAllowUnencryptedSensitive, isTrue);
+
+        platform.failKey = BackupSettings.selectedCategoriesKey;
+        platform.failValue = ['settings'];
+        await expectLater(
+          settings.saveSelectedCategories({BackupCategory.settings}),
+          throwsA(isA<Exception>()),
+        );
+        expect((await settings.load()).selectedCategories, partial);
+        SharedPreferences.resetStatic();
+        expect((await BackupSettings().load()).selectedCategories, partial);
+
+        platform.failKey = BackupSettings.autoAllowUnencryptedSensitiveKey;
+        platform.failValue = false;
+        await expectLater(
+          settings.saveAutoAllowUnencryptedSensitive(false),
+          throwsA(isA<Exception>()),
+        );
+        expect((await settings.load()).autoAllowUnencryptedSensitive, isTrue);
       },
     );
 

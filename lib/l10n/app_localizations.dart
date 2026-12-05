@@ -6401,6 +6401,36 @@ abstract class AppLocalizations {
   /// **'请先设置备份密码'**
   String get backupSchedulePasswordRequired;
 
+  /// No description provided for @backupScheduleCategoryRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先至少选择一项备份内容'**
+  String get backupScheduleCategoryRequired;
+
+  /// No description provided for @backupScheduleEmptyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'未选择备份内容，定时备份将跳过直到重新选择'**
+  String get backupScheduleEmptyHint;
+
+  /// No description provided for @backupScheduleSensitiveWarningTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许定时明文备份敏感信息？'**
+  String get backupScheduleSensitiveWarningTitle;
+
+  /// No description provided for @backupScheduleSensitiveWarning.
+  ///
+  /// In zh, this message translates to:
+  /// **'定时备份未加密且包含账号信息或 AI 配置，拿到文件的人和服务器管理员都能读取其中的账号和密钥。确认后，本机后续定时备份将不再提示。'**
+  String get backupScheduleSensitiveWarning;
+
+  /// No description provided for @backupScheduleUnencryptedSensitiveHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'未加密定时备份当前会跳过敏感项，点击确认允许'**
+  String get backupScheduleUnencryptedSensitiveHint;
+
   /// No description provided for @backupScheduleInterval.
   ///
   /// In zh, this message translates to:
