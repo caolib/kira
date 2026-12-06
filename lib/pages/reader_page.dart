@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/gestures.dart' show PointerDeviceKind, VelocityTracker;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -26,6 +28,7 @@ import '../utils/app_logger.dart';
 import '../utils/app_platform.dart';
 import '../utils/bookmark_store.dart';
 import '../utils/chapter_summary_cache.dart';
+import '../utils/double_page_layout.dart';
 import '../utils/download_manager.dart';
 import '../utils/fling_brake_tap_guard.dart';
 import '../utils/image_load_stats.dart';
@@ -55,6 +58,7 @@ part 'reader/reader_chain.dart';
 part 'reader/reader_chapter_data.dart';
 part 'reader/reader_chapter_widgets.dart';
 part 'reader/reader_comments_data.dart';
+part 'reader/reader_double_page.dart';
 part 'reader/reader_image_cache.dart';
 part 'reader/reader_image_pipeline.dart';
 part 'reader/reader_page_mode.dart';
@@ -239,6 +243,51 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   bool _loadingNextChainChapter = false;
   bool _loadingPrevChainChapter = false;
 
+  // 双页阅读：跨页分组缓存。链结构、宽图集合、锚点或「首图单页」变化时重建，
+  // 见 reader_double_page.dart 的 _doublePageLayout。
+  DoublePageLayout? _doublePageLayoutCache;
+  _DoublePageLayoutKey? _doublePageLayoutKey;
+
+  /// 续读锚点：上次停留的章节 uuid 与该章内的图片索引。
+  ///
+  /// 进场时保存的页码必须是「某个跨页的首页」，否则当这一页本身是尚未
+  /// 解码的横向大图时，它会先被并进相邻跨页、随后重排就落错位置。
+  String? _doublePageAnchorChapterUuid;
+  int? _doublePageAnchorImageIndex;
+
+  /// 已确认是横向大图的图片源（宽高比 ≥ [DoublePageLayout.wideAspectThreshold]）。
+  ///
+  /// 单独成集、不与 [_imageNaturalSizes] 的 120 条 LRU 绑定：尺寸缓存淘汰
+  /// 掉旧图后，宽图集合若跟着变化，跨页编号会在长会话里悄悄漂移。
+  /// 只在整章重载或章节被窗口裁剪时清理。
+  final Set<String> _wideImageSources = {};
+
+  /// 上一次实际生效的双页状态。用于识别「外部把双页开关改了」：
+  /// 开→关时 PageController 的索引口径要从跨页序号换回全局页序号。
+  bool? _lastAppliedDoublePageMode;
+
+  /// 上一次实际生效的「首图单独成页」设置。用于识别用户切换该开关时
+  /// 清除续读锚点，避免旧锚点锁定奇偶导致开关失效。
+  bool? _lastAppliedDoublePageCoverAlone;
+
+  /// 翻页拖动/动画进行中收到的重排请求，挂起到静止后再执行。
+  bool _spreadReanchorPending = false;
+
+  /// 正在异步解析真实尺寸的跨页图片（避免重复 resolve 与重复重建）。
+  final Set<String> _spreadSizePending = {};
+
+  /// 解析失败过的跨页图片：沿用兜底宽高比，直到用户手动重试。
+  /// 失败若不清除就重建，会变成「重建 → 重新请求 → 再失败」的无界循环。
+  final Set<String> _spreadSizeFailures = {};
+
+  /// 跨页尺寸解析完成后已排入一次帧末重建（合并同帧内的多次通知）。
+  bool _spreadSizeRebuildScheduled = false;
+
+  /// 跨页 PageView 是否正在滚动（拖动或惯性），由双页跨页的
+  /// ScrollStart/EndNotification 维护。滚动途中重建列表会打断翻页手势，
+  /// 跨页重排与链首裁剪因此推迟到静止时执行。
+  bool _spreadScrollInProgress = false;
+
   /// 仅在正文滚动期间持有，用于原位停止自动滚动，并推迟链首裁剪。
   ScrollPosition? _scrollingPosition;
 
@@ -341,6 +390,8 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     // 阅读器读了 readerMode / 滚动方向 / 音量翻页 / 评论预载等一批设置，
     // 此前只靠设置面板手动回调刷新——从其他入口改设置时阅读页不会更新。
     _user.addListener(_onUserSettingsChanged);
+    _lastAppliedDoublePageMode = _isDoublePageMode;
+    _lastAppliedDoublePageCoverAlone = _user.readerDoublePageCoverAlone;
     _loadChapter();
     _systemUi.enter();
     _systemUi.setToolbarVisible(_showToolbar);
@@ -441,7 +492,13 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   /// 供阅读记录写入「继续阅读」副标题展示；widget.comicName 为空时回退。
   String? _cachedComicName;
   void _onSettingsChanged() {
-    final page = _currentPage;
+    var page = _currentPage;
+    _lastAppliedDoublePageMode = _isDoublePageMode;
+    final coverAlone = _user.readerDoublePageCoverAlone;
+    if (_lastAppliedDoublePageCoverAlone != coverAlone) {
+      _lastAppliedDoublePageCoverAlone = coverAlone;
+      _clearDoublePageAnchor();
+    }
     _updateVolumeIntercept();
     if (_isPageMode && _autoScrollEnabled) {
       _setAutoScroll(false);
@@ -454,10 +511,24 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
       _chainIndex = 0;
     }
     _rebuildChainStructure();
+    // 双页分组依赖「首图单页」设置：开关后跨页内容整体变化，
+    // 页码必须同步换算成新跨页的首页锚点，否则书签/历史会记错位置。
+    if (_isDoublePageMode && _detail != null && _detail!.contents.isNotEmpty) {
+      final layout = _doublePageLayout();
+      final spread = layout.spreadIndexOf(
+        _chainIndex,
+        (page - 1).clamp(0, _detail!.contents.length - 1),
+      );
+      page = layout.spreadStart(spread).imageIndex + 1;
+      _currentPage = page;
+    }
     if (_isPageMode) {
       final oldController = _pageController;
-      final initialIndex = _chainChapterStart(_chainIndex) + (page - 1);
+      final initialIndex = _pageControllerIndexFor(_chainIndex, page - 1);
       _pageController = PageController(initialPage: initialIndex);
+      // PageView 的 key 带版本号：不递增就会复用旧的 ScrollPosition，
+      // 新控制器的 initialPage 不会生效（切「首图单页」后画面与页码错位）。
+      _bumpScrollWidgetVersion();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         oldController.dispose();
       });
@@ -613,24 +684,44 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                 slideOffset: _hiddenToolbarSlideOffset,
                 colorScheme: cs,
                 onPageChanged: (page) {
-                  setState(() => _currentPage = page);
                   if (_isPageMode) {
-                    final globalIndex = _continuousReading
-                        ? _chainChapterStart(_chainIndex) + (page - 1)
-                        : page;
-                    _pageController.jumpToPage(globalIndex);
-                  } else {
-                    _jumpToScrollPage(
-                      page,
-                      totalPages: _detail!.contents.length,
-                    );
+                    if (_isDoublePageMode) {
+                      // 滑块给的是原始页码。先换算成所属跨页、把页码记成该
+                      // 跨页首页：不然选了同一跨页的第二页时页码会记成 3，
+                      // 而正常翻页记的是 2，书签与历史随之错位。
+                      final layout = _doublePageLayout();
+                      final spread = layout.spreadIndexOf(
+                        _chainIndex,
+                        (page - 1).clamp(0, _detail!.contents.length - 1),
+                      );
+                      final anchor = layout.spreadStart(spread);
+                      _setState(() => _currentPage = anchor.imageIndex + 1);
+                      if (_pageController.hasClients) {
+                        _pageController.jumpToPage(spread);
+                      }
+                      _saveReadingHistory();
+                      return;
+                    }
+                    setState(() => _currentPage = page);
+                    // 翻页模式下控制器索引统一由 _pageControllerIndexFor 换算。
+                    if (_pageController.hasClients) {
+                      _pageController.jumpToPage(
+                        _pageControllerIndexFor(_chainIndex, page - 1),
+                      );
+                    }
+                    return;
                   }
+                  setState(() => _currentPage = page);
+                  _jumpToScrollPage(page, totalPages: _detail!.contents.length);
                 },
                 onDragStart: () => _isDraggingSlider = true,
                 onDragEnd: () {
                   _isDraggingSlider = false;
                   // 拖进度条期间不允许重建列表，松手后补做被推迟的链首裁剪。
                   _flushPendingChainPrune();
+                  // 同理：拖动期间若解码出横向大图改变了跨页分组，重定位会被
+                  // 挂起；松手后立刻补做，别等到下一次滚动才纠正。
+                  _flushPendingSpreadReanchor();
                 },
                 onPrevChapter: _detail!.prev != null
                     ? () => _goChapter(_detail!.prev)

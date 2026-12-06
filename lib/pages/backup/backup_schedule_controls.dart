@@ -9,12 +9,13 @@ import '../../widgets/setting_tile_group.dart';
 import 'backup_labels.dart';
 
 /// 定时备份开关与间隔设置。前置条件不满足时不允许开启（已开启的仍可关闭），
-/// [hint] 用于说明不可开启的原因。
+/// [hint] 用于说明不可开启或当前跳过执行的原因。
 class BackupScheduleControls extends StatefulWidget {
   final BackupSchedule schedule;
   final bool canEnable;
   final bool enabled;
   final String? hint;
+  final VoidCallback? onConfirmUnencryptedSensitive;
   final ValueChanged<BackupSchedule> onChanged;
 
   const BackupScheduleControls({
@@ -24,6 +25,7 @@ class BackupScheduleControls extends StatefulWidget {
     required this.enabled,
     required this.onChanged,
     this.hint,
+    this.onConfirmUnencryptedSensitive,
   });
 
   @override
@@ -60,26 +62,38 @@ class _BackupScheduleControlsState extends State<BackupScheduleControls> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final schedule = widget.schedule;
+    final warningColor = AppStatusColors.warning(Theme.of(context).colorScheme);
     return SettingTileGroup(
       children: [
         SwitchListTile(
           title: Text(l10n.backupSchedule),
-          // 已开启或没有原因时不显示，避免常驻说明文案。
-          subtitle: widget.hint == null || widget.schedule.enabled
+          // 无原因时不显示，避免常驻说明文案。
+          subtitle: widget.hint == null
               ? null
               : Text(
                   widget.hint!,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppStatusColors.warning(
-                      Theme.of(context).colorScheme,
-                    ),
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: warningColor),
                 ),
           value: schedule.enabled,
           onChanged: widget.enabled && (widget.canEnable || schedule.enabled)
               ? (value) => widget.onChanged(schedule.copyWith(enabled: value))
               : null,
         ),
+        if (schedule.enabled && widget.onConfirmUnencryptedSensitive != null)
+          ListTile(
+            leading: Icon(Icons.warning_amber_rounded, color: warningColor),
+            title: Text(
+              l10n.backupScheduleUnencryptedSensitiveHint,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: warningColor),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            enabled: widget.enabled,
+            onTap: widget.onConfirmUnencryptedSensitive,
+          ),
         if (schedule.enabled)
           ListTile(
             title: Text(l10n.backupScheduleInterval),

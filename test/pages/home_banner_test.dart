@@ -108,6 +108,16 @@ void main() {
       expect(carousel, findsOneWidget);
       expect(find.text('轮播作品0'), findsOneWidget);
       expect(find.text('简介0'), findsOneWidget);
+      final titleText = tester.widget<Text>(find.text('轮播作品0'));
+      final briefText = tester.widget<Text>(find.text('简介0'));
+      final cs = Theme.of(tester.element(find.text('轮播作品0'))).colorScheme;
+      if (source == 'copy') {
+        expect(titleText.style?.color, cs.onSurface);
+        expect(briefText.style?.color, cs.onSurfaceVariant);
+      } else {
+        expect(titleText.style?.color, Colors.white);
+        expect(briefText.style?.color, Colors.white.withValues(alpha: 0.85));
+      }
       final bounds = tester.getRect(carousel);
       expect(bounds.width, 343);
       expect(bounds.height, closeTo(343 / (16 / 9) + 8, 0.01));

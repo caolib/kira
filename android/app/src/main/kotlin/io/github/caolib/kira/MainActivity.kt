@@ -71,10 +71,16 @@ class MainActivity : FlutterActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isStatusBarContrastEnforced = false
         }
+        allowDisplayCutout()
+    }
+
+    private fun allowDisplayCutout() {
+        // 背景始终覆盖短边刘海区，横屏向左/向右都不留系统黑边。
+        // 文字与控件由 Flutter 安全区避让，不随阅读器进出改变窗口边界。
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes = window.attributes.apply {
                 layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
         }
     }
@@ -97,22 +103,9 @@ class MainActivity : FlutterActivity() {
                     interceptVolume = false
                     result.success(null)
                 }
-                "enableImmersive" -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        window.attributes = window.attributes.apply {
-                            layoutInDisplayCutoutMode =
-                                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                        }
-                    }
-                    result.success(null)
-                }
-                "disableImmersive" -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        window.attributes = window.attributes.apply {
-                            layoutInDisplayCutoutMode =
-                                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
-                        }
-                    }
+                "enableImmersive", "disableImmersive" -> {
+                    // 保留阅读器通道入口，但普通页面也允许背景覆盖刘海区。
+                    allowDisplayCutout()
                     result.success(null)
                 }
                 else -> result.notImplemented()

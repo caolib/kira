@@ -8,9 +8,10 @@ extension _ReaderScrollMode on _ReaderPageState {
     // 滚动模式的 PinchZoomable 不随版本号重建（控制器保持共享外置），
     // 缩放状态不会随列表重建自动复位，这里显式复位（连同惯性滑行）。
     _scrollZoomController.reset();
-    // 旧列表连同其滚动活动一起被销毁，不会再派发 ScrollEndNotification；
-    // 不复位「滚动中」标记的话，后续链首裁剪会被永久推迟。
+    // 旧列表/旧跨页连同其滚动活动一起被销毁，不会再派发 ScrollEndNotification；
+    // 不复位「滚动中」标记的话，后续链首裁剪与跨页重排会被永久推迟。
     _scrollingPosition = null;
+    _spreadScrollInProgress = false;
   }
 
   void _handlePageZoomChanged(bool zoomed) {

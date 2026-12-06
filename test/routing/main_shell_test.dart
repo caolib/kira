@@ -222,6 +222,84 @@ void main() {
     );
   }
 
+  for (final size in [const Size(568, 320), const Size(960, 600)]) {
+    for (final brightness in Brightness.values) {
+      testWidgets('横屏 $size / $brightness：背景铺满，内容随左右安全区避让', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final router = _buildRouter();
+        addTearDown(router.dispose);
+        final theme = ThemeData(brightness: brightness);
+
+        Widget app(EdgeInsets padding) => wrapWithApp(
+          Router.withConfig(config: router),
+          wrapInScaffold: false,
+          theme: theme,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(padding: padding, viewPadding: padding),
+            child: child!,
+          ),
+        );
+
+        await tester.pumpWidget(
+          app(const EdgeInsets.only(top: 24, bottom: 16)),
+        );
+        await tester.pumpAndSettle();
+        await _pumpThroughWarmUp(tester);
+        final originalPagePadding = MediaQuery.paddingOf(
+          tester.element(find.byType(_MarkerPage)),
+        );
+        final rail = find.byType(NavigationRail);
+        final railWidth = rail.evaluate().isEmpty
+            ? null
+            : tester.getSize(rail).width;
+
+        for (final padding in [
+          const EdgeInsets.fromLTRB(32, 24, 0, 16),
+          const EdgeInsets.fromLTRB(0, 24, 32, 16),
+          const EdgeInsets.fromLTRB(32, 24, 20, 16),
+        ]) {
+          await tester.pumpWidget(app(padding));
+          await tester.pumpAndSettle();
+          final page = find.byType(_MarkerPage);
+          final pageRect = tester.getRect(page);
+          expect(pageRect.right, size.width - padding.right);
+          if (railWidth == null) {
+            expect(pageRect.left, padding.left);
+          } else {
+            expect(tester.getRect(rail).left, padding.left);
+            expect(tester.getSize(rail).width, railWidth);
+          }
+          final pagePadding = MediaQuery.paddingOf(tester.element(page));
+          expect(pagePadding.left, 0);
+          expect(pagePadding.right, 0);
+          expect(pagePadding.top, originalPagePadding.top);
+          expect(pagePadding.bottom, originalPagePadding.bottom);
+
+          // 安全区只约束内容；主 Scaffold 的背景仍覆盖整个窗口。
+          final shellScaffold = find
+              .descendant(
+                of: find.byType(MainShell),
+                matching: find.byType(Scaffold),
+              )
+              .first;
+          expect(tester.getRect(shellScaffold), Offset.zero & size);
+          final background = tester.widget<Material>(
+            find
+                .descendant(of: shellScaffold, matching: find.byType(Material))
+                .first,
+          );
+          expect(background.color, theme.scaffoldBackgroundColor);
+          expect(tester.takeException(), isNull);
+        }
+        await tester.pumpWidget(wrapWithApp(const SizedBox.shrink()));
+      });
+    }
+  }
+
   testWidgets('胶囊导航在窄宽和大字号下不横向溢出', (tester) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1;

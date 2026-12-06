@@ -1,8 +1,13 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/backup/backup_codec.dart';
 import 'package:kira/backup/backup_controller.dart';
+import 'package:kira/backup/backup_schedule.dart';
+import 'package:kira/backup/backup_scheduler.dart';
 import 'package:kira/backup/backup_settings.dart';
 import 'package:kira/backup/webdav_config.dart';
 import 'package:kira/pages/backup/webdav_panel.dart';
@@ -20,6 +25,7 @@ class _MemoryRemote extends BackupController {
   ];
   final deleted = <String>[];
   int lists = 0;
+  Completer<List<WebDavBackupEntry>>? pendingList;
 
   _MemoryRemote(MemoryBackupPreferences prefs)
     : super(
@@ -34,9 +40,11 @@ class _MemoryRemote extends BackupController {
   @override
   Future<List<WebDavBackupEntry>> list(
     WebDavConfig config,
-    WebDavCredentials credentials,
-  ) async {
+    WebDavCredentials credentials, {
+    CancelToken? cancel,
+  }) async {
     lists++;
+    if (pendingList case final completer?) return completer.future;
     return entries.toList();
   }
 
@@ -111,5 +119,378 @@ void main() {
     }
     expect(remote.deleted, ['a.kirabak', 'c.kirabak']);
     expect(panel().entries.single.name, 'b.kirabak');
+  });
+
+  testWidgets('取消勾选应用设置后退出重进仍保持取消，写失败时回滚界面', (tester) async {
+    final prefs = MemoryBackupPreferences();
+    final settings = BackupSettings(preferences: prefs);
+    final remote = _MemoryRemote(prefs);
+    final scheduler = BackupScheduler(settings: settings, controller: remote);
+    addTearDown(() {
+      scheduler.dispose();
+      remote.dispose();
+    });
+
+    Widget buildPage(Key key) => ProviderScope(
+      overrides: [
+        backupSettingsProvider.overrideWithValue(settings),
+        backupControllerProvider.overrideWithValue(remote),
+        backupSchedulerProvider.overrideWithValue(scheduler),
+      ],
+      child: wrapWithApp(BackupPage(key: key), wrapInScaffold: false),
+    );
+
+    await tester.pumpWidget(buildPage(const ValueKey('first')));
+    await tester.pumpAndSettle();
+
+    CheckboxListTile settingsTile() => tester.widget<CheckboxListTile>(
+      find.ancestor(
+        of: find.text('应用设置'),
+        matching: find.byType(CheckboxListTile),
+      ),
+    );
+
+    expect(settingsTile().value, isTrue);
+    await tester.tap(find.text('应用设置'));
+    await tester.pumpAndSettle();
+    expect(settingsTile().value, isFalse);
+    expect(
+      (await settings.load()).selectedCategories,
+      isNot(contains(BackupCategory.settings)),
+    );
+
+    // 模拟退出页面再重新进入。
+    await tester.pumpWidget(buildPage(const ValueKey('second')));
+    await tester.pumpAndSettle();
+    expect(settingsTile().value, isFalse);
+
+    // 写盘失败时回滚 UI 状态。
+    prefs.failAllWrites = true;
+    await tester.tap(find.text('应用设置'));
+    await tester.pumpAndSettle();
+    expect(settingsTile().value, isFalse);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('空勾选禁止开启定时，已开启时清空勾选保留开关并显示跳过提示', (tester) async {
+    final prefs = MemoryBackupPreferences();
+    final settings = BackupSettings(preferences: prefs);
+    await settings.saveConnection(
+      WebDavConfig(serverUrl: 'https://example.invalid'),
+      const WebDavCredentials(username: '', password: ''),
+    );
+    await settings.saveEncryption(
+      encrypted: false,
+      remember: false,
+      password: '',
+    );
+    await settings.saveSelectedCategories({});
+    final remote = _MemoryRemote(prefs);
+    final scheduler = BackupScheduler(settings: settings, controller: remote);
+    addTearDown(() {
+      scheduler.dispose();
+      remote.dispose();
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          backupSettingsProvider.overrideWithValue(settings),
+          backupControllerProvider.overrideWithValue(remote),
+          backupSchedulerProvider.overrideWithValue(scheduler),
+        ],
+        child: wrapWithApp(const BackupPage(), wrapInScaffold: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('WebDAV'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('定时备份'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('定时备份'));
+    await tester.pumpAndSettle();
+
+    // 空勾选时无法开启定时，并显示原因提示。
+    expect(find.text('请先至少选择一项备份内容'), findsOneWidget);
+    SwitchListTile scheduleSwitch() => tester.widget<SwitchListTile>(
+      find.ancestor(
+        of: find.text('定时备份'),
+        matching: find.byType(SwitchListTile),
+      ),
+    );
+    expect(scheduleSwitch().onChanged, isNull);
+
+    // 勾选非敏感项后可开启定时。
+    await tester.scrollUntilVisible(
+      find.text('阅读历史'),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('阅读历史'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('阅读历史'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('定时备份'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('定时备份'));
+    await tester.pumpAndSettle();
+    expect(scheduleSwitch().onChanged, isNotNull);
+    await tester.tap(find.text('定时备份'));
+    await tester.pumpAndSettle();
+    expect(scheduleSwitch().value, isTrue);
+
+    // 已开启定时时取消最后一个勾选：保留开关开启，并提示跳过。
+    await tester.scrollUntilVisible(
+      find.text('阅读历史'),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('阅读历史'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('阅读历史'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('定时备份'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('定时备份'));
+    await tester.pumpAndSettle();
+    expect(scheduleSwitch().value, isTrue);
+    expect(find.text('未选择备份内容，定时备份将跳过直到重新选择'), findsOneWidget);
+  });
+
+  testWidgets('未加密定时备份含敏感项需确认，取消撤回操作，确认后本机持久化', (tester) async {
+    final prefs = MemoryBackupPreferences();
+    final settings = BackupSettings(preferences: prefs);
+    await settings.saveConnection(
+      WebDavConfig(serverUrl: 'https://example.invalid'),
+      const WebDavCredentials(username: '', password: ''),
+    );
+    await settings.saveEncryption(
+      encrypted: false,
+      remember: false,
+      password: '',
+    );
+    await settings.saveSelectedCategories({BackupCategory.readingHistory});
+    await settings.saveSchedule(const BackupSchedule(enabled: true));
+    final remote = _MemoryRemote(prefs);
+    final scheduler = BackupScheduler(settings: settings, controller: remote);
+    addTearDown(() {
+      scheduler.dispose();
+      remote.dispose();
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          backupSettingsProvider.overrideWithValue(settings),
+          backupControllerProvider.overrideWithValue(remote),
+          backupSchedulerProvider.overrideWithValue(scheduler),
+        ],
+        child: wrapWithApp(const BackupPage(), wrapInScaffold: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    CheckboxListTile accountTile() => tester.widget<CheckboxListTile>(
+      find.ancestor(
+        of: find.text('账号信息'),
+        matching: find.byType(CheckboxListTile),
+      ),
+    );
+
+    // 勾选敏感项弹出风险确认，点取消撤回勾选。
+    await tester.ensureVisible(find.text('账号信息'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('账号信息'));
+    await tester.pumpAndSettle();
+    expect(find.text('允许定时明文备份敏感信息？'), findsOneWidget);
+    await tester.tap(
+      find.descendant(of: find.byType(AlertDialog), matching: find.text('取消')),
+    );
+    await tester.pumpAndSettle();
+    expect(accountTile().value, isFalse);
+    expect((await settings.load()).autoAllowUnencryptedSensitive, isFalse);
+
+    // 再次勾选并点确认：持久化确认状态并保存勾选。
+    await tester.tap(find.text('账号信息'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('仍然继续'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(accountTile().value, isTrue);
+    expect((await settings.load()).autoAllowUnencryptedSensitive, isTrue);
+    expect(
+      (await settings.load()).selectedCategories,
+      contains(BackupCategory.account),
+    );
+
+    // 之后勾选另一个敏感项不再重复弹窗。
+    await tester.ensureVisible(find.text('AI 配置'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AI 配置'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(
+      (await settings.load()).selectedCategories,
+      contains(BackupCategory.aiConnection),
+    );
+  });
+
+  testWidgets('升级前未确认的未加密定时用户显示可点击提示并可直接确认', (tester) async {
+    final prefs = MemoryBackupPreferences();
+    final settings = BackupSettings(preferences: prefs);
+    await settings.saveConnection(
+      WebDavConfig(serverUrl: 'https://example.invalid'),
+      const WebDavCredentials(username: '', password: ''),
+    );
+    await settings.saveEncryption(
+      encrypted: false,
+      remember: false,
+      password: '',
+    );
+    await settings.saveSchedule(const BackupSchedule(enabled: true));
+    final remote = _MemoryRemote(prefs);
+    final scheduler = BackupScheduler(settings: settings, controller: remote);
+    addTearDown(() {
+      scheduler.dispose();
+      remote.dispose();
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          backupSettingsProvider.overrideWithValue(settings),
+          backupControllerProvider.overrideWithValue(remote),
+          backupSchedulerProvider.overrideWithValue(scheduler),
+        ],
+        child: wrapWithApp(const BackupPage(), wrapInScaffold: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('WebDAV'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('未加密定时备份当前会跳过敏感项，点击确认允许'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('未加密定时备份当前会跳过敏感项，点击确认允许'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('未加密定时备份当前会跳过敏感项，点击确认允许'), findsOneWidget);
+    await tester.tap(find.text('未加密定时备份当前会跳过敏感项，点击确认允许'));
+    await tester.pumpAndSettle();
+    expect(find.text('允许定时明文备份敏感信息？'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('仍然继续'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('未加密定时备份当前会跳过敏感项，点击确认允许'), findsNothing);
+    expect((await settings.load()).autoAllowUnencryptedSensitive, isTrue);
+    scheduler.suspend();
+  });
+
+  testWidgets('切到 WebDAV 拉取列表期间仅列表区加载，整页控件保持可操作', (tester) async {
+    final prefs = MemoryBackupPreferences();
+    final settings = BackupSettings(preferences: prefs);
+    await settings.saveConnection(
+      WebDavConfig(serverUrl: 'https://example.invalid'),
+      const WebDavCredentials(username: '', password: ''),
+    );
+    final remote = _MemoryRemote(prefs)
+      ..pendingList = Completer<List<WebDavBackupEntry>>();
+    final scheduler = BackupScheduler(settings: settings, controller: remote);
+    addTearDown(() {
+      scheduler.dispose();
+      remote.dispose();
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          backupSettingsProvider.overrideWithValue(settings),
+          backupControllerProvider.overrideWithValue(remote),
+          backupSchedulerProvider.overrideWithValue(scheduler),
+        ],
+        child: wrapWithApp(const BackupPage(), wrapInScaffold: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('WebDAV'));
+    await tester.pump();
+
+    // 不显示整页底部进度栏，且允许返回上一页。
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isTrue);
+
+    // 列表加载期间仍可直接操作备份分类勾选。
+    CheckboxListTile settingsTile() => tester.widget<CheckboxListTile>(
+      find.ancestor(
+        of: find.text('应用设置'),
+        matching: find.byType(CheckboxListTile),
+      ),
+    );
+    expect(settingsTile().onChanged, isNotNull);
+    await tester.tap(find.text('应用设置'));
+    await tester.pump();
+    expect(settingsTile().value, isFalse);
+
+    // 向下滚动到 WebDAV 面板：配置入口、上传、测试均可点，仅刷新按钮禁用并显示加载提示。
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
+    await tester.pump();
+    final panel = tester.widget<WebDavPanel>(find.byType(WebDavPanel));
+    expect(panel.interactive, isTrue);
+    expect(panel.listing, isTrue);
+    expect(find.text('正在读取备份列表…'), findsOneWidget);
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.ancestor(
+              of: find.text('刷新'),
+              matching: find.byType(OutlinedButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.ancestor(
+              of: find.text('测试'),
+              matching: find.byType(OutlinedButton),
+            ),
+          )
+          .onPressed,
+      isNotNull,
+    );
+
+    // 列表请求完成后恢复正常展示远端文件。
+    remote.pendingList!.complete(remote.entries.toList());
+    remote.pendingList = null;
+    await tester.pumpAndSettle();
+    expect(find.text('正在读取备份列表…'), findsNothing);
+    expect(
+      tester.widget<WebDavPanel>(find.byType(WebDavPanel)).entries,
+      hasLength(3),
+    );
   });
 }

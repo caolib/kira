@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../utils/app_logger.dart';
-import 'backup_category.dart';
 import 'backup_codec.dart';
 import 'backup_controller.dart';
 import 'backup_settings.dart';
@@ -82,7 +81,10 @@ class BackupScheduler {
     final schedule = data.schedule;
     // 总开关关掉后整条链路暂停，已配置的定时备份也一并停摆；重新打开时由
     // poke() 按原有到期判断复查（间隔已过则照常补一次）。
-    if (!schedule.enabled || !data.webDavEnabled) {
+    // 没有有效可备份分类时同样跳过且不高频轮询，待重新勾选或确认后由 poke() 恢复。
+    if (!schedule.enabled ||
+        !data.webDavEnabled ||
+        data.effectiveAutoCategories.isEmpty) {
       _timer?.cancel();
       _timer = null;
       return;
@@ -117,7 +119,9 @@ class BackupScheduler {
       if (data.encrypted && (password == null || password.isEmpty)) {
         return false;
       }
-      final prepared = await controller.prepare(_categories(data.encrypted));
+      final categories = data.effectiveAutoCategories;
+      if (categories.isEmpty) return false;
+      final prepared = await controller.prepare(categories);
       final encoded = await controller.encode(prepared, password: password);
       try {
         await upload(config, data.credentials, encoded, data.retentionLimit);
@@ -151,10 +155,4 @@ class BackupScheduler {
     _timer?.cancel();
     _timer = null;
   }
-
-  /// 未加密的定时上传没有二次确认，跳过账号与 AI 密钥。
-  Set<BackupCategory> _categories(bool encrypted) => {
-    for (final category in BackupCategory.values)
-      if (encrypted || !category.isSensitive) category,
-  };
 }

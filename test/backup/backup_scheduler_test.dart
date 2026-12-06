@@ -256,6 +256,92 @@ void main() {
     subject.dispose();
   });
 
+  test('scheduled upload respects partial selected categories', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await settings.saveConnection(config, credentials);
+    await settings.saveEncryption(
+      encrypted: true,
+      remember: true,
+      password: 'backup-pw',
+    );
+    await settings.saveSelectedCategories({
+      BackupCategory.readingHistory,
+      BackupCategory.bookmarks,
+    });
+    await settings.saveSchedule(hourly);
+    await settings.markAutoBackup(clock.subtract(const Duration(hours: 2)));
+    final subject = scheduler();
+    addTearDown(subject.dispose);
+
+    await subject.checkNow();
+
+    expect(uploads, hasLength(1));
+    final document = await BackupCodec(
+      iterations: 1000,
+    ).decode(uploads.single.bytes, password: 'backup-pw');
+    expect(document.categories, {
+      BackupCategory.readingHistory,
+      BackupCategory.bookmarks,
+    });
+    expect(document.categories, isNot(contains(BackupCategory.settings)));
+  });
+
+  test('empty selection skips scheduled upload without arming retry', () async {
+    await settings.saveConnection(config, credentials);
+    await settings.saveEncryption(
+      encrypted: false,
+      remember: false,
+      password: '',
+    );
+    await settings.saveSelectedCategories({});
+    await settings.saveSchedule(hourly);
+    final last = clock.subtract(const Duration(hours: 2));
+    await settings.markAutoBackup(last);
+    final delays = <Duration>[];
+    final subject = scheduler(
+      timerFactory: (delay, callback) {
+        delays.add(delay);
+        return _FakeTimer(callback);
+      },
+    );
+    addTearDown(subject.dispose);
+
+    await subject.checkNow();
+
+    expect(uploads, isEmpty);
+    expect(delays, isEmpty);
+    expect((await settings.load()).lastAutoBackupAt, last);
+  });
+
+  test(
+    'unencrypted upload includes sensitive categories only after confirmation',
+    () async {
+      await settings.saveConnection(config, credentials);
+      await settings.saveEncryption(
+        encrypted: false,
+        remember: false,
+        password: '',
+      );
+      await settings.saveSelectedCategories({BackupCategory.account});
+      await settings.saveSchedule(hourly);
+      await settings.markAutoBackup(clock.subtract(const Duration(hours: 2)));
+      final subject = scheduler();
+      addTearDown(subject.dispose);
+
+      // 仅勾选敏感项但未确认时，跳过上传。
+      await subject.checkNow();
+      expect(uploads, isEmpty);
+
+      // 确认后允许未加密上传所选敏感项。
+      await settings.saveAutoAllowUnencryptedSensitive(true);
+      await subject.checkNow();
+      expect(uploads, hasLength(1));
+      final document = await BackupCodec().decode(uploads.single.bytes);
+      expect(document.categories, {BackupCategory.account});
+    },
+  );
+
   test('a remembered password encrypts the scheduled upload', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);

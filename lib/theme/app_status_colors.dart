@@ -53,4 +53,11 @@ class AppStatusColors {
   /// 深红 + 白字，深浅色观感一致（产品特例，不参与全局深浅色适配）。
   static const Color updateAccent = Color(0xFFBA1A1A);
   static const Color onUpdateAccent = Color(0xFFFFFFFF);
+
+  /// 书架「未读」角标的实心深蓝底与前景色。
+  ///
+  /// 与 [updateAccent] 形成冷暖对比，同样固定深底白字以保证亮暗模式与
+  /// 各类封面底色上的可读性，且不随红/粉主题色变化而与「更新」撞色。
+  static const Color unreadAccent = Color(0xFF1565C0);
+  static const Color onUnreadAccent = Color(0xFFFFFFFF);
 }

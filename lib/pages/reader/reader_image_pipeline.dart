@@ -73,6 +73,12 @@ extension _ReaderImagePipeline on _ReaderPageState {
   // 避免不同章节的同名索引互相覆盖重试状态。
 
   void _retryImage(ChapterDetail chapter, int localIndex, int retryKey) {
+    // 手动重试是解除「尺寸解析失败」的唯一入口：重新允许请求真实尺寸。
+    if (localIndex >= 0 && localIndex < chapter.contents.length) {
+      final source = chapter.contents[localIndex];
+      _spreadSizeFailures.remove(source);
+      _spreadSizePending.remove(source);
+    }
     _setState(() {
       _imageRetryCounts.remove(retryKey);
       _imageRetryTokens.remove(retryKey);
@@ -98,6 +104,15 @@ extension _ReaderImagePipeline on _ReaderPageState {
   /// 记录单张图片的原始尺寸，供占位符/错误 Widget 估算高度。
   void _recordImageNaturalSize(String source, Size size) {
     if (size.isEmpty) return;
+    _spreadSizeFailures.remove(source);
+    _spreadSizePending.remove(source);
+    // 宽图判定单独成集：尺寸缓存是 120 条 LRU，长会话里旧图会被淘汰，
+    // 若宽图判定也依赖它，跨页编号与配对会在中途漂移。
+    if (size.width / size.height >= DoublePageLayout.wideAspectThreshold) {
+      _wideImageSources.add(source);
+    } else {
+      _wideImageSources.remove(source);
+    }
     // 重新插入可刷新插入序，避免活跃图片被 LRU 误淘汰。
     _imageNaturalSizes.remove(source);
     _imageNaturalSizes[source] = size;
@@ -107,8 +122,24 @@ extension _ReaderImagePipeline on _ReaderPageState {
   }
 
   /// 解析并缓存图片原始尺寸，完成后释放 ImageInfo / listener。
-  void _resolveAndCacheImageSize(ImageProvider provider, String source) {
-    if (_imageNaturalSizes.containsKey(source)) return;
+  ///
+  /// [onResolved] 在拿到尺寸后回调（含尺寸已命中缓存的情况，供调用方清理
+  /// pending 登记）。[onFailed] 在解析失败（404 / 断网 / 本地文件缺失）时回调，
+  /// 由调用方决定是否重试——不能把失败当成「已解析」再触发一次重建，
+  /// 否则失败会形成「重建 → 重新请求 → 再失败」的无界循环。
+  void _resolveAndCacheImageSize(
+    ImageProvider provider,
+    String source, {
+    VoidCallback? onResolved,
+    VoidCallback? onFailed,
+  }) {
+    // 尺寸已在缓存里：不再重复解析，但要通知调用方「这次已经拿到尺寸了」，
+    // 否则跨页那边预先登记的 pending 键会永远留在集合里，等这条尺寸被 LRU
+    // 淘汰后，同一张图就再也不会被请求解析，宽高比一直停在兜底值。
+    if (_imageNaturalSizes.containsKey(source)) {
+      onResolved?.call();
+      return;
+    }
     late final ImageStreamListener listener;
     final stream = provider.resolve(ImageConfiguration.empty);
     listener = ImageStreamListener(
@@ -120,9 +151,11 @@ extension _ReaderImagePipeline on _ReaderPageState {
         );
         info.dispose();
         _recordImageNaturalSize(source, size);
+        onResolved?.call();
       },
       onError: (_, _) {
         stream.removeListener(listener);
+        onFailed?.call();
       },
     );
     stream.addListener(listener);
@@ -260,10 +293,11 @@ extension _ReaderImagePipeline on _ReaderPageState {
     int localIndex, {
     int? retryKey,
     bool zoomActive = true,
+    bool enablePinchZoom = true,
   }) {
     final key = retryKey ?? localIndex;
     Widget image = _buildImage(chapter, localIndex, retryKey: key);
-    if (_isPageMode) {
+    if (_isPageMode && enablePinchZoom) {
       // 翻页模式：捏合缩放当前页单图；滚动模式由 _buildScrollMode 的
       // 整视图缩放负责。双击进查看器的手势在更外层，不受缩放影响。
       image = PinchZoomable(
@@ -330,8 +364,13 @@ extension _ReaderImagePipeline on _ReaderPageState {
           // 图片首帧渲染后，异步解析原始尺寸并缓存。
           if (frame == 0 && !_imageNaturalSizes.containsKey(imageSource)) {
             _resolveAndCacheImageSize(
-              FileImage(File(imageSource)),
+              ResizeImage.resizeIfNeeded(
+                _isHorizontalScrollMode ? null : memCacheWidth,
+                _isHorizontalScrollMode ? memCacheWidth : null,
+                FileImage(File(imageSource)),
+              ),
               imageSource,
+              onResolved: _isDoublePageMode ? _scheduleSpreadSizeRebuild : null,
             );
           }
           // 解码是异步的：首帧前 Image.file 尺寸为 0，而 0 尺寸 item 不会
@@ -400,7 +439,15 @@ extension _ReaderImagePipeline on _ReaderPageState {
         imageBuilder: (_, imageProvider) {
           _clearImageRetryState(key);
           // 图片加载成功后，异步解析其原始尺寸并缓存。
-          _resolveAndCacheImageSize(imageProvider, imageSource);
+          // 双页模式下若此前尺寸解析失败（如首轮网络抖动），自动重试成功后
+          // 补一次重排，避免宽高比和宽图分组停留在兜底值。
+          final needsSpreadRebuild =
+              _isDoublePageMode && !_imageNaturalSizes.containsKey(imageSource);
+          _resolveAndCacheImageSize(
+            imageProvider,
+            imageSource,
+            onResolved: needsSpreadRebuild ? _scheduleSpreadSizeRebuild : null,
+          );
           final loadedImage = Image(
             image: imageProvider,
             fit: imageFit,

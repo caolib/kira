@@ -643,6 +643,12 @@ abstract class AppLocalizations {
   /// **'更新'**
   String get updateBadge;
 
+  /// No description provided for @unread.
+  ///
+  /// In zh, this message translates to:
+  /// **'未读'**
+  String get unread;
+
   /// No description provided for @refreshedAt.
   ///
   /// In zh, this message translates to:
@@ -652,19 +658,19 @@ abstract class AppLocalizations {
   /// No description provided for @sortByUpdate.
   ///
   /// In zh, this message translates to:
-  /// **'按更新'**
+  /// **'更新'**
   String get sortByUpdate;
 
   /// No description provided for @sortByFavorite.
   ///
   /// In zh, this message translates to:
-  /// **'按收藏'**
+  /// **'收藏'**
   String get sortByFavorite;
 
   /// No description provided for @sortByRead.
   ///
   /// In zh, this message translates to:
-  /// **'按阅读'**
+  /// **'阅读'**
   String get sortByRead;
 
   /// No description provided for @sortLabel.
@@ -739,11 +745,35 @@ abstract class AppLocalizations {
   /// **'没有漫画更新'**
   String get noComicUpdates;
 
+  /// No description provided for @noUnreadComics.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有未读漫画'**
+  String get noUnreadComics;
+
+  /// No description provided for @noComicUpdatesOrUnread.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有有更新或未读的漫画'**
+  String get noComicUpdatesOrUnread;
+
   /// No description provided for @noNovelUpdates.
   ///
   /// In zh, this message translates to:
   /// **'没有轻小说更新'**
   String get noNovelUpdates;
+
+  /// No description provided for @noUnreadNovels.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有未读轻小说'**
+  String get noUnreadNovels;
+
+  /// No description provided for @noNovelUpdatesOrUnread.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有有更新或未读的轻小说'**
+  String get noNovelUpdatesOrUnread;
 
   /// No description provided for @backToTop.
   ///
@@ -4008,6 +4038,18 @@ abstract class AppLocalizations {
   /// **'无动画翻页'**
   String get readerInstantPageTurn;
 
+  /// No description provided for @readerDoublePage.
+  ///
+  /// In zh, this message translates to:
+  /// **'双页模式'**
+  String get readerDoublePage;
+
+  /// No description provided for @readerDoublePageCoverAlone.
+  ///
+  /// In zh, this message translates to:
+  /// **'首页单独显示'**
+  String get readerDoublePageCoverAlone;
+
   /// No description provided for @readerLongPressZoom.
   ///
   /// In zh, this message translates to:
@@ -6358,6 +6400,36 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'请先设置备份密码'**
   String get backupSchedulePasswordRequired;
+
+  /// No description provided for @backupScheduleCategoryRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先至少选择一项备份内容'**
+  String get backupScheduleCategoryRequired;
+
+  /// No description provided for @backupScheduleEmptyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'未选择备份内容，定时备份将跳过直到重新选择'**
+  String get backupScheduleEmptyHint;
+
+  /// No description provided for @backupScheduleSensitiveWarningTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许定时明文备份敏感信息？'**
+  String get backupScheduleSensitiveWarningTitle;
+
+  /// No description provided for @backupScheduleSensitiveWarning.
+  ///
+  /// In zh, this message translates to:
+  /// **'定时备份未加密且包含账号信息或 AI 配置，拿到文件的人和服务器管理员都能读取其中的账号和密钥。确认后，本机后续定时备份将不再提示。'**
+  String get backupScheduleSensitiveWarning;
+
+  /// No description provided for @backupScheduleUnencryptedSensitiveHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'未加密定时备份当前会跳过敏感项，点击确认允许'**
+  String get backupScheduleUnencryptedSensitiveHint;
 
   /// No description provided for @backupScheduleInterval.
   ///

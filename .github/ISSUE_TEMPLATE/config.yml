@@ -1,1 +1,6 @@
 blank_issues_enabled: false
+contact_links:
+  - name: 报告安全漏洞
+    url: https://github.com/caolib/kira/security/advisories/new
+    about: 请通过私密安全通告提交潜在安全问题，切勿在公开 Issue 中披露漏洞细节。
+

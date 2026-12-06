@@ -11,6 +11,7 @@ import 'package:kira/models/api_ordering.dart';
 import 'package:kira/models/comic.dart' hide Theme;
 import 'package:kira/models/novel.dart';
 import 'package:kira/pages/bookshelf_page.dart';
+import 'package:kira/pages/novel_bookshelf_page.dart';
 import 'package:kira/providers/app_providers.dart';
 import 'package:kira/providers/epub_providers.dart';
 import 'package:kira/providers/novel_providers.dart';
@@ -282,15 +283,23 @@ void main() {
     );
     await h.pump(tester);
     expect(find.byType(UpdateBadge), findsOneWidget);
+    expect(find.byType(UnreadBadge), findsOneWidget);
     expect(h.manga.calls, 0);
     expect(h.comicRepo.cached!.items.first.lastBrowseId, 'old');
 
-    await tester.tap(find.byType(FilterChip));
+    await tester.tap(find.widgetWithText(FilterChip, '有更新'));
     await settle(tester);
     expect(find.text('未读最新'), findsOneWidget);
     expect(find.text('已读最新'), findsNothing);
     expect(find.text('远端已读'), findsNothing);
     expect(find.text('没有浏览记录'), findsNothing);
+
+    await tester.tap(find.widgetWithText(FilterChip, '未读'));
+    await settle(tester);
+    expect(find.text('未读最新'), findsOneWidget);
+    expect(find.text('没有浏览记录'), findsOneWidget);
+    expect(find.text('已读最新'), findsNothing);
+    expect(find.text('远端已读'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -305,7 +314,7 @@ void main() {
     expect(find.byType(UpdateBadge), findsNothing);
     await _readChapter(tester, '漫画', 'old');
     expect(find.byType(UpdateBadge), findsNothing);
-    await tester.tap(find.byType(FilterChip));
+    await tester.tap(find.widgetWithText(FilterChip, '有更新'));
     await settle(tester);
     expect(find.text('没有漫画更新'), findsOneWidget);
 
@@ -327,7 +336,7 @@ void main() {
     tester.widget<LoadMoreFooter>(find.byType(LoadMoreFooter)).onPressed();
     await settle(tester);
     expect(find.byType(UpdateBadge), findsOneWidget);
-    await tester.tap(find.byType(FilterChip));
+    await tester.tap(find.widgetWithText(FilterChip, '有更新'));
     await settle(tester);
     expect(find.text('第二页'), findsNothing);
 
@@ -478,14 +487,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('顶部显示收藏总数而非当前页或筛选后的数量，保留懒加载', (tester) async {
+  testWidgets('未筛选显示总数，开启筛选显示筛出数/总数，保留懒加载', (tester) async {
     final h = _Harness();
+    h.manga.pages[0] = [
+      _item('有更新作品'),
+      _item('未读作品', browse: null),
+      _item('已追平作品', browse: 'new'),
+    ];
     await h.pump(tester);
     expect(find.text('漫画 (42)'), findsOneWidget);
     expect(find.text('轻小说'), findsOneWidget);
     expect(h.novelRepo.calls, 0);
 
-    await tester.tap(find.byType(FilterChip));
+    await tester.tap(find.widgetWithText(FilterChip, '有更新'));
+    await settle(tester);
+    expect(find.text('漫画 (1/42)'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilterChip, '未读'));
+    await settle(tester);
+    expect(find.text('漫画 (2/42)'), findsOneWidget);
+
+    await _readChapter(tester, '有更新作品', 'new');
+    expect(find.text('漫画 (1/42)'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilterChip, '有更新'));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(FilterChip, '未读'));
     await settle(tester);
     expect(find.text('漫画 (42)'), findsOneWidget);
 
@@ -494,6 +521,15 @@ void main() {
     expect(find.text('轻小说 (73)'), findsOneWidget);
     expect(find.text('漫画 (42)'), findsOneWidget);
     expect(h.novelRepo.calls, 1);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NovelBookshelfPage),
+        matching: find.widgetWithText(FilterChip, '有更新'),
+      ),
+    );
+    await settle(tester);
+    expect(find.text('轻小说 (0/73)'), findsOneWidget);
 
     await tester.tap(find.text('漫画 (42)'));
     await settle(tester);
@@ -588,6 +624,73 @@ void main() {
     await settle(tester);
     expect(find.text('漫画'), findsOneWidget);
     expect(find.text('轻小说'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('未读筛选、角标转化、空状态文案及旧版自动双勾迁移', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'local_bookshelf_show_update_only': true,
+    });
+    final h = _Harness();
+    h.manga.total = 2;
+    h.manga.pages[0] = [
+      _item('新收藏', browse: null),
+      _item('已追平', browse: 'new'),
+    ];
+    await h.pump(tester);
+
+    // 旧版开启过「有更新」时自动顺带勾上「未读」，新收藏不再被过滤掉。
+    expect(
+      tester
+          .widget<FilterChip>(find.widgetWithText(FilterChip, '有更新'))
+          .selected,
+      isTrue,
+    );
+    expect(
+      tester.widget<FilterChip>(find.widgetWithText(FilterChip, '未读')).selected,
+      isTrue,
+    );
+    expect(find.text('新收藏'), findsOneWidget);
+    expect(find.text('已追平'), findsNothing);
+    expect(find.byType(UnreadBadge), findsOneWidget);
+    expect(find.byType(UpdateBadge), findsNothing);
+
+    // 本机读过旧章后（云端仍无记录），从「未读」转为「有更新」。
+    await _readChapter(tester, '新收藏', 'old');
+    expect(find.byType(UnreadBadge), findsNothing);
+    expect(find.byType(UpdateBadge), findsOneWidget);
+
+    // 读完最新章后，双勾下显示组合空状态文案。
+    await _readChapter(tester, '新收藏', 'new');
+    expect(find.text('没有有更新或未读的漫画'), findsOneWidget);
+
+    // 只保留「未读」时显示未读空状态文案。
+    await tester.tap(find.widgetWithText(FilterChip, '有更新'));
+    await settle(tester);
+    expect(find.text('没有未读漫画'), findsOneWidget);
+
+    // 切换为只勾「有更新」后重建页面，不会再次自动勾上「未读」。
+    await tester.tap(find.widgetWithText(FilterChip, '未读'));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(FilterChip, '有更新'));
+    await settle(tester);
+    expect(find.text('没有漫画更新'), findsOneWidget);
+
+    final rebuilt = _Harness();
+    rebuilt.manga.total = 1;
+    rebuilt.manga.pages[0] = [_item('新收藏2', browse: null)];
+    await rebuilt.pump(tester);
+    expect(
+      tester
+          .widget<FilterChip>(find.widgetWithText(FilterChip, '有更新'))
+          .selected,
+      isTrue,
+    );
+    expect(
+      tester.widget<FilterChip>(find.widgetWithText(FilterChip, '未读')).selected,
+      isFalse,
+    );
+    expect(find.text('没有漫画更新'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

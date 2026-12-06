@@ -41,7 +41,7 @@
 
 ## 开发
 
-想提交 PR？请在动手前先到 [Issues](https://github.com/caolib/kira/issues) 与维护者讨论是否需要这项改动；已有讨论可直接参与。环境搭建见[开发指南](docs/development.md)。
+提交代码前请先在 [Issues](https://github.com/caolib/kira/issues) 中检索或发起讨论，确认改动需求与方案后再开始实现。开发环境配置、代码规范与提交流程请参阅[贡献指南](.github/CONTRIBUTING.md)。
 
 ## 免责声明
 

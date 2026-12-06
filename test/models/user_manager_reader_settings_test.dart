@@ -134,6 +134,26 @@ void main() {
     writeStore: user.reader.setPageVertical,
   );
   testSharedSetting(
+    key: 'reader_double_page',
+    initial: false,
+    changed: true,
+    readFacade: () => user.readerDoublePage,
+    readStore: () => user.reader.doublePage,
+    writeFacade: user.setReaderDoublePage,
+    writeStore: user.reader.setDoublePage,
+    skipsSameValue: true,
+  );
+  testSharedSetting(
+    key: 'reader_double_page_cover_alone',
+    initial: true,
+    changed: false,
+    readFacade: () => user.readerDoublePageCoverAlone,
+    readStore: () => user.reader.doublePageCoverAlone,
+    writeFacade: user.setReaderDoublePageCoverAlone,
+    writeStore: user.reader.setDoublePageCoverAlone,
+    skipsSameValue: true,
+  );
+  testSharedSetting(
     key: 'reader_dimming',
     initial: 0.3,
     changed: 0.7,

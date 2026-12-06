@@ -213,6 +213,11 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
     final l10n = AppLocalizations.of(context)!;
     final tt = Theme.of(context).textTheme;
     final isPageMode = _user.readerMode == 1;
+    final disableTopToBottom = isPageMode && _user.readerDoublePage;
+    final selectedDirection =
+        disableTopToBottom && _user.readerScrollDirection == 2
+        ? 0
+        : _user.readerScrollDirection;
     final isHorizontalScroll = !isPageMode && _user.readerScrollDirection != 2;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -258,6 +263,11 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
                       selected: {_user.readerMode},
                       onSelectionChanged: (v) {
                         _user.setReaderMode(v.first);
+                        if (v.first == 1 &&
+                            _user.readerDoublePage &&
+                            _user.readerScrollDirection == 2) {
+                          _user.setReaderScrollDirection(0);
+                        }
                         setState(() {});
                         widget.onChanged();
                       },
@@ -278,17 +288,45 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
                         ),
                         ButtonSegment(
                           value: 2,
+                          enabled: !disableTopToBottom,
                           icon: const Icon(Icons.arrow_downward),
                           label: Text(l10n.readerTopToBottom),
                         ),
                       ],
-                      selected: {_user.readerScrollDirection},
+                      selected: {selectedDirection},
                       onSelectionChanged: (v) {
                         _user.setReaderScrollDirection(v.first);
                         setState(() {});
                         widget.onChanged();
                       },
                     ),
+                    if (isPageMode) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(l10n.readerDoublePage),
+                        value: _user.readerDoublePage,
+                        onChanged: (v) {
+                          _user.setReaderDoublePage(v);
+                          if (v && _user.readerScrollDirection == 2) {
+                            _user.setReaderScrollDirection(0);
+                          }
+                          setState(() {});
+                          widget.onChanged();
+                        },
+                      ),
+                      if (_user.readerDoublePage)
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(l10n.readerDoublePageCoverAlone),
+                          value: _user.readerDoublePageCoverAlone,
+                          onChanged: (v) {
+                            _user.setReaderDoublePageCoverAlone(v);
+                            setState(() {});
+                            widget.onChanged();
+                          },
+                        ),
+                    ],
                   ],
                 ),
               ),

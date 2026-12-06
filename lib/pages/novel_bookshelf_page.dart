@@ -20,6 +20,7 @@ import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_status_colors.dart';
 import '../utils/app_logger.dart';
+import '../utils/bookshelf_read_state.dart';
 import '../utils/network_error.dart';
 import '../utils/novel_reading_store.dart';
 import '../utils/screen_layout.dart';
@@ -43,11 +44,11 @@ class NovelBookshelfPage extends ConsumerStatefulWidget {
   const NovelBookshelfPage({
     super.key,
     this.active = false,
-    this.onTotalChanged,
+    this.onCountChanged,
   });
 
   final bool active;
-  final ValueChanged<int>? onTotalChanged;
+  final ValueChanged<BookshelfTabCount>? onCountChanged;
 
   @override
   ConsumerState<NovelBookshelfPage> createState() => _NovelBookshelfPageState();
@@ -56,6 +57,7 @@ class NovelBookshelfPage extends ConsumerStatefulWidget {
 class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     with WidgetsBindingObserver, BranchDeferredInit {
   static const _showUpdateOnlyKey = 'local_novel_bookshelf_show_update_only';
+  static const _showUnreadKey = 'local_novel_bookshelf_show_unread';
 
   late final UserManager _user = ref.read(userManagerProvider);
   late final NovelBookshelfRepository _repo = ref.read(novelShelfRepoProvider);
@@ -80,6 +82,8 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
   bool _showingLoginPrompt = false;
   bool _showBackToTop = false;
   bool _showUpdateOnly = false;
+  bool _showUnread = false;
+  bool _filterEditedByUser = false;
   String _ordering = ApiOrdering.datetimeModifier;
   final Set<String> _removing = {};
   late String _scope;
@@ -103,7 +107,7 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
 
   @override
   void onBranchFirstActivated() {
-    unawaited(_loadShowUpdateOnly());
+    unawaited(_loadFilterPrefs());
     if (_user.isCopyLoggedIn) {
       unawaited(_load());
     } else {
@@ -135,21 +139,37 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     if (!oldWidget.active && widget.active) {
       _ensureFresh();
     }
-    if (oldWidget.onTotalChanged != widget.onTotalChanged) {
+    if (oldWidget.onCountChanged != widget.onCountChanged) {
       _notifyTotalChanged();
     }
   }
 
+  BookshelfTabCount get _tabCount => (
+    total: _total,
+    filtered: _isFiltering ? _items.where(_matchesFilter).length : null,
+  );
+
   void _notifyTotalChanged() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onTotalChanged?.call(_total);
+      if (mounted) widget.onCountChanged?.call(_tabCount);
     });
   }
 
-  bool _hasUpdate(NovelShelfEntry entry) =>
-      entry.hasUpdate &&
-      !(_readVolumes[entry.book.pathWord]?.contains(entry.book.lastChapterId) ??
-          false);
+  BookshelfReadState _readState(NovelShelfEntry entry) =>
+      resolveBookshelfReadState(
+        lastChapterId: entry.book.lastChapterId,
+        lastBrowseId: entry.lastBrowseId,
+        localReadIds: _readVolumes[entry.book.pathWord],
+      );
+
+  bool get _isFiltering => _showUpdateOnly || _showUnread;
+
+  bool _matchesFilter(NovelShelfEntry entry) {
+    if (!_isFiltering) return true;
+    final state = _readState(entry);
+    return (_showUpdateOnly && state == BookshelfReadState.hasUpdate) ||
+        (_showUnread && state == BookshelfReadState.unread);
+  }
 
   Future<Map<String, Set<String>>> _readLocalVolumes(
     Iterable<NovelShelfEntry> items,
@@ -173,6 +193,7 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     final volumes = await _readLocalVolumes(_items);
     if (!mounted || generation != _historyGeneration) return;
     setState(() => _readVolumes = volumes);
+    _notifyTotalChanged();
   }
 
   void _ensureFresh() {
@@ -189,22 +210,45 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     unawaited(_load(force: true));
   }
 
-  Future<void> _loadShowUpdateOnly() async {
+  Future<void> _loadFilterPrefs() async {
     final prefs = await SharedPreferences.getInstance();
-    final value = prefs.getBool(_showUpdateOnlyKey);
-    if (!mounted || value == null) return;
-    setState(() => _showUpdateOnly = value);
+    final showUpdate = prefs.getBool(_showUpdateOnlyKey);
+    var showUnread = prefs.getBool(_showUnreadKey);
+    if (showUnread == null && showUpdate == true) {
+      showUnread = true;
+      await prefs.setBool(_showUnreadKey, true);
+    }
+    if (!mounted || _filterEditedByUser) return;
+    final nextUpdate = showUpdate ?? false;
+    final nextUnread = showUnread ?? false;
+    if (_showUpdateOnly == nextUpdate && _showUnread == nextUnread) return;
+    setState(() {
+      _showUpdateOnly = nextUpdate;
+      _showUnread = nextUnread;
+    });
+    _notifyTotalChanged();
   }
 
   void _setShowUpdateOnly(bool value) {
     if (_showUpdateOnly == value) return;
+    _filterEditedByUser = true;
     setState(() => _showUpdateOnly = value);
-    unawaited(_saveShowUpdateOnly(value));
+    _notifyTotalChanged();
+    unawaited(_saveFilterPrefs(_showUpdateOnly, _showUnread));
   }
 
-  Future<void> _saveShowUpdateOnly(bool value) async {
+  void _setShowUnread(bool value) {
+    if (_showUnread == value) return;
+    _filterEditedByUser = true;
+    setState(() => _showUnread = value);
+    _notifyTotalChanged();
+    unawaited(_saveFilterPrefs(_showUpdateOnly, _showUnread));
+  }
+
+  Future<void> _saveFilterPrefs(bool showUpdate, bool showUnread) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_showUpdateOnlyKey, value);
+    await prefs.setBool(_showUpdateOnlyKey, showUpdate);
+    await prefs.setBool(_showUnreadKey, showUnread);
   }
 
   bool _isCurrent(int generation, String scope) =>
@@ -615,28 +659,44 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
   Widget _buildToolbar(BuildContext context, double hp) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
+    final cacheLabel = _cacheTimeLabel;
     return Padding(
       padding: EdgeInsets.fromLTRB(hp, AppSpacing.xs, hp, AppSpacing.sm),
       child: Row(
         children: [
-          FilterChip(
-            label: Text(l10n.hasUpdate),
-            selected: _showUpdateOnly,
-            onSelected: _setShowUpdateOnly,
-          ),
-          const SizedBox(width: AppSpacing.sm),
           Expanded(
-            child: Text(
-              _cacheTimeLabel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  FilterChip(
+                    label: Text(l10n.hasUpdate),
+                    selected: _showUpdateOnly,
+                    onSelected: _setShowUpdateOnly,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  FilterChip(
+                    label: Text(l10n.unread),
+                    selected: _showUnread,
+                    onSelected: _setShowUnread,
+                  ),
+                  if (cacheLabel.isNotEmpty) ...[
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(
+                      cacheLabel,
+                      maxLines: 1,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
+          const SizedBox(width: AppSpacing.sm),
           ActionChip(
-            avatar: const Icon(Icons.sort, size: AppIconSize.md),
+            avatar: const Icon(Icons.swap_vert, size: AppIconSize.md),
             label: Text(_orderingLabel(l10n)),
             onPressed: () => _showOrderingSheet(context),
           ),
@@ -645,7 +705,14 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     );
   }
 
-  Widget _buildEmptyState(BuildContext context, {bool noUpdates = false}) {
+  String _noFilteredMessage(AppLocalizations l10n) {
+    if (_showUpdateOnly && _showUnread) {
+      return l10n.noNovelUpdatesOrUnread;
+    }
+    return _showUnread ? l10n.noUnreadNovels : l10n.noNovelUpdates;
+  }
+
+  Widget _buildEmptyState(BuildContext context, {bool noFiltered = false}) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
@@ -654,16 +721,16 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            noUpdates ? Icons.check_circle_outline : Icons.favorite_border,
-            size: noUpdates ? AppIconSize.empty : AppIconSize.display,
+            noFiltered ? Icons.check_circle_outline : Icons.favorite_border,
+            size: noFiltered ? AppIconSize.empty : AppIconSize.display,
             color: cs.onSurfaceVariant,
           ),
           const SizedBox(height: AppSpacing.lg),
           Text(
-            noUpdates ? l10n.noNovelUpdates : l10n.novelEmptyShelf,
+            noFiltered ? _noFilteredMessage(l10n) : l10n.novelEmptyShelf,
             style: tt.titleMedium?.copyWith(color: cs.onSurfaceVariant),
           ),
-          if (!noUpdates) ...[
+          if (!noFiltered) ...[
             const SizedBox(height: AppSpacing.sm),
             Text(
               l10n.goFindSomething(l10n.novelTitle),
@@ -684,14 +751,15 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
   }
 
   Widget _buildShelfGrid(double hp, double cardExtent) {
-    final filtered = _showUpdateOnly
-        ? _items.where(_hasUpdate).toList()
+    final filtered = _isFiltering
+        ? _items.where(_matchesFilter).toList()
         : _items;
     return SliverPadding(
       padding: EdgeInsets.symmetric(horizontal: hp),
       sliver: SliverGrid(
         delegate: SliverChildBuilderDelegate((_, i) {
           final entry = filtered[i];
+          final state = _readState(entry);
           final heroTagBase = NovelHeroTags.base(
             scope: 'novel-bookshelf',
             pathWord: entry.book.pathWord,
@@ -708,7 +776,10 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
                     ? null
                     : () => unawaited(_confirmUncollect(entry.book)),
               ),
-              if (_hasUpdate(entry)) const UpdateBadge(),
+              if (state == BookshelfReadState.hasUpdate)
+                const UpdateBadge()
+              else if (state == BookshelfReadState.unread)
+                const UnreadBadge(),
             ],
           );
         }, childCount: filtered.length),
@@ -806,10 +877,10 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
                         hasScrollBody: false,
                         child: _buildEmptyState(context),
                       )
-                    else if (_showUpdateOnly && !_items.any(_hasUpdate))
+                    else if (_isFiltering && !_items.any(_matchesFilter))
                       SliverFillRemaining(
                         hasScrollBody: false,
-                        child: _buildEmptyState(context, noUpdates: true),
+                        child: _buildEmptyState(context, noFiltered: true),
                       )
                     else
                       _buildShelfGrid(hp, cardExtent),

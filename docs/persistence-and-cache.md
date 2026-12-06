@@ -272,7 +272,8 @@ Future<void> deleteAll();
 
 ### WebDAV 备份保留规则
 
-- `BackupSettings.retentionLimitKey` 是本机整数偏好，缺失或为 0 表示不限，不随备份迁移。调整上限不删除文件。
+- `BackupSettings.retentionLimitKey`、`BackupSettings.selectedCategoriesKey` 与 `BackupSettings.autoAllowUnencryptedSensitiveKey` 均为本机偏好（`backup_*` 前缀），不随备份迁移；清除 WebDAV 连接时保留。`selectedCategoriesKey` 缺省默认全选 6 个分类，显式空列表表示全不选，未知枚举名自动忽略，本地手动、WebDAV 手动与定时备份共用；`autoAllowUnencryptedSensitiveKey` 缺省为 `false`，仅用于本机定时备份未加密上传敏感项的持久化确认（未确认前定时任务继续跳过敏感分类）。
+- `retentionLimitKey` 缺失或为 0 表示不限，调整上限不删除文件。
 - 应用内手动上传与定时上传的备份共用上限。只有上传成功后，才按当前 WebDAV 目录中应用生成的文件名识别备份、按创建时间删除最旧的。已改名的文件、其他命名的文件、临时文件及子目录不参与轮换，也不会下载以检查内容。本地文件不扫描、不计数、不删除。
 - 始终保留刚上传的备份；若设备时钟回拨，不替删其他设备更新的备份。
 - 远端列表支持多选，手动删除前一次确认。删除中断时，已删除的文件不回滚，未删除的仍可重试。

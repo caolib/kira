@@ -309,18 +309,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateBadge => '更新';
 
   @override
+  String get unread => '未读';
+
+  @override
   String refreshedAt(String time) {
     return '刷新于 $time';
   }
 
   @override
-  String get sortByUpdate => '按更新';
+  String get sortByUpdate => '更新';
 
   @override
-  String get sortByFavorite => '按收藏';
+  String get sortByFavorite => '收藏';
 
   @override
-  String get sortByRead => '按阅读';
+  String get sortByRead => '阅读';
 
   @override
   String get sortLabel => '排序';
@@ -363,7 +366,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noComicUpdates => '没有漫画更新';
 
   @override
+  String get noUnreadComics => '没有未读漫画';
+
+  @override
+  String get noComicUpdatesOrUnread => '没有有更新或未读的漫画';
+
+  @override
   String get noNovelUpdates => '没有轻小说更新';
+
+  @override
+  String get noUnreadNovels => '没有未读轻小说';
+
+  @override
+  String get noNovelUpdatesOrUnread => '没有有更新或未读的轻小说';
 
   @override
   String get backToTop => '回到顶部';
@@ -2180,6 +2195,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get readerInstantPageTurn => '无动画翻页';
 
   @override
+  String get readerDoublePage => '双页模式';
+
+  @override
+  String get readerDoublePageCoverAlone => '首页单独显示';
+
+  @override
   String get readerLongPressZoom => '长按缩放';
 
   @override
@@ -3491,6 +3512,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupSchedulePasswordRequired => '请先设置备份密码';
 
   @override
+  String get backupScheduleCategoryRequired => '请先至少选择一项备份内容';
+
+  @override
+  String get backupScheduleEmptyHint => '未选择备份内容，定时备份将跳过直到重新选择';
+
+  @override
+  String get backupScheduleSensitiveWarningTitle => '允许定时明文备份敏感信息？';
+
+  @override
+  String get backupScheduleSensitiveWarning =>
+      '定时备份未加密且包含账号信息或 AI 配置，拿到文件的人和服务器管理员都能读取其中的账号和密钥。确认后，本机后续定时备份将不再提示。';
+
+  @override
+  String get backupScheduleUnencryptedSensitiveHint => '未加密定时备份当前会跳过敏感项，点击确认允许';
+
+  @override
   String get backupScheduleInterval => '备份间隔';
 
   @override
@@ -4682,18 +4719,21 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get updateBadge => '更新';
 
   @override
+  String get unread => '未讀';
+
+  @override
   String refreshedAt(String time) {
     return '重新整理於 $time';
   }
 
   @override
-  String get sortByUpdate => '按更新';
+  String get sortByUpdate => '更新';
 
   @override
-  String get sortByFavorite => '按收藏';
+  String get sortByFavorite => '收藏';
 
   @override
-  String get sortByRead => '按閱讀';
+  String get sortByRead => '閱讀';
 
   @override
   String get sortLabel => '排序';
@@ -4736,7 +4776,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get noComicUpdates => '沒有漫畫更新';
 
   @override
+  String get noUnreadComics => '沒有未讀漫畫';
+
+  @override
+  String get noComicUpdatesOrUnread => '沒有有更新或未讀的漫畫';
+
+  @override
   String get noNovelUpdates => '沒有輕小說更新';
+
+  @override
+  String get noUnreadNovels => '沒有未讀輕小說';
+
+  @override
+  String get noNovelUpdatesOrUnread => '沒有有更新或未讀的輕小說';
 
   @override
   String get backToTop => '回到頂部';
@@ -6553,6 +6605,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get readerInstantPageTurn => '無動畫翻頁';
 
   @override
+  String get readerDoublePage => '雙頁模式';
+
+  @override
+  String get readerDoublePageCoverAlone => '首頁單獨顯示';
+
+  @override
   String get readerLongPressZoom => '長按縮放';
 
   @override
@@ -7862,6 +7920,23 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get backupSchedulePasswordRequired => '請先設定備份密碼';
+
+  @override
+  String get backupScheduleCategoryRequired => '請先至少選擇一項備份內容';
+
+  @override
+  String get backupScheduleEmptyHint => '未選擇備份內容，定時備份將略過直到重新選擇';
+
+  @override
+  String get backupScheduleSensitiveWarningTitle => '允許定時明文備份敏感資訊？';
+
+  @override
+  String get backupScheduleSensitiveWarning =>
+      '定時備份未加密且包含帳號資訊或 AI 設定，取得檔案的人與伺服器管理員都能讀取其中的帳號與金鑰。確認後，本機後續定時備份將不再提示。';
+
+  @override
+  String get backupScheduleUnencryptedSensitiveHint =>
+      '未加密定時備份目前會略過敏感項目，點擊確認允許';
 
   @override
   String get backupScheduleInterval => '備份間隔';

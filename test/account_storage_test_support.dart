@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/models/secure_credential_store.dart';
@@ -60,7 +61,10 @@ class AccountPreferencesPlatform {
           if (call.method.startsWith('set')) {
             final value = arguments['value'];
             await beforeWrite?.call(key, value);
-            if (key == 'flutter.$failKey' && value == failValue) {
+            final matchesValue = value is List && failValue is List
+                ? listEquals(value, failValue as List)
+                : value == failValue;
+            if (key == 'flutter.$failKey' && matchesValue) {
               failKey = null;
               if (throwOnFailure) throw PlatformException(code: 'injected');
               return false;
