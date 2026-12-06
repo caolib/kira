@@ -317,7 +317,7 @@ extension _ReaderScrollMode on _ReaderPageState {
         _onAutoScrollTouchEnd();
       },
       child: GestureDetector(
-        onTap: _handleReadingSurfaceTap,
+        onTapUp: (details) => _handleReadingSurfaceTap(details.globalPosition),
         child: NotificationListener<ScrollNotification>(
           onNotification: (n) {
             // 鼠标滚轮等非触摸交互通过 UserScrollNotification 暂停

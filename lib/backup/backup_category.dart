@@ -174,6 +174,7 @@ abstract final class BackupSchema {
     'network_fixed_node_host',
     'network_proxy_host',
     'reader_novel_settings_v1',
+    'reader_tap_layouts_v1',
     'saved_credentials',
     'saved_password',
     'saved_username',

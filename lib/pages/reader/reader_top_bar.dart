@@ -10,6 +10,7 @@ class _ReaderTopBar extends StatelessWidget {
   final VoidCallback? onToggleBookmark;
   final bool isRefreshing;
   final VoidCallback? onRefresh;
+  final VoidCallback? onEditTapRegions;
 
   const _ReaderTopBar({
     required this.showToolbar,
@@ -20,6 +21,7 @@ class _ReaderTopBar extends StatelessWidget {
     this.onToggleBookmark,
     this.isRefreshing = false,
     this.onRefresh,
+    this.onEditTapRegions,
   });
 
   @override
@@ -66,6 +68,17 @@ class _ReaderTopBar extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    if (onEditTapRegions != null)
+                      IconButton(
+                        icon: const Icon(
+                          Icons.touch_app_outlined,
+                          color: ReaderChrome.onSurface,
+                        ),
+                        tooltip: AppLocalizations.of(
+                          context,
+                        )!.readerTapRegionsTitle,
+                        onPressed: onEditTapRegions,
+                      ),
                     if (onRefresh != null)
                       IconButton(
                         icon: isRefreshing

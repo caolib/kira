@@ -163,6 +163,13 @@ Future<T> load() async {
 2. 写 getter（`await prefs` → `getBool/getInt/...`）和 setter（`setBool/...` + `notifyListeners()`）。
 3. 若通过 `UserManager` 暴露，在 facade 加转发方法。
 
+### 漫画自定义点击区域
+
+- `reader_tap_layouts_v1` 由 `lib/models/reader_settings.dart` 的 `ReaderSettings` 持有，实际类型为 `string`（版本化 JSON），归入设置备份。滚动与翻页布局在同一键原子保存，`null` 表示沿用该模式随阅读方向适配的默认布局；自定义布局按视口比例缩放，不随方向重排。
+- `lib/models/reader_tap_layout.dart` 的 `ReaderTapNode` 使用矩形切割树；无动作明确消费单击，不回落到默认行为。草稿可暂时缺少工具栏区域，保存及加载时必须保留工具栏入口并通过同一解析校验。点击区域只选中，点击区域中央动作组件才选择动作；删除区域会立即并入未细分的同级邻区并沿用邻区动作，可撤销。取消编辑不写盘，保存失败保留原设置与草稿；恢复默认只清当前模式，随现有设置重载生效。
+
+- 整块画布才显示竖切三等分、横切三等分、九宫格预设：仅中间区域切换工具栏，其余无动作，应用预设只改当前模式草稿。编辑拖动使用 `ReaderTapNode.resizeDividerAt`，保持其他平行分界线的位置，限制相邻区域最小尺寸；保存后仍按普通切割树序列化，不新增持久化类型。
+
 ### 远程通知启动检查
 
 - `RemoteNoticeService.syncOnStartup` 读取 `remote_notice_sync_state_v1`（JSON 字符串），保存最近成功获取时间 `lastSuccessAt` 与未读数量 `unreadActiveCount`；仅留本机，不纳入备份，不缓存通知正文。

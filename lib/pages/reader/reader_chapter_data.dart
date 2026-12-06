@@ -2,7 +2,12 @@ part of '../reader_page.dart';
 
 extension _ReaderChapterData on _ReaderPageState {
   Future<dynamic> _handleVolumeMethod(MethodCall call) async {
-    if (!_user.readerVolumeKey || !_isPageMode || _detail == null) return;
+    if (!_user.readerVolumeKey ||
+        !_isPageMode ||
+        _detail == null ||
+        _editingTapRegions) {
+      return;
+    }
     if (call.method == 'volumeUp') _prevPage();
     if (call.method == 'volumeDown') _nextPage();
   }

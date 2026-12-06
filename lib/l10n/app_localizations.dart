@@ -3924,6 +3924,156 @@ abstract class AppLocalizations {
   /// **'展开全文'**
   String get comicCommentExpandFullText;
 
+  /// No description provided for @readerTapRegionsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击区域'**
+  String get readerTapRegionsTitle;
+
+  /// No description provided for @readerTapActionNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'无动作'**
+  String get readerTapActionNone;
+
+  /// No description provided for @readerTapActionToolbar.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示／隐藏工具栏'**
+  String get readerTapActionToolbar;
+
+  /// No description provided for @readerTapActionBackward.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一页'**
+  String get readerTapActionBackward;
+
+  /// No description provided for @readerTapActionForward.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一页'**
+  String get readerTapActionForward;
+
+  /// No description provided for @readerTapActionPreviousChapter.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一话'**
+  String get readerTapActionPreviousChapter;
+
+  /// No description provided for @readerTapActionNextChapter.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一话'**
+  String get readerTapActionNextChapter;
+
+  /// No description provided for @readerTapSplitHorizontal.
+  ///
+  /// In zh, this message translates to:
+  /// **'横切'**
+  String get readerTapSplitHorizontal;
+
+  /// No description provided for @readerTapSplitVertical.
+  ///
+  /// In zh, this message translates to:
+  /// **'竖切'**
+  String get readerTapSplitVertical;
+
+  /// No description provided for @readerTapPresetVerticalThirds.
+  ///
+  /// In zh, this message translates to:
+  /// **'竖切三等分'**
+  String get readerTapPresetVerticalThirds;
+
+  /// No description provided for @readerTapPresetHorizontalThirds.
+  ///
+  /// In zh, this message translates to:
+  /// **'横切三等分'**
+  String get readerTapPresetHorizontalThirds;
+
+  /// No description provided for @readerTapPresetGrid.
+  ///
+  /// In zh, this message translates to:
+  /// **'九宫格'**
+  String get readerTapPresetGrid;
+
+  /// No description provided for @readerTapDeleteRegion.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除'**
+  String get readerTapDeleteRegion;
+
+  /// No description provided for @readerTapDeleteUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'选中区域后可删除；最后一个区域或同级邻区已细分时不能删除'**
+  String get readerTapDeleteUnavailable;
+
+  /// No description provided for @readerTapSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get readerTapSave;
+
+  /// No description provided for @readerTapRestoreDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复默认'**
+  String get readerTapRestoreDefault;
+
+  /// No description provided for @readerTapRestoreDefaultQuestion.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复当前模式的默认点击区域？'**
+  String get readerTapRestoreDefaultQuestion;
+
+  /// No description provided for @readerTapChooseAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'区域动作'**
+  String get readerTapChooseAction;
+
+  /// No description provided for @readerTapRegionNumber.
+  ///
+  /// In zh, this message translates to:
+  /// **'区域 {number}'**
+  String readerTapRegionNumber(int number);
+
+  /// No description provided for @readerTapFullCanvas.
+  ///
+  /// In zh, this message translates to:
+  /// **'全屏画布'**
+  String get readerTapFullCanvas;
+
+  /// No description provided for @readerTapShowTools.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示工具栏（可拖动）'**
+  String get readerTapShowTools;
+
+  /// No description provided for @readerTapToolbarRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'每种模式至少保留一个显示／隐藏工具栏的区域'**
+  String get readerTapToolbarRequired;
+
+  /// No description provided for @readerTapDiscardQuestion.
+  ///
+  /// In zh, this message translates to:
+  /// **'放弃未保存的点击区域修改？'**
+  String get readerTapDiscardQuestion;
+
+  /// No description provided for @readerTapSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：{error}'**
+  String readerTapSaveFailed(String error);
+
+  /// No description provided for @readerTapActionFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'操作失败：{error}'**
+  String readerTapActionFailed(String error);
+
   /// No description provided for @readerSettingsTitle.
   ///
   /// In zh, this message translates to:

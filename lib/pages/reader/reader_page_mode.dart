@@ -176,29 +176,7 @@ extension _ReaderPageMode on _ReaderPageState {
   // ── 翻页模式 ──
 
   void _handlePageModeTapAt(Offset globalPosition) {
-    if (_flingBrakeGuard.consumeTap()) return;
-    if (_isVerticalPageMode) {
-      final screenHeight = MediaQuery.of(context).size.height;
-      final y = globalPosition.dy;
-      if (y < screenHeight / 3) {
-        _prevPage();
-      } else if (y > screenHeight * 2 / 3) {
-        _nextPage();
-      } else {
-        _toggleToolbar();
-      }
-      return;
-    }
-
-    final screenWidth = MediaQuery.of(context).size.width;
-    final x = globalPosition.dx;
-    if (x < screenWidth / 3) {
-      _user.readerScrollDirection == 1 ? _nextPage() : _prevPage();
-    } else if (x > screenWidth * 2 / 3) {
-      _user.readerScrollDirection == 1 ? _prevPage() : _nextPage();
-    } else {
-      _toggleToolbar();
-    }
+    _dispatchReaderTap(globalPosition);
   }
 
   /// 拖动位移是否代表"向下一页前进"。

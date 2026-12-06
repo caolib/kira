@@ -2138,6 +2138,87 @@ class AppLocalizationsZh extends AppLocalizations {
   String get comicCommentExpandFullText => '展开全文';
 
   @override
+  String get readerTapRegionsTitle => '点击区域';
+
+  @override
+  String get readerTapActionNone => '无动作';
+
+  @override
+  String get readerTapActionToolbar => '显示／隐藏工具栏';
+
+  @override
+  String get readerTapActionBackward => '上一页';
+
+  @override
+  String get readerTapActionForward => '下一页';
+
+  @override
+  String get readerTapActionPreviousChapter => '上一话';
+
+  @override
+  String get readerTapActionNextChapter => '下一话';
+
+  @override
+  String get readerTapSplitHorizontal => '横切';
+
+  @override
+  String get readerTapSplitVertical => '竖切';
+
+  @override
+  String get readerTapPresetVerticalThirds => '竖切三等分';
+
+  @override
+  String get readerTapPresetHorizontalThirds => '横切三等分';
+
+  @override
+  String get readerTapPresetGrid => '九宫格';
+
+  @override
+  String get readerTapDeleteRegion => '删除';
+
+  @override
+  String get readerTapDeleteUnavailable => '选中区域后可删除；最后一个区域或同级邻区已细分时不能删除';
+
+  @override
+  String get readerTapSave => '保存';
+
+  @override
+  String get readerTapRestoreDefault => '恢复默认';
+
+  @override
+  String get readerTapRestoreDefaultQuestion => '恢复当前模式的默认点击区域？';
+
+  @override
+  String get readerTapChooseAction => '区域动作';
+
+  @override
+  String readerTapRegionNumber(int number) {
+    return '区域 $number';
+  }
+
+  @override
+  String get readerTapFullCanvas => '全屏画布';
+
+  @override
+  String get readerTapShowTools => '显示工具栏（可拖动）';
+
+  @override
+  String get readerTapToolbarRequired => '每种模式至少保留一个显示／隐藏工具栏的区域';
+
+  @override
+  String get readerTapDiscardQuestion => '放弃未保存的点击区域修改？';
+
+  @override
+  String readerTapSaveFailed(String error) {
+    return '保存失败：$error';
+  }
+
+  @override
+  String readerTapActionFailed(String error) {
+    return '操作失败：$error';
+  }
+
+  @override
   String get readerSettingsTitle => '阅读设置';
 
   @override
@@ -6603,6 +6684,87 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get comicCommentExpandFullText => '展開全文';
+
+  @override
+  String get readerTapRegionsTitle => '點擊區域';
+
+  @override
+  String get readerTapActionNone => '無動作';
+
+  @override
+  String get readerTapActionToolbar => '顯示／隱藏工具列';
+
+  @override
+  String get readerTapActionBackward => '上一頁';
+
+  @override
+  String get readerTapActionForward => '下一頁';
+
+  @override
+  String get readerTapActionPreviousChapter => '上一話';
+
+  @override
+  String get readerTapActionNextChapter => '下一話';
+
+  @override
+  String get readerTapSplitHorizontal => '橫切';
+
+  @override
+  String get readerTapSplitVertical => '豎切';
+
+  @override
+  String get readerTapPresetVerticalThirds => '豎切三等分';
+
+  @override
+  String get readerTapPresetHorizontalThirds => '橫切三等分';
+
+  @override
+  String get readerTapPresetGrid => '九宮格';
+
+  @override
+  String get readerTapDeleteRegion => '刪除';
+
+  @override
+  String get readerTapDeleteUnavailable => '選中區域後可刪除；最後一個區域或同級鄰區已細分時不能刪除';
+
+  @override
+  String get readerTapSave => '儲存';
+
+  @override
+  String get readerTapRestoreDefault => '恢復預設';
+
+  @override
+  String get readerTapRestoreDefaultQuestion => '恢復目前模式的預設點擊區域？';
+
+  @override
+  String get readerTapChooseAction => '區域動作';
+
+  @override
+  String readerTapRegionNumber(int number) {
+    return '區域 $number';
+  }
+
+  @override
+  String get readerTapFullCanvas => '全螢幕畫布';
+
+  @override
+  String get readerTapShowTools => '顯示工具列（可拖動）';
+
+  @override
+  String get readerTapToolbarRequired => '每種模式至少保留一個顯示／隱藏工具列的區域';
+
+  @override
+  String get readerTapDiscardQuestion => '放棄尚未儲存的點擊區域修改？';
+
+  @override
+  String readerTapSaveFailed(String error) {
+    return '儲存失敗：$error';
+  }
+
+  @override
+  String readerTapActionFailed(String error) {
+    return '操作失敗：$error';
+  }
 
   @override
   String get readerSettingsTitle => '閱讀設定';

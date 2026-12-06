@@ -1,24 +1,32 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/app_logger.dart';
 import 'prefs_store.dart';
 import 'reader_status_prefs.dart';
+import 'reader_tap_layout.dart';
 
 /// Reader-specific settings, extracted from UserManager.
 ///
 /// Each field change notifies only the listeners of *this* store,
 /// not the entire app — enabling fine-grained rebuilds.
 class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
-  static final ReaderSettings _instance = ReaderSettings._();
+  static ReaderSettings _instance = ReaderSettings._();
   factory ReaderSettings() => _instance;
   ReaderSettings._();
+
+  /// 模拟冷启动，丢弃单例的内存状态和 prefs 缓存；仅供隔离测试使用。
+  @visibleForTesting
+  static void resetForTest() => _instance = ReaderSettings._();
 
   // ── Preference keys ────────────────────────────────────────────────
 
   static const _keyMode = 'reader_mode';
   static const _keyScrollDirection = 'reader_scroll_direction';
+  static const tapLayoutsKey = 'reader_tap_layouts_v1';
   static const _keyImageGap = 'reader_image_gap';
   static const _keyVolumeKey = 'reader_volume_key';
   static const _keyKeepScreenOn = 'reader_keep_screen_on';
@@ -100,6 +108,7 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
 
   int _mode = 0;
   int _scrollDirection = 2;
+  ReaderTapLayouts _tapLayouts = const ReaderTapLayouts();
   double _imageGap = 0.0;
   bool _volumeKey = true;
   bool _keepScreenOn = true;
@@ -171,6 +180,7 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
 
   int get mode => _mode;
   int get scrollDirection => _scrollDirection;
+  ReaderTapLayouts get tapLayouts => _tapLayouts;
   double get imageGap => _imageGap;
   bool get volumeKey => _volumeKey;
   bool get keepScreenOn => _keepScreenOn;
@@ -265,6 +275,7 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
     syncPrefs(prefs);
     _mode = prefs.getInt(_keyMode) ?? 0;
     _scrollDirection = prefs.getInt(_keyScrollDirection) ?? 2;
+    _tapLayouts = _readTapLayouts(prefs);
     _imageGap = prefs.getDouble(_keyImageGap) ?? 0.0;
     _volumeKey = prefs.getBool(_keyVolumeKey) ?? true;
     _keepScreenOn = prefs.getBool(_keyKeepScreenOn) ?? true;
@@ -357,6 +368,42 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   Future<void> setScrollDirection(int value) async {
     _scrollDirection = value;
     await setInt(_keyScrollDirection, value);
+  }
+
+  Future<void> setTapLayouts(ReaderTapLayouts value) async {
+    value.validateForSave();
+    final json = value.toJson();
+    // 保存的数据必须能通过冷启动的解析边界，不能落盘后才回退为默认布局。
+    ReaderTapLayouts.fromJson(json);
+    final encoded = jsonEncode(json);
+    await _writeCheckedPreference(
+      tapLayoutsKey,
+      encoded,
+      shouldWrite: () => jsonEncode(_tapLayouts.toJson()) != encoded,
+      checkStoredValue: true,
+      onSaved: () => _tapLayouts = value,
+    );
+  }
+
+  ReaderTapLayouts _readTapLayouts(SharedPreferences prefs) {
+    try {
+      final raw = prefs.get(tapLayoutsKey);
+      if (raw == null) return const ReaderTapLayouts();
+      if (raw is! String) {
+        throw const FormatException('Reader tap layouts must be JSON text');
+      }
+      return ReaderTapLayouts.fromJson(jsonDecode(raw));
+    } catch (error, stack) {
+      unawaited(
+        AppLogger.instance.recordWarning(
+          error,
+          stackTrace: stack,
+          source: 'reader.settings.tapLayouts',
+        ),
+      );
+      // 坏备份/偏好只回退内存，不覆盖原记录，供用户后续排查或恢复。
+      return const ReaderTapLayouts();
+    }
   }
 
   Future<void> setImageGap(double value) async {
@@ -681,6 +728,7 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
     Object value, {
     required bool Function() shouldWrite,
     required void Function() onSaved,
+    bool checkStoredValue = false,
   }) async {
     final previous = _checkedPreferenceWrites;
     final completed = Completer<void>();
@@ -688,13 +736,18 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
     _checkedPreferenceWrites = pending;
     try {
       if (previous != null) await previous;
-      if (!shouldWrite()) return;
+      if (!shouldWrite()) {
+        // 默认内存可能来自缺失/损坏记录；显式重置仍应真正保存双 null。
+        if (!checkStoredValue || (await prefs).get(key) == value) return;
+      }
       final storage = await prefs;
+      final original = storage.get(key);
       try {
         // PrefsStore 的通用 helper 不检查 bool 结果，此处直接检查落盘成功。
         final saved = await switch (value) {
           bool() => storage.setBool(key, value),
           int() => storage.setInt(key, value),
+          String() => storage.setString(key, value),
           List<String>() => storage.setStringList(key, value),
           _ => throw ArgumentError.value(value, 'value'),
         };
@@ -707,7 +760,27 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
             source: 'reader.settings',
           ),
         );
-        // SharedPreferences 写失败也可能先改本地缓存，重载后再向调用者报错。
+        // 原生 prefs 可能在写盘失败前更新自身缓存，单靠 reload 不能回滚。
+        try {
+          final restored = await switch (original) {
+            null => storage.remove(key),
+            bool() => storage.setBool(key, original),
+            int() => storage.setInt(key, original),
+            double() => storage.setDouble(key, original),
+            String() => storage.setString(key, original),
+            List<String>() => storage.setStringList(key, original),
+            _ => throw ArgumentError.value(original, 'original'),
+          };
+          if (!restored) throw StateError('Failed to restore $key');
+        } catch (rollbackError, rollbackStack) {
+          unawaited(
+            AppLogger.instance.recordWarning(
+              rollbackError,
+              stackTrace: rollbackStack,
+              source: 'reader.settings.rollback',
+            ),
+          );
+        }
         try {
           await storage.reload();
         } catch (reloadError, reloadStack) {

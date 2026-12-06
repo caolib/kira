@@ -310,7 +310,7 @@ extension _ReaderImagePipeline on _ReaderPageState {
       key: ValueKey('reader-image-${chapter.uuid}-$localIndex'),
       onSingleTap: _isPageMode
           ? _handlePageModeTapAt
-          : (_) => _handleReadingSurfaceTap(),
+          : _handleReadingSurfaceTap,
       onDoubleTap: () => _openImageViewer(chapter, localIndex),
       child: image,
     );

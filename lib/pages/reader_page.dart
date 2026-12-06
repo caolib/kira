@@ -18,6 +18,7 @@ import '../api/api_client.dart';
 import '../l10n/app_localizations.dart';
 import '../models/chapter.dart';
 import '../models/chapter_comment.dart';
+import '../models/reader_tap_layout.dart';
 import '../models/user_manager.dart';
 import '../repositories/comic_detail_repository.dart';
 import '../routing/app_router.dart';
@@ -45,6 +46,7 @@ import '../widgets/pinch_zoomable.dart';
 import '../widgets/reader_settings_fold.dart';
 import '../widgets/reader_status_overlay.dart';
 import '../widgets/reader_status_settings.dart';
+import '../widgets/reader_tap_region_editor.dart';
 import '../widgets/settings_section.dart';
 import 'chapter_comment_display.dart';
 import 'chapter_comments_sheet.dart';
@@ -65,6 +67,7 @@ part 'reader/reader_page_mode.dart';
 part 'reader/reader_scroll_mode.dart';
 part 'reader/reader_settings_panel.dart';
 part 'reader/reader_top_bar.dart';
+part 'reader/reader_tap_regions.dart';
 part 'reader/reader_widgets.dart';
 
 /// 阅读统计：图片 URL → 归属（漫画 + 章节）。章节加载时登记，图片网络加载
@@ -158,6 +161,9 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   bool _loading = true;
   bool _refreshingChapter = false;
   bool _showToolbar = false;
+  bool _editingTapRegions = false;
+  final _readingViewportKey = GlobalKey();
+  final _tapEditorKey = GlobalKey<ReaderTapRegionEditorState>();
   String? _loadError;
 
   /// extension part 文件里的成员不是 State 子类成员，不能直接调用受保护的
@@ -174,9 +180,8 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   final _flingBrakeGuard = FlingBrakeTapGuard();
 
   /// 阅读区域（图片、图片间空白）的单击入口。
-  void _handleReadingSurfaceTap() {
-    if (_flingBrakeGuard.consumeTap()) return;
-    _toggleToolbar();
+  void _handleReadingSurfaceTap(Offset globalPosition) {
+    _dispatchReaderTap(globalPosition);
   }
 
   void _recordFlingBrakeScroll(ScrollNotification notification) {
@@ -593,6 +598,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
       child: Scaffold(
         backgroundColor: ReaderChrome.surface,
         body: Stack(
+          key: _readingViewportKey,
           children: [
             if (_loading)
               const Center(child: ExpressiveLoadingIndicator())
@@ -659,7 +665,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                       ),
               ),
             _ReaderTopBar(
-              showToolbar: _showToolbar,
+              showToolbar: _showToolbar && !_editingTapRegions,
               chapterName: _detail?.name ?? widget.chapterName,
               slideOffset: _hiddenToolbarSlideOffset,
               onBack: () => Navigator.pop(context),
@@ -667,10 +673,13 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
               onToggleBookmark: _detail == null ? null : _toggleBookmark,
               isRefreshing: _refreshingChapter,
               onRefresh: _detail == null ? null : _refreshChapter,
+              onEditTapRegions: _detail == null || _loading
+                  ? null
+                  : _openTapRegionEditor,
             ),
             if (_detail != null)
               _ReaderBottomBar(
-                showToolbar: _showToolbar,
+                showToolbar: _showToolbar && !_editingTapRegions,
                 currentPage: _currentPage,
                 totalPage: _detail!.contents.length,
                 hasPrev: _detail!.prev != null,
@@ -734,13 +743,29 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                     ? () => _goChapter(_detail!.next)
                     : null,
               ),
+            if (_editingTapRegions)
+              Positioned.fill(
+                child: ReaderTapRegionEditor(
+                  key: _tapEditorKey,
+                  initialLayouts: _user.reader.tapLayouts,
+                  isPageMode: _isPageMode,
+                  direction: _user.readerScrollDirection,
+                  onSave: _user.reader.setTapLayouts,
+                  onClose: _closeTapRegionEditor,
+                ),
+              ),
           ],
         ),
       ),
     );
     return PopScope(
+      canPop: !_editingTapRegions,
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop) _systemUi.restore();
+        if (didPop) {
+          _systemUi.restore();
+        } else if (_editingTapRegions) {
+          unawaited(_tapEditorKey.currentState?.requestClose());
+        }
       },
       child: content,
     );
