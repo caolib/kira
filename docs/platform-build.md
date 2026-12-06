@@ -1,6 +1,6 @@
 # Platform Build Notes
 
-Windows / Android / iOS 构建配置、故障排查与验收边界。`CLAUDE.md` 只保留指针与硬性禁令；构建或平台配置变更前先读本文。
+Windows / Android / iOS / Linux 构建配置、故障排查与验收边界。`CLAUDE.md` 只保留指针与硬性禁令；构建或平台配置变更前先读本文。
 
 ## Windows
 
@@ -36,16 +36,6 @@ Do **not** "fix" this by giving `MainActivity` a LAUNCHER intent-filter: that ad
 - Bundle ID 为 `io.github.caolib.kira`。主图标与备用图标都需编译入包，发布 PNG 不带 alpha。`app_icon` 通道校验索引、平台切换能力与 UIKit 错误，不手改生成插件注册器。
 - `ios/Runner/PrivacyInfo.xcprivacy` 声明应用实际使用的 UserDefaults（CA92.1）与沙盒文件时间戳（C617.1）。照片仅请求 add-only；局域网说明用于本地代理/服务，ATS 仅放行 local networking。清单存在不等于已通过 App Store 隐私审核。
 
-## Linux（实验性）
-
-- Linux x86_64 构建通过独立的 `.github/workflows/build-linux.yml` 完成。
-- 使用 Ubuntu 24.04 Runner，Flutter 版本以 `.flutter-version` 为准，依赖使用 `pubspec.lock` 严格锁定。
-- Linux 构建失败不阻塞其他平台的正式发布。
-- 构建产物为 tar.gz 格式的完整 Flutter Linux bundle，附 SHA-256 校验值及源码 Commit SHA。
-- 解压后运行 `./kira`，无需安装 Flutter SDK；应保留完整的 `lib/` 和 `data/` 目录。
-- Linux 桌面端属于实验性支持范围，尚不保证所有发行版、显示后端及平台插件的兼容性。
-- 已在 Arch Linux / Niri / Wayland 环境中验证启动、窗口缩放、登录、漫画及轻小说阅读等核心功能。
-
 ### 发布入口与产物
 
 - 非 beta 正式标签触发 `.github/workflows/release.yml`：与 Android、Windows 一起发布未签名 IPA，纳入正式 Release 的 `release.json`；不更新 `ios-build`。
@@ -66,3 +56,14 @@ Do **not** "fix" this by giving `MainActivity` a LAUNCHER intent-filter: that ad
 - iOS 保留检查更新、更新卡片、红点、检查频率与镜像设置：稳定版检查 GitHub 最新正式 Release（`releases/latest`），beta 检查固定 `ios-build`（`releases/tags/ios-build`）。更新判断与卡片列表仅接受 `.ipa`，排除 APK 和校验文件，并提供手动下载；不显示自动下载并安装的「更新」按钮，下载后自行重签安装。Android beta 仍检查 `CI`，自动安装行为不变。
 
 首轮交付前至少检查 Actions 默认测试路径；重签后依次验收：冷启动和离线重启、COPY/WebView 登录、首次照片允许/拒绝与 WebP 保存、iPad 分享、图标切换、漫画/小说下载暂停续传、阅读位置恢复和 `kira://open/comic/...` 深链。模拟器新系统的通过不能代替 iOS 14 真机验证。
+
+## Linux（实验性）
+
+- Linux x86_64 构建通过独立的 `.github/workflows/build-linux.yml` 完成。
+- 使用 Ubuntu 24.04 Runner，Flutter 版本以 `.flutter-version` 为准，依赖使用 `pubspec.lock` 严格锁定。
+- 推送正式版本标签时自动构建。也可在 Actions 手动运行：留空 `tag_name` 时构建触发时选中的提交，填写 `vX.Y.Z` 时补建仓库中已有的正式标签。标签须与 `pubspec.yaml` 的版本一致，比较时忽略 `+构建号`。补建要求标签快照已有 Linux 工程和 Flutter 构建配置。
+- Linux 构建失败不阻塞其他平台的正式发布。
+- 构建产物为 tar.gz 格式的完整 Flutter Linux bundle，附 `SHA256SUMS` 与 `source-commit.txt`。产物仅上传为 Actions Artifact（`linux-x64`，保留 30 天），不附加到 GitHub Release，也不写入 `release.json`。
+- 解压后运行 `./kira`，无需安装 Flutter SDK；应保留完整的 `lib/` 和 `data/` 目录。
+- Linux 桌面端属于实验性支持范围，尚不保证所有发行版、显示后端及平台插件的兼容性。
+- 已在 Arch Linux / Niri / Wayland 环境中验证启动、窗口缩放、登录、漫画及轻小说阅读等核心功能。

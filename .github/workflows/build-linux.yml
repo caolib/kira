@@ -2,6 +2,11 @@ name: Build Linux x86_64
 
 on:
   workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "要补建的正式标签（如 v1.7.8）。留空则构建触发时选中的提交。"
+        type: string
+        required: false
   push:
     tags:
       - "v*"
@@ -15,11 +20,45 @@ jobs:
     name: Build Linux (tar.gz)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      TARGET_TAG: ${{ inputs.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
 
     steps:
+      - name: Validate target tag
+        if: ${{ env.TARGET_TAG != '' }}
+        shell: bash
+        run: |
+          if [[ ! "$TARGET_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo '::error::Expected a stable version tag in the form vX.Y.Z.'
+            exit 1
+          fi
+
       - uses: actions/checkout@v6
         with:
+          # With no override, checkout uses the exact commit from the event.
+          ref: ${{ inputs.tag_name && format('refs/tags/{0}', inputs.tag_name) || '' }}
           persist-credentials: false
+
+      - name: Resolve Linux package version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mapfile -t versions < <(sed -n 's/^version:[[:blank:]]*//p' pubspec.yaml)
+          version_pattern="^(['\"]?)([0-9]+\.[0-9]+\.[0-9]+(\+[0-9]+)?)\1([[:blank:]]+#.*)?[[:blank:]]*$"
+          if [[ ${#versions[@]} -ne 1 || ! "${versions[0]%$'\r'}" =~ $version_pattern ]]; then
+            echo '::error::pubspec.yaml must contain exactly one version in the form X.Y.Z or X.Y.Z+N.'
+            exit 1
+          fi
+          version=${BASH_REMATCH[2]}
+
+          if [[ -n "$TARGET_TAG" && "$TARGET_TAG" != "v${version%+*}" ]]; then
+            printf '::error::Tag %s does not match pubspec.yaml version %s.\n' "$TARGET_TAG" "$version"
+            exit 1
+          fi
+
+          printf 'value=%s\n' "$version" >> "$GITHUB_OUTPUT"
 
       - name: Install Linux build dependencies
         run: |
@@ -32,32 +71,38 @@ jobs:
         uses: ./.github/actions/setup-flutter
 
       - name: Build Linux
-        run: flutter build linux --release
+        shell: bash
+        env:
+          COPY_AUTH_KEY: ${{ secrets.COPY_AUTH_KEY }}
+        run: |
+          flutter build linux --release \
+            ${COPY_AUTH_KEY:+"--dart-define=COPY_AUTH_KEY=$COPY_AUTH_KEY"}
 
       - name: Package Linux bundle
         shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
         run: |
           set -euo pipefail
 
-          VERSION=$(sed -n 's/^version: //p' pubspec.yaml)
           SHA=$(git rev-parse HEAD)
           BUNDLE=build/linux/x64/release/bundle
+          ARCHIVE="kira-${VERSION}-linux-x64.tar.gz"
 
-          test -n "$VERSION"
           test -x "$BUNDLE/kira"
           test -f "$BUNDLE/lib/libapp.so"
           test -f "$BUNDLE/lib/libflutter_linux_gtk.so"
           test -d "$BUNDLE/data/flutter_assets"
 
+          rm -rf -- dist
           mkdir -p dist
 
-          tar -czf "dist/kira-${VERSION}-linux-x64.tar.gz" \
-            -C "$BUNDLE" .
+          tar -czf "dist/$ARCHIVE" -C "$BUNDLE" .
 
           printf '%s\n' "$SHA" > dist/source-commit.txt
 
           cd dist
-          sha256sum *.tar.gz > SHA256SUMS
+          sha256sum -- "$ARCHIVE" > SHA256SUMS
 
       - name: Upload Linux artifact
         uses: actions/upload-artifact@v6
