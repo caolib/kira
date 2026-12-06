@@ -213,42 +213,40 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
                       final pageButtonShape = RoundedRectangleBorder(
                         borderRadius: AppRadius.mdR,
                       );
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: isSelected
-                            ? FilledButton(
-                                onPressed: () {},
-                                style: FilledButton.styleFrom(
-                                  minimumSize: const Size(38, 38),
-                                  maximumSize: const Size(38, 38),
-                                  fixedSize: const Size(38, 38),
-                                  padding: EdgeInsets.zero,
-                                  backgroundColor: cs.primary,
-                                  foregroundColor: cs.onPrimary,
-                                  disabledBackgroundColor: cs.primary,
-                                  disabledForegroundColor: cs.onPrimary,
-                                  shape: pageButtonShape,
-                                  tapTargetSize: MaterialTapTargetSize.padded,
-                                  visualDensity: VisualDensity.standard,
-                                ),
-                                child: Text('${i + 1}'),
-                              )
-                            : FilledButton.tonal(
-                                onPressed: () => _loadChapterPage(i),
-                                style: FilledButton.styleFrom(
-                                  minimumSize: const Size(38, 38),
-                                  maximumSize: const Size(38, 38),
-                                  fixedSize: const Size(38, 38),
-                                  padding: EdgeInsets.zero,
-                                  backgroundColor: cs.surfaceContainerHigh,
-                                  foregroundColor: cs.onSurfaceVariant,
-                                  shape: pageButtonShape,
-                                  tapTargetSize: MaterialTapTargetSize.padded,
-                                  visualDensity: VisualDensity.standard,
-                                ),
-                                child: Text('${i + 1}'),
+                      return isSelected
+                          ? FilledButton(
+                              onPressed: () {},
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(38, 38),
+                                maximumSize: const Size(38, 38),
+                                fixedSize: const Size(38, 38),
+                                padding: EdgeInsets.zero,
+                                backgroundColor: cs.primary,
+                                foregroundColor: cs.onPrimary,
+                                disabledBackgroundColor: cs.primary,
+                                disabledForegroundColor: cs.onPrimary,
+                                shape: pageButtonShape,
+                                tapTargetSize: MaterialTapTargetSize.padded,
+                                visualDensity: VisualDensity.standard,
                               ),
-                      );
+                              child: Text('${i + 1}'),
+                            )
+                          : FilledButton.tonal(
+                              onPressed: () => _loadChapterPage(i),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(38, 38),
+                                maximumSize: const Size(38, 38),
+                                fixedSize: const Size(38, 38),
+                                padding: EdgeInsets.zero,
+                                backgroundColor: cs.surfaceContainerHigh,
+                                foregroundColor: cs.onSurfaceVariant,
+                                shape: pageButtonShape,
+                                side: BorderSide(color: cs.outline, width: 0.5),
+                                tapTargetSize: MaterialTapTargetSize.padded,
+                                visualDensity: VisualDensity.standard,
+                              ),
+                              child: Text('${i + 1}'),
+                            );
                     }),
                   ),
                 ),

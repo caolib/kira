@@ -45,6 +45,9 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
         backgroundColor: active ? cs.primaryContainer : cs.surfaceContainerHigh,
         foregroundColor: active ? cs.onPrimaryContainer : cs.onSurfaceVariant,
         shape: RoundedRectangleBorder(borderRadius: AppRadius.mdR),
+        side: active
+            ? BorderSide.none
+            : BorderSide(color: cs.outline, width: 0.5),
         tapTargetSize: MaterialTapTargetSize.padded,
         visualDensity: VisualDensity.standard,
       );
@@ -53,11 +56,7 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
     padding: const EdgeInsets.only(left: AppSpacing.sm),
     child: Row(
       mainAxisSize: MainAxisSize.min,
-      children: [
-        _buildSortButton(cs),
-        const SizedBox(width: AppSpacing.sm),
-        _buildAutoLocateButton(cs),
-      ],
+      children: [_buildSortButton(cs), _buildAutoLocateButton(cs)],
     ),
   );
 

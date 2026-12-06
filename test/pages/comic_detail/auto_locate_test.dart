@@ -181,6 +181,99 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  for (final size in [const Size(375, 667), const Size(840, 420)]) {
+    for (final brightness in Brightness.values) {
+      for (final total in [100, 200]) {
+        testWidgets('章节按钮保持 10 间距与未高亮描边（$size，$brightness，$total 章）', (
+          tester,
+        ) async {
+          screen(tester, size);
+          await openDetail(
+            tester,
+            _Manga(total: total),
+            brightness: brightness,
+          );
+
+          final sortButton = find.widgetWithIcon(
+            FilledButton,
+            Icons.arrow_upward,
+          );
+          final locateButton = find.widgetWithIcon(
+            FilledButton,
+            Icons.location_searching,
+          );
+          final cs = Theme.of(tester.element(sortButton)).colorScheme;
+
+          Finder surface(Finder button) =>
+              find.descendant(of: button, matching: find.byType(Material));
+
+          Rect visibleRect(Finder button) => tester.getRect(surface(button));
+
+          void expectButton(Finder button, {bool active = false}) {
+            expect(tester.getSize(button), const Size(48, 48));
+            expect(visibleRect(button).size, const Size(38, 38));
+            final material = tester.widget<Material>(surface(button));
+            final shape = material.shape! as RoundedRectangleBorder;
+            expect(
+              shape.side,
+              active
+                  ? BorderSide.none
+                  : BorderSide(color: cs.outline, width: 0.5),
+            );
+            if (!active) {
+              expect(material.color, cs.surfaceContainerHigh);
+            }
+          }
+
+          expectButton(sortButton);
+          expectButton(locateButton);
+          expect(
+            visibleRect(locateButton).left - visibleRect(sortButton).right,
+            10,
+          );
+
+          if (total > 100) {
+            final firstPage = find.widgetWithText(FilledButton, '1');
+            final secondPage = find.widgetWithText(FilledButton, '2');
+            expectButton(firstPage, active: true);
+            expectButton(secondPage);
+            expect(
+              tester.widget<Material>(surface(firstPage)).color,
+              cs.primary,
+            );
+            expect(
+              visibleRect(secondPage).left - visibleRect(firstPage).right,
+              10,
+            );
+          }
+
+          await settings.setAutoLocateLastReadChapter(true);
+          await tester.pumpAndSettle();
+          final activeLocateButton = find.widgetWithIcon(
+            FilledButton,
+            Icons.my_location,
+          );
+          expectButton(activeLocateButton, active: true);
+          expect(
+            tester.widget<Material>(surface(activeLocateButton)).color,
+            cs.primaryContainer,
+          );
+
+          // 按钮背景外的透明区域仍可点击，不因紧凑布局缩小触控目标。
+          await tester.tapAt(
+            tester.getTopLeft(sortButton) + const Offset(1, 24),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.widgetWithIcon(FilledButton, Icons.arrow_downward),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  }
+
   testWidgets('漫画简介复用正文切换，竖屏三行与横屏默认展开策略不变', (tester) async {
     screen(tester, const Size(375, 667));
     final brief = '用于验证漫画详情简介的三行折叠和点按展开。' * 12;
