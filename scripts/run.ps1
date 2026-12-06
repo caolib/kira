@@ -77,6 +77,36 @@ function Test-Run {
     return ($LASTEXITCODE -eq 0)
 }
 
+function Close-RunCallerPane {
+    # 按调用方身份关闭，不按焦点或启动后端选择，避免误关新建的运行 tab。
+    try {
+        if ($env:HERDR_ENV -eq '1' -and -not [string]::IsNullOrWhiteSpace($env:HERDR_PANE_ID)) {
+            $command = 'herdr'
+            $closeArgs = @('pane', 'close', $env:HERDR_PANE_ID)
+        } elseif (-not [string]::IsNullOrWhiteSpace($env:HC_TERMINAL_ID)) {
+            $raw = herdr-app ls 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0) { throw "无法查询调用方 pane: $raw" }
+            $layout = $raw | ConvertFrom-Json
+            $panes = @($layout.spaces | Where-Object { $null -eq $_.machine } |
+                ForEach-Object { $_.tabs } | ForEach-Object { $_.terminals } |
+                Where-Object {
+                    $_.terminal -ceq $env:HC_TERMINAL_ID -and $_.pane -is [string] -and
+                    -not [string]::IsNullOrWhiteSpace($_.pane)
+                })
+            if ($panes.Count -eq 0) { return } # 隐藏的 core 终端或普通窗口不是 app pane。
+            if ($panes.Count -ne 1) { throw '调用方对应多个 pane，保留当前窗口' }
+            $command = 'herdr-app'
+            $closeArgs = @('do', 'pane.close', '--pane', $panes[0].pane)
+        } else {
+            return
+        }
+        $result = & $command @closeArgs 2>&1 | Out-String
+        if ($LASTEXITCODE -ne 0) { throw "关闭调用方 pane 失败（退出码 $LASTEXITCODE）: $result" }
+    } catch {
+        Write-Warning "应用已启动，但未能关闭调用方 pane: $($_.Exception.Message)"
+    }
+}
+
 # 日志与停止只使用命令行 / 环境变量的后端选择，不读取本机设备配置。
 if ($Target -and -not ($Stop -or $Log) -and (Test-Path -LiteralPath $ConfigPath)) {
     $LocalConfig = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -105,7 +135,7 @@ if (-not $Target) {
   mumu  MuMu 模拟器（自动查找安装位置；可配置实例与 ADB 地址）
   emu   Android emulator（自动选择唯一 AVD；多个时传 -EmulatorName）
 
-  默认     设备准备后异步启动，Flutter 编译在后台继续
+  默认     设备准备后异步启动，Flutter 编译在后台继续；成功后关闭调用方 Herdr pane
   -Stop    停止并清理 Herdr 中的 kira 运行终端
   -Log     查看最近 40 行运行输出
   -Wait    等到 Flutter 就绪后返回（默认不等待）
@@ -203,4 +233,6 @@ if (-not (Get-CopyAuthKeyDefine)) {
     Write-Host '未设置 COPY_AUTH_KEY，接口登录入口将不出现在应用中' -ForegroundColor DarkYellow
 }
 if ($Wait) { node $Driver start --wait } else { node $Driver start }
-exit $LASTEXITCODE
+$startExitCode = $LASTEXITCODE
+if ($startExitCode -eq 0) { Close-RunCallerPane }
+exit $startExitCode

@@ -12,7 +12,10 @@ const DRIVER = path.join(ROOT, '.claude/skills/run-kira/driver.mjs');
 const quote = value => `'${String(value).replaceAll("'", "''")}'`;
 const windowsOnly = { skip: process.platform !== 'win32' };
 
-function run(target, { config = {}, args = [], avds = ['test_avd'], env = {}, alive = false } = {}) {
+function run(target, {
+  config = {}, args = [], avds = ['test_avd'], env = {}, alive = false,
+  startExitCode = 0, closeExitCode = 0, appListExitCode = 0, appLayout = { spaces: [] },
+} = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "kira-run-test's-"));
   const manager = path.join(dir, 'fake manager.ps1');
   const configPath = path.join(dir, 'config.json');
@@ -29,7 +32,22 @@ function global:node {
   [Console]::WriteLine('NODE:' + ($args -join '|'));
   [Console]::WriteLine('DEVICE:' + $env:KIRA_DEVICE);
   [Console]::WriteLine('TARGET:' + $env:KIRA_TARGET);
-  $global:LASTEXITCODE = 0;
+  $global:LASTEXITCODE = if ($args[1] -eq 'start') { ${startExitCode} } else { 0 };
+}
+function global:herdr {
+  [Console]::WriteLine('HERDR:' + ($args -join '|'));
+  if (${closeExitCode} -ne 0) { Write-Output 'close failed: test pane busy' }
+  $global:LASTEXITCODE = ${closeExitCode};
+}
+function global:herdr-app {
+  [Console]::WriteLine('APP:' + ($args -join '|'));
+  if ($args[0] -eq 'ls') {
+    Write-Output ${quote(typeof appLayout === 'string' ? appLayout : JSON.stringify(appLayout))};
+    $global:LASTEXITCODE = ${appListExitCode};
+  } else {
+    if (${closeExitCode} -ne 0) { Write-Output 'close failed: test pane busy' }
+    $global:LASTEXITCODE = ${closeExitCode};
+  }
 }
 function global:flutter {
   [Console]::WriteLine('FLUTTER:' + ($args -join '|'));
@@ -42,6 +60,9 @@ function global:adb {
   $global:LASTEXITCODE = 0;
 }
 & ${quote(SCRIPT)} ${target || ''} -ConfigPath ${quote(configPath)} ${args.map(a => a.startsWith('-') ? a : quote(a)).join(' ')}
+if ($?) { exit $LASTEXITCODE }
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+exit 1
 `;
   try {
     return spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', setup], {
@@ -52,6 +73,7 @@ function global:adb {
         ...process.env,
         PATH: `${bin}${path.delimiter}${process.env.PATH || ''}`,
         COPY_AUTH_KEY: '', KIRA_HERDR_BACKEND: '',
+        HERDR_ENV: '', HERDR_PANE_ID: '', HC_TERMINAL_ID: '',
         KIRA_MUMU_MANAGER: '', KIRA_MUMU_INDEX: '', KIRA_MUMU_ADB_ADDR: '', KIRA_EMULATOR_NAME: '',
         KIRA_TEST_SERIAL: 'emulator-5678', KIRA_TEST_AVD: 'test_avd',
         ...env,
@@ -74,6 +96,104 @@ test('run.ps1 resolves the driver from its own path even when called outside the
   assert.match(result.stdout, /DEVICE:windows/);
   assert.match(result.stdout, /TARGET:win/);
   assert.ok(!result.stdout.includes('|--wait'));
+});
+
+const tuiCaller = { HERDR_ENV: '1', HERDR_PANE_ID: 'w3C:pA' };
+const appCaller = { HC_TERMINAL_ID: 't3b' };
+const appLayout = {
+  spaces: [
+    { machine: 'remote', tabs: [{ terminals: [{ terminal: 't3b', pane: 'p-remote' }] }] },
+    { machine: null, tabs: [
+      { active: true, terminals: [{ terminal: 't8', pane: 'p-new-run' }] },
+      { active: false, terminals: [{ terminal: 't3b', pane: 'p-caller' }] },
+    ] },
+  ],
+};
+
+function assertNoPaneClose(result) {
+  assert.doesNotMatch(result.stdout, /(?:HERDR:pane\|close|APP:do\|pane\.close)/);
+}
+
+test('ordinary terminals do not inspect or close Herdr panes', windowsOnly, () => {
+  for (const env of [{}, { HERDR_ENV: '1' }, { HERDR_PANE_ID: 'w1:p1' }]) {
+    const result = run('win', { env });
+    success(result);
+    assert.doesNotMatch(result.stdout, /(?:HERDR|APP):/);
+  }
+});
+
+test('successful startup closes the calling TUI pane, even with an app launch backend', windowsOnly, () => {
+  for (const args of [[], ['-Wait'], ['-Backend', 'app']]) {
+    const result = run('win', { args, env: { ...appCaller, ...tuiCaller }, appLayout });
+    success(result);
+    assert.match(result.stdout, /HERDR:pane\|close\|w3C:pA/);
+    assert.doesNotMatch(result.stdout, /APP:/);
+    assert.ok(result.stdout.indexOf('|start') < result.stdout.indexOf('HERDR:pane|close'));
+  }
+});
+
+test('successful startup closes only the exact local app caller pane, not the focused run tab', windowsOnly, () => {
+  const result = run('win', { env: appCaller, appLayout });
+  success(result);
+  assert.match(result.stdout, /APP:do\|pane\.close\|--pane\|p-caller/);
+  assert.doesNotMatch(result.stdout, /APP:do\|.*(?:p-new-run|p-remote)/);
+  assert.ok(result.stdout.indexOf('|start') < result.stdout.indexOf('APP:ls'));
+});
+
+test('an app terminal without exactly one local pane is not closed', windowsOnly, () => {
+  for (const layout of [
+    { spaces: [] },
+    { spaces: [{ machine: 'remote', tabs: [{ terminals: [{ terminal: 't3b', pane: 'p-remote' }] }] }] },
+    { spaces: [{ machine: null, tabs: [{ terminals: [{ terminal: 't3b', sub_agents: [{ terminal: 't9', pane: 'p-child' }] }] }] }] },
+    { spaces: [{ machine: null, tabs: [{ terminals: [{ terminal: 't3b', pane: 'p1' }, { terminal: 't3b', pane: 'p2' }] }] }] },
+  ]) {
+    const result = run('win', { env: appCaller, appLayout: layout });
+    success(result);
+    assertNoPaneClose(result);
+  }
+});
+
+test('failed startup or device preparation retains the calling pane', windowsOnly, () => {
+  for (const env of [tuiCaller, appCaller]) {
+    const failed = run('win', { env, startExitCode: 7 });
+    assert.equal(failed.status, 7);
+    assert.doesNotMatch(failed.stdout, /(?:HERDR|APP):/);
+    const deviceFailure = run('emu', { env, avds: [] });
+    assert.notEqual(deviceFailure.status, 0);
+    assert.doesNotMatch(deviceFailure.stdout, /(?:HERDR|APP):/);
+  }
+});
+
+test('help, log and stop never close the calling pane', windowsOnly, () => {
+  for (const env of [tuiCaller, appCaller]) {
+    for (const args of [[], ['-Log'], ['-Stop']]) {
+      const result = run('', { env, args });
+      success(result);
+      assert.doesNotMatch(result.stdout, /(?:HERDR|APP):/);
+    }
+  }
+});
+
+test('pane close failure reports the real cause without changing startup success', windowsOnly, () => {
+  for (const env of [tuiCaller, appCaller]) {
+    const result = run('win', { env, appLayout, closeExitCode: 9 });
+    success(result);
+    assert.match(result.stdout, /close failed: test pane busy/);
+    assert.match(result.stdout, /未能关闭/);
+  }
+});
+
+test('app layout query errors retain the pane and startup result', windowsOnly, () => {
+  for (const options of [
+    { appListExitCode: 3, appLayout: 'layout unavailable' },
+    { appLayout: '{bad json' },
+  ]) {
+    const result = run('win', { env: appCaller, ...options });
+    success(result);
+    assertNoPaneClose(result);
+    assert.match(result.stdout, /未能关闭/);
+    if (options.appListExitCode) assert.match(result.stdout, /layout unavailable/);
+  }
 });
 
 test('run.ps1 forwards explicit wait and rejects conflicting switches', windowsOnly, () => {
