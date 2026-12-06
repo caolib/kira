@@ -31,6 +31,7 @@ class ReleaseManifestTest(unittest.TestCase):
         self.version = "1.7.6"
         self.build = "629"
         self.ipa_name = "kira-1.7.6+629-ios-unsigned.ipa"
+        self.linux_name = "kira-1.7.6+629-linux-x64.tar.gz"
         self.pubspec = self.root / "pubspec.yaml"
         self.pubspec.write_text("name: kira\nversion: 1.7.6+629\n", encoding="utf-8")
         self.notes = self.root / "notes.md"
@@ -99,6 +100,26 @@ class ReleaseManifestTest(unittest.TestCase):
             "state": "uploaded",
             "size": len(payload),
         })
+
+    def add_linux(self):
+        payload = b"validated Linux archive"
+        self.payloads[self.linux_name] = payload
+        archive = self.artifacts / self.linux_name
+        archive.write_bytes(payload)
+        self.release["assets"].append({
+            "name": self.linux_name,
+            "state": "uploaded",
+            "size": len(payload),
+            "browser_download_url": f"https://github.com/{self.repo}/releases/download/{self.tag}/{self.linux_name}",
+            "digest": f"sha256:{hashlib.sha256(payload).hexdigest()}",
+        })
+        return archive
+
+    def mock_manifest_transfer(self, *args):
+        if args[1] == "download":
+            self.mock_download(*args)
+        else:
+            self.assertEqual(args[:3], ("release", "upload", self.tag))
 
     def test_manifest_has_all_installers_and_exact_metadata(self):
         with patch.object(manifest_script, "gh") as gh:
@@ -507,6 +528,378 @@ class ReleaseManifestTest(unittest.TestCase):
                         with self.assertRaises(subprocess.CalledProcessError):
                             manifest_script.fetch_release(self.repo, self.tag)
                         log.write.assert_called_once_with(stderr)
+
+    def test_all_phases_preserve_already_published_optional_platforms(self):
+        self.add_linux()
+        for phase in ("base", "complete", "linux", None):
+            with self.subTest(phase=phase):
+                self.output.unlink(missing_ok=True)
+                with patch.object(manifest_script, "fetch_release", return_value=self.release), \
+                        patch.object(manifest_script, "gh") as gh:
+                    manifest_script.publish_manifest(self.repo, self.tag, self.pubspec, self.output, phase=phase)
+                data = json.loads(self.output.read_text(encoding="utf-8"))
+                self.assertEqual({asset["platform"] for asset in data["assets"]},
+                                 {"android", "windows", "ios", "linux"})
+                linux = next(asset for asset in data["assets"] if asset["name"] == self.linux_name)
+                self.assertEqual((linux["platform"], linux["arch"]), ("linux", "x64"))
+                self.assertEqual(linux["sha256"], hashlib.sha256(self.payloads[self.linux_name]).hexdigest())
+                gh.assert_called_once_with("release", "upload", self.tag, str(self.output), f"--repo={self.repo}")
+
+    def test_linux_phase_updates_base_without_requiring_ipa(self):
+        self.release["assets"].pop()
+        base = manifest_script.build_manifest(self.release, self.repo, self.tag, self.version,
+                                              self.build, include_ios=False)
+        self.add_existing_manifest(base)
+        self.add_linux()
+        with patch.object(manifest_script, "fetch_release", return_value=self.release), \
+                patch.object(manifest_script, "gh", side_effect=self.mock_manifest_transfer) as gh:
+            manifest_script.publish_manifest(self.repo, self.tag, self.pubspec, self.output, phase="linux")
+        data = json.loads(self.output.read_text(encoding="utf-8"))
+        self.assertEqual({asset["platform"] for asset in data["assets"]}, {"android", "windows", "linux"})
+        gh.assert_called_with("release", "upload", self.tag, str(self.output), f"--repo={self.repo}", "--clobber")
+
+    def test_linux_phase_requires_linux_before_hashing_or_uploading(self):
+        for with_ios in (True, False):
+            with self.subTest(with_ios=with_ios):
+                release = copy.deepcopy(self.release)
+                if not with_ios:
+                    release["assets"].pop()
+                with patch.object(manifest_script, "fetch_release", return_value=release), \
+                        patch.object(manifest_script, "asset_sha256") as checksum, \
+                        patch.object(manifest_script, "gh") as gh:
+                    with self.assertRaisesRegex(ValueError, r"Missing Release installers: .*linux-x64\.tar\.gz"):
+                        manifest_script.publish_manifest(self.repo, self.tag, self.pubspec, self.output, phase="linux")
+                checksum.assert_not_called()
+                gh.assert_not_called()
+                self.assertFalse(self.output.exists())
+
+    def test_ios_and_linux_append_in_either_order_without_losing_platforms(self):
+        initial = copy.deepcopy(self.release)
+        final_manifests = []
+        for order in (("ios", "linux"), ("linux", "ios")):
+            with self.subTest(order=order):
+                self.output.unlink(missing_ok=True)
+                self.release = copy.deepcopy(initial)
+                self.release["assets"] = [asset for asset in self.release["assets"] if asset["name"] != self.ipa_name]
+                archive = self.add_linux()
+                self.release["assets"].pop()
+                calls = []
+
+                def transfer(*args):
+                    calls.append(args)
+                    if args[1] == "download":
+                        return self.mock_download(*args)
+                    self.assertEqual(args[:3], ("release", "upload", self.tag))
+                    path = Path(args[3])
+                    if path.name == "release.json":
+                        existing = any(asset["name"] == path.name for asset in self.release["assets"])
+                        self.assertEqual("--clobber" in args, existing)
+                        self.release["assets"] = [asset for asset in self.release["assets"] if asset["name"] != path.name]
+                        self.add_existing_manifest(json.loads(path.read_text(encoding="utf-8")))
+                    else:
+                        self.assertNotIn("--clobber", args)
+                        self.release["assets"].append({
+                            "name": path.name, "state": "uploaded", "size": path.stat().st_size,
+                            "browser_download_url": f"https://github.com/{self.repo}/releases/download/{self.tag}/{path.name}",
+                            "digest": f"sha256:{hashlib.sha256(path.read_bytes()).hexdigest()}",
+                        })
+
+                with patch.object(manifest_script, "fetch_release", side_effect=lambda *args: copy.deepcopy(self.release)), \
+                        patch.object(manifest_script, "gh", side_effect=transfer):
+                    manifest_script.publish_manifest(self.repo, self.tag, self.pubspec, self.output, phase="base")
+                    expected_platforms = {"android", "windows"}
+                    for platform in order:
+                        self.output.unlink()
+                        if platform == "ios":
+                            manifest_script.attach_ios(self.repo, self.tag, self.pubspec, self.artifacts / self.ipa_name)
+                        else:
+                            manifest_script.attach_linux(self.repo, self.tag, self.pubspec, archive)
+                        phase = "complete" if platform == "ios" else "linux"
+                        manifest_script.publish_manifest(self.repo, self.tag, self.pubspec, self.output, phase=phase)
+                        expected_platforms.add(platform)
+                        published = json.loads(self.payloads["release.json"])
+                        self.assertEqual({asset["platform"] for asset in published["assets"]}, expected_platforms)
+                    final_manifests.append(published)
+                self.assertEqual(sum(args[1] == "upload" for args in calls), 5)
+        self.assertEqual(final_manifests[0], final_manifests[1])
+
+    def test_ios_upload_failure_does_not_prevent_linux_append(self):
+        self.release["assets"].pop()
+        base = manifest_script.build_manifest(self.release, self.repo, self.tag, self.version,
+                                              self.build, include_ios=False)
+        self.add_existing_manifest(base)
+        archive = self.add_linux()
+        linux_asset = self.release["assets"].pop()
+        failure = subprocess.CalledProcessError(1, ["gh", "release", "upload"])
+        with patch.object(manifest_script, "fetch_release", return_value=self.release), \
+                patch.object(manifest_script, "gh", side_effect=failure) as gh:
+            with self.assertRaises(subprocess.CalledProcessError):
+                manifest_script.attach_ios(self.repo, self.tag, self.pubspec, self.artifacts / self.ipa_name)
+        gh.assert_called_once()
+        self.assertNotIn("--clobber", gh.call_args.args)
+        updated = copy.deepcopy(self.release)
+        updated["assets"].append(linux_asset)
+        with patch.object(manifest_script, "fetch_release", side_effect=[self.release, updated]), \
+                patch.object(manifest_script, "gh") as gh:
+            manifest_script.attach_linux(self.repo, self.tag, self.pubspec, archive)
+        gh.assert_called_once_with("release", "upload", self.tag, str(archive), f"--repo={self.repo}")
+        with patch.object(manifest_script, "fetch_release", return_value=updated), \
+                patch.object(manifest_script, "gh", side_effect=self.mock_manifest_transfer):
+            manifest_script.publish_manifest(self.repo, self.tag, self.pubspec, self.output, phase="linux")
+        self.assertNotIn("ios", {asset["platform"] for asset in json.loads(self.output.read_text(encoding="utf-8"))["assets"]})
+
+    def test_base_create_retry_accepts_linux_without_requiring_ios_or_local_artifacts(self):
+        self.release["assets"].pop()
+        self.add_linux()
+        for path in self.artifacts.iterdir():
+            path.unlink()
+        with patch.object(manifest_script, "fetch_release", return_value=self.release), \
+                patch.object(manifest_script, "gh") as gh:
+            manifest_script.create_release(self.repo, self.tag, self.pubspec, self.artifacts,
+                                           self.notes, include_ios=False)
+        gh.assert_not_called()
+
+    def test_base_retry_does_not_clobber_any_verified_optional_subset(self):
+        self.add_linux()
+        complete = self.build_manifest()
+        for platforms in ({"android", "windows"}, {"android", "windows", "ios"},
+                          {"android", "windows", "linux"}, {"android", "windows", "ios", "linux"}):
+            with self.subTest(platforms=platforms):
+                self.release["assets"] = [asset for asset in self.release["assets"] if asset["name"] != "release.json"]
+                self.output.unlink(missing_ok=True)
+                existing = {**complete, "assets": [asset for asset in complete["assets"] if asset["platform"] in platforms]}
+                self.add_existing_manifest(existing)
+                with patch.object(manifest_script, "fetch_release", return_value=self.release), \
+                        patch.object(manifest_script, "gh", side_effect=self.mock_download) as gh:
+                    manifest_script.publish_manifest(self.repo, self.tag, self.pubspec, self.output, phase="base")
+                gh.assert_called_once()
+                self.assertEqual(json.loads(self.output.read_text(encoding="utf-8")), complete)
+
+    def test_default_phase_never_replaces_an_optional_subset(self):
+        self.add_linux()
+        complete = self.build_manifest()
+        self.add_existing_manifest({**complete, "assets": [asset for asset in complete["assets"] if asset["platform"] != "linux"]})
+        with patch.object(manifest_script, "fetch_release", return_value=self.release), \
+                patch.object(manifest_script, "gh", side_effect=self.mock_download) as gh:
+            with self.assertRaisesRegex(ValueError, "refusing to overwrite"):
+                self.publish_manifest()
+        gh.assert_called_once()
+
+    def test_manifest_cannot_drop_a_previously_published_optional_platform(self):
+        self.add_linux()
+        complete = self.build_manifest()
+        for removed, phase in (("ios", "linux"), ("linux", "complete")):
+            for action_phase in ("base", phase):
+                with self.subTest(removed=removed, phase=action_phase):
+                    release = copy.deepcopy(self.release)
+                    name = self.ipa_name if removed == "ios" else self.linux_name
+                    release["assets"] = [asset for asset in release["assets"] if asset["name"] not in (name, "release.json")]
+                    self.output.unlink(missing_ok=True)
+                    self.release["assets"] = [asset for asset in self.release["assets"] if asset["name"] != "release.json"]
+                    self.add_existing_manifest(complete)
+                    release["assets"].append(copy.deepcopy(self.release["assets"][-1]))
+                    with patch.object(manifest_script, "fetch_release", return_value=release), \
+                            patch.object(manifest_script, "gh", side_effect=self.mock_download) as gh:
+                        with self.assertRaisesRegex(ValueError, "refusing to overwrite"):
+                            manifest_script.publish_manifest(self.repo, self.tag, self.pubspec, self.output, phase=action_phase)
+                    gh.assert_called_once()
+
+    def test_extension_rejects_changed_metadata_assets_and_nonoptional_additions(self):
+        self.add_linux()
+        complete = self.build_manifest()
+        base = {**complete, "assets": complete["assets"][:4]}
+        mutations = (
+            lambda data: data.update(name="different title"),
+            lambda data: data.update(release_notes="different notes"),
+            lambda data: data.update(published_at="2026-11-08T04:30:01+08:00"),
+            lambda data: data.update(schema_version=True),
+            lambda data: data.update(build_number=629.0),
+            lambda data: data.update(unexpected="field"),
+            lambda data: data["assets"][0].update(sha256="0" * 64),
+            lambda data: data["assets"][0].update(size=True),
+            lambda data: data["assets"][0].update(download_url="https://mirror.example/package.apk"),
+            lambda data: data["assets"][0].update(arch="other"),
+            lambda data: data["assets"].pop(0),
+            lambda data: data["assets"].append(copy.deepcopy(data["assets"][0])),
+            lambda data: data.update(assets=[None]),
+            lambda data: data.update(assets="invalid"),
+        )
+        for index, mutate in enumerate(mutations):
+            for phase in ("base", "complete", "linux"):
+                with self.subTest(mutation=index, phase=phase):
+                    self.release["assets"] = [asset for asset in self.release["assets"] if asset["name"] != "release.json"]
+                    self.output.unlink(missing_ok=True)
+                    existing = copy.deepcopy(base)
+                    mutate(existing)
+                    self.add_existing_manifest(existing)
+                    with patch.object(manifest_script, "fetch_release", return_value=self.release), \
+                            patch.object(manifest_script, "gh", side_effect=self.mock_download) as gh:
+                        with self.assertRaisesRegex(ValueError, "refusing to overwrite"):
+                            manifest_script.publish_manifest(self.repo, self.tag, self.pubspec, self.output, phase=phase)
+                    gh.assert_called_once()
+
+    def test_attach_linux_uploads_only_archive_and_reads_back(self):
+        archive = self.add_linux()
+        (self.artifacts / (self.linux_name + ".sha256")).write_text("validated separately", encoding="utf-8")
+        updated = copy.deepcopy(self.release)
+        self.release["assets"].pop()
+        with patch.object(manifest_script, "fetch_release", side_effect=[self.release, updated]) as fetch, \
+                patch.object(manifest_script, "gh") as gh:
+            manifest_script.attach_linux(self.repo, self.tag, self.pubspec, archive)
+        gh.assert_called_once_with("release", "upload", self.tag, str(archive), f"--repo={self.repo}")
+        self.assertEqual(fetch.call_count, 2)
+
+    def test_attach_linux_never_overwrites_published_archive_with_rebuilt_bytes(self):
+        archive = self.add_linux()
+        archive.write_bytes(b"different rebuild")
+        with patch.object(manifest_script, "fetch_release", return_value=self.release) as fetch, \
+                patch.object(manifest_script, "gh") as gh:
+            manifest_script.attach_linux(self.repo, self.tag, self.pubspec, archive)
+        fetch.assert_called_once()
+        gh.assert_not_called()
+
+    def test_attach_linux_rejects_wrong_version_build_name_empty_and_missing_archive(self):
+        names = ("kira-1.7.5+629-linux-x64.tar.gz", "kira-1.7.6+630-linux-x64.tar.gz",
+                 "kira-v1.7.6-629-linux-x64.tar.gz", self.linux_name + ".sha256",
+                 "kira-1.7.6+629-linux-arm64.tar.gz")
+        for name in names:
+            path = self.artifacts / name
+            path.write_bytes(b"archive")
+            with self.subTest(name=name), \
+                    patch.object(manifest_script, "fetch_release") as fetch, \
+                    patch.object(manifest_script, "gh") as gh:
+                with self.assertRaisesRegex(ValueError, "Expected a non-empty Linux archive"):
+                    manifest_script.attach_linux(self.repo, self.tag, self.pubspec, path)
+            fetch.assert_not_called()
+            gh.assert_not_called()
+        path = self.artifacts / self.linux_name
+        for kind in ("missing", "empty", "directory"):
+            if kind == "empty":
+                path.write_bytes(b"")
+            elif kind == "directory":
+                path.unlink()
+                path.mkdir()
+            with self.subTest(kind=kind), patch.object(manifest_script, "fetch_release") as fetch:
+                with self.assertRaisesRegex(ValueError, "Expected a non-empty Linux archive"):
+                    manifest_script.attach_linux(self.repo, self.tag, self.pubspec, path)
+            fetch.assert_not_called()
+
+    def test_attach_linux_rejects_wrong_tag_before_api_call(self):
+        archive = self.add_linux()
+        with patch.object(manifest_script, "fetch_release") as fetch:
+            with self.assertRaisesRegex(ValueError, "does not match pubspec"):
+                manifest_script.attach_linux(self.repo, "v1.7.5", self.pubspec, archive)
+        fetch.assert_not_called()
+
+    def test_linux_remote_assets_reject_wrong_names_duplicates_and_incomplete_uploads(self):
+        self.add_linux()
+        mutations = (
+            ("name", "kira-1.7.5+629-linux-x64.tar.gz"),
+            ("name", "kira-1.7.6+630-linux-x64.tar.gz"),
+            ("name", self.linux_name + ".sha256"),
+            ("state", "new"), ("size", 0), ("size", True),
+            ("browser_download_url", "https://mirror.example/linux.tar.gz"),
+        )
+        for field, value in mutations:
+            with self.subTest(field=field, value=value):
+                release = copy.deepcopy(self.release)
+                release["assets"][-1][field] = value
+                with self.assertRaises(ValueError):
+                    manifest_script.build_manifest(release, self.repo, self.tag, self.version,
+                                                   self.build, include_ios=False)
+        self.release["assets"].append(copy.deepcopy(self.release["assets"][-1]))
+        with self.assertRaisesRegex(ValueError, "Duplicate Release asset"):
+            self.build_manifest()
+
+    def test_linux_download_url_may_percent_encode_plus_and_old_assets_use_remote_digest_fallback(self):
+        self.add_linux()
+        asset = self.release["assets"][-1]
+        asset["browser_download_url"] = asset["browser_download_url"].replace("+", "%2B")
+        asset.pop("digest")
+        (self.artifacts / self.linux_name).write_bytes(b"different rebuild")
+        with patch.object(manifest_script, "gh", side_effect=self.mock_download) as gh:
+            data = self.build_manifest()
+        linux = next(item for item in data["assets"] if item["platform"] == "linux")
+        self.assertEqual(linux["download_url"], asset["browser_download_url"])
+        self.assertEqual(linux["sha256"], hashlib.sha256(self.payloads[self.linux_name]).hexdigest())
+        gh.assert_called_once()
+
+    def test_attach_linux_requires_existing_stable_release_and_all_four_base_installers(self):
+        archive = self.add_linux()
+        valid = copy.deepcopy(self.release)
+        valid["assets"].pop()
+        cases = [("missing", None), ("missing base", {**valid, "assets": valid["assets"][1:]}),
+                 ("draft", {**valid, "draft": True}), ("prerelease", {**valid, "prerelease": True})]
+        for name, release in cases:
+            with self.subTest(name=name), patch.object(manifest_script, "fetch_release", return_value=release), \
+                    patch.object(manifest_script, "gh") as gh:
+                with self.assertRaises(ValueError):
+                    manifest_script.attach_linux(self.repo, self.tag, self.pubspec, archive)
+            gh.assert_not_called()
+
+    def test_attach_linux_readback_rejects_missing_release_archive_and_base_installer(self):
+        archive = self.add_linux()
+        updated = copy.deepcopy(self.release)
+        self.release["assets"].pop()
+        for release in (None, self.release, {**updated, "assets": updated["assets"][1:]}):
+            with self.subTest(release=release), \
+                    patch.object(manifest_script, "fetch_release", side_effect=[self.release, release]) as fetch, \
+                    patch.object(manifest_script, "gh") as gh:
+                with self.assertRaises(ValueError):
+                    manifest_script.attach_linux(self.repo, self.tag, self.pubspec, archive)
+            self.assertEqual(fetch.call_count, 2)
+            gh.assert_called_once_with("release", "upload", self.tag, str(archive), f"--repo={self.repo}")
+
+    def test_linux_network_and_upload_failures_propagate_without_fallback_or_clobber(self):
+        archive = self.add_linux()
+        self.release["assets"].pop()
+        failure = subprocess.CalledProcessError(1, ["gh"])
+        for stage in ("initial fetch", "upload", "readback"):
+            with self.subTest(stage=stage):
+                fetch_results = [failure] if stage == "initial fetch" else [self.release, failure]
+                with patch.object(manifest_script, "fetch_release", side_effect=fetch_results) as fetch, \
+                        patch.object(manifest_script, "gh", side_effect=failure if stage == "upload" else None) as gh:
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        manifest_script.attach_linux(self.repo, self.tag, self.pubspec, archive)
+                if stage == "initial fetch":
+                    gh.assert_not_called()
+                else:
+                    gh.assert_called_once_with("release", "upload", self.tag, str(archive), f"--repo={self.repo}")
+                self.assertEqual(fetch.call_count, 2 if stage == "readback" else 1)
+
+    def test_linux_manifest_upload_failure_does_not_delete_existing_manifest(self):
+        self.release["assets"].pop()
+        base = manifest_script.build_manifest(self.release, self.repo, self.tag, self.version,
+                                              self.build, include_ios=False)
+        self.add_existing_manifest(base)
+        self.add_linux()
+        failure = subprocess.CalledProcessError(1, ["gh", "release", "upload"])
+
+        def transfer(*args):
+            if args[1] == "download":
+                return self.mock_download(*args)
+            raise failure
+
+        with patch.object(manifest_script, "fetch_release", return_value=self.release), \
+                patch.object(manifest_script, "gh", side_effect=transfer) as gh:
+            with self.assertRaises(subprocess.CalledProcessError):
+                manifest_script.publish_manifest(self.repo, self.tag, self.pubspec, self.output, phase="linux")
+        self.assertEqual(gh.call_count, 2)
+        gh.assert_called_with("release", "upload", self.tag, str(self.output), f"--repo={self.repo}", "--clobber")
+        self.assertEqual(json.loads(self.payloads["release.json"]), base)
+
+    def test_cli_exposes_attach_linux_archive_and_upload_linux_phase(self):
+        arguments = ("--repo", self.repo, "--tag", self.tag, "--pubspec", str(self.pubspec))
+        archive = self.artifacts / self.linux_name
+        with patch.object(manifest_script.sys, "stdout"), patch.object(manifest_script.sys, "stderr"):
+            with patch.object(manifest_script.sys, "argv", [str(SCRIPT), "attach-linux", *arguments, "--archive", str(archive)]), \
+                    patch.object(manifest_script, "attach_linux") as attach:
+                manifest_script.main()
+            attach.assert_called_once_with(self.repo, self.tag, str(self.pubspec), str(archive))
+            with patch.object(manifest_script.sys, "argv", [str(SCRIPT), "upload", *arguments, "--phase", "linux", "--output", str(self.output)]), \
+                    patch.object(manifest_script, "publish_manifest") as publish:
+                manifest_script.main()
+            publish.assert_called_once_with(self.repo, self.tag, str(self.pubspec), str(self.output), phase="linux")
 
 
 if __name__ == "__main__":

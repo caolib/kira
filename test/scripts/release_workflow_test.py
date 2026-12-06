@@ -59,8 +59,8 @@ class ReleaseWorkflowTest(unittest.TestCase):
 
     def test_every_application_and_release_checkout_stays_on_the_tag(self):
         self.assertEqual(set(self.jobs), {
-            "release-target", "build-android", "build-windows", "build-ios",
-            "release", "append-ios", "sync-ci-release",
+            "release-target", "build-android", "build-windows", "build-ios", "build-linux",
+            "release", "append-ios", "append-linux", "sync-ci-release",
         })
         self.assertEqual(self.jobs["build-ios"]["with"], {
             "source_ref": "${{ needs.release-target.outputs.source_sha }}",
@@ -71,7 +71,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertIn('"$(git rev-parse HEAD)"', target["steps"][1]["run"])
         auxiliary = []
         for name, job in self.jobs.items():
-            if name == "build-ios":
+            if name in {"build-ios", "build-linux"}:
                 continue
             checkouts = [step for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@")]
             primary = [step for step in checkouts if not step.get("with", {}).get("path")]
@@ -85,8 +85,9 @@ class ReleaseWorkflowTest(unittest.TestCase):
             "build-android": self.step("build-android", "Checkout workflow build tools for manual recovery"),
             "release": self.step("release", MANIFEST_TOOLS_STEP),
             "append-ios": self.step("append-ios", MANIFEST_TOOLS_STEP),
+            "append-linux": self.step("append-linux", MANIFEST_TOOLS_STEP),
         })
-        self.assertEqual(len(auxiliary), 3)
+        self.assertEqual(len(auxiliary), 4)
 
     def test_auxiliary_checkout_is_manual_and_uses_immutable_workflow_sha(self):
         checkout = self.step("build-android", "Checkout workflow build tools for manual recovery")
@@ -157,7 +158,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
                 self.assertNotIn("continue-on-error", job)
                 for step in job.get("steps", []):
                     self.assertNotIn("continue-on-error", step)
-                    if name in {"release", "append-ios", "sync-ci-release"}:
+                    if name in {"release", "append-ios", "append-linux", "sync-ci-release"}:
                         self.assertNotIn("if", step)
 
     def test_manifest_tools_are_pinned_to_the_workflow_and_tested(self):
@@ -249,6 +250,120 @@ class ReleaseWorkflowTest(unittest.TestCase):
         ])
         self.assert_manifest_step("append-ios", attach, "attach-ios", inputs=("--ipa", "ios-artifact/*.ipa"))
         self.assert_manifest_step("append-ios", upload, "upload", ("--phase", "complete"))
+
+    def test_linux_build_is_independent_and_uses_the_immutable_application_sha(self):
+        target = self.jobs["release-target"]
+        self.assertEqual(target["outputs"]["build_linux"], "${{ steps.capabilities.outputs.build_linux }}")
+        self.assertEqual(target["steps"][0]["with"]["sparse-checkout"].splitlines(), [
+            ".github/workflows/build-ios-package.yml", ".github/actions/setup-flutter/action.yml",
+            ".flutter-version", "linux/CMakeLists.txt",
+        ])
+        capability = target["steps"][1]["run"]
+        self.assertIn("[ -f linux/CMakeLists.txt ]", capability)
+        self.assertIn("[ -f .flutter-version ]", capability)
+        self.assertIn("[ -f .github/actions/setup-flutter/action.yml ]", capability)
+        self.assertIn("printf 'build_linux=false", capability)
+        job = self.jobs["build-linux"]
+        self.assertEqual(job["needs"], "release-target")
+        self.assertEqual(job["if"], "${{ needs.release-target.outputs.build_linux == 'true' }}")
+        self.assertEqual(job["uses"], "./.github/workflows/build-linux.yml")
+        self.assertEqual(job["permissions"], {"contents": "read"})
+        self.assertEqual(job["with"], {
+            "source_ref": "${{ needs.release-target.outputs.source_sha }}",
+            "tag_name": "${{ github.event.inputs.tag_name || github.ref_name }}",
+        })
+        # Neither successful base release nor iOS depends on Linux's result.
+        for name in ("release", "build-ios", "append-ios", "sync-ci-release"):
+            self.assertNotIn("build-linux", self.jobs[name].get("needs", []))
+            self.assertNotIn("append-linux", self.jobs[name].get("needs", []))
+
+    def test_optional_platform_append_jobs_serialize_without_cross_dependencies(self):
+        ios = self.jobs["append-ios"]
+        linux = self.jobs["append-linux"]
+        self.assertEqual(linux["needs"], ["release-target", "release", "build-linux"])
+        self.assertEqual(linux["if"], "${{ success() && needs.release-target.outputs.build_linux == 'true' }}")
+        self.assertEqual(ios["concurrency"], linux["concurrency"])
+        self.assertEqual(linux["concurrency"], {
+            "group": "release-assets-${{ github.event.inputs.tag_name || github.ref_name }}",
+            "cancel-in-progress": "false",
+        })
+        self.assertNotEqual(linux["concurrency"]["group"], self.workflow["concurrency"]["group"])
+        self.assertNotIn("append-ios", linux["needs"])
+        self.assertNotIn("build-ios", linux["needs"])
+        self.assertNotIn("continue-on-error", linux)
+
+    def test_linux_append_uses_workflow_tools_and_verifies_the_sealed_artifact(self):
+        job = self.jobs["append-linux"]
+        self.assertEqual(job["permissions"], {"contents": "write"})
+        self.assertEqual(job["steps"][0]["with"]["sparse-checkout"], "pubspec.yaml")
+        checkout = self.step("append-linux", MANIFEST_TOOLS_STEP)
+        self.assertEqual(checkout["with"], {
+            "ref": "${{ github.workflow_sha }}", "path": MANIFEST_TOOLS_DIRECTORY,
+            "persist-credentials": "false", "sparse-checkout-cone-mode": "false",
+            "sparse-checkout": f"{MANIFEST_SCRIPT}\n{MANIFEST_TEST}\n"
+                               "scripts/package_linux.py\ntest/scripts/package_linux_test.py\n",
+        })
+        tests = self.step("append-linux", "Test release manifest generator")["run"].splitlines()
+        self.assertEqual(len(tests), 2)
+        for line, filename in zip(tests, ("generate_release_manifest_test.py", "package_linux_test.py")):
+            self.assertEqual(shlex.split(line), ["python3", "-I", "-m", "unittest", "discover",
+                                               "-s", ".release-manifest-tools/test/scripts", "-p", filename])
+        gate = self.step("append-linux", "Require sealed Linux artifact ID")
+        self.assertEqual(gate["run"], 'test -n "$LINUX_ID"')
+        self.assertEqual(gate["env"], {"LINUX_ID": "${{ needs.build-linux.outputs.artifact_id }}"})
+        download = self.step("append-linux", "Download sealed Linux archive and provenance")
+        self.assertEqual(download["with"], {
+            "artifact-ids": "${{ needs.build-linux.outputs.artifact_id }}",
+            "path": "linux-artifact/", "merge-multiple": "true",
+        })
+        verify = self.step("append-linux", "Verify Linux archive before adding it to the release")
+        self.assertEqual(verify["env"], {"SOURCE_SHA": "${{ needs.release-target.outputs.source_sha }}"})
+        self.assertEqual(shlex.split(verify["run"].replace("\\\n", " ")), [
+            "python3", "-I", ".release-manifest-tools/scripts/package_linux.py", "verify-release",
+            "--artifact-dir", "linux-artifact/", "--pubspec", "pubspec.yaml",
+            "--tag", "$RELEASE_TAG", "--source-sha", "$SOURCE_SHA",
+        ])
+        self.assert_manifest_step("append-linux", "Append verified Linux archive to GitHub Release",
+                                  "attach-linux", inputs=("--archive", "linux-artifact/*.tar.gz"))
+        self.assert_manifest_step("append-linux", "Upload release.json with Linux", "upload", ("--phase", "linux"))
+        names = [step.get("name") for step in job["steps"]]
+        self.assertLess(names.index(verify["name"]), names.index("Append verified Linux archive to GitHub Release"))
+        self.assertLess(names.index("Append verified Linux archive to GitHub Release"),
+                        names.index("Upload release.json with Linux"))
+
+    def test_reusable_linux_workflow_does_not_duplicate_release_tag_builds(self):
+        workflow = yaml.load((ROOT / ".github/workflows/build-linux.yml").read_text(encoding="utf-8"),
+                             Loader=yaml.BaseLoader)
+        self.assertEqual(set(workflow["on"]), {"workflow_call", "workflow_dispatch"})
+        self.assertEqual(workflow["permissions"], {"contents": "read"})
+        self.assertEqual(set(workflow["on"]["workflow_dispatch"]["inputs"]), {"tag_name"})
+        call = workflow["on"]["workflow_call"]
+        self.assertEqual(set(call["inputs"]), {"source_ref", "tag_name"})
+        self.assertEqual(call["outputs"]["artifact_id"]["value"], "${{ jobs.build-linux.outputs.artifact-id }}")
+        job = workflow["jobs"]["build-linux"]
+        self.assertEqual(job["runs-on"], "ubuntu-24.04")
+        self.assertEqual(job["outputs"]["artifact-id"], "${{ steps.upload.outputs.artifact-id }}")
+        steps = job["steps"]
+        checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
+        self.assertEqual(checkout["with"]["ref"], "${{ inputs.source_ref || (inputs.tag_name && "
+                         "format('refs/tags/{0}', inputs.tag_name)) || github.sha }}")
+        self.assertEqual(checkout["with"]["persist-credentials"], "false")
+        by_name = {step.get("name"): step for step in steps}
+        tools = by_name["Checkout Linux package tools"]
+        self.assertEqual(tools["with"]["ref"], "${{ github.workflow_sha }}")
+        self.assertEqual(tools["with"]["sparse-checkout"].splitlines(),
+                         ["scripts/package_linux.py", "test/scripts/package_linux_test.py"])
+        self.assertEqual(by_name["Set up Flutter and locked dependencies"]["uses"], "./.github/actions/setup-flutter")
+        build = by_name["Build Linux"]
+        self.assertEqual(build["env"], {"COPY_AUTH_KEY": "${{ secrets.COPY_AUTH_KEY }}"})
+        self.assertIn('${COPY_AUTH_KEY:+"--dart-define=COPY_AUTH_KEY=$COPY_AUTH_KEY"}', build["run"])
+        package = by_name["Package Linux bundle"]["run"]
+        for fragment in ("rm -rf -- dist", "package_linux.py package", "--source-sha", "--pubspec pubspec.yaml"):
+            self.assertIn(fragment, package)
+        upload = by_name["Upload Linux artifact"]
+        self.assertEqual(upload["id"], "upload")
+        self.assertEqual(upload["with"], {"name": "linux-x64", "path": "dist/",
+                                          "if-no-files-found": "error", "retention-days": "30"})
 
     def test_beta_builds_ios_from_same_commit_independently_of_android(self):
         workflow = yaml.load(
