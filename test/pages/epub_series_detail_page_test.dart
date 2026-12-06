@@ -12,6 +12,7 @@ import 'package:kira/pages/comic_detail_page.dart' show ChapterCard;
 import 'package:kira/pages/epub_series_detail_page.dart';
 import 'package:kira/providers/epub_providers.dart';
 import 'package:kira/providers/novel_providers.dart';
+import 'package:kira/repositories/epub_grouping_store.dart';
 import 'package:kira/repositories/epub_library.dart';
 import 'package:kira/routing/app_router.dart';
 import 'package:kira/utils/novel_bookmark_store.dart';
@@ -230,6 +231,156 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
   tearDown(teardownSecureCredentialStoreForTest);
+
+  testWidgets('详情修改书名保存到手动分组，单卷也使用自定义名称', (tester) async {
+    final library = _Library([_first]);
+    await _saveProgress(_first, 1, .4);
+    final before = (await SharedPreferences.getInstance()).getString(
+      'novel_reading_history_${_first.id}',
+    );
+    await _pump(tester, _router(direct: true), library);
+    await tester.tap(find.byTooltip('更多'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('修改书名'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('epub-group-name')),
+      '自定义小说',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, '确认'));
+    await tester.pumpAndSettle();
+    expect(find.text('自定义小说'), findsNWidgets(2));
+    final element = tester.element(find.byType(EpubSeriesDetailPage));
+    final container = ProviderScope.containerOf(element);
+    expect(container.read(epubGroupsByBookProvider)[_first.id]!.title, '自定义小说');
+    expect(
+      (await EpubGroupingStore().groupBooks(library.books)).single.title,
+      '自定义小说',
+    );
+    expect(
+      (await SharedPreferences.getInstance()).getString(
+        'novel_reading_history_${_first.id}',
+      ),
+      before,
+    );
+    expect(library.deleted, isEmpty);
+  });
+
+  testWidgets('卷排序支持上下移动和拖动回调，取消不保存，确认后更新详情', (tester) async {
+    final library = _Library([_second, _special, _first]);
+    await _pump(tester, _router(direct: true), library);
+    Future<void> openOrder() async {
+      await tester.tap(find.byTooltip('更多'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('调整卷顺序'));
+      await tester.pumpAndSettle();
+    }
+
+    await openOrder();
+    await tester.tap(find.byTooltip('下移').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, '取消'));
+    await tester.pumpAndSettle();
+    expect(
+      (await SharedPreferences.getInstance()).containsKey(
+        EpubGroupingStore.preferenceKey,
+      ),
+      isFalse,
+    );
+    await openOrder();
+    final list = tester.widget<ReorderableListView>(
+      find.byKey(const ValueKey('epub-volume-order')),
+    );
+    list.onReorderItem!(0, 2);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '确认'));
+    await tester.pumpAndSettle();
+    final expected = [_second.id, _special.id, _first.id];
+    expect(
+      (await EpubGroupingStore().groupBooks(
+        library.books,
+      )).single.books.map((book) => book.id),
+      expected,
+    );
+    expect(
+      tester
+          .widgetList<ChapterCard>(find.byType(ChapterCard))
+          .map((card) => card.key),
+      expected.map(ValueKey.new),
+    );
+    expect(library.books, [_second, _special, _first]);
+    expect(library.deleted, isEmpty);
+  });
+
+  testWidgets('移出入口卷后仍停留剩余作品，原卷进度与书签完整保留', (tester) async {
+    final library = _Library([_second, _special, _first]);
+    final bookmarks = _Bookmarks();
+    await bookmarks.toggle(progress: _bookmarkPosition(_first));
+    await _saveProgress(_first, 1, .4);
+    final prefs = await SharedPreferences.getInstance();
+    final history = prefs.getString('novel_reading_history_${_first.id}');
+    final entries = bookmarks.bookmarks
+        .map((bookmark) => bookmark.toJson())
+        .toList();
+    await _pump(tester, _router(direct: true), library, bookmarks: bookmarks);
+    await tester.longPress(_card(_first));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('移出分组'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, '取消'));
+    await tester.pumpAndSettle();
+    expect(prefs.containsKey(EpubGroupingStore.preferenceKey), isFalse);
+    await tester.tap(find.byTooltip('移出分组'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '确认'));
+    await tester.pumpAndSettle();
+    expect(_card(_first), findsNothing);
+    expect(_card(_second), findsOneWidget);
+    expect(_card(_special), findsOneWidget);
+    final groups = await EpubGroupingStore().groupBooks(library.books);
+    expect(groups, hasLength(2));
+    expect(
+      groups.singleWhere((group) => group.books.length == 1).books.single.id,
+      _first.id,
+    );
+    expect(
+      groups.singleWhere((group) => group.books.length == 2).title,
+      '示例作品',
+    );
+    expect(prefs.getString('novel_reading_history_${_first.id}'), history);
+    expect(
+      bookmarks.bookmarks.map((bookmark) => bookmark.toJson()).toList(),
+      entries,
+    );
+    expect(library.deleted, isEmpty);
+    expect(library.books, hasLength(3));
+  });
+
+  testWidgets('窄屏大字体排序弹窗支持深色与减少动画，无布局溢出', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await _pump(
+      tester,
+      _router(direct: true),
+      _Library([_first, _second, _special]),
+      dark: true,
+      textScale: 2,
+      reducedMotion: true,
+    );
+    await tester.tap(find.byTooltip('更多'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('调整卷顺序'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReorderableListView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('下移').first);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.widgetWithText(TextButton, '取消'));
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('单卷右上角书签按钮仅登记分组，可取消且不创建阅读断点', (tester) async {
     final store = _Bookmarks();

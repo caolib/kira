@@ -3691,6 +3691,52 @@ class AppLocalizationsZh extends AppLocalizations {
   String get epubLibraryTitle => '本地书库';
 
   @override
+  String get epubMergeWorks => '合并';
+
+  @override
+  String get epubMergeWorksTitle => '合并为一本小说';
+
+  @override
+  String get epubMergeWorksSuccess => '已合并';
+
+  @override
+  String get epubGroupName => '书名';
+
+  @override
+  String get epubGroupNameRequired => '请输入书名';
+
+  @override
+  String get epubChooseGroupName => '选择已有书名';
+
+  @override
+  String get epubRenameGroup => '修改书名';
+
+  @override
+  String get epubReorderVolumes => '调整卷顺序';
+
+  @override
+  String get epubMoveVolumeUp => '上移';
+
+  @override
+  String get epubMoveVolumeDown => '下移';
+
+  @override
+  String get epubDragVolume => '拖动排序';
+
+  @override
+  String get epubDetachVolumes => '移出分组';
+
+  @override
+  String epubDetachVolumesConfirm(int count) {
+    return '将选中的 $count 卷分别移为独立书籍？文件、阅读进度和书签不变。';
+  }
+
+  @override
+  String epubDetachVolumesSuccess(int count) {
+    return '已移出 $count 卷';
+  }
+
+  @override
   String get bookshelfLocalTab => '本地';
 
   @override
@@ -8100,6 +8146,52 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get epubLibraryTitle => '本機書庫';
+
+  @override
+  String get epubMergeWorks => '合併';
+
+  @override
+  String get epubMergeWorksTitle => '合併為一本小說';
+
+  @override
+  String get epubMergeWorksSuccess => '已合併';
+
+  @override
+  String get epubGroupName => '書名';
+
+  @override
+  String get epubGroupNameRequired => '請輸入書名';
+
+  @override
+  String get epubChooseGroupName => '選擇已有書名';
+
+  @override
+  String get epubRenameGroup => '修改書名';
+
+  @override
+  String get epubReorderVolumes => '調整卷順序';
+
+  @override
+  String get epubMoveVolumeUp => '上移';
+
+  @override
+  String get epubMoveVolumeDown => '下移';
+
+  @override
+  String get epubDragVolume => '拖曳排序';
+
+  @override
+  String get epubDetachVolumes => '移出分組';
+
+  @override
+  String epubDetachVolumesConfirm(int count) {
+    return '將選取的 $count 卷分別移為獨立書籍？檔案、閱讀進度和書籤不變。';
+  }
+
+  @override
+  String epubDetachVolumesSuccess(int count) {
+    return '已移出 $count 卷';
+  }
 
   @override
   String get bookshelfLocalTab => '本機';

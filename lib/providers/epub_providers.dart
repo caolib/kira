@@ -7,24 +7,33 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/app_localizations.dart';
 import '../models/novel.dart';
 import '../models/novel_reading_progress.dart';
+import '../repositories/epub_grouping_store.dart';
 import '../repositories/epub_library.dart';
 import '../utils/app_logger.dart';
 import '../utils/novel_chapter_display.dart';
 
 final epubLibraryProvider = Provider<EpubLibrary>((ref) => EpubLibrary());
 
-final epubBookGroupsProvider = FutureProvider.autoDispose<List<EpubBookGroup>>(
-  (ref) async =>
-      groupEpubBooks(await ref.watch(epubLibraryProvider).listBooks()),
-  retry: (_, _) => null,
+final epubGroupingStoreProvider = Provider<EpubGroupingStore>(
+  (ref) => EpubGroupingStore(),
 );
+
+final epubBookGroupsProvider = FutureProvider.autoDispose<List<EpubBookGroup>>((
+  ref,
+) async {
+  final store = ref.watch(epubGroupingStoreProvider);
+  void onChanged() => ref.invalidateSelf();
+  store.addListener(onChanged);
+  ref.onDispose(() => store.removeListener(onChanged));
+  return store.groupBooks(await ref.watch(epubLibraryProvider).listBooks());
+}, retry: (_, _) => null);
 
 final epubGroupsByBookProvider =
     Provider.autoDispose<Map<String, EpubBookGroup>>((ref) {
       final groups = ref.watch(epubBookGroupsProvider).value ?? const [];
       return {
         for (final group in groups)
-          if (group.books.length > 1)
+          if (group.books.length > 1 || group.isManual)
             for (final book in group.books) book.id: group,
       };
     });

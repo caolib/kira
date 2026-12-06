@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../repositories/epub_grouping_store.dart';
 import '../utils/novel_bookmark_store.dart';
 import 'backup_document.dart';
 import 'backup_error.dart';
@@ -9,6 +10,12 @@ import 'backup_error.dart';
 void validateBackupRecords(Map<String, BackupPreference> preferences) {
   for (final entry in preferences.entries) {
     final key = entry.key;
+    if (key == EpubGroupingStore.preferenceKey) {
+      final value = entry.value.value;
+      if (value is! String) _invalid();
+      EpubGroupingStore.validateRecord(value);
+      continue;
+    }
     final isMap =
         key.startsWith('reading_history_') ||
         key.startsWith('novel_reading_history_') ||

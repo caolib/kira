@@ -6749,6 +6749,90 @@ abstract class AppLocalizations {
   /// **'本地书库'**
   String get epubLibraryTitle;
 
+  /// No description provided for @epubMergeWorks.
+  ///
+  /// In zh, this message translates to:
+  /// **'合并'**
+  String get epubMergeWorks;
+
+  /// No description provided for @epubMergeWorksTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'合并为一本小说'**
+  String get epubMergeWorksTitle;
+
+  /// No description provided for @epubMergeWorksSuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'已合并'**
+  String get epubMergeWorksSuccess;
+
+  /// No description provided for @epubGroupName.
+  ///
+  /// In zh, this message translates to:
+  /// **'书名'**
+  String get epubGroupName;
+
+  /// No description provided for @epubGroupNameRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入书名'**
+  String get epubGroupNameRequired;
+
+  /// No description provided for @epubChooseGroupName.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择已有书名'**
+  String get epubChooseGroupName;
+
+  /// No description provided for @epubRenameGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改书名'**
+  String get epubRenameGroup;
+
+  /// No description provided for @epubReorderVolumes.
+  ///
+  /// In zh, this message translates to:
+  /// **'调整卷顺序'**
+  String get epubReorderVolumes;
+
+  /// No description provided for @epubMoveVolumeUp.
+  ///
+  /// In zh, this message translates to:
+  /// **'上移'**
+  String get epubMoveVolumeUp;
+
+  /// No description provided for @epubMoveVolumeDown.
+  ///
+  /// In zh, this message translates to:
+  /// **'下移'**
+  String get epubMoveVolumeDown;
+
+  /// No description provided for @epubDragVolume.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动排序'**
+  String get epubDragVolume;
+
+  /// No description provided for @epubDetachVolumes.
+  ///
+  /// In zh, this message translates to:
+  /// **'移出分组'**
+  String get epubDetachVolumes;
+
+  /// No description provided for @epubDetachVolumesConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'将选中的 {count} 卷分别移为独立书籍？文件、阅读进度和书签不变。'**
+  String epubDetachVolumesConfirm(int count);
+
+  /// No description provided for @epubDetachVolumesSuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'已移出 {count} 卷'**
+  String epubDetachVolumesSuccess(int count);
+
   /// No description provided for @bookshelfLocalTab.
   ///
   /// In zh, this message translates to:

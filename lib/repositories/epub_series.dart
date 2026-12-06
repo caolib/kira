@@ -5,11 +5,33 @@ class EpubBookGroup {
     required this.key,
     required this.title,
     required this.books,
+    this.isManual = false,
   });
 
   final String key;
   final String title;
   final List<EpubBook> books;
+  final bool isManual;
+}
+
+/// Uses the automatic grouping's volume-number rules, even across series.
+List<EpubBook> sortEpubVolumes(Iterable<EpubBook> books) {
+  final volumes =
+      books
+          .map(
+            (book) =>
+                _seriesVolume(book) ??
+                (
+                  book: book,
+                  title: book.title,
+                  position: null,
+                  declared: false,
+                  special: false,
+                ),
+          )
+          .toList()
+        ..sort(_compareSeriesVolumes);
+  return volumes.map((volume) => volume.book).toList();
 }
 
 /// Groups the current library snapshot without changing any book identity.

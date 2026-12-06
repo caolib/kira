@@ -166,6 +166,7 @@ abstract final class BackupSchema {
     'desktop_font_family',
     'discover_source',
     'locale',
+    'local_bookshelf_epub_groups_v1',
     'login_source',
     'manga_home_source',
     'network_fixed_node_host',

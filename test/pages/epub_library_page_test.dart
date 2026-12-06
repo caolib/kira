@@ -11,6 +11,8 @@ import 'package:kira/pages/epub_library_page.dart';
 import 'package:kira/pages/epub_series_detail_page.dart';
 import 'package:kira/pages/novel_reader_page.dart';
 import 'package:kira/providers/epub_providers.dart';
+import 'package:kira/providers/local_bookshelf_providers.dart';
+import 'package:kira/repositories/epub_grouping_store.dart';
 import 'package:kira/repositories/epub_library.dart';
 import 'package:kira/routing/app_router.dart';
 import 'package:kira/widgets/novel_widgets.dart';
@@ -227,6 +229,96 @@ void main() {
   tearDown(() {
     FilePickerPlatform.instance = previousPicker;
     teardownSecureCredentialStoreForTest();
+  });
+
+  testWidgets('书架多选合并包含系列全部卷，可选已有名称且取消不写入', (tester) async {
+    final first = EpubBook(id: 'epub-${'3' * 64}', title: '系列 2');
+    final second = EpubBook(id: 'epub-${'4' * 64}', title: '系列 10');
+    library.books.addAll([first, second, _book]);
+    await _pumpLibrary(tester, library);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(EpubLibraryPage)),
+    );
+    expect(container.read(localBookshelfTotalProvider), 2);
+    expect(find.byType(NovelBookCard), findsNWidgets(2));
+    await tester.longPress(find.text('系列'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.merge_outlined),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.text(_book.title));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('合并'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, '取消'));
+    await tester.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.containsKey(EpubGroupingStore.preferenceKey), isFalse);
+    expect(find.byType(NovelBookCard), findsNWidgets(2));
+    await tester.tap(find.byTooltip('合并'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('选择已有书名'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(PopupMenuItem<String>, '系列'));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('epub-group-name'));
+    expect(tester.widget<TextFormField>(field).controller!.text, '系列');
+    await tester.enterText(field, '');
+    await tester.tap(find.widgetWithText(FilledButton, '合并'));
+    await tester.pumpAndSettle();
+    expect(find.text('请输入书名'), findsOneWidget);
+    await tester.enterText(field, '手动小说');
+    await tester.tap(find.widgetWithText(FilledButton, '合并'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NovelBookCard), findsOneWidget);
+    expect(find.text('手动小说'), findsOneWidget);
+    expect(container.read(localBookshelfTotalProvider), 1);
+    expect(find.byTooltip('合并'), findsNothing);
+    final group = (await EpubGroupingStore().groupBooks(library.books)).single;
+    expect(group.title, '手动小说');
+    expect(group.books.map((book) => book.id), [first.id, second.id, _book.id]);
+    expect(library.deleted, isEmpty);
+    expect(library.importedNames, isEmpty);
+    expect(library.books, [first, second, _book]);
+  });
+
+  testWidgets('窄屏大字体合并工具栏和弹窗无溢出', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    library.books.addAll([
+      _book,
+      EpubBook(id: 'epub-${'5' * 64}', title: '另一本很长的小说名称'),
+    ]);
+    await _pumpLibrary(
+      tester,
+      library,
+      theme: ThemeData.dark(),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: const TextScaler.linear(2),
+          disableAnimations: true,
+        ),
+        child: child!,
+      ),
+    );
+    await tester.longPress(find.text(_book.title));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('全选'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('合并'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.widgetWithText(TextButton, '取消'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('批量导入互不阻塞，自动分组且不打开阅读器', (tester) async {

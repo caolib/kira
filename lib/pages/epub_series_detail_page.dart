@@ -28,6 +28,9 @@ import '../widgets/novel_widgets.dart';
 import '../widgets/section_header.dart';
 import 'comic_detail_page.dart' show ChapterCard, comicDetailUsesTwoPane;
 import 'epub_library/epub_book_actions.dart';
+import 'epub_library/epub_group_actions.dart';
+
+enum _EpubGroupAction { rename, reorder }
 
 /// EPUB 作品详情：按卷展示，阅读和删除仍以各自的原始文件 ID 为准。
 class EpubSeriesDetailPage extends ConsumerStatefulWidget {
@@ -46,6 +49,9 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
   bool _opening = false;
   bool _manageVolumes = false;
   bool _deleting = false;
+  bool _grouping = false;
+  bool get _busy =>
+      _deleting || _grouping || ref.read(epubBookGroupsProvider).isLoading;
   final Set<String> _selectedBookIds = {};
   String? _descriptionBookId;
 
@@ -114,7 +120,7 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
   }
 
   Future<void> _openBook(EpubBook book) async {
-    if (_opening || _deleting) return;
+    if (_opening || _busy) return;
     _opening = true;
     try {
       await openEpubBook(context, book);
@@ -131,8 +137,63 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
     }
   }
 
+  Future<void> _editGroup(EpubBookGroup group, _EpubGroupAction action) async {
+    if (_busy || _opening) return;
+    final store = ref.read(epubGroupingStoreProvider);
+    setState(() => _grouping = true);
+    try {
+      switch (action) {
+        case _EpubGroupAction.rename:
+          final title = await editEpubGroupName(context, groups: [group]);
+          if (title == null || !mounted) return;
+          await store.renameGroup(group, title);
+        case _EpubGroupAction.reorder:
+          final ids = await reorderEpubVolumes(context, group);
+          if (ids == null || !mounted) return;
+          await store.reorderGroup(group, ids);
+      }
+    } catch (error, stack) {
+      _warn(error, stack, 'edit_group');
+      if (mounted) _showError(error);
+    } finally {
+      if (mounted) setState(() => _grouping = false);
+    }
+  }
+
+  Future<void> _detachSelected(EpubBookGroup group) async {
+    if (_busy || _opening || _selectedBookIds.isEmpty) return;
+    final ids = Set<String>.of(_selectedBookIds);
+    final store = ref.read(epubGroupingStoreProvider);
+    setState(() => _grouping = true);
+    try {
+      final confirmed = await confirmEpubVolumesDetach(context, ids.length);
+      if (!confirmed || !mounted) return;
+      await store.detachBooks(group, ids);
+      if (!mounted) return;
+      setState(() {
+        _lookupBookId =
+            group.books
+                .where((book) => !ids.contains(book.id))
+                .firstOrNull
+                ?.id ??
+            group.books.first.id;
+        _manageVolumes = false;
+        _selectedBookIds.clear();
+      });
+      showToast(
+        context,
+        AppLocalizations.of(context)!.epubDetachVolumesSuccess(ids.length),
+      );
+    } catch (error, stack) {
+      _warn(error, stack, 'detach');
+      if (mounted) _showError(error);
+    } finally {
+      if (mounted) setState(() => _grouping = false);
+    }
+  }
+
   Future<void> _deleteSelected(EpubBookGroup group) async {
-    if (_deleting || _opening) return;
+    if (_busy || _opening) return;
     final selectedIds = Set<String>.of(_selectedBookIds);
     final books = group.books
         .where((book) => selectedIds.contains(book.id))
@@ -216,7 +277,7 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
   }
 
   void _toggleBook(String id) {
-    if (_deleting) return;
+    if (_busy) return;
     setState(() {
       _manageVolumes = true;
       if (!_selectedBookIds.add(id)) _selectedBookIds.remove(id);
@@ -224,7 +285,7 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
   }
 
   void _selectBook(String id) {
-    if (_deleting) return;
+    if (_busy) return;
     setState(() {
       _manageVolumes = true;
       _selectedBookIds.add(id);
@@ -232,7 +293,7 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
   }
 
   void _clearSelection() {
-    if (_deleting) return;
+    if (_busy) return;
     setState(() {
       _manageVolumes = false;
       _selectedBookIds.clear();
@@ -469,7 +530,7 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
     return PopScope<Object?>(
       canPop: !_manageVolumes,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _manageVolumes && !_deleting) _clearSelection();
+        if (!didPop && _manageVolumes && !_busy) _clearSelection();
       },
       child: Scaffold(
         appBar: AppBar(
@@ -482,20 +543,36 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
           ),
           actions: [
             if (!_manageVolumes) ...[
-              _EpubBookmarkButton(books: books, enabled: !_deleting),
+              _EpubBookmarkButton(books: books, enabled: !_busy),
               IconButton(
                 tooltip: l10n.novelManageVolumes,
-                onPressed: _deleting
+                onPressed: _busy
                     ? null
                     : () => setState(() => _manageVolumes = true),
                 icon: const Icon(Icons.checklist),
+              ),
+              PopupMenuButton<_EpubGroupAction>(
+                tooltip: l10n.moreButton,
+                enabled: !_busy,
+                onSelected: (action) => unawaited(_editGroup(group, action)),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: _EpubGroupAction.rename,
+                    child: Text(l10n.epubRenameGroup),
+                  ),
+                  if (books.length > 1)
+                    PopupMenuItem(
+                      value: _EpubGroupAction.reorder,
+                      child: Text(l10n.epubReorderVolumes),
+                    ),
+                ],
               ),
             ] else ...[
               IconButton(
                 tooltip: allSelected
                     ? l10n.downloadQueueDeselectAll
                     : l10n.selectAll,
-                onPressed: _deleting
+                onPressed: _busy
                     ? null
                     : () => setState(() {
                         _selectedBookIds.clear();
@@ -506,15 +583,25 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
                 icon: Icon(allSelected ? Icons.deselect : Icons.select_all),
               ),
               IconButton(
+                tooltip: l10n.epubDetachVolumes,
+                onPressed:
+                    _busy ||
+                        selectedBooks.isEmpty ||
+                        (books.length < 2 && !group.isManual)
+                    ? null
+                    : () => unawaited(_detachSelected(group)),
+                icon: const Icon(Icons.call_split_outlined),
+              ),
+              IconButton(
                 tooltip: l10n.deleteButton,
-                onPressed: _deleting || selectedBooks.isEmpty
+                onPressed: _busy || selectedBooks.isEmpty
                     ? null
                     : () => unawaited(_deleteSelected(group)),
                 icon: const Icon(Icons.delete_outline),
               ),
               IconButton(
                 tooltip: l10n.cancelButton,
-                onPressed: _deleting ? null : _clearSelection,
+                onPressed: _busy ? null : _clearSelection,
                 icon: const Icon(Icons.close),
               ),
             ],
@@ -592,7 +679,7 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
                     isLastRead: resumeBook?.id == book.id,
                     isRead: _progressByBook[book.id] != null,
                     isDownloaded: false,
-                    onTap: _deleting
+                    onTap: _busy
                         ? null
                         : () {
                             if (_manageVolumes) {
@@ -601,7 +688,7 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
                               unawaited(_openBook(book));
                             }
                           },
-                    onLongPress: _deleting || _manageVolumes
+                    onLongPress: _busy || _manageVolumes
                         ? null
                         : () => _selectBook(book.id),
                   );
