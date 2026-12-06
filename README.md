@@ -29,12 +29,12 @@
   <summary>查看更多截图</summary>
 <table>
   <tr>
-    <td><img src="https://files.seeusercontent.com/2026/10/26/yPa3/1.jpg"/></td>
-    <td><img src="https://files.seeusercontent.com/2026/10/26/hMo3/2.jpg"/></td>
+    <td><img src="https://kira.caolib.qzz.io/screenshots/reading-edition/discover.webp"/></td>
+    <td><img src="https://kira.caolib.qzz.io/screenshots/reading-edition/reader.webp"/></td>
   </tr>
   <tr>
-    <td><img src="https://files.seeusercontent.com/2026/10/26/j3jM/3.jpg"/></td>
-    <td><img src="https://files.seeusercontent.com/2026/10/26/gMh0/4.jpg"/></td>
+    <td><img src="https://kira.caolib.qzz.io/screenshots/reading-edition/novels.webp"/></td>
+    <td><img src="https://kira.caolib.qzz.io/screenshots/reading-edition/novel-reader.webp"/></td>
   </tr>
 </table>
 </details>

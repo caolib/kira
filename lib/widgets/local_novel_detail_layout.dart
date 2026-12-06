@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../models/novel_reading_progress.dart';
 import '../pages/comic_detail_page.dart'
-    show chapterTileExtent, comicDetailInfoPaneWidth, comicDetailUsesTwoPane;
+    show comicDetailInfoPaneWidth, comicDetailUsesTwoPane;
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -125,75 +125,6 @@ class LocalNovelDetailLayout extends StatelessWidget {
             bottom: AppSpacing.lg,
             child: button,
           ),
-      ],
-    );
-  }
-}
-
-class LocalNovelVolumeGrid extends StatelessWidget {
-  const LocalNovelVolumeGrid({
-    super.key,
-    required this.title,
-    required this.itemCount,
-    required this.itemBuilder,
-    this.trailing,
-    this.bottomPadding = AppSpacing.xxl,
-  });
-
-  final String title;
-  final int itemCount;
-  final IndexedWidgetBuilder itemBuilder;
-  final Widget? trailing;
-  final double bottomPadding;
-
-  @override
-  Widget build(BuildContext context) {
-    final tt = Theme.of(context).textTheme;
-    return SliverMainAxisGroup(
-      slivers: [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.lg,
-              AppSpacing.lg,
-              AppSpacing.sm,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: tt.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                ),
-                ?trailing,
-              ],
-            ),
-          ),
-        ),
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            0,
-            AppSpacing.lg,
-            bottomPadding,
-          ),
-          sliver: SliverGrid(
-            delegate: SliverChildBuilderDelegate(
-              itemBuilder,
-              childCount: itemCount,
-            ),
-            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 150,
-              mainAxisExtent: chapterTileExtent(
-                MediaQuery.textScalerOf(context).scale(1),
-              ),
-              mainAxisSpacing: 6,
-              crossAxisSpacing: 6,
-            ),
-          ),
-        ),
       ],
     );
   }

@@ -70,6 +70,14 @@ ref/
 !.claude/skills/run-kira/tui_backend.mjs
 !.claude/skills/run-kira/tui_backend_test.mjs
 !.claude/skills/run-kira/run_script_test.mjs
+!.claude/skills/grilling/
+.claude/skills/grilling/*
+!.claude/skills/grilling/SKILL.md
+!.claude/hooks/
+.claude/hooks/*
+!.claude/hooks/kira-reload.mjs
+!.claude/hooks/kira-reload_test.mjs
+!.claude/settings.json
 .pi
 .agents
 

@@ -10,6 +10,7 @@ import 'package:kira/models/novel_reading_progress.dart';
 import 'package:kira/pages/bookmarks_page.dart';
 import 'package:kira/providers/epub_providers.dart';
 import 'package:kira/providers/novel_providers.dart';
+import 'package:kira/repositories/epub_grouping_store.dart';
 import 'package:kira/repositories/epub_library.dart';
 import 'package:kira/routing/app_router.dart';
 import 'package:kira/utils/bookmark_store.dart';
@@ -168,6 +169,52 @@ void main() {
     expect(
       novelStore.bookmarks.every((bookmark) => bookmark.cover.isEmpty),
       isTrue,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('手动合并与移出即时更新书签组头，不改写原始书签', (tester) async {
+    await seedBookmarks();
+    final ids = _seriesBooks().take(2).map((book) => book.id).toList();
+    final books = [
+      EpubBook(id: ids[0], title: '未识别甲'),
+      EpubBook(id: ids[1], title: '未识别乙'),
+    ];
+    for (final book in books) {
+      await novelStore.toggle(
+        progress: _position().copyWith(
+          pathWord: book.id,
+          name: book.title,
+          volumeId: EpubLibrary.volumeId,
+          volumeName: book.title,
+        ),
+      );
+    }
+    final before = novelStore.bookmarks
+        .map((bookmark) => bookmark.toJson())
+        .toList();
+    await _pump(tester, novelStore, library: _CoverLibrary({}, books: books));
+    await _showNovels(tester);
+    expect(find.text('未识别甲'), findsOneWidget);
+    expect(find.text('未识别乙'), findsOneWidget);
+    final grouping = EpubGroupingStore();
+    await grouping.mergeGroups(await grouping.groupBooks(books), title: '手动作品');
+    await tester.pumpAndSettle();
+    expect(find.text('手动作品'), findsOneWidget);
+    final merged = (await grouping.groupBooks(books)).single;
+    expect(_header(merged.books.first.id), findsOneWidget);
+    expect(_header(merged.books.last.id), findsNothing);
+    expect(
+      novelStore.bookmarks.map((bookmark) => bookmark.toJson()).toList(),
+      before,
+    );
+    await grouping.detachBooks(merged, {books.first.id});
+    await tester.pumpAndSettle();
+    expect(_header(books.first.id), findsOneWidget);
+    expect(_header(books.last.id), findsOneWidget);
+    expect(
+      novelStore.bookmarks.map((bookmark) => bookmark.toJson()).toList(),
+      before,
     );
     expect(tester.takeException(), isNull);
   });

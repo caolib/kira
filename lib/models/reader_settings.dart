@@ -39,6 +39,9 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   static const _keyContinuousReading = 'reader_continuous_reading';
   static const _keyAutoLocateLastReadChapter =
       'reader_auto_locate_last_read_chapter';
+  static const _keyNovelDetailListLayout = 'reader_novel_detail_list_layout';
+  static const _keyNovelAutoLocateLastReadChapter =
+      'reader_novel_auto_locate_last_read_chapter';
   static const _keyViewerAutoRotateLandscape =
       'image_viewer_auto_rotate_landscape';
   static const _keyViewerLandscapeRotation = 'image_viewer_landscape_rotation';
@@ -115,6 +118,8 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   double _autoScrollDistance = 0.8;
   bool _continuousReading = true;
   bool _autoLocateLastReadChapter = false;
+  bool _novelDetailListLayout = true;
+  bool _novelAutoLocateLastReadChapter = false;
   bool _viewerAutoRotateLandscape = false;
   int _viewerLandscapeRotation = 1;
   int _imageLoadTimeout = 15;
@@ -184,6 +189,8 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   double get autoScrollDistance => _autoScrollDistance;
   bool get continuousReading => _continuousReading;
   bool get autoLocateLastReadChapter => _autoLocateLastReadChapter;
+  bool get novelDetailListLayout => _novelDetailListLayout;
+  bool get novelAutoLocateLastReadChapter => _novelAutoLocateLastReadChapter;
   bool get viewerAutoRotateLandscape => _viewerAutoRotateLandscape;
   int get viewerLandscapeRotation => _viewerLandscapeRotation;
   int get imageLoadTimeout => _imageLoadTimeout;
@@ -286,6 +293,9 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
     _continuousReading = prefs.getBool(_keyContinuousReading) ?? true;
     _autoLocateLastReadChapter =
         prefs.getBool(_keyAutoLocateLastReadChapter) ?? false;
+    _novelDetailListLayout = prefs.getBool(_keyNovelDetailListLayout) ?? true;
+    _novelAutoLocateLastReadChapter =
+        prefs.getBool(_keyNovelAutoLocateLastReadChapter) ?? false;
     _viewerAutoRotateLandscape =
         prefs.getBool(_keyViewerAutoRotateLandscape) ?? false;
     final savedRotation = prefs.getInt(_keyViewerLandscapeRotation) ?? 1;
@@ -446,6 +456,21 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
         value,
         shouldWrite: () => _autoLocateLastReadChapter != value,
         onSaved: () => _autoLocateLastReadChapter = value,
+      );
+
+  Future<void> setNovelDetailListLayout(bool value) => _writeCheckedPreference(
+    _keyNovelDetailListLayout,
+    value,
+    shouldWrite: () => _novelDetailListLayout != value,
+    onSaved: () => _novelDetailListLayout = value,
+  );
+
+  Future<void> setNovelAutoLocateLastReadChapter(bool value) =>
+      _writeCheckedPreference(
+        _keyNovelAutoLocateLastReadChapter,
+        value,
+        shouldWrite: () => _novelAutoLocateLastReadChapter != value,
+        onSaved: () => _novelAutoLocateLastReadChapter = value,
       );
 
   Future<void> setViewerAutoRotateLandscape(bool value) async {

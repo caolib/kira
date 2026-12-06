@@ -8,6 +8,7 @@ import '../api/ai_api.dart';
 import '../backup/backup_category.dart';
 import '../backup/backup_error.dart';
 import '../models/user_manager.dart';
+import '../repositories/epub_grouping_store.dart';
 import 'app_logger.dart';
 import 'bookmark_store.dart';
 import 'download_manager.dart';
@@ -54,6 +55,11 @@ Future<void> reloadRuntimeSettings({
     );
   }
   if (settings) {
+    await _reloadStep(
+      'epub_grouping',
+      () => EpubGroupingStore().reloadFromPrefs(),
+      strict: strict,
+    );
     await _reloadStep(
       'app_logger',
       () => AppLogger.instance.reloadFromPrefs(),

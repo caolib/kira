@@ -19,8 +19,15 @@ import '../widgets/epub_import_fab.dart';
 import '../widgets/error_retry_view.dart';
 import '../widgets/novel_widgets.dart';
 import 'epub_library/epub_book_actions.dart';
+import 'epub_library/epub_group_actions.dart';
 
-enum _LibraryActivity { picking, importing, confirmingDeletion, deleting }
+enum _LibraryActivity {
+  picking,
+  importing,
+  confirmingDeletion,
+  deleting,
+  grouping,
+}
 
 class EpubLibraryPage extends ConsumerStatefulWidget {
   const EpubLibraryPage({
@@ -195,6 +202,25 @@ class _EpubLibraryPageState extends ConsumerState<EpubLibraryPage> {
     });
   }
 
+  Future<void> _mergeWorks(List<EpubBookGroup> works) async {
+    if (_busy || _opening || works.length < 2) return;
+    final store = ref.read(epubGroupingStoreProvider);
+    setState(() => _activity = _LibraryActivity.grouping);
+    try {
+      final title = await editEpubGroupName(context, groups: works);
+      if (title == null || !mounted) return;
+      await store.mergeGroups(works, title: title);
+      if (!mounted) return;
+      setState(_clearSelection);
+      showToast(context, AppLocalizations.of(context)!.epubMergeWorksSuccess);
+    } catch (error, stack) {
+      _warn(error, stack, 'merge');
+      if (mounted) _showError(error);
+    } finally {
+      if (mounted) setState(() => _activity = null);
+    }
+  }
+
   Future<void> _deleteWorks(List<EpubBookGroup> works) async {
     if (_busy || _opening || works.isEmpty) return;
     // Freeze the exact files before asking for confirmation. A newly imported
@@ -327,6 +353,13 @@ class _EpubLibraryPageState extends ConsumerState<EpubLibraryPage> {
               ? null
               : () => _toggleSelectAll(groups, allSelected),
           icon: Icon(allSelected ? Icons.deselect : Icons.select_all),
+        ),
+        IconButton(
+          tooltip: l10n.epubMergeWorks,
+          onPressed: busy || state.hasError || selectedWorks.length < 2
+              ? null
+              : () => unawaited(_mergeWorks(selectedWorks)),
+          icon: const Icon(Icons.merge_outlined),
         ),
         IconButton(
           tooltip: l10n.deleteButton,

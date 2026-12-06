@@ -38,6 +38,7 @@ import 'utils/novel_download_manager.dart';
 import 'utils/settings_backup.dart';
 import 'widgets/app_sheet.dart';
 import 'widgets/backup_recovery_app.dart';
+import 'widgets/chapter_list_action_style.dart';
 import 'widgets/startup_failure_app.dart';
 
 bool get isDesktop =>
@@ -595,6 +596,13 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
         ? colorScheme.surfaceContainer
         : colorScheme.surface;
 
+    final controlSide = WidgetStateProperty.resolveWith<BorderSide>(
+      (states) => BorderSide(
+        color: states.contains(WidgetState.disabled)
+            ? colorScheme.onSurface.withValues(alpha: 0.12)
+            : controlOutlineColor(colorScheme),
+      ),
+    );
     return ThemeData(
       colorScheme: colorScheme,
       useMaterial3: true,
@@ -608,6 +616,12 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
         surfaceTintColor: Colors.transparent,
       ),
       cardTheme: _cardTheme(colorScheme),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: ButtonStyle(side: controlSide),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(side: controlSide),
+      ),
       searchBarTheme: SearchBarThemeData(
         constraints: const BoxConstraints(
           minWidth: 360,

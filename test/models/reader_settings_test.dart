@@ -1,6 +1,34 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/models/reader_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+
+class _FailingPreferences extends SharedPreferencesStorePlatform {
+  final values = <String, Object>{};
+  bool failWrite = false;
+
+  @override
+  Future<Map<String, Object>> getAll() async => {...values};
+
+  @override
+  Future<bool> setValue(String type, String key, Object value) async {
+    if (failWrite) return false;
+    values[key] = value;
+    return true;
+  }
+
+  @override
+  Future<bool> remove(String key) async {
+    values.remove(key);
+    return true;
+  }
+
+  @override
+  Future<bool> clear() async {
+    values.clear();
+    return true;
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -81,6 +109,14 @@ void main() {
         'page',
         'fps',
       ]);
+    });
+
+    test('novelDetailListLayout defaults to true', () {
+      expect(settings.novelDetailListLayout, isTrue);
+    });
+
+    test('novelAutoLocateLastReadChapter defaults to false', () {
+      expect(settings.novelAutoLocateLastReadChapter, isFalse);
     });
   });
 
@@ -259,6 +295,79 @@ void main() {
         'fps',
       ]);
       expect(callCount, 0);
+    });
+
+    test(
+      'explicit grid layout and auto locate persist after re-init',
+      () async {
+        await settings.setNovelDetailListLayout(false);
+        await settings.setNovelAutoLocateLastReadChapter(true);
+        expect(settings.novelDetailListLayout, isFalse);
+        expect(settings.novelAutoLocateLastReadChapter, isTrue);
+
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getBool('reader_novel_detail_list_layout'), isFalse);
+        expect(
+          prefs.getBool('reader_novel_auto_locate_last_read_chapter'),
+          isTrue,
+        );
+
+        settings.resetPrefsCache();
+        await settings.initFromPrefs(await SharedPreferences.getInstance());
+        expect(settings.novelDetailListLayout, isFalse);
+        expect(settings.novelAutoLocateLastReadChapter, isTrue);
+      },
+    );
+
+    test('novel auto locate is independent of comic auto locate', () async {
+      await settings.setNovelAutoLocateLastReadChapter(true);
+      expect(settings.autoLocateLastReadChapter, isFalse);
+
+      await settings.setAutoLocateLastReadChapter(true);
+      await settings.setNovelAutoLocateLastReadChapter(false);
+      expect(settings.autoLocateLastReadChapter, isTrue);
+      expect(settings.novelAutoLocateLastReadChapter, isFalse);
+
+      settings.resetPrefsCache();
+      await settings.initFromPrefs(await SharedPreferences.getInstance());
+      expect(settings.autoLocateLastReadChapter, isTrue);
+      expect(settings.novelAutoLocateLastReadChapter, isFalse);
+    });
+
+    test('failed writes keep novel toggles unchanged and retryable', () async {
+      final backend = _FailingPreferences()..failWrite = true;
+      SharedPreferencesStorePlatform.instance = backend;
+      settings.resetPrefsCache();
+      final prefs = await SharedPreferences.getInstance();
+      await settings.initFromPrefs(prefs);
+      var notifications = 0;
+      void listener() => notifications++;
+      settings.addListener(listener);
+      addTearDown(() => settings.removeListener(listener));
+
+      await expectLater(
+        settings.setNovelDetailListLayout(false),
+        throwsStateError,
+      );
+      await expectLater(
+        settings.setNovelAutoLocateLastReadChapter(true),
+        throwsStateError,
+      );
+      expect(settings.novelDetailListLayout, isTrue);
+      expect(settings.novelAutoLocateLastReadChapter, isFalse);
+      expect(notifications, 0);
+      expect(prefs.getBool('reader_novel_detail_list_layout'), isNull);
+      expect(
+        prefs.getBool('reader_novel_auto_locate_last_read_chapter'),
+        isNull,
+      );
+
+      backend.failWrite = false;
+      await settings.setNovelDetailListLayout(false);
+      await settings.setNovelAutoLocateLastReadChapter(true);
+      expect(settings.novelDetailListLayout, isFalse);
+      expect(settings.novelAutoLocateLastReadChapter, isTrue);
+      expect(notifications, 2);
     });
   });
 

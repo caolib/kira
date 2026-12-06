@@ -1,5 +1,6 @@
 import '../api/api_client.dart';
 import '../models/user_manager.dart';
+import '../repositories/epub_grouping_store.dart';
 import '../utils/bookmark_store.dart';
 import '../utils/network_auto_test_scheduler.dart';
 import '../utils/novel_bookmark_store.dart';
@@ -23,6 +24,7 @@ class SettingsBackupRuntime implements BackupRuntime {
       ReadingStats.flush(),
       BookmarkStore().flush(),
       NovelBookmarkStore().flush(),
+      EpubGroupingStore().flush(),
     ]);
   }
 
@@ -35,6 +37,7 @@ class SettingsBackupRuntime implements BackupRuntime {
       ReadingStats.pauseForRestore(),
       BookmarkStore().pauseForRestore(),
       NovelBookmarkStore().pauseForRestore(),
+      EpubGroupingStore().pauseForRestore(),
     ]);
   }
 
@@ -57,5 +60,6 @@ class SettingsBackupRuntime implements BackupRuntime {
     ReadingStats.resumeAfterRestore();
     BookmarkStore().resumeAfterRestore();
     NovelBookmarkStore().resumeAfterRestore();
+    EpubGroupingStore().resumeAfterRestore();
   }
 }

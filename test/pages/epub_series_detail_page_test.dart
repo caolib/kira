@@ -8,10 +8,12 @@ import 'package:go_router/go_router.dart';
 import 'package:kira/models/novel.dart';
 import 'package:kira/models/novel_reader_rich.dart';
 import 'package:kira/models/novel_reading_progress.dart';
+import 'package:kira/models/reader_settings.dart';
 import 'package:kira/pages/comic_detail_page.dart' show ChapterCard;
 import 'package:kira/pages/epub_series_detail_page.dart';
 import 'package:kira/providers/epub_providers.dart';
 import 'package:kira/providers/novel_providers.dart';
+import 'package:kira/repositories/epub_grouping_store.dart';
 import 'package:kira/repositories/epub_library.dart';
 import 'package:kira/routing/app_router.dart';
 import 'package:kira/utils/novel_bookmark_store.dart';
@@ -20,6 +22,7 @@ import 'package:kira/widgets/book_brief.dart';
 import 'package:kira/widgets/comic_info_chips.dart';
 import 'package:kira/widgets/epub_cover.dart';
 import 'package:kira/widgets/local_novel_detail_layout.dart';
+import 'package:kira/widgets/novel_volume_catalog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test_helpers.dart';
@@ -39,6 +42,12 @@ class _Library extends EpubLibrary {
   final deleted = <String>[];
   final deleteOriginals = <String, bool>{};
   final deleteFailures = <String>{};
+  final details = <String, NovelVolumeDetail>{};
+  final detailCalls = <String>[];
+  final detailGates = <String, Completer<void>>{};
+  final detailErrors = <String, Object>{};
+  final imageCalls = <(String, String, String)>[];
+  int contentCalls = 0;
 
   @override
   Future<List<EpubBook>> listBooks() async => List.of(books);
@@ -52,6 +61,46 @@ class _Library extends EpubLibrary {
     deleted.add(id);
     deleteOriginals[id] = deleteOriginal;
     books.removeWhere((book) => book.id == id);
+  }
+}
+
+class _Source extends EpubNovelReaderSource {
+  const _Source(this.local) : super(local);
+
+  final _Library local;
+
+  @override
+  Future<NovelVolumeDetail> loadVolumeDetail(
+    String pathWord,
+    String volumeId,
+  ) async {
+    expect(volumeId, EpubLibrary.volumeId);
+    local.detailCalls.add(pathWord);
+    if (local.detailGates[pathWord] case final gate?) await gate.future;
+    if (local.detailErrors[pathWord] case final error?) throw error;
+    return local.details[pathWord] ??
+        _catalogDetail(local.books.singleWhere((book) => book.id == pathWord));
+  }
+
+  @override
+  Future<NovelVolumeContent?> loadContent(
+    String pathWord,
+    String volumeId, {
+    bool refresh = false,
+    bool cachedOnly = false,
+  }) async {
+    local.contentCalls++;
+    throw StateError('详情目录不应读取正文');
+  }
+
+  @override
+  Future<List<int>> loadImageBytes(
+    String pathWord,
+    String volumeId,
+    String url,
+  ) async {
+    local.imageCalls.add((pathWord, volumeId, url));
+    return [1, 2, 3];
   }
 }
 
@@ -127,6 +176,29 @@ NovelVolumeDetail _historyIndex(EpubBook book) => NovelVolumeDetail(
   ],
 );
 
+NovelVolumeDetail _catalogDetail(EpubBook book) => NovelVolumeDetail(
+  book: NovelBook(pathWord: book.id, name: book.title),
+  volume: NovelVolume(
+    id: EpubLibrary.volumeId,
+    name: book.title,
+    contents: const [
+      NovelContentEntry(name: '封面', contentType: 2, content: 'image-0001.png'),
+      NovelContentEntry(name: '第一章', contentType: 1),
+      NovelContentEntry(name: '插图', contentType: 2, content: 'image-0002.png'),
+      NovelContentEntry(name: '第二章', contentType: 1),
+    ],
+  ),
+  toc: const [
+    NovelReaderTocItem(title: '第一章', target: NovelReaderTarget(entryIndex: 1)),
+    NovelReaderTocItem(
+      title: '第一章第二节',
+      depth: 1,
+      target: NovelReaderTarget(entryIndex: 1, paragraphIndex: 3),
+    ),
+    NovelReaderTocItem(title: '第二章', target: NovelReaderTarget(entryIndex: 3)),
+  ],
+);
+
 GoRouter _router({bool direct = false, ValueChanged<GoRouterState>? onRead}) =>
     GoRouter(
       initialLocation: direct ? '/epub-series/${_first.id}' : '/',
@@ -173,7 +245,11 @@ Future<void> _pump(
   Locale locale = const Locale('zh'),
   Map<String, NovelVolumeDetail> historyIndexes = const {},
   NovelBookmarkStore? bookmarks,
+  bool listLayout = false,
+  bool autoLocate = false,
 }) async {
+  await ReaderSettings().setNovelDetailListLayout(listLayout);
+  await ReaderSettings().setNovelAutoLocateLastReadChapter(autoLocate);
   final bookmarkStore =
       bookmarks ??
       NovelBookmarkStore.forTesting(prefs: SharedPreferences.getInstance());
@@ -187,6 +263,7 @@ Future<void> _pump(
     ProviderScope(
       overrides: [
         epubLibraryProvider.overrideWithValue(library),
+        epubReaderSourceProvider.overrideWithValue(_Source(library)),
         novelBookmarkStoreProvider.overrideWithValue(bookmarkStore),
         epubHistoryIndexProvider.overrideWith(
           (ref, id) async => historyIndexes[id],
@@ -214,6 +291,29 @@ Future<void> _pump(
 
 Finder _card(EpubBook book) => find.byKey(ValueKey(book.id));
 
+Finder _volumeRow(EpubBook book) =>
+    find.byKey(ValueKey('novel-volume-${book.id}'));
+
+Finder _chapter(EpubBook book, int entryIndex, [int paragraphIndex = 0]) => find
+    .byKey(ValueKey('novel-chapter-${book.id}-$entryIndex-$paragraphIndex'));
+
+Finder _selectedRow(Finder row) => find.ancestor(
+  of: row,
+  matching: find.byWidgetPredicate(
+    (widget) => widget is Semantics && widget.properties.selected == true,
+  ),
+);
+
+NovelVolumeCatalog _catalog(WidgetTester tester) =>
+    tester.widget<NovelVolumeCatalog>(find.byType(NovelVolumeCatalog));
+
+Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
 Finder get _bookmarkButton =>
     find.byKey(const ValueKey('epub_series_bookmark'));
 
@@ -225,11 +325,493 @@ Future<void> _confirmDeletion(WidgetTester tester) async {
 }
 
 void main() {
-  setUp(() {
+  setUp(() async {
     setupSecureCredentialStoreForTest();
     SharedPreferences.setMockInitialValues({});
+    ReaderSettings().resetPrefsCache();
+    await ReaderSettings().initFromPrefs(await SharedPreferences.getInstance());
   });
   tearDown(teardownSecureCredentialStoreForTest);
+
+  testWidgets('列表卷行只展开目录，多卷可同时展开且只读取本地目录', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(375, 1000);
+    addTearDown(tester.view.reset);
+    final library = _Library([_second, _first]);
+    GoRouterState? reader;
+    final router = _router(direct: true, onRead: (state) => reader = state);
+    await _pump(tester, router, library, listLayout: true);
+    expect(find.byType(ChapterCard), findsNothing);
+    expect(library.detailCalls, isEmpty);
+    expect(_catalog(tester).onVolumeTap, isNull);
+
+    await _tapVisible(tester, _volumeRow(_first));
+    expect(reader, isNull);
+    expect(router.state.uri.path, '/epub-series/${_first.id}');
+    expect(library.detailCalls, [_first.id]);
+    expect(_chapter(_first, 1), findsOneWidget);
+    expect(_chapter(_first, 1, 3), findsOneWidget);
+    await _tapVisible(tester, _volumeRow(_second));
+    expect(_chapter(_first, 1), findsOneWidget);
+    expect(_chapter(_second, 3), findsOneWidget);
+    expect(library.detailCalls, [_first.id, _second.id]);
+    expect(library.contentCalls, 0);
+    expect(_catalog(tester).loadImageBytes, isNotNull);
+    expect(
+      await _catalog(tester).loadImageBytes!(_second.id, 'image-0002.png'),
+      [1, 2, 3],
+    );
+    expect(library.imageCalls, [
+      (_second.id, EpubLibrary.volumeId, 'image-0002.png'),
+    ]);
+    expect(reader, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('目录在途展开复用请求，收起再展开复用已加载目录', (tester) async {
+    final gate = Completer<void>();
+    final library = _Library([_first, _second])..detailGates[_first.id] = gate;
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+    });
+    await _pump(tester, _router(direct: true), library, listLayout: true);
+    await tester.tap(_volumeRow(_first));
+    await tester.pump();
+    expect(library.detailCalls, [_first.id]);
+    await tester.tap(_volumeRow(_first));
+    await tester.pump();
+    await tester.tap(_volumeRow(_first));
+    await tester.pump();
+    expect(library.detailCalls, [_first.id]);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(_chapter(_first, 3), findsOneWidget);
+    await _tapVisible(tester, _volumeRow(_first));
+    await _tapVisible(tester, _volumeRow(_first));
+    expect(_chapter(_first, 3), findsOneWidget);
+    expect(library.detailCalls, [_first.id]);
+    expect(library.contentCalls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('目录读取失败显示 EPUB 实际中文原因，重试仍走本地源', (tester) async {
+    final library = _Library([_first])
+      ..detailErrors[_first.id] = const EpubException(EpubError.io);
+    await _pump(tester, _router(direct: true), library, listLayout: true);
+    await _tapVisible(tester, _volumeRow(_first));
+    expect(find.text('无法读取或写入本地书籍文件。'), findsOneWidget);
+    library.detailErrors.clear();
+    await _tapVisible(tester, find.text('重试'));
+    expect(_chapter(_first, 3), findsOneWidget);
+    expect(library.detailCalls, [_first.id, _first.id]);
+    expect(library.contentCalls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('章节传原始索引和层级段落锚点，仅最新卷当前章恢复章内进度', (tester) async {
+    await _saveProgress(_first, 1, .4, entryIndex: 1, paragraphIndex: 5);
+    await _saveProgress(_second, 2, .6, entryIndex: 1, paragraphIndex: 5);
+    GoRouterState? reader;
+    final router = _router(direct: true, onRead: (state) => reader = state);
+    final library = _Library([_first, _second]);
+    await _pump(tester, router, library, listLayout: true);
+    for (final (book, entryIndex, paragraphIndex, shouldResume) in [
+      (_first, 1, 3, false),
+      (_second, 1, 3, true),
+      (_second, 1, 0, false),
+      (_second, 3, 0, false),
+    ]) {
+      if (_chapter(book, entryIndex, paragraphIndex).evaluate().isEmpty) {
+        await _tapVisible(tester, _volumeRow(book));
+      }
+      await _tapVisible(tester, _chapter(book, entryIndex, paragraphIndex));
+      expect(reader?.pathParameters, {
+        'pathWord': book.id,
+        'volumeId': EpubLibrary.volumeId,
+      });
+      final extra = reader!.extra as NovelReaderExtra;
+      expect(extra.name, book.title);
+      expect(extra.entryIndex, entryIndex);
+      expect(extra.initialParagraphIndex, paragraphIndex);
+      expect(extra.initialParagraphAlignment, 0);
+      expect(extra.resume, shouldResume);
+      expect(extra.noDetailBelow, isFalse);
+      router.pop();
+      await tester.pumpAndSettle();
+    }
+    expect(library.detailCalls, [_first.id, _second.id]);
+    expect(library.contentCalls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('列表最新卷身份使用 book.id，返回阅读器重新加载全组最新进度', (tester) async {
+    await _saveProgress(_first, 1, .2, entryIndex: 1);
+    await _saveProgress(_second, 2, .4, entryIndex: 3);
+    final router = _router(direct: true);
+    await _pump(
+      tester,
+      router,
+      _Library([_special, _second, _first]),
+      listLayout: true,
+    );
+    final before = _catalog(tester);
+    expect(before.lastReadVolumeId, _second.id);
+    expect(before.lastReadVolumeId, isNot(EpubLibrary.volumeId));
+    expect(before.lastReadProgress?.pathWord, _second.id);
+    expect(_selectedRow(_volumeRow(_second)), findsOneWidget);
+    expect(_selectedRow(_volumeRow(_first)), findsNothing);
+    expect(before.volumes.map((item) => item.id), [
+      _first.id,
+      _second.id,
+      _special.id,
+    ]);
+    await _tapVisible(tester, _volumeRow(_first));
+    await _tapVisible(tester, _chapter(_first, 1));
+    await _saveProgress(_special, 3, .8, entryIndex: 1, paragraphIndex: 4);
+    router.pop();
+    await tester.pumpAndSettle();
+    final after = _catalog(tester);
+    expect(after.lastReadVolumeId, _special.id);
+    expect(_selectedRow(_volumeRow(_special)), findsOneWidget);
+    expect(_selectedRow(_volumeRow(_second)), findsNothing);
+    expect(after.lastReadProgress?.progress, .8);
+    expect(after.locateRevision, greaterThan(before.locateRevision));
+    expect(
+      after.volumes.singleWhere((item) => item.id == _special.id).isRead,
+      isTrue,
+    );
+    expect(after.enabled, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('列表自动定位最近章节，阅读返回后按全组新进度重新定位', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(375, 640);
+    addTearDown(tester.view.reset);
+    final detail = NovelVolumeDetail(
+      book: NovelBook(pathWord: _first.id, name: _first.title),
+      volume: NovelVolume(
+        id: EpubLibrary.volumeId,
+        name: _first.title,
+        contents: [
+          for (var index = 0; index < 50; index++)
+            NovelContentEntry(name: '章节 $index', contentType: 1),
+        ],
+      ),
+    );
+    final library = _Library([_first, _second])..details[_first.id] = detail;
+    await _saveProgress(_first, 2, .8, entryIndex: 40, chapterName: '章节 40');
+    final router = _router(direct: true);
+    await _pump(
+      tester,
+      router,
+      library,
+      listLayout: true,
+      autoLocate: true,
+      reducedMotion: true,
+    );
+    final target = _chapter(_first, 40);
+    expect(target.hitTestable(), findsOneWidget);
+    expect(_catalog(tester).lastReadVolumeId, _first.id);
+    final revision = _catalog(tester).locateRevision;
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+    await _saveProgress(_second, 3, .6, entryIndex: 1, paragraphIndex: 5);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(_catalog(tester).lastReadVolumeId, _second.id);
+    expect(_catalog(tester).locateRevision, greaterThan(revision));
+    expect(_chapter(_second, 1, 3).hitTestable(), findsOneWidget);
+    expect(library.contentCalls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('目录倒序仅改变卷展示，章序和手动分组持久化不变', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(375, 1000);
+    addTearDown(tester.view.reset);
+    final library = _Library([_first, _second]);
+    await _pump(tester, _router(direct: true), library, listLayout: true);
+    await _tapVisible(tester, _volumeRow(_first));
+    await _tapVisible(tester, _volumeRow(_second));
+    await tester.tap(find.byKey(const ValueKey('novel-catalog-sort')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(_volumeRow(_second)).dy,
+      lessThan(tester.getTopLeft(_volumeRow(_first)).dy),
+    );
+    for (final book in [_first, _second]) {
+      expect(
+        tester.getTopLeft(_chapter(book, 1)).dy,
+        lessThan(tester.getTopLeft(_chapter(book, 1, 3)).dy),
+      );
+      expect(
+        tester.getTopLeft(_chapter(book, 1, 3)).dy,
+        lessThan(tester.getTopLeft(_chapter(book, 3)).dy),
+      );
+    }
+    expect(_catalog(tester).volumes.map((item) => item.id), [
+      _first.id,
+      _second.id,
+    ]);
+    expect(library.books, [_first, _second]);
+    expect(
+      (await SharedPreferences.getInstance()).containsKey(
+        EpubGroupingStore.preferenceKey,
+      ),
+      isFalse,
+    );
+    expect(library.detailCalls, [_first.id, _second.id]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('列表长按多选、全选、取消与删除保留，不会把管理点按变成阅读', (tester) async {
+    final library = _Library([_first, _second, _special]);
+    final router = _router(direct: true);
+    await _pump(tester, router, library, listLayout: true);
+    await tester.longPress(_volumeRow(_first));
+    await tester.pumpAndSettle();
+    expect(find.text('已选 1 卷'), findsOneWidget);
+    expect(_catalog(tester).selectionMode, isTrue);
+    expect(_catalog(tester).onVolumeTap, isNotNull);
+    await _tapVisible(tester, _volumeRow(_second));
+    expect(find.text('已选 2 卷'), findsOneWidget);
+    expect(library.detailCalls, isEmpty);
+    expect(router.state.uri.path, '/epub-series/${_first.id}');
+    await tester.tap(find.byTooltip('全选'));
+    await tester.pumpAndSettle();
+    expect(find.text('已选 3 卷'), findsOneWidget);
+    expect(_catalog(tester).volumes.every((item) => item.isSelected), isTrue);
+    await tester.tap(find.byTooltip('取消全选'));
+    await tester.pumpAndSettle();
+    expect(find.text('已选 0 卷'), findsOneWidget);
+    await _tapVisible(tester, _volumeRow(_first));
+    await tester.tap(find.byTooltip('删除'));
+    await tester.pumpAndSettle();
+    expect(_catalog(tester).enabled, isFalse);
+    await tester.tap(find.widgetWithText(TextButton, '取消'));
+    await tester.pumpAndSettle();
+    expect(library.deleted, isEmpty);
+    expect(find.text('已选 1 卷'), findsOneWidget);
+    await _confirmDeletion(tester);
+    expect(library.deleted, [_first.id]);
+    expect(_volumeRow(_first), findsNothing);
+    expect(_volumeRow(_second), findsOneWidget);
+    expect(_catalog(tester).selectionMode, isFalse);
+    expect(_catalog(tester).enabled, isTrue);
+    expect(find.byTooltip('管理分卷'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('列表模式保留手动改名、重排和移出，原卷书签与断点不变', (tester) async {
+    final library = _Library([_first, _second, _special]);
+    final bookmarks = _Bookmarks();
+    await bookmarks.toggle(progress: _bookmarkPosition(_first));
+    await _saveProgress(_first, 1, .4);
+    final prefs = await SharedPreferences.getInstance();
+    final history = prefs.getString('novel_reading_history_${_first.id}');
+    final bookmarkEntries = bookmarks.bookmarks
+        .map((entry) => entry.toJson())
+        .toList();
+    await _pump(
+      tester,
+      _router(direct: true),
+      library,
+      listLayout: true,
+      bookmarks: bookmarks,
+    );
+    await tester.tap(find.byTooltip('更多'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('修改书名'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('epub-group-name')),
+      '手动作品',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, '确认'));
+    await tester.pumpAndSettle();
+    expect(find.text('手动作品'), findsNWidgets(2));
+    await tester.tap(find.byTooltip('更多'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('调整卷顺序'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('下移').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '确认'));
+    await tester.pumpAndSettle();
+    expect(_catalog(tester).volumes.map((item) => item.id), [
+      _second.id,
+      _first.id,
+      _special.id,
+    ]);
+    await tester.longPress(_volumeRow(_first));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('移出分组'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '确认'));
+    await tester.pumpAndSettle();
+    expect(_volumeRow(_first), findsNothing);
+    expect(_volumeRow(_second), findsOneWidget);
+    expect(_volumeRow(_special), findsOneWidget);
+    expect(prefs.getString('novel_reading_history_${_first.id}'), history);
+    expect(
+      bookmarks.bookmarks.map((entry) => entry.toJson()).toList(),
+      bookmarkEntries,
+    );
+    expect(library.deleted, isEmpty);
+    expect(library.books, hasLength(3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('详情修改书名保存到手动分组，单卷也使用自定义名称', (tester) async {
+    final library = _Library([_first]);
+    await _saveProgress(_first, 1, .4);
+    final before = (await SharedPreferences.getInstance()).getString(
+      'novel_reading_history_${_first.id}',
+    );
+    await _pump(tester, _router(direct: true), library);
+    await tester.tap(find.byTooltip('更多'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('修改书名'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('epub-group-name')),
+      '自定义小说',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, '确认'));
+    await tester.pumpAndSettle();
+    expect(find.text('自定义小说'), findsNWidgets(2));
+    final element = tester.element(find.byType(EpubSeriesDetailPage));
+    final container = ProviderScope.containerOf(element);
+    expect(container.read(epubGroupsByBookProvider)[_first.id]!.title, '自定义小说');
+    expect(
+      (await EpubGroupingStore().groupBooks(library.books)).single.title,
+      '自定义小说',
+    );
+    expect(
+      (await SharedPreferences.getInstance()).getString(
+        'novel_reading_history_${_first.id}',
+      ),
+      before,
+    );
+    expect(library.deleted, isEmpty);
+  });
+
+  testWidgets('卷排序支持上下移动和拖动回调，取消不保存，确认后更新详情', (tester) async {
+    final library = _Library([_second, _special, _first]);
+    await _pump(tester, _router(direct: true), library);
+    Future<void> openOrder() async {
+      await tester.tap(find.byTooltip('更多'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('调整卷顺序'));
+      await tester.pumpAndSettle();
+    }
+
+    await openOrder();
+    await tester.tap(find.byTooltip('下移').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, '取消'));
+    await tester.pumpAndSettle();
+    expect(
+      (await SharedPreferences.getInstance()).containsKey(
+        EpubGroupingStore.preferenceKey,
+      ),
+      isFalse,
+    );
+    await openOrder();
+    final list = tester.widget<ReorderableListView>(
+      find.byKey(const ValueKey('epub-volume-order')),
+    );
+    list.onReorderItem!(0, 2);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '确认'));
+    await tester.pumpAndSettle();
+    final expected = [_second.id, _special.id, _first.id];
+    expect(
+      (await EpubGroupingStore().groupBooks(
+        library.books,
+      )).single.books.map((book) => book.id),
+      expected,
+    );
+    expect(
+      tester
+          .widgetList<ChapterCard>(find.byType(ChapterCard))
+          .map((card) => card.key),
+      expected.map(ValueKey.new),
+    );
+    expect(library.books, [_second, _special, _first]);
+    expect(library.deleted, isEmpty);
+  });
+
+  testWidgets('移出入口卷后仍停留剩余作品，原卷进度与书签完整保留', (tester) async {
+    final library = _Library([_second, _special, _first]);
+    final bookmarks = _Bookmarks();
+    await bookmarks.toggle(progress: _bookmarkPosition(_first));
+    await _saveProgress(_first, 1, .4);
+    final prefs = await SharedPreferences.getInstance();
+    final history = prefs.getString('novel_reading_history_${_first.id}');
+    final entries = bookmarks.bookmarks
+        .map((bookmark) => bookmark.toJson())
+        .toList();
+    await _pump(tester, _router(direct: true), library, bookmarks: bookmarks);
+    await tester.longPress(_card(_first));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('移出分组'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, '取消'));
+    await tester.pumpAndSettle();
+    expect(prefs.containsKey(EpubGroupingStore.preferenceKey), isFalse);
+    await tester.tap(find.byTooltip('移出分组'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '确认'));
+    await tester.pumpAndSettle();
+    expect(_card(_first), findsNothing);
+    expect(_card(_second), findsOneWidget);
+    expect(_card(_special), findsOneWidget);
+    final groups = await EpubGroupingStore().groupBooks(library.books);
+    expect(groups, hasLength(2));
+    expect(
+      groups.singleWhere((group) => group.books.length == 1).books.single.id,
+      _first.id,
+    );
+    expect(
+      groups.singleWhere((group) => group.books.length == 2).title,
+      '示例作品',
+    );
+    expect(prefs.getString('novel_reading_history_${_first.id}'), history);
+    expect(
+      bookmarks.bookmarks.map((bookmark) => bookmark.toJson()).toList(),
+      entries,
+    );
+    expect(library.deleted, isEmpty);
+    expect(library.books, hasLength(3));
+  });
+
+  testWidgets('窄屏大字体排序弹窗支持深色与减少动画，无布局溢出', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await _pump(
+      tester,
+      _router(direct: true),
+      _Library([_first, _second, _special]),
+      dark: true,
+      textScale: 2,
+      reducedMotion: true,
+    );
+    await tester.tap(find.byTooltip('更多'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('调整卷顺序'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReorderableListView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('下移').first);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.widgetWithText(TextButton, '取消'));
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('单卷右上角书签按钮仅登记分组，可取消且不创建阅读断点', (tester) async {
     final store = _Bookmarks();
