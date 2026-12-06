@@ -9,6 +9,7 @@ name: Build & Release
 # 4. Android 和 Windows 构建成功即创建公开 GitHub Release（正文取标签快照内的 docs/CHANGELOG.md），上传安装包和基础 release.json
 # 5. 基础清单上传后即同步正式版 arm64 APK 和更新说明到固定 CI 预发布
 # 6. iOS 全量测试、烟测和构建成功后，将校验通过的 IPA 追加到同一 Release 并更新清单
+# 7. Linux 独立构建并追加 tar.gz；iOS/Linux 追加任务串行更新清单，均不阻塞基础发布
 on:
   push:
     tags:
@@ -37,11 +38,16 @@ jobs:
     outputs:
       source_sha: ${{ steps.capabilities.outputs.source_sha }}
       build_ios: ${{ steps.capabilities.outputs.build_ios }}
+      build_linux: ${{ steps.capabilities.outputs.build_linux }}
     steps:
       - uses: actions/checkout@v6
         with:
           ref: refs/tags/${{ env.RELEASE_TAG }}
-          sparse-checkout: .github/workflows/build-ios-package.yml
+          sparse-checkout: |
+            .github/workflows/build-ios-package.yml
+            .github/actions/setup-flutter/action.yml
+            .flutter-version
+            linux/CMakeLists.txt
           sparse-checkout-cone-mode: false
 
       - name: Check whether the tagged snapshot includes iOS release support
@@ -50,6 +56,11 @@ jobs:
         run: |
           set -euo pipefail
           printf 'source_sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [ -f linux/CMakeLists.txt ] && [ -f .flutter-version ] && [ -f .github/actions/setup-flutter/action.yml ]; then
+            printf 'build_linux=true\n' >> "$GITHUB_OUTPUT"
+          else
+            printf 'build_linux=false\n' >> "$GITHUB_OUTPUT"
+          fi
           if [ -f .github/workflows/build-ios-package.yml ]; then
             printf 'build_ios=true\n' >> "$GITHUB_OUTPUT"
           elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
@@ -70,6 +81,19 @@ jobs:
     with:
       source_ref: ${{ needs.release-target.outputs.source_sha }}
       simulator_tools_ref: ${{ github.event_name == 'workflow_dispatch' && github.workflow_sha || '' }}
+    secrets:
+      COPY_AUTH_KEY: ${{ secrets.COPY_AUTH_KEY }}
+
+  build-linux:
+    name: Build Linux installer
+    needs: release-target
+    if: ${{ needs.release-target.outputs.build_linux == 'true' }}
+    uses: ./.github/workflows/build-linux.yml
+    permissions:
+      contents: read
+    with:
+      source_ref: ${{ needs.release-target.outputs.source_sha }}
+      tag_name: ${{ github.event.inputs.tag_name || github.ref_name }}
     secrets:
       COPY_AUTH_KEY: ${{ secrets.COPY_AUTH_KEY }}
 
@@ -310,6 +334,9 @@ jobs:
     needs: [release-target, release, build-ios]
     if: ${{ success() && needs.release-target.outputs.build_ios == 'true' }}
     runs-on: ubuntu-latest
+    concurrency:
+      group: release-assets-${{ github.event.inputs.tag_name || github.ref_name }}
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
@@ -370,6 +397,83 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 -I .release-manifest-tools/scripts/generate_release_manifest.py upload --phase complete \
+            --repo "$GITHUB_REPOSITORY" \
+            --tag "$RELEASE_TAG" \
+            --pubspec pubspec.yaml
+
+  append-linux:
+    name: Append Linux to Release
+    needs: [release-target, release, build-linux]
+    if: ${{ success() && needs.release-target.outputs.build_linux == 'true' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-assets-${{ github.event.inputs.tag_name || github.ref_name }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+          sparse-checkout: pubspec.yaml
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout workflow release manifest tools
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .release-manifest-tools
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/generate_release_manifest.py
+            test/scripts/generate_release_manifest_test.py
+            scripts/package_linux.py
+            test/scripts/package_linux_test.py
+          sparse-checkout-cone-mode: false
+
+      - name: Test release manifest generator
+        run: |
+          python3 -I -m unittest discover -s .release-manifest-tools/test/scripts -p 'generate_release_manifest_test.py'
+          python3 -I -m unittest discover -s .release-manifest-tools/test/scripts -p 'package_linux_test.py'
+
+      - name: Require sealed Linux artifact ID
+        shell: bash
+        env:
+          LINUX_ID: ${{ needs.build-linux.outputs.artifact_id }}
+        run: test -n "$LINUX_ID"
+
+      - name: Download sealed Linux archive and provenance
+        uses: actions/download-artifact@v7
+        with:
+          artifact-ids: ${{ needs.build-linux.outputs.artifact_id }}
+          path: linux-artifact/
+          merge-multiple: true
+
+      - name: Verify Linux archive before adding it to the release
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.release-target.outputs.source_sha }}
+        run: |
+          python3 -I .release-manifest-tools/scripts/package_linux.py verify-release \
+            --artifact-dir linux-artifact/ --pubspec pubspec.yaml \
+            --tag "$RELEASE_TAG" --source-sha "$SOURCE_SHA"
+
+      - name: Append verified Linux archive to GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 -I .release-manifest-tools/scripts/generate_release_manifest.py attach-linux \
+            --repo "$GITHUB_REPOSITORY" \
+            --tag "$RELEASE_TAG" \
+            --pubspec pubspec.yaml \
+            --archive linux-artifact/*.tar.gz
+
+      - name: Upload release.json with Linux
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 -I .release-manifest-tools/scripts/generate_release_manifest.py upload --phase linux \
             --repo "$GITHUB_REPOSITORY" \
             --tag "$RELEASE_TAG" \
             --pubspec pubspec.yaml

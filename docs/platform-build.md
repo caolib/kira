@@ -1,6 +1,6 @@
 # Platform Build Notes
 
-Windows / Android / iOS 构建配置、故障排查与验收边界。`CLAUDE.md` 只保留指针与硬性禁令；构建或平台配置变更前先读本文。
+Windows / Android / iOS / Linux 构建配置、故障排查与验收边界。`CLAUDE.md` 只保留指针与硬性禁令；构建或平台配置变更前先读本文。
 
 ## Windows
 
@@ -56,3 +56,14 @@ Do **not** "fix" this by giving `MainActivity` a LAUNCHER intent-filter: that ad
 - iOS 保留检查更新、更新卡片、红点、检查频率与镜像设置：稳定版检查 GitHub 最新正式 Release（`releases/latest`），beta 检查固定 `ios-build`（`releases/tags/ios-build`）。更新判断与卡片列表仅接受 `.ipa`，排除 APK 和校验文件，并提供手动下载；不显示自动下载并安装的「更新」按钮，下载后自行重签安装。Android beta 仍检查 `CI`，自动安装行为不变。
 
 首轮交付前至少检查 Actions 默认测试路径；重签后依次验收：冷启动和离线重启、COPY/WebView 登录、首次照片允许/拒绝与 WebP 保存、iPad 分享、图标切换、漫画/小说下载暂停续传、阅读位置恢复和 `kira://open/comic/...` 深链。模拟器新系统的通过不能代替 iOS 14 真机验证。
+
+## Linux（实验性）
+
+- Linux x86_64 构建由 `.github/workflows/build-linux.yml` 提供，使用 Ubuntu 24.04 Runner；Flutter 版本以应用快照的 `.flutter-version` 为准，依赖使用 `pubspec.lock` 严格锁定，可选注入 `COPY_AUTH_KEY`。
+- 正式版由 `.github/workflows/release.yml` 调用 Linux 构建，并通过独立的 `append-linux` job 追加 tar.gz 到同一 GitHub Release、更新 `release.json`。Linux 构建或追加失败不阻塞 Android、Windows、iOS 发布，也不撤回已发布的包；iOS 与 Linux 追加 job 共用并发组，串行更新清单。
+- 也可单独在 Actions 手动运行 Linux 工作流：留空 `tag_name` 时构建选中的提交，填写 `vX.Y.Z` 时补建已有正式标签。独立运行只保存 Actions Artifact，不修改 Release；要补发正式版附件，手动运行正式发布工作流并指定目标标签。
+- 标签须与 `pubspec.yaml` 版本一致，比较时忽略 `+构建号`。历史标签须已有 Linux 工程、`.flutter-version` 与 Flutter 构建配置；缺少这些配置时正式续发跳过 Linux。应用代码与依赖保持标签快照，包装/校验工具取不可变的工作流提交，两份源码 SHA 记录在任务摘要中。
+- 产物名为 `kira-<pubspec完整版本>-linux-x64.tar.gz`，包含完整 Flutter Linux bundle。Actions Artifact（`linux-x64`，保留 30 天）另附 `SHA256SUMS` 和 `source-commit.txt`；正式 Release 仅上传 tar.gz，校验值进入 `release.json`。
+- `scripts/package_linux.py` 的 `package` / `verify_release` 检查版本、SHA-256、源码 SHA、可执行入口、必要动态库与 Flutter 资源；追加前按构件 ID 下载并重新验证，不解压或执行下载包。续发不覆盖已发布的 Linux 安装包。
+- 解压后运行 `./kira`，无需安装 Flutter SDK；须保留完整的 `lib/` 和 `data/` 目录。仍需发行版提供兼容的 GTK、glibc 等运行时依赖，不保证所有发行版、显示后端及平台插件的兼容性。
+- PR #41 贡献者报告已在 Arch Linux / Niri / Wayland 环境验证启动、缩放、登录、漫画及轻小说等核心功能；Niri 1.5 倍缩放下 XWayland 内容偏小，原生 Wayland 正常。该报告不代替后续版本的构建与运行验收。
