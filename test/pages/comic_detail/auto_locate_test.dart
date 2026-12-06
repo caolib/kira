@@ -218,7 +218,7 @@ void main() {
               shape.side,
               active
                   ? BorderSide.none
-                  : BorderSide(color: cs.outline, width: 0.5),
+                  : BorderSide(color: cs.outlineVariant, width: 0.5),
             );
             if (!active) {
               expect(material.color, cs.surfaceContainerHigh);

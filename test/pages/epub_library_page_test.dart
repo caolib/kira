@@ -522,7 +522,7 @@ void main() {
     expect(find.text('${_book.id}:true'), findsNothing);
   });
 
-  testWidgets('单卷先显示简介详情，从卷卡阅读后返回同一详情', (tester) async {
+  testWidgets('单卷默认显示列表简介详情，切换网格阅读后返回同一详情', (tester) async {
     final book = EpubBook(
       id: _book.id,
       title: _book.title,
@@ -561,6 +561,11 @@ void main() {
     expect(find.text('简介'), findsNothing);
     expect(find.byTooltip('选择简介分卷'), findsNothing);
     expect(readerOptions, isNull);
+    // 详情默认是列表；先通过实际工具栏切换到网格，再验证卷卡阅读。
+    expect(find.byKey(ValueKey(book.id)), findsNothing);
+    await tester.tap(find.byTooltip('切换为网格布局'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey(book.id)), findsOneWidget);
     await tester.tap(find.byKey(ValueKey(book.id)));
     await tester.pumpAndSettle();
     expect(find.text('阅读页'), findsOneWidget);
@@ -570,6 +575,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(EpubSeriesDetailPage), findsOneWidget);
     expect(find.text('单卷也能看到书内简介。'), findsOneWidget);
+    expect(find.byTooltip('切换为列表布局'), findsOneWidget);
+    expect(find.byKey(ValueKey(book.id)), findsOneWidget);
     expect(library.deleted, isEmpty);
     expect(tester.takeException(), isNull);
   });
