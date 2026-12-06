@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/novel.dart';
 import 'package:kira/models/novel_reading_progress.dart';
 import 'package:kira/models/novel_volume_snapshot.dart';
+import 'package:kira/models/reader_settings.dart';
 import 'package:kira/pages/comic_detail_page.dart' show ChapterCard;
 import 'package:kira/pages/local_novels_page.dart';
 import 'package:kira/providers/novel_providers.dart';
@@ -18,6 +18,7 @@ import 'package:kira/utils/novel_reading_store.dart';
 import 'package:kira/widgets/local_content_list_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../test_helpers.dart';
 import '../utils/novel_download_store_test.dart'
     show downloadBook, downloadVolume;
 
@@ -105,7 +106,10 @@ Future<void> _pump(
   required NovelDownloadManager manager,
   required Directory root,
   NovelReadingStore? readingStore,
+  ValueChanged<NovelReaderExtra>? onReaderOpen,
 }) async {
+  final downloadStore = NovelDownloadStore.forTesting(rootDirectory: root);
+  await tester.runAsync(downloadStore.init);
   final router = GoRouter(
     routes: [
       GoRoute(path: '/', builder: (_, _) => page),
@@ -118,8 +122,12 @@ Future<void> _pump(
       GoRoute(
         path: '/reader/:pathWord/:volumeId',
         name: AppRoutes.novelReader,
-        builder: (_, state) =>
-            Scaffold(body: Text('阅读 ${state.pathParameters['volumeId']}')),
+        builder: (_, state) {
+          if (state.extra case final NovelReaderExtra extra) {
+            onReaderOpen?.call(extra);
+          }
+          return Scaffold(body: Text('阅读 ${state.pathParameters['volumeId']}'));
+        },
       ),
       GoRoute(
         path: '/novel/:pathWord',
@@ -133,18 +141,18 @@ Future<void> _pump(
     ProviderScope(
       overrides: [
         novelDownloadManagerProvider.overrideWithValue(manager),
-        novelDownloadStoreProvider.overrideWithValue(
-          NovelDownloadStore.forTesting(rootDirectory: root),
-        ),
+        novelDownloadStoreProvider.overrideWithValue(downloadStore),
         novelReadingStoreProvider.overrideWithValue(
           readingStore ?? NovelReadingStore(),
         ),
       ],
-      child: MaterialApp.router(
-        routerConfig: router,
-        locale: const Locale('zh'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
+      child: wrapWithApp(
+        Router.withConfig(config: router),
+        wrapInScaffold: false,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
       ),
     ),
   );
@@ -181,12 +189,113 @@ void main() {
   late Directory root;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
+    setupSecureCredentialStoreForTest();
+    SharedPreferences.setMockInitialValues({
+      'reader_novel_detail_list_layout': false,
+    });
+    await ReaderSettings().initFromPrefs(await SharedPreferences.getInstance());
     root = await Directory.systemTemp.createTemp('local_novels_page');
   });
 
   tearDown(() async {
+    teardownSecureCredentialStoreForTest();
     if (root.existsSync()) await root.delete(recursive: true);
+  });
+
+  testWidgets('本地小说目录按需离线展开，标题换成本地分组胶囊', (tester) async {
+    await ReaderSettings().setNovelDetailListLayout(true);
+    final fixture = _Fixture(root);
+    await fixture.seed(tester);
+    await _pump(
+      tester,
+      const LocalNovelDetailPage(pathWord: 'book'),
+      manager: fixture.manager,
+      root: root,
+    );
+    final chapter = find.byKey(const ValueKey('novel-chapter-v1-0-0'));
+    expect(find.text('本地'), findsOneWidget);
+    expect(find.textContaining('本地分卷'), findsNothing);
+    expect(chapter, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('novel-volume-v1')));
+    await settleIo(tester, until: () => chapter.evaluate().isNotEmpty);
+    expect(chapter, findsOneWidget);
+    expect(find.text('阅读 v1'), findsNothing);
+    expect(find.byKey(const ValueKey('novel-volume-v3')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('本地小说当前章续读，章节路由不改变本地来源', (tester) async {
+    await ReaderSettings().setNovelDetailListLayout(true);
+    final fixture = _Fixture(root);
+    await fixture.seed(tester);
+    final readingStore = NovelReadingStore();
+    await readingStore.saveProgress(
+      NovelReadingProgress(
+        pathWord: 'book',
+        name: '测试小说',
+        cover: '',
+        volumeId: 'v2',
+        volumeName: '第二卷',
+        chapterName: '正文',
+        paragraphIndex: 2,
+        updatedAt: DateTime(2026),
+      ),
+    );
+    NovelReaderExtra? extra;
+    await _pump(
+      tester,
+      const LocalNovelDetailPage(pathWord: 'book'),
+      manager: fixture.manager,
+      root: root,
+      readingStore: readingStore,
+      onReaderOpen: (value) => extra = value,
+    );
+    final chapter = find.byKey(const ValueKey('novel-chapter-v2-0-0'));
+    await tester.tap(find.byKey(const ValueKey('novel-volume-v2')));
+    await settleIo(tester, until: () => chapter.evaluate().isNotEmpty);
+    await tester.ensureVisible(chapter);
+    await tester.tap(chapter);
+    await settleFrames(tester);
+    expect(extra!.entryIndex, 0);
+    expect(extra!.resume, isTrue);
+    expect(extra!.preferDownloads, isTrue);
+    expect(find.text('阅读 v2'), findsOneWidget);
+  });
+
+  testWidgets('本地小说自动定位仅展开已读卷，列表长按仍可管理', (tester) async {
+    await ReaderSettings().setNovelDetailListLayout(true);
+    await ReaderSettings().setNovelAutoLocateLastReadChapter(true);
+    final fixture = _Fixture(root);
+    await fixture.seed(tester);
+    final readingStore = NovelReadingStore();
+    await readingStore.saveProgress(
+      NovelReadingProgress(
+        pathWord: 'book',
+        name: '测试小说',
+        cover: '',
+        volumeId: 'v2',
+        volumeName: '第二卷',
+        chapterName: '正文',
+        updatedAt: DateTime(2026),
+      ),
+    );
+    await _pump(
+      tester,
+      const LocalNovelDetailPage(pathWord: 'book'),
+      manager: fixture.manager,
+      root: root,
+      readingStore: readingStore,
+    );
+    final chapter = find.byKey(const ValueKey('novel-chapter-v2-0-0'));
+    await settleIo(tester, until: () => chapter.evaluate().isNotEmpty);
+    expect(chapter, findsOneWidget);
+    expect(find.byKey(const ValueKey('novel-chapter-v1-0-0')), findsNothing);
+    final volume = find.byKey(const ValueKey('novel-volume-v2'));
+    await tester.ensureVisible(volume);
+    await tester.longPress(volume);
+    await settleFrames(tester);
+    expect(find.byTooltip('删除'), findsOneWidget);
+    expect(find.text('阅读 v2'), findsNothing);
   });
 
   testWidgets('本地列表展示作者与已下载卷数', (tester) async {

@@ -294,6 +294,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get comicDetailDisableAutoLocate => '关闭自动定位上次阅读章节';
 
   @override
+  String get novelDetailGridLayout => '切换为网格布局';
+
+  @override
+  String get novelDetailListLayout => '切换为列表布局';
+
+  @override
+  String novelDetailChapterCount(int count) {
+    return '$count 章';
+  }
+
+  @override
   String get openDownloadFolder => '打开下载位置';
 
   @override
@@ -4748,6 +4759,17 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get comicDetailDisableAutoLocate => '關閉自動定位上次閱讀章節';
+
+  @override
+  String get novelDetailGridLayout => '切換為網格佈局';
+
+  @override
+  String get novelDetailListLayout => '切換為列表佈局';
+
+  @override
+  String novelDetailChapterCount(int count) {
+    return '$count 章';
+  }
 
   @override
   String get openDownloadFolder => '開啟下載位置';

@@ -36,22 +36,6 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
     );
   }
 
-  ButtonStyle _chapterListButtonStyle(ColorScheme cs, {bool active = false}) =>
-      FilledButton.styleFrom(
-        fixedSize: const Size(38, 38),
-        minimumSize: const Size(38, 38),
-        maximumSize: const Size(38, 38),
-        padding: EdgeInsets.zero,
-        backgroundColor: active ? cs.primaryContainer : cs.surfaceContainerHigh,
-        foregroundColor: active ? cs.onPrimaryContainer : cs.onSurfaceVariant,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.mdR),
-        side: active
-            ? BorderSide.none
-            : BorderSide(color: cs.outline, width: 0.5),
-        tapTargetSize: MaterialTapTargetSize.padded,
-        visualDensity: VisualDensity.standard,
-      );
-
   Widget _buildChapterListActions(ColorScheme cs) => Padding(
     padding: const EdgeInsets.only(left: AppSpacing.sm),
     child: Row(
@@ -73,7 +57,7 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
           toggled: enabled,
           child: FilledButton.tonal(
             onPressed: _savingAutoLocate ? null : _toggleAutoLocate,
-            style: _chapterListButtonStyle(cs, active: enabled),
+            style: chapterListActionStyle(cs, active: enabled),
             child: Icon(
               enabled ? Icons.my_location : Icons.location_searching,
               size: AppIconSize.lg,
@@ -87,7 +71,7 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
   Widget _buildSortButton(ColorScheme cs) {
     return FilledButton.tonal(
       onPressed: () => _setState(() => _reversed = !_reversed),
-      style: _chapterListButtonStyle(cs),
+      style: chapterListActionStyle(cs),
       child: Tooltip(
         message: _reversed
             ? AppLocalizations.of(context)!.sortReverse

@@ -7,6 +7,7 @@ import 'package:material3_expressive_loading_indicator/material3_expressive_load
 
 import '../api/novel/novel_api.dart' show novelErrorMessage;
 import '../l10n/app_localizations.dart';
+import '../models/novel_reader_rich.dart';
 import '../models/novel_reading_progress.dart';
 import '../providers/epub_providers.dart';
 import '../providers/novel_providers.dart';
@@ -24,6 +25,7 @@ import '../widgets/comic_info_chips.dart';
 import '../widgets/epub_cover.dart';
 import '../widgets/error_retry_view.dart';
 import '../widgets/local_novel_detail_layout.dart';
+import '../widgets/novel_volume_catalog.dart';
 import '../widgets/novel_widgets.dart';
 import '../widgets/section_header.dart';
 import 'comic_detail_page.dart' show ChapterCard, comicDetailUsesTwoPane;
@@ -119,11 +121,31 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
     }
   }
 
-  Future<void> _openBook(EpubBook book) async {
+  Future<void> _openBook(
+    EpubBook book, {
+    NovelReaderTarget? target,
+    bool resume = true,
+  }) async {
     if (_opening || _busy) return;
-    _opening = true;
+    setState(() => _opening = true);
     try {
-      await openEpubBook(context, book);
+      if (target == null) {
+        await openEpubBook(context, book);
+      } else {
+        await context.pushNamed<void>(
+          AppRoutes.novelReader,
+          pathParameters: {
+            'pathWord': book.id,
+            'volumeId': EpubLibrary.volumeId,
+          },
+          extra: NovelReaderExtra(
+            name: book.title,
+            entryIndex: target.entryIndex,
+            initialParagraphIndex: target.paragraphIndex,
+            resume: resume,
+          ),
+        );
+      }
       if (!mounted) return;
       if (_groupFor(ref.read(epubBookGroupsProvider).asData?.value)
           case final group?) {
@@ -133,7 +155,7 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
       _warn(error, stack, 'open');
       if (mounted) _showError(error);
     } finally {
-      _opening = false;
+      if (mounted) setState(() => _opening = false);
     }
   }
 
@@ -277,7 +299,7 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
   }
 
   void _toggleBook(String id) {
-    if (_busy) return;
+    if (_busy || _opening) return;
     setState(() {
       _manageVolumes = true;
       if (!_selectedBookIds.add(id)) _selectedBookIds.remove(id);
@@ -285,7 +307,7 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
   }
 
   void _selectBook(String id) {
-    if (_busy) return;
+    if (_busy || _opening) return;
     setState(() {
       _manageVolumes = true;
       _selectedBookIds.add(id);
@@ -468,6 +490,9 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
 
   Widget _detail(EpubBookGroup group, AppLocalizations l10n) {
     final books = group.books;
+    final booksById = {for (final book in books) book.id: book};
+    final source = ref.watch(epubReaderSourceProvider);
+    final enabled = !_busy && !_opening;
     final selectedBooks = books
         .where((book) => _selectedBookIds.contains(book.id))
         .toList();
@@ -663,23 +688,47 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
               const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.sm)),
             ],
             volumeSlivers: [
-              LocalNovelVolumeGrid(
-                title: l10n.novelLocalVolumesTitle(books.length),
-                itemCount: books.length,
+              NovelVolumeCatalog(
+                key: ValueKey('epub-volume-catalog-${group.key}'),
+                groupLabel: l10n.historyModeLocal,
+                volumes: [
+                  for (final book in books)
+                    NovelVolumeCatalogItem(
+                      id: book.id,
+                      name: epubVolumeLabel(book, group, l10n),
+                      subtitle: _volumeProgressLabel(book.id, l10n),
+                      isRead: _progressByBook[book.id] != null,
+                      isSelected: _selectedBookIds.contains(book.id),
+                    ),
+                ],
+                loadDetail: (id) =>
+                    source.loadVolumeDetail(id, EpubLibrary.volumeId),
+                loadImageBytes: (id, url) =>
+                    source.loadImageBytes(id, EpubLibrary.volumeId, url),
+                errorMessage: (error) => epubErrorMessage(error, l10n: l10n),
+                onChapterTap: (id, target, resume) => unawaited(
+                  _openBook(booksById[id]!, target: target, resume: resume),
+                ),
+                lastReadVolumeId: resumeBook?.id,
+                lastReadProgress: latestProgress,
+                locateRevision: _progressRequest,
+                selectionMode: _manageVolumes,
+                enabled: enabled,
+                onVolumeTap: _manageVolumes ? _toggleBook : null,
+                onVolumeLongPress: _selectBook,
                 // 留出滚动空间，使末行卷卡可以滚到续读按钮上方。
                 bottomPadding: resume == null ? AppSpacing.xxl : 80,
-                itemBuilder: (_, index) {
-                  final book = books[index];
-                  final isSelected = _selectedBookIds.contains(book.id);
+                gridItemBuilder: (_, item) {
+                  final book = booksById[item.id]!;
                   return ChapterCard(
                     key: ValueKey(book.id),
-                    name: epubVolumeLabel(book, group, l10n),
-                    subtitle: _volumeProgressLabel(book.id, l10n),
-                    isSelected: isSelected,
+                    name: item.name,
+                    subtitle: item.subtitle,
+                    isSelected: item.isSelected,
                     isLastRead: resumeBook?.id == book.id,
-                    isRead: _progressByBook[book.id] != null,
-                    isDownloaded: false,
-                    onTap: _busy
+                    isRead: item.isRead,
+                    isDownloaded: item.isDownloaded,
+                    onTap: !enabled
                         ? null
                         : () {
                             if (_manageVolumes) {
@@ -688,7 +737,7 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
                               unawaited(_openBook(book));
                             }
                           },
-                    onLongPress: _busy || _manageVolumes
+                    onLongPress: !enabled || _manageVolumes
                         ? null
                         : () => _selectBook(book.id),
                   );

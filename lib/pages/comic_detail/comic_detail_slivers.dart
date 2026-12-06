@@ -241,7 +241,10 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
                                 backgroundColor: cs.surfaceContainerHigh,
                                 foregroundColor: cs.onSurfaceVariant,
                                 shape: pageButtonShape,
-                                side: BorderSide(color: cs.outline, width: 0.5),
+                                side: BorderSide(
+                                  color: controlOutlineColor(cs),
+                                  width: 0.5,
+                                ),
                                 tapTargetSize: MaterialTapTargetSize.padded,
                                 visualDensity: VisualDensity.standard,
                               ),

@@ -8,16 +8,20 @@ import 'package:material3_expressive_loading_indicator/material3_expressive_load
 
 import '../api/novel/novel_api.dart' show novelErrorMessage;
 import '../l10n/app_localizations.dart';
+import '../models/novel_reader_rich.dart';
 import '../models/novel_reading_progress.dart';
 import '../providers/novel_providers.dart';
+import '../repositories/novel_reader_source.dart';
 import '../routing/app_router.dart';
 import '../theme/app_icon_sizes.dart';
+import '../theme/app_spacing.dart';
 import '../utils/app_logger.dart';
 import '../utils/cover_brightness_filter.dart';
 import '../utils/novel_download_manager.dart';
 import '../utils/toast.dart';
 import '../widgets/local_content_list_page.dart';
 import '../widgets/local_novel_detail_layout.dart';
+import '../widgets/novel_volume_catalog.dart';
 import 'comic_detail_page.dart' show ChapterCard, comicDetailUsesTwoPane;
 
 /// 本机永久保存的轻小说；不按当前账号过滤，和漫画本地书架保持一致。
@@ -127,7 +131,8 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
   );
   final Set<String> _selectedVolumeIds = {};
   bool _selectionMode = false;
-  bool _reversed = false;
+  bool _opening = false;
+  int _progressRequest = 0;
   bool _briefExpanded = false;
   bool _didPopAfterDeletion = false;
   NovelReadingProgress? _progress;
@@ -146,12 +151,35 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
   }
 
   Future<void> _loadProgress() async {
-    final progress = await ref
-        .read(novelReadingStoreProvider)
-        .readProgress(widget.pathWord);
-    if (!mounted) return;
-    setState(() => _progress = progress);
+    final request = ++_progressRequest;
+    try {
+      final progress = await ref
+          .read(novelReadingStoreProvider)
+          .readProgress(widget.pathWord);
+      if (!mounted || request != _progressRequest) return;
+      setState(() => _progress = progress);
+    } catch (error, stack) {
+      unawaited(
+        AppLogger.instance.recordWarning(
+          error,
+          stackTrace: stack,
+          source: 'local_novel.progress',
+        ),
+      );
+    }
   }
+
+  void _toggleVolumeSelection(String id) {
+    setState(() {
+      if (!_selectedVolumeIds.add(id)) _selectedVolumeIds.remove(id);
+      if (_selectedVolumeIds.isEmpty) _selectionMode = false;
+    });
+  }
+
+  void _selectVolume(String id) => setState(() {
+    _selectionMode = true;
+    _selectedVolumeIds.add(id);
+  });
 
   void _handleChanged() {
     if (!mounted) return;
@@ -167,18 +195,31 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
     setState(() {});
   }
 
-  Future<void> _openVolume(String volumeId) async {
-    await context.pushNamed(
-      AppRoutes.novelReader,
-      pathParameters: {'pathWord': widget.pathWord, 'volumeId': volumeId},
-      extra: NovelReaderExtra(
-        name: _downloads.localInfo(widget.pathWord)?.name ?? '',
-        cover: _downloads.localInfo(widget.pathWord)?.book.cover ?? '',
-        preferDownloads: true,
-        noDetailBelow: true,
-      ),
-    );
-    if (mounted) await _loadProgress();
+  Future<void> _openVolume(
+    String volumeId, {
+    NovelReaderTarget? target,
+    bool resume = false,
+  }) async {
+    if (_opening) return;
+    setState(() => _opening = true);
+    try {
+      await context.pushNamed(
+        AppRoutes.novelReader,
+        pathParameters: {'pathWord': widget.pathWord, 'volumeId': volumeId},
+        extra: NovelReaderExtra(
+          name: _downloads.localInfo(widget.pathWord)?.name ?? '',
+          cover: _downloads.localInfo(widget.pathWord)?.book.cover ?? '',
+          entryIndex: target?.entryIndex ?? 0,
+          initialParagraphIndex: target?.paragraphIndex ?? 0,
+          resume: resume,
+          preferDownloads: true,
+          noDetailBelow: true,
+        ),
+      );
+      if (mounted) await _loadProgress();
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
   }
 
   Future<void> _retryVolume(String volumeId) async {
@@ -261,9 +302,6 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
     }
     final book = local.book;
     final volumes = _downloads.localVolumes(widget.pathWord);
-    final displayVolumes = _reversed
-        ? volumes.reversed.toList(growable: false)
-        : volumes;
     final readVolumeIds = {
       ...?_progress?.readVolumeIds,
       if (_progress?.volumeId.isNotEmpty == true) _progress!.volumeId,
@@ -313,19 +351,57 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
         ),
     ];
 
-    final volumeGrid = LocalNovelVolumeGrid(
-      title: l10n.novelLocalVolumesTitle(volumes.length),
-      trailing: IconButton(
-        onPressed: () => setState(() => _reversed = !_reversed),
-        icon: Icon(
-          _reversed ? Icons.arrow_downward : Icons.arrow_upward,
-          size: AppIconSize.lg,
-        ),
-        tooltip: _reversed ? l10n.sortReverse : l10n.sortNormal,
-      ),
-      itemCount: displayVolumes.length,
-      itemBuilder: (_, index) {
-        final volume = displayVolumes[index];
+    final source = DownloadedNovelReaderSource(
+      ref.read(novelDownloadStoreProvider),
+    );
+    final volumeGrid = NovelVolumeCatalog(
+      key: ValueKey(widget.pathWord),
+      groupLabel: l10n.historyModeLocal,
+      volumes: [
+        for (final volume in volumes)
+          NovelVolumeCatalogItem(
+            id: volume.id,
+            name: volume.name,
+            isSelected: _selectedVolumeIds.contains(volume.id),
+            isRead: readVolumeIds.contains(volume.id),
+            isDownloaded: local.downloaded[volume.id]?.isDownloaded == true,
+            subtitle: local.downloaded[volume.id]?.needsRepair == true
+                ? l10n.novelDownloadNeedsRepair
+                : null,
+            trailing:
+                local.downloaded[volume.id]?.needsRepair == true &&
+                    !_selectionMode
+                ? IconButton(
+                    tooltip: l10n.retryButton,
+                    onPressed: () => unawaited(_retryVolume(volume.id)),
+                    icon: const Icon(Icons.refresh, size: AppIconSize.md),
+                  )
+                : null,
+          ),
+      ],
+      loadDetail: (id) => source.loadVolumeDetail(widget.pathWord, id),
+      loadImageBytes: (id, url) =>
+          source.loadImageBytes(widget.pathWord, id, url),
+      errorMessage: (error) => error is NovelDownloadUnavailableException
+          ? l10n.novelDownloadUnavailable
+          : novelErrorMessage(error),
+      onChapterTap: (id, target, resume) =>
+          unawaited(_openVolume(id, target: target, resume: resume)),
+      onVolumeTap: _toggleVolumeSelection,
+      onVolumeLongPress: _selectVolume,
+      lastReadVolumeId: _progress?.volumeId,
+      lastReadProgress: _progress,
+      locateRevision: _progressRequest,
+      selectionMode: _selectionMode,
+      enabled: !_opening,
+      bottomPadding: _resumeVolumeId == null
+          ? AppSpacing.xxl
+          : 80 *
+                MediaQuery.textScalerOf(
+                  context,
+                ).scale(1).clamp(1.0, double.infinity),
+      gridItemBuilder: (_, item) {
+        final volume = volumes.firstWhere((volume) => volume.id == item.id);
         final selected = _selectedVolumeIds.contains(volume.id);
         final info = local.downloaded[volume.id];
         final needsRepair = info?.needsRepair == true;
@@ -453,7 +529,8 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
                         .name ??
                     '',
                 progress: progress,
-                onPressed: () => unawaited(_openVolume(resumeVolumeId)),
+                onPressed: () =>
+                    unawaited(_openVolume(resumeVolumeId, resume: true)),
               ),
       ),
     );

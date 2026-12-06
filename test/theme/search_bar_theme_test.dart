@@ -147,6 +147,42 @@ void main() {
     );
 
     testWidgets(
+      '$brightness 各页小控件统一使用低强调边框',
+      (tester) async {
+        final theme = await _appTheme(tester, brightness);
+        final expected = theme.colorScheme.outlineVariant;
+        final outlined = theme.outlinedButtonTheme.style!.side!;
+        final segmented = theme.segmentedButtonTheme.style!.side!;
+        expect(outlined.resolve({})!.color, expected);
+        expect(segmented.resolve({})!.color, expected);
+        expect(
+          outlined.resolve({WidgetState.disabled})!.color,
+          theme.colorScheme.onSurface.withValues(alpha: 0.12),
+        );
+        await tester.pumpWidget(
+          wrapWithApp(
+            Column(
+              children: [
+                OutlinedButton(onPressed: () {}, child: const Text('排序')),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'local', label: Text('本地')),
+                  ],
+                  selected: const {'local'},
+                  onSelectionChanged: (_) {},
+                ),
+              ],
+            ),
+            theme: theme,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
       '$brightness 大字号搜索栏可增高而不裁切',
       (tester) async {
         final theme = await _appTheme(tester, brightness);

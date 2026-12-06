@@ -9,10 +9,12 @@ import '../api/novel/novel_api.dart' show novelErrorMessage;
 import '../l10n/app_localizations.dart';
 import '../models/novel.dart';
 import '../models/novel_download.dart';
+import '../models/novel_reader_rich.dart';
 import '../models/novel_reading_progress.dart';
 import '../models/user_manager.dart';
 import '../providers/app_providers.dart';
 import '../providers/novel_providers.dart';
+import '../repositories/novel_reader_source.dart';
 import '../routing/app_router.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
@@ -32,13 +34,10 @@ import '../widgets/download_settings_sheet.dart';
 import '../widgets/error_retry_view.dart';
 import '../widgets/novel_comments_sheet.dart';
 import '../widgets/novel_hero_tags.dart';
+import '../widgets/novel_volume_catalog.dart';
 import '../widgets/novel_widgets.dart';
 import 'comic_detail_page.dart'
-    show
-        ChapterCard,
-        chapterTileExtent,
-        comicDetailUsesTwoPane,
-        comicDetailInfoPaneWidth;
+    show ChapterCard, comicDetailUsesTwoPane, comicDetailInfoPaneWidth;
 import 'novel_filter_page.dart';
 
 part 'novel_detail_page_parts/read_button.dart';
@@ -100,6 +99,7 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
   bool _opening = false;
   bool _briefExpanded = false;
   String? _token;
+  String? _catalogScope;
   int _detailGeneration = 0;
   int _volumeGeneration = 0;
   int _queryGeneration = 0;
@@ -117,6 +117,7 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
       _detailLoading = false;
     }
     _token = _user.copyToken;
+    _catalogScope = ref.read(novelApiProvider).cacheScope;
     _user.addListener(_onAccountChanged);
     _downloads.addListener(_onDownloadsChanged);
     _bookmarkStore.addListener(_onBookmarksChanged);
@@ -214,8 +215,11 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
   }
 
   void _onAccountChanged() {
-    if (!mounted || _token == _user.copyToken) return;
+    if (!mounted) return;
+    final scope = ref.read(novelApiProvider).cacheScope;
+    if (_token == _user.copyToken && _catalogScope == scope) return;
     _token = _user.copyToken;
+    _catalogScope = scope;
     ++_accountGeneration;
     setState(() {
       _query = null;
@@ -224,6 +228,7 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
     });
     unawaited(_loadQuery());
     unawaited(_loadDetail(refresh: true));
+    unawaited(_loadVolumes(refresh: true));
   }
 
   /// 对齐漫画详情页：先读持久化缓存秒显界面，再后台拉新覆盖。
@@ -522,9 +527,15 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
     return capped.toStringAsFixed(2);
   }
 
-  Future<void> _read({NovelVolume? volume}) async {
+  Future<void> _read({
+    NovelVolume? volume,
+    NovelReaderTarget? target,
+    bool resumeChapter = false,
+  }) async {
     if (_opening) return;
-    final local = volume == null && _hasLocalResume ? _progress : null;
+    final local = (volume == null || resumeChapter) && _hasLocalResume
+        ? _progress
+        : null;
     final id =
         volume?.id ??
         local?.volumeId ??
@@ -541,8 +552,11 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
           name: local?.name ?? book?.name ?? '',
           cover: local?.cover ?? book?.cover ?? '',
           tags: book?.themeNames ?? const [],
-          entryIndex: local?.entryIndex ?? 0,
-          resume: volume == null && (local != null || _remoteVolumeId != null),
+          entryIndex: target?.entryIndex ?? local?.entryIndex ?? 0,
+          initialParagraphIndex: target?.paragraphIndex ?? 0,
+          resume:
+              resumeChapter ||
+              (volume == null && (local != null || _remoteVolumeId != null)),
         ),
       );
       if (mounted) await _loadProgress();

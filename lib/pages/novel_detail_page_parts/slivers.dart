@@ -208,25 +208,6 @@ extension _NovelDetailSliversPart on _NovelDetailPageState {
   List<Widget> _buildVolumeSlivers() {
     final l10n = AppLocalizations.of(context)!;
     return [
-      // 后台拉新时的刷新指示（漫画详情页同款小转圈）。
-      if (_refreshingDetail || _refreshingVolumes)
-        const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.sm,
-              AppSpacing.lg,
-              0,
-            ),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: SizedBox.square(
-                dimension: 22,
-                child: ExpressiveLoadingIndicator(),
-              ),
-            ),
-          ),
-        ),
       if (_volumesLoading && _volumes.isEmpty)
         const SliverToBoxAdapter(
           child: Padding(
@@ -301,79 +282,96 @@ extension _NovelDetailSliversPart on _NovelDetailPageState {
               ),
             ),
           ),
-        // 与漫画详情的章节区同款卡片网格：同样的卡片组件、同样的列宽与间距。
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
-            0,
-          ),
-          sliver: SliverGrid(
-            delegate: SliverChildBuilderDelegate((_, index) {
-              final volume = _volumes[index];
-              final selected =
-                  volume.id ==
-                  (_hasLocalResume ? _progress?.volumeId : _remoteVolumeId);
-              final task = _downloads.taskFor(widget.pathWord, volume.id);
-              final downloaded = _downloads.isVolumeDownloaded(
-                widget.pathWord,
-                volume.id,
-              );
-              final queued = _downloads.isVolumeQueued(
-                widget.pathWord,
-                volume.id,
-              );
-              final downloading =
-                  !downloaded &&
-                  task?.status == NovelDownloadStatus.downloading &&
-                  task!.total > 0;
-              return ChapterCard(
-                name: volume.name,
-                subtitle: downloading
-                    ? '${task.completed}/${task.total}'
-                    : null,
-                isSelected: _selectedDownloadVolumes.contains(volume.id),
-                isLastRead: selected,
-                isRead: _readVolumeIds.contains(volume.id),
-                isDownloaded: downloaded,
-                progressRatio: downloading ? task.progress : null,
-                onTap:
-                    _opening ||
-                        _enqueuingDownloads ||
-                        (_downloadSelectionMode && (downloaded || queued))
-                    ? null
-                    : _downloadSelectionMode
-                    ? () => _toggleDownloadSelection(volume)
-                    : () => _read(volume: volume),
-                onLongPress:
-                    _opening || _enqueuingDownloads || downloaded || queued
-                    ? null
-                    : () => _toggleDownloadSelection(volume),
-              );
-            }, childCount: _volumes.length),
-            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 150,
-              mainAxisExtent: chapterTileExtent(
-                MediaQuery.textScalerOf(context).scale(1),
-              ),
-              mainAxisSpacing: 6,
-              crossAxisSpacing: 6,
-            ),
-          ),
-        ),
+        _buildVolumeCatalog(),
       ],
-      SliverPadding(
-        // 为随文字缩放增高的续读按钮留出滚动空间，避免遮住最后一行卷册。
-        padding: EdgeInsets.only(
-          bottom:
-              96 *
-                  MediaQuery.textScalerOf(
-                    context,
-                  ).scale(1).clamp(1.0, double.infinity) +
-              (_hasDownloads ? 56 + AppSpacing.md : 0),
-        ),
-      ),
+      if (_volumes.isEmpty)
+        SliverPadding(padding: EdgeInsets.only(bottom: _volumeBottomPadding)),
     ];
   }
+
+  double get _volumeBottomPadding =>
+      96 *
+          MediaQuery.textScalerOf(
+            context,
+          ).scale(1).clamp(1.0, double.infinity) +
+      (_hasDownloads ? 56 + AppSpacing.md : 0);
+
+  Widget _buildVolumeCatalog() {
+    final source = DownloadFirstNovelReaderSource(
+      ref.read(novelDownloadStoreProvider),
+      RepositoryNovelReaderSource(ref.read(novelRepositoryProvider)),
+    );
+    final items = [for (final volume in _volumes) _volumeCatalogItem(volume)];
+    NovelVolume volumeFor(String id) =>
+        _volumes.firstWhere((volume) => volume.id == id);
+    return NovelVolumeCatalog(
+      key: ValueKey((widget.pathWord, ref.read(novelApiProvider).cacheScope)),
+      groupLabel: AppLocalizations.of(context)!.historyModeOnline,
+      volumes: items,
+      loadDetail: (id) => source.loadVolumeDetail(widget.pathWord, id),
+      loadImageBytes: (id, url) =>
+          source.loadImageBytes(widget.pathWord, id, url),
+      gridItemBuilder: (_, item) => _buildVolumeCard(volumeFor(item.id), item),
+      onChapterTap: (id, target, resume) => unawaited(
+        _read(volume: volumeFor(id), target: target, resumeChapter: resume),
+      ),
+      onVolumeTap: (id) => _toggleDownloadSelection(volumeFor(id)),
+      onVolumeLongPress: (id) {
+        final volume = volumeFor(id);
+        if (_isVolumeSelectable(volume)) _toggleDownloadSelection(volume);
+      },
+      lastReadVolumeId: _hasLocalResume ? _progress?.volumeId : _remoteVolumeId,
+      lastReadProgress: _hasLocalResume ? _progress : null,
+      locateRevision: _progressGeneration,
+      selectionMode: _downloadSelectionMode,
+      enabled: !_opening && !_enqueuingDownloads,
+      refreshing: _refreshingDetail || _refreshingVolumes,
+      bottomPadding: _volumeBottomPadding,
+    );
+  }
+
+  NovelVolumeCatalogItem _volumeCatalogItem(NovelVolume volume) {
+    final task = _downloads.taskFor(widget.pathWord, volume.id);
+    final downloaded = _downloads.isVolumeDownloaded(
+      widget.pathWord,
+      volume.id,
+    );
+    final downloading =
+        !downloaded &&
+        task?.status == NovelDownloadStatus.downloading &&
+        task!.total > 0;
+    return NovelVolumeCatalogItem(
+      id: volume.id,
+      name: volume.name,
+      subtitle: downloading ? '${task.completed}/${task.total}' : null,
+      isSelected: _selectedDownloadVolumes.contains(volume.id),
+      isRead: _readVolumeIds.contains(volume.id),
+      isDownloaded: downloaded,
+      progressRatio: downloading ? task.progress : null,
+      enabled: !_downloadSelectionMode || _isVolumeSelectable(volume),
+    );
+  }
+
+  Widget _buildVolumeCard(
+    NovelVolume volume,
+    NovelVolumeCatalogItem item,
+  ) => ChapterCard(
+    key: ValueKey('novel-volume-${volume.id}'),
+    name: item.name,
+    subtitle: item.subtitle,
+    isSelected: item.isSelected,
+    isLastRead:
+        volume.id == (_hasLocalResume ? _progress?.volumeId : _remoteVolumeId),
+    isRead: item.isRead,
+    isDownloaded: item.isDownloaded,
+    progressRatio: item.progressRatio,
+    onTap: _opening || _enqueuingDownloads || !item.enabled
+        ? null
+        : _downloadSelectionMode
+        ? () => _toggleDownloadSelection(volume)
+        : () => _read(volume: volume),
+    onLongPress: _opening || _enqueuingDownloads || !_isVolumeSelectable(volume)
+        ? null
+        : () => _toggleDownloadSelection(volume),
+  );
 }

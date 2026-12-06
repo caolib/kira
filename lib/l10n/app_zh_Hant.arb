@@ -146,6 +146,14 @@
   "sortNormal": "正序（舊→新）",
   "comicDetailEnableAutoLocate": "開啟自動定位上次閱讀章節",
   "comicDetailDisableAutoLocate": "關閉自動定位上次閱讀章節",
+  "novelDetailGridLayout": "切換為網格佈局",
+  "novelDetailListLayout": "切換為列表佈局",
+  "novelDetailChapterCount": "{count} 章",
+  "@novelDetailChapterCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "openDownloadFolder": "開啟下載位置",
   "batchManage": "批量管理",
   "comicLabel": "漫畫",

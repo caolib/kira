@@ -613,6 +613,24 @@ abstract class AppLocalizations {
   /// **'关闭自动定位上次阅读章节'**
   String get comicDetailDisableAutoLocate;
 
+  /// No description provided for @novelDetailGridLayout.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换为网格布局'**
+  String get novelDetailGridLayout;
+
+  /// No description provided for @novelDetailListLayout.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换为列表布局'**
+  String get novelDetailListLayout;
+
+  /// No description provided for @novelDetailChapterCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 章'**
+  String novelDetailChapterCount(int count);
+
   /// No description provided for @openDownloadFolder.
   ///
   /// In zh, this message translates to:

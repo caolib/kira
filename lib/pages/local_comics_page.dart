@@ -1,20 +1,28 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/comic.dart' as comic_model;
 import '../models/comic.dart' hide Theme;
+import '../models/reader_settings.dart';
 import '../routing/app_router.dart';
+import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
+import '../utils/adaptive_motion.dart';
+import '../utils/app_logger.dart';
 import '../utils/cover_brightness_filter.dart';
 import '../utils/download_manager.dart';
+import '../utils/network_error.dart';
 import '../utils/reading_history.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
+import '../widgets/chapter_list_action_style.dart';
 import '../widgets/comic_info_chips.dart';
 import '../widgets/local_content_list_page.dart';
 import 'comic_detail_page.dart'
@@ -77,8 +85,13 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
 
 class LocalComicDetailPage extends StatefulWidget {
   final String pathWord;
+  final DownloadManager? downloads;
 
-  const LocalComicDetailPage({super.key, required this.pathWord});
+  const LocalComicDetailPage({
+    super.key,
+    required this.pathWord,
+    this.downloads,
+  });
 
   @override
   State<LocalComicDetailPage> createState() => _LocalComicDetailPageState();
@@ -87,14 +100,22 @@ class LocalComicDetailPage extends StatefulWidget {
 class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
   static const _continueReadingNameMaxLength = 10;
   static const _nextChapterNameMaxLength = 10;
+  static const _locateBottomPadding = 80.0;
 
-  final _downloads = DownloadManager();
+  late final _downloads = widget.downloads ?? DownloadManager();
+  final _readerSettings = ReaderSettings();
+  final _chapterGridKey = GlobalKey();
   final Set<String> _selectedChapterIds = {};
   bool _selectionMode = false;
   bool _reversed = true;
   bool _didPopAfterDeletion = false;
   bool _briefExpanded = false;
+  bool _savingAutoLocate = false;
   String? _selectedGroup;
+  String? _historyGroup;
+  int _locateRequest = 0;
+  String? _locateHighlightedId;
+  Timer? _locateHighlightTimer;
   String? _lastBrowseId;
   String? _lastBrowseName;
   int _lastBrowsePage = 1;
@@ -105,11 +126,11 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
   void initState() {
     super.initState();
     _downloads.addListener(_handleChanged);
-    _loadHistory();
   }
 
   @override
   void dispose() {
+    _locateHighlightTimer?.cancel();
     _downloads.removeListener(_handleChanged);
     super.dispose();
   }
@@ -135,15 +156,209 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
     setState(() {});
   }
 
-  Future<void> _loadHistory() async {
-    final record = await ReadingHistory.get(widget.pathWord);
-    if (!mounted || record == null) return;
+  Future<void> _loadHistory({
+    String? group,
+    bool locateAfterLoad = false,
+  }) async {
+    final targetGroup = group ?? _selectedGroup ?? ReadingHistory.defaultGroup;
+    final record = await ReadingHistory.get(
+      widget.pathWord,
+      group: targetGroup,
+    );
+    if (!mounted || targetGroup != _selectedGroup) return;
     setState(() {
-      _lastBrowseId = record.chapterUuid;
-      _lastBrowseName = record.chapterName;
-      _lastBrowsePage = record.page;
-      _lastBrowseTotalPage = record.totalPage;
-      _readChapterUuids = <String>{...record.readChapterUuids};
+      _lastBrowseId = record?.chapterUuid;
+      _lastBrowseName = record?.chapterName;
+      _lastBrowsePage = record?.page ?? 1;
+      _lastBrowseTotalPage = record?.totalPage ?? 0;
+      _readChapterUuids = <String>{...?record?.readChapterUuids};
+    });
+    if (locateAfterLoad) _scheduleLastReadLocation();
+  }
+
+  void _reloadHistoryAfterReading() {
+    unawaited(
+      _loadHistory(
+        group: _selectedGroup,
+        locateAfterLoad: _readerSettings.autoLocateLastReadChapter,
+      ),
+    );
+  }
+
+  void _selectGroup(String group) {
+    if (group == _selectedGroup) return;
+    _locateRequest++;
+    _locateHighlightTimer?.cancel();
+    setState(() {
+      _selectedGroup = group;
+      _historyGroup = group;
+      _lastBrowseId = null;
+      _lastBrowseName = null;
+      _lastBrowsePage = 1;
+      _lastBrowseTotalPage = 0;
+      _readChapterUuids = const <String>{};
+      _locateHighlightedId = null;
+    });
+    unawaited(
+      _loadHistory(
+        group: group,
+        locateAfterLoad: _readerSettings.autoLocateLastReadChapter,
+      ),
+    );
+  }
+
+  DownloadedChapterSummary? _chapterByUuid(String id) {
+    for (final entry in _downloads.downloadedChaptersGrouped(widget.pathWord)) {
+      if (entry.group != _selectedGroup) continue;
+      for (final chapter in entry.chapters) {
+        if (chapter.chapterUuid == id) return chapter;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _toggleAutoLocate() async {
+    if (_savingAutoLocate) return;
+    final enabled = !_readerSettings.autoLocateLastReadChapter;
+    setState(() => _savingAutoLocate = true);
+    try {
+      await _readerSettings.setAutoLocateLastReadChapter(enabled);
+      if (!mounted) return;
+      if (enabled) {
+        _scheduleLastReadLocation();
+      } else {
+        _locateRequest++;
+        _locateHighlightTimer?.cancel();
+        if (_locateHighlightedId != null) {
+          setState(() => _locateHighlightedId = null);
+        }
+      }
+    } catch (error, stack) {
+      unawaited(
+        AppLogger.instance.recordWarning(
+          error,
+          stackTrace: stack,
+          source: 'local_comic.auto_locate',
+        ),
+      );
+      if (!mounted) return;
+      showToast(
+        context,
+        NetworkError.message(error, l10n: AppLocalizations.of(context)),
+        isError: true,
+      );
+    } finally {
+      if (mounted) setState(() => _savingAutoLocate = false);
+    }
+  }
+
+  void _scheduleLastReadLocation() {
+    final id = _lastBrowseId;
+    if (id == null ||
+        !_readerSettings.autoLocateLastReadChapter ||
+        _selectionMode ||
+        _chapterByUuid(id) == null) {
+      return;
+    }
+    final request = ++_locateRequest;
+    final group = _selectedGroup;
+    bool isCurrent() =>
+        mounted &&
+        request == _locateRequest &&
+        _readerSettings.autoLocateLastReadChapter &&
+        _lastBrowseId == id &&
+        _selectedGroup == group &&
+        !_selectionMode &&
+        (ModalRoute.of(context)?.isCurrent ?? true);
+
+    final binding = WidgetsBinding.instance;
+    binding.addPostFrameCallback((_) {
+      if (!isCurrent()) return;
+      // 下一帧再定位，等网格与底栏完成布局，避免目标卡片高度未定。
+      binding.addPostFrameCallback((_) {
+        if (isCurrent()) unawaited(_locateLastReadChapter(id, isCurrent));
+      });
+      binding.scheduleFrame();
+    });
+  }
+
+  Future<void> _locateLastReadChapter(
+    String id,
+    bool Function() isCurrent,
+  ) async {
+    final gridContext = _chapterGridKey.currentContext;
+    final grid = gridContext?.findRenderObject();
+    if (gridContext == null || grid is! RenderSliverGrid || !grid.attached) {
+      return;
+    }
+    final position = Scrollable.maybeOf(
+      gridContext,
+      axis: Axis.vertical,
+    )?.position;
+    if (position == null || !position.hasContentDimensions) return;
+
+    final reversed = _reversed;
+    final group = _selectedGroup;
+    final chapters = _downloads
+        .downloadedChaptersGrouped(widget.pathWord)
+        .where((entry) => entry.group == group)
+        .expand((entry) => entry.chapters)
+        .toList(growable: false);
+    final displayChapters = reversed
+        ? chapters.reversed.toList(growable: false)
+        : chapters;
+    final index = displayChapters.indexWhere(
+      (chapter) => chapter.chapterUuid == id,
+    );
+    if (index < 0) return;
+    // 使用网格实际布局计算目标行，不要求离屏卡片已构建。
+    final tile = grid.gridDelegate
+        .getLayout(grid.constraints)
+        .getGeometryForChildIndex(index);
+    final gridStart = RenderAbstractViewport.of(
+      grid,
+    ).getOffsetToReveal(grid, 0).offset;
+    final visibleExtent = (position.viewportDimension - _locateBottomPadding)
+        .clamp(0.0, position.viewportDimension);
+    final top = gridStart + tile.scrollOffset;
+    final bottom = top + tile.mainAxisExtent;
+    final current = position.pixels;
+    if (top < current || bottom > current + visibleExtent) {
+      final inset = ((visibleExtent - tile.mainAxisExtent) / 2).clamp(
+        0.0,
+        position.viewportDimension,
+      );
+      final offset = (top - inset).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      );
+      final duration = adaptiveDuration(
+        context,
+        const Duration(milliseconds: 240),
+      );
+      if (duration == Duration.zero) {
+        position.jumpTo(offset);
+      } else {
+        await position.animateTo(
+          offset,
+          duration: duration,
+          curve: Curves.easeOutCubic,
+        );
+      }
+      // 手势打断滚动、切换分组或排序时，不在旧位置高亮。
+      if (!gridContext.mounted ||
+          !isCurrent() ||
+          _reversed != reversed ||
+          !identical(_chapterGridKey.currentContext, gridContext) ||
+          (position.pixels - offset).abs() > 1) {
+        return;
+      }
+    }
+
+    _locateHighlightTimer?.cancel();
+    setState(() => _locateHighlightedId = id);
+    _locateHighlightTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (mounted) setState(() => _locateHighlightedId = null);
     });
   }
 
@@ -191,8 +406,11 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
     return chapters[index + 1];
   }
 
-  /// 将 group key 映射为显示名（优先取漫画分组表，否则回退 key 本身）。
+  /// 将 group key 映射为显示名（默认分组显示「本地」，其余优先取漫画分组表）。
   String _groupDisplayName(Comic comic, String group) {
+    if (group == ReadingHistory.defaultGroup) {
+      return AppLocalizations.of(context)!.historyModeLocal;
+    }
     final named = comic.groups?[group]?.name;
     if (named != null && named.trim().isNotEmpty) return named;
     return group;
@@ -241,6 +459,88 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
     );
   }
 
+  Widget _buildGroupSegments(
+    Comic comic,
+    List<({String group, List<DownloadedChapterSummary> chapters})> grouped,
+    ColorScheme cs, {
+    bool expanded = false,
+  }) {
+    return SegmentedButton<String>(
+      key: const ValueKey('local-comic-group'),
+      showSelectedIcon: false,
+      expandedInsets: expanded ? EdgeInsets.zero : null,
+      segments: grouped
+          .map(
+            (e) => ButtonSegment(
+              value: e.group,
+              label: Text(
+                '${_groupDisplayName(comic, e.group)}(${e.chapters.length})',
+                style: const TextStyle(fontSize: 13),
+              ),
+            ),
+          )
+          .toList(),
+      selected: {_selectedGroup!},
+      onSelectionChanged: (v) => _selectGroup(v.first),
+      style: ButtonStyle(
+        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        side: WidgetStatePropertyAll(
+          BorderSide(color: controlOutlineColor(cs)),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildChapterListActions(ColorScheme cs) => Padding(
+    padding: const EdgeInsets.only(left: AppSpacing.sm),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [_buildSortButton(cs), _buildAutoLocateButton(cs)],
+    ),
+  );
+
+  Widget _buildSortButton(ColorScheme cs) {
+    final l10n = AppLocalizations.of(context)!;
+    return FilledButton.tonal(
+      key: const ValueKey('local-comic-sort'),
+      onPressed: () => setState(() => _reversed = !_reversed),
+      style: chapterListActionStyle(cs),
+      child: Tooltip(
+        message: _reversed ? l10n.sortReverse : l10n.sortNormal,
+        child: Icon(
+          _reversed ? Icons.arrow_downward : Icons.arrow_upward,
+          size: AppIconSize.lg,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAutoLocateButton(ColorScheme cs) => ListenableBuilder(
+    listenable: _readerSettings,
+    builder: (context, _) {
+      final l10n = AppLocalizations.of(context)!;
+      final enabled = _readerSettings.autoLocateLastReadChapter;
+      return Tooltip(
+        message: enabled
+            ? l10n.comicDetailDisableAutoLocate
+            : l10n.comicDetailEnableAutoLocate,
+        child: Semantics(
+          toggled: enabled,
+          child: FilledButton.tonal(
+            key: const ValueKey('local-comic-locate'),
+            onPressed: _savingAutoLocate ? null : _toggleAutoLocate,
+            style: chapterListActionStyle(cs, active: enabled),
+            child: Icon(
+              enabled ? Icons.my_location : Icons.location_searching,
+              size: AppIconSize.lg,
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
   /// 渲染当前选中分组的章节网格。
   Widget _buildSelectedGroupChapterSliver(
     List<DownloadedChapterSummary> groupChapters,
@@ -254,6 +554,7 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       sliver: SliverGrid(
+        key: _chapterGridKey,
         delegate: SliverChildBuilderDelegate((_, index) {
           final chapter = displayChapters[index];
           final selected = _selectedChapterIds.contains(chapter.chapterUuid);
@@ -263,6 +564,8 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
             summary: chapter,
             selected: selected,
             isLastRead: isLastRead,
+            isLocateHighlighted:
+                isLastRead && _locateHighlightedId == chapter.chapterUuid,
             isRead: isRead,
             selectionMode: _selectionMode,
             onRetry: () => _retryChapter(chapter.chapterUuid),
@@ -289,10 +592,11 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
                     },
                     extra: ReaderExtra(
                       comicName: comic.name,
+                      group: _selectedGroup,
                       chapterName: chapter.chapterName,
                     ),
                   )
-                  .then((_) => _loadHistory());
+                  .then((_) => _reloadHistoryAfterReading());
             },
             onLongPress: () => setState(() {
               _selectionMode = true;
@@ -368,13 +672,12 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
     }
 
     final comic = info.comic;
-    final nextChapter = _findNextDownloadedChapter(chapters);
 
     // 分组排序：默认分组固定置顶，其余按漫画分组表定义顺序，
     // 未登记在 groups 中的分组追加到末尾（按章节数倒序次要排序）。
     final groupOrder = comic.groups?.keys.toList(growable: false) ?? const [];
     int groupRank(String g) {
-      if (g == 'default') return -1;
+      if (g == ReadingHistory.defaultGroup) return -1;
       final idx = groupOrder.indexOf(g);
       return idx == -1 ? groupOrder.length : idx;
     }
@@ -389,14 +692,36 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
     // 初始化/校正当前选中分组：保持上次选择，否则回退到第一个分组。
     final groupKeys = grouped.map((e) => e.group).toSet();
     if (_selectedGroup == null || !groupKeys.contains(_selectedGroup)) {
-      _selectedGroup = grouped.isNotEmpty ? grouped.first.group : 'default';
+      _selectedGroup = grouped.isNotEmpty
+          ? grouped.first.group
+          : ReadingHistory.defaultGroup;
     }
+    final selectedGroup = _selectedGroup!;
     final selectedGroupChapters = grouped
         .firstWhere(
-          (e) => e.group == _selectedGroup,
+          (e) => e.group == selectedGroup,
           orElse: () => grouped.first,
         )
         .chapters;
+    final nextChapter = _findNextDownloadedChapter(selectedGroupChapters);
+
+    // 首次进入或删除导致分组变化时，按当前分组重新读取阅读记录。
+    if (_historyGroup != selectedGroup) {
+      _historyGroup = selectedGroup;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            _historyGroup != selectedGroup ||
+            _selectedGroup != selectedGroup) {
+          return;
+        }
+        unawaited(
+          _loadHistory(
+            group: selectedGroup,
+            locateAfterLoad: _readerSettings.autoLocateLastReadChapter,
+          ),
+        );
+      });
+    }
 
     final l10n = AppLocalizations.of(context)!;
     // 宽屏（横屏/宽窗口）与漫画详情页同款双栏：左侧封面信息 + 简介，
@@ -558,53 +883,22 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
     final chapterSlivers = <Widget>[
       SliverToBoxAdapter(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
           child: Row(
             children: [
-              Text(
-                l10n.localChaptersTitle(chapters.length),
-                style: tt.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+              Expanded(
+                child: grouped.length == 1
+                    ? _buildGroupSegments(comic, grouped, cs, expanded: true)
+                    : SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: _buildGroupSegments(comic, grouped, cs),
+                      ),
               ),
-              const Spacer(),
-              IconButton(
-                onPressed: () => setState(() => _reversed = !_reversed),
-                icon: Icon(
-                  _reversed ? Icons.arrow_downward : Icons.arrow_upward,
-                  size: 20,
-                ),
-                tooltip: _reversed ? l10n.sortReverse : l10n.sortNormal,
-              ),
+              _buildChapterListActions(cs),
             ],
           ),
         ),
       ),
-      if (grouped.length > 1)
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: SegmentedButton<String>(
-              showSelectedIcon: false,
-              segments: grouped
-                  .map(
-                    (e) => ButtonSegment(
-                      value: e.group,
-                      label: Text(
-                        '${_groupDisplayName(comic, e.group)}(${e.chapters.length})',
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ),
-                  )
-                  .toList(),
-              selected: {_selectedGroup!},
-              onSelectionChanged: (v) =>
-                  setState(() => _selectedGroup = v.first),
-              style: const ButtonStyle(
-                visualDensity: VisualDensity.compact,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-            ),
-          ),
-        ),
       _buildSelectedGroupChapterSliver(selectedGroupChapters, comic, cs, tt),
     ];
 
@@ -706,10 +1000,11 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
                             },
                             extra: ReaderExtra(
                               comicName: comic.name,
+                              group: selectedGroup,
                               chapterName: nextChapter.chapterName,
                             ),
                           )
-                          .then((_) => _loadHistory()),
+                          .then((_) => _reloadHistoryAfterReading()),
                       icon: const Icon(Icons.skip_next, size: 20),
                       label: Text(
                         _truncateNextChapterName(nextChapter.chapterName),
@@ -727,11 +1022,12 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
                           },
                           extra: ReaderExtra(
                             comicName: comic.name,
+                            group: selectedGroup,
                             chapterName: _lastBrowseName ?? '',
                             initialPage: _lastBrowsePage,
                           ),
                         )
-                        .then((_) => _loadHistory()),
+                        .then((_) => _reloadHistoryAfterReading()),
                     icon: const Icon(Icons.play_arrow, size: 20),
                     label: Text(
                       _continueReadingLabel(),
@@ -751,6 +1047,7 @@ class _LocalChapterCard extends StatelessWidget {
   final DownloadedChapterSummary summary;
   final bool selected;
   final bool isLastRead;
+  final bool isLocateHighlighted;
   final bool isRead;
   final bool selectionMode;
   final VoidCallback onTap;
@@ -761,6 +1058,7 @@ class _LocalChapterCard extends StatelessWidget {
     required this.summary,
     required this.selected,
     required this.isLastRead,
+    this.isLocateHighlighted = false,
     required this.isRead,
     required this.selectionMode,
     required this.onTap,
@@ -816,7 +1114,17 @@ class _LocalChapterCard extends StatelessWidget {
     return Stack(
       children: [
         AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+          duration: adaptiveDuration(
+            context,
+            const Duration(milliseconds: 160),
+          ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: AppRadius.mdR,
+            border: Border.all(
+              color: cs.primary.withValues(alpha: isLocateHighlighted ? 1 : 0),
+              width: 2,
+            ),
+          ),
           decoration: BoxDecoration(
             color: background,
             borderRadius: AppRadius.mdR,
