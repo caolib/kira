@@ -82,6 +82,8 @@ class _Harness {
       isNotNull,
       reason: '分页必须完成目标页恢复后才能检查翻页行为',
     );
+    // 恢复在帧末放行状态；再构建一帧，让 AbsorbPointer 解除后才发送手势。
+    await tester.pump();
   }
 }
 
