@@ -67,3 +67,17 @@ Do **not** "fix" this by giving `MainActivity` a LAUNCHER intent-filter: that ad
 - `scripts/package_linux.py` 的 `package` / `verify_release` 检查版本、SHA-256、源码 SHA、可执行入口、必要动态库与 Flutter 资源；追加前按构件 ID 下载并重新验证，不解压或执行下载包。续发不覆盖已发布的 Linux 安装包。
 - 解压后运行 `./kira`，无需安装 Flutter SDK；须保留完整的 `lib/` 和 `data/` 目录。仍需发行版提供兼容的 GTK、glibc 等运行时依赖，不保证所有发行版、显示后端及平台插件的兼容性。
 - PR #41 贡献者报告已在 Arch Linux / Niri / Wayland 环境验证启动、缩放、登录、漫画及轻小说等核心功能；Niri 1.5 倍缩放下 XWayland 内容偏小，原生 Wayland 正常。该报告不代替后续版本的构建与运行验收。
+
+### 可选无窗口装饰模式
+
+Linux 端默认保留 GTK Runner 原有的窗口装饰行为。对于 Niri 等由窗口管理器负责窗口操作的桌面环境，可以通过环境变量主动请求无装饰窗口：
+
+```bash
+KIRA_NO_CSD=1 ./kira
+```
+
+仅在 `KIRA_NO_CSD` 的值为 `1` 时启用，未设置或使用其他值时均保留原有行为。
+
+启用后，Linux Runner 不再创建自定义 GTK HeaderBar，并通过 `gtk_window_set_decorated()` 请求关闭窗口装饰。窗口装饰的最终表现取决于 GTK 后端和窗口管理器；使用者需要确保能够通过桌面环境提供的快捷键等方式操作和关闭窗口。
+
+如需恢复默认窗口装饰，取消该环境变量并重新启动应用即可。
