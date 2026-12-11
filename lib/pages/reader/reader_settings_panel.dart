@@ -3,9 +3,18 @@ part of '../reader_page.dart';
 class _ReaderSettingsPanel extends StatefulWidget {
   final VoidCallback onChanged;
   final VoidCallback onAutoScrollVisibilityChanged;
+  final ValueListenable<int> desktopSizeRevision;
+  final int? Function(ReaderDesktopImageSize) desktopImageSize;
+  final void Function(ReaderDesktopImageSize, int?) onDesktopSizePreview;
+  final Future<void> Function(ReaderDesktopImageSize) onDesktopSizeSave;
+
   const _ReaderSettingsPanel({
     required this.onChanged,
     required this.onAutoScrollVisibilityChanged,
+    required this.desktopSizeRevision,
+    required this.desktopImageSize,
+    required this.onDesktopSizePreview,
+    required this.onDesktopSizeSave,
   });
 
   @override
@@ -54,6 +63,7 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
     required ValueChanged<double> onChanged,
     ValueChanged<double>? onChangeStart,
     ValueChanged<double>? onChangeEnd,
+    String Function(double)? semanticFormatterCallback,
   }) {
     final theme = Theme.of(context);
     return Column(
@@ -73,17 +83,102 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
             ),
           ],
         ),
-        Slider(
-          value: value,
-          min: min,
-          max: max,
-          divisions: divisions,
-          label: valueText,
-          onChanged: onChanged,
-          onChangeStart: onChangeStart,
-          onChangeEnd: onChangeEnd,
+        Semantics(
+          label: title,
+          child: Slider(
+            value: value,
+            min: min,
+            max: max,
+            divisions: divisions,
+            label: valueText,
+            semanticFormatterCallback: semanticFormatterCallback,
+            onChanged: onChanged,
+            onChangeStart: onChangeStart,
+            onChangeEnd: onChangeEnd,
+          ),
         ),
       ],
+    );
+  }
+
+  Future<void> _setHorizontalImageScale(double value) async {
+    try {
+      await _user.reader.setHorizontalImageScale(value);
+    } catch (error, stack) {
+      unawaited(
+        AppLogger.instance.recordWarning(
+          error,
+          stackTrace: stack,
+          source: 'reader.horizontal_image_size',
+        ),
+      );
+      if (!mounted) return;
+      showToast(
+        context,
+        AppLocalizations.of(
+          context,
+        )!.readerImageSizeSaveFailed(error.toString()),
+        isError: true,
+      );
+      return;
+    }
+    if (!mounted) return;
+    setState(() {});
+    widget.onChanged();
+  }
+
+  Widget _buildDesktopSizeSetting(
+    AppLocalizations l10n,
+    ReaderDesktopImageSize kind,
+  ) {
+    final isWidth = kind == ReaderDesktopImageSize.scrollWidth;
+    final title = isWidth
+        ? l10n.readerDesktopScrollWidth
+        : l10n.readerDesktopPageScale;
+    final defaultValue = isWidth
+        ? null
+        : ReaderDesktopImageSize.defaultPageScale;
+    String formatValue(int? value) => value == null
+        ? l10n.readerDesktopFollowWindow
+        : (isWidth ? '$value px' : '$value%');
+
+    void commit(int? value) {
+      widget.onDesktopSizePreview(kind, value);
+      unawaited(widget.onDesktopSizeSave(kind));
+    }
+
+    return ValueListenableBuilder<int>(
+      key: ValueKey(kind),
+      valueListenable: widget.desktopSizeRevision,
+      builder: (context, _, _) {
+        final value = widget.desktopImageSize(kind);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _slider(
+              title: title,
+              valueText: formatValue(value),
+              value: (value ?? kind.snap(MediaQuery.sizeOf(context).width))
+                  .toDouble(),
+              min: kind.min.toDouble(),
+              max: kind.max.toDouble(),
+              divisions: kind.divisions,
+              semanticFormatterCallback: (v) => formatValue(kind.snap(v)),
+              onChanged: (v) => widget.onDesktopSizePreview(kind, kind.snap(v)),
+              onChangeEnd: (v) => commit(kind.snap(v)),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed: value == defaultValue
+                    ? null
+                    : () => commit(defaultValue),
+                child: Text(l10n.readerDesktopSizeReset),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -370,20 +465,22 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
                           widget.onChanged();
                         },
                       ),
+                      if (AppPlatform.supportsDesktopReaderInput &&
+                          !isHorizontalScroll)
+                        _buildDesktopSizeSetting(
+                          l10n,
+                          ReaderDesktopImageSize.scrollWidth,
+                        ),
                       if (isHorizontalScroll)
                         _slider(
                           title: l10n.readerHorizontalImageScale,
                           valueText:
-                              '${(_user.readerHorizontalImageScale * 100).round()}%',
-                          value: _user.readerHorizontalImageScale,
-                          min: 0.7,
-                          max: 1,
-                          divisions: 6,
-                          onChanged: (v) {
-                            _user.setReaderHorizontalImageScale(v);
-                            setState(() {});
-                            widget.onChanged();
-                          },
+                              '${(_user.reader.horizontalImageScale * 100).round()}%',
+                          value: _user.reader.horizontalImageScale,
+                          min: ReaderSettings.horizontalImageScaleMin,
+                          max: ReaderSettings.horizontalImageScaleMax,
+                          divisions: 10,
+                          onChanged: _setHorizontalImageScale,
                         ),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
@@ -435,7 +532,13 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
                 SettingsSection(
                   key: const ValueKey('reader-page-turn-card'),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (AppPlatform.supportsDesktopReaderInput)
+                        _buildDesktopSizeSetting(
+                          l10n,
+                          ReaderDesktopImageSize.pageScale,
+                        ),
                       if (AppPlatform.supportsReaderVolumeKeys)
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,

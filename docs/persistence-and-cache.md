@@ -163,6 +163,11 @@ Future<T> load() async {
 2. 写 getter（`await prefs` → `getBool/getInt/...`）和 setter（`setBool/...` + `notifyListeners()`）。
 3. 若通过 `UserManager` 暴露，在 facade 加转发方法。
 
+### 漫画画面大小
+
+- 横向滚动的图片高度比例为 50%–100%，默认 100%。`ReaderSettings` 沿用设置备份中的 `reader_horizontal_image_scale`（`double`），不迁移已有值。
+- `ReaderSettings` 分别保存桌面纵向滚动列宽（`reader_desktop_scroll_image_width`，逻辑像素）和翻页画面倍率（`reader_desktop_page_image_scale`，50%–100% 的整数百分比）；两者均为 `int`，归入「设置」备份。键缺失时分别跟随窗口、以 100% 显示；恢复默认删除对应键。窄窗口只限制显示宽度，不改已存列宽；旧版超过 100% 的倍率按 100% 显示，加载时不改写记录。
+
 ### 漫画自定义点击区域
 
 - `reader_tap_layouts_v1` 由 `lib/models/reader_settings.dart` 的 `ReaderSettings` 持有，实际类型为 `string`（版本化 JSON），归入设置备份。滚动与翻页布局在同一键原子保存，`null` 表示沿用该模式随阅读方向适配的默认布局；自定义布局按视口比例缩放，不随方向重排。

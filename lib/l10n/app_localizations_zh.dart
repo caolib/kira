@@ -2249,6 +2249,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get readerHorizontalImageScale => '横向图片大小';
 
   @override
+  String get readerDesktopScrollWidth => '漫画列宽';
+
+  @override
+  String get readerDesktopPageScale => '翻页画面大小';
+
+  @override
+  String get readerDesktopFollowWindow => '跟随窗口';
+
+  @override
+  String get readerDesktopSizeReset => '恢复默认';
+
+  @override
+  String readerImageSizeSaveFailed(String error) {
+    return '保存画面大小失败：$error';
+  }
+
+  @override
   String get readerAutoScroll => '自动滚动';
 
   @override
@@ -6795,6 +6812,23 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get readerHorizontalImageScale => '橫向圖片大小';
+
+  @override
+  String get readerDesktopScrollWidth => '漫畫欄寬';
+
+  @override
+  String get readerDesktopPageScale => '翻頁畫面大小';
+
+  @override
+  String get readerDesktopFollowWindow => '跟隨視窗';
+
+  @override
+  String get readerDesktopSizeReset => '恢復預設';
+
+  @override
+  String readerImageSizeSaveFailed(String error) {
+    return '儲存畫面大小失敗：$error';
+  }
 
   @override
   String get readerAutoScroll => '自動捲動';

@@ -8,8 +8,8 @@ extension _ReaderChapterData on _ReaderPageState {
         _editingTapRegions) {
       return;
     }
-    if (call.method == 'volumeUp') _prevPage();
-    if (call.method == 'volumeDown') _nextPage();
+    if (call.method == 'volumeUp') unawaited(_prevPage());
+    if (call.method == 'volumeDown') unawaited(_nextPage());
   }
 
   void _updateVolumeIntercept() {

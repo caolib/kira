@@ -111,7 +111,6 @@ class UserManager extends ChangeNotifier {
   static const _keySavedCredentials = 'saved_credentials';
   static const _keyDesktopFontFamily = 'desktop_font_family';
   static const _keyBookshelfOrdering = 'bookshelf_ordering';
-  static const _keyReaderHorizontalImageScale = 'reader_horizontal_image_scale';
   static const _keyAutoCheckUpdate = 'auto_check_update'; // Legacy bool.
   static const _keyUpdateCheckFrequency = 'auto_check_update_frequency';
   static const _keyUpdateLastSuccessPrefix = 'auto_check_update_last_success_';
@@ -155,8 +154,6 @@ class UserManager extends ChangeNotifier {
   String _copyAccountLabel = '';
   String _desktopFontFamily = '';
   String _bookshelfOrdering = ApiOrdering.datetimeUpdated;
-  // 横向滚动模式下图片相对视口高度的缩放档位，1.0 = 填满高度。
-  double _readerHorizontalImageScale = 1.0;
   UpdateCheckFrequency _updateCheckFrequency = UpdateCheckFrequency.startup;
   final Map<String, int> _updateLastSuccess = {};
   String? _skippedUpdateVersion;
@@ -232,7 +229,7 @@ class UserManager extends ChangeNotifier {
 
   String get bookshelfOrdering => _bookshelfOrdering;
 
-  /// 共有的阅读器设置由 [reader] 保存，横向图片缩放仍由 facade 独占。
+  /// 共有的阅读器设置由 [reader] 保存。
   int get readerMode => reader.mode;
   int get readerScrollDirection => reader.scrollDirection;
   double get readerImageGap => reader.imageGap;
@@ -249,7 +246,7 @@ class UserManager extends ChangeNotifier {
   double get readerAutoScrollResumeDelay => reader.autoScrollResumeDelay;
   double get readerAutoScrollDistance => reader.autoScrollDistance;
   bool get readerContinuousReading => reader.continuousReading;
-  double get readerHorizontalImageScale => _readerHorizontalImageScale;
+  double get readerHorizontalImageScale => reader.horizontalImageScale;
   bool get imageViewerAutoRotateLandscape => reader.viewerAutoRotateLandscape;
   int get imageViewerLandscapeRotation => reader.viewerLandscapeRotation;
   int get imageLoadTimeout => reader.imageLoadTimeout;

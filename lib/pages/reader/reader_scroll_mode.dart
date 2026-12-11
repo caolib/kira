@@ -11,6 +11,7 @@ extension _ReaderScrollMode on _ReaderPageState {
     // 旧列表/旧跨页连同其滚动活动一起被销毁，不会再派发 ScrollEndNotification；
     // 不复位「滚动中」标记的话，后续链首裁剪与跨页重排会被永久推迟。
     _scrollingPosition = null;
+    _desktopListScrollable = null;
     _spreadScrollInProgress = false;
   }
 
@@ -271,6 +272,10 @@ extension _ReaderScrollMode on _ReaderPageState {
         ? Axis.horizontal
         : Axis.vertical;
     final viewportSize = MediaQuery.sizeOf(context);
+    final desktopImageWidth =
+        AppPlatform.supportsDesktopReaderInput && !_isHorizontalScrollMode
+        ? _desktopScrollWidthFor(viewportSize.width)
+        : null;
 
     // 连续阅读：将链中各章图片依次拼接，每话末尾追加操作按钮（目录/评论）。
     // 最后一话末尾用 tail（无下一话）或 loadMore（有下一话）替换，两者自带按钮。
@@ -318,18 +323,33 @@ extension _ReaderScrollMode on _ReaderPageState {
       },
       child: GestureDetector(
         onTapUp: (details) => _handleReadingSurfaceTap(details.globalPosition),
-        child: NotificationListener<ScrollNotification>(
-          onNotification: (n) {
-            // 鼠标滚轮等非触摸交互通过 UserScrollNotification 暂停
-            if (n is UserScrollNotification && _autoScrollEnabled) {
-              _onAutoScrollWheel();
+        child: NotificationListener<Notification>(
+          onNotification: (notification) {
+            if (notification
+                case ScrollMetricsNotification(
+                  depth: 0,
+                  context: final scrollContext,
+                )
+                when _isHorizontalScrollMode &&
+                    AppPlatform.supportsDesktopReaderInput) {
+              _desktopListScrollable = Scrollable.maybeOf(
+                scrollContext,
+                axis: Axis.horizontal,
+              );
             }
-            if (n case ScrollStartNotification(context: final context?)) {
-              _scrollingPosition = Scrollable.maybeOf(context)?.position;
+            if (notification is! ScrollNotification) return false;
+            final n = notification;
+            if (n case ScrollStartNotification(context: final scrollContext?)) {
+              _scrollingPosition = Scrollable.maybeOf(scrollContext)?.position;
             } else if (n is ScrollEndNotification) {
               _scrollingPosition = null;
               // 拖动/惯性结束：补做被推迟的链首裁剪。
               _flushPendingChainPrune();
+            }
+            if (_restoringDesktopScrollAnchor) return false;
+            // 鼠标滚轮等非触摸交互通过 UserScrollNotification 暂停
+            if (n is UserScrollNotification && _autoScrollEnabled) {
+              _onAutoScrollWheel();
             }
             if (_isDraggingSlider) return false;
             // 区分「手指仍在拖」与「抬手后的惯性」，供点击刹车判定使用。
@@ -419,22 +439,28 @@ extension _ReaderScrollMode on _ReaderPageState {
                       onComments: () => _showChapterComments(chapter: chapter),
                     );
                   case ChainScrollItemKind.image:
-                    final image = _buildReaderImageGesture(
+                    var image = _buildReaderImageGesture(
                       item.chapter!,
                       item.localIndex!,
                       retryKey: item.globalIndex,
+                      verticalImageWidth: desktopImageWidth,
                     );
                     if (_isHorizontalScrollMode) {
                       // 横向列表会把 item 高度紧约束为视口高度，无法靠外层
                       // SizedBox 改变 item 高度。因此让图片自身以有限高度
                       // （视口高度 × scale）渲染，在视口内垂直居中、上下留白，
                       // 宽度按宽高比自适应。
-                      final scale = _user.readerHorizontalImageScale;
+                      final scale = _user.reader.horizontalImageScale;
                       return Align(
                         child: SizedBox(
                           height: viewportSize.height * scale,
                           child: image,
                         ),
+                      );
+                    }
+                    if (desktopImageWidth != null) {
+                      image = Align(
+                        child: SizedBox(width: desktopImageWidth, child: image),
                       );
                     }
                     // 把避让放进首图项：按索引定位会跳过列表 padding，

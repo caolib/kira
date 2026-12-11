@@ -46,15 +46,8 @@ extension UserManagerReaderPart on UserManager {
   Future<void> setReaderContinuousReading(bool enabled) =>
       reader.setContinuousReading(enabled);
 
-  Future<void> setReaderHorizontalImageScale(double scale) async {
-    _readerHorizontalImageScale = scale.clamp(0.7, 1.0);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble(
-      UserManager._keyReaderHorizontalImageScale,
-      _readerHorizontalImageScale,
-    );
-    _notifyListeners();
-  }
+  Future<void> setReaderHorizontalImageScale(double scale) =>
+      reader.setHorizontalImageScale(scale);
 
   Future<void> setImageViewerAutoRotateLandscape(bool enabled) =>
       reader.setViewerAutoRotateLandscape(enabled);

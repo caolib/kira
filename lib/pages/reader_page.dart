@@ -3,8 +3,15 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/foundation.dart' show listEquals, setEquals;
-import 'package:flutter/gestures.dart' show PointerDeviceKind, VelocityTracker;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, listEquals, setEquals;
+import 'package:flutter/gestures.dart'
+    show
+        GestureBinding,
+        PointerDeviceKind,
+        PointerScrollEvent,
+        PointerSignalEvent,
+        VelocityTracker;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -18,6 +25,7 @@ import '../api/api_client.dart';
 import '../l10n/app_localizations.dart';
 import '../models/chapter.dart';
 import '../models/chapter_comment.dart';
+import '../models/reader_settings.dart';
 import '../models/reader_tap_layout.dart';
 import '../models/user_manager.dart';
 import '../repositories/comic_detail_repository.dart';
@@ -60,6 +68,8 @@ part 'reader/reader_chain.dart';
 part 'reader/reader_chapter_data.dart';
 part 'reader/reader_chapter_widgets.dart';
 part 'reader/reader_comments_data.dart';
+part 'reader/reader_desktop_input.dart';
+part 'reader/reader_desktop_page_viewport.dart';
 part 'reader/reader_double_page.dart';
 part 'reader/reader_image_cache.dart';
 part 'reader/reader_image_pipeline.dart';
@@ -164,6 +174,18 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   bool _editingTapRegions = false;
   final _readingViewportKey = GlobalKey();
   final _tapEditorKey = GlobalKey<ReaderTapRegionEditorState>();
+
+  final _desktopReaderFocus = FocusNode(debugLabel: 'Comic reader');
+  ScrollableState? _desktopListScrollable;
+  bool _desktopTurnInFlight = false;
+  Timer? _desktopWheelCooldown;
+  final _desktopSizeRevision = ValueNotifier<int>(0);
+  final _desktopSizeEdits = <ReaderDesktopImageSize, _DesktopSizeEdit>{};
+  final _desktopSizeSaveTimers = <ReaderDesktopImageSize, Timer>{};
+  Offset? _desktopPageScaleFocal;
+  bool _desktopPageBoundsRebuildPending = false;
+  ({double width, Offset? focal, int version})? _desktopScrollResize;
+  bool _restoringDesktopScrollAnchor = false;
   String? _loadError;
 
   /// extension part 文件里的成员不是 State 子类成员，不能直接调用受保护的
@@ -422,6 +444,10 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     );
     _autoScrollGeneration++;
     _autoScrollResumeTimer?.cancel();
+    _desktopWheelCooldown?.cancel();
+    _flushDesktopSizeEdits();
+    _desktopSizeRevision.dispose();
+    _desktopReaderFocus.dispose();
     _pageController.dispose();
     _scrollZoomController.dispose();
     super.dispose();
@@ -460,6 +486,10 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _flushDesktopSizeEdits();
+    }
     _setScreenOn(
       state == AppLifecycleState.resumed && _user.reader.keepScreenOn,
     );
@@ -575,10 +605,20 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
       builder: (_) => _ReaderSettingsPanel(
         onChanged: _onSettingsChanged,
         onAutoScrollVisibilityChanged: _onUserSettingsChanged,
+        desktopSizeRevision: _desktopSizeRevision,
+        desktopImageSize: _desktopImageSize,
+        onDesktopSizePreview: _previewDesktopSize,
+        onDesktopSizeSave: _saveDesktopSize,
       ),
     ).whenComplete(() {
       if (!mounted) return;
+      _flushDesktopSizeEdits();
       _resumeAutoScrollAfterOverlay();
+      if (AppPlatform.supportsDesktopReaderInput &&
+          _isPageMode &&
+          _desktopInputReady) {
+        _desktopReaderFocus.requestFocus();
+      }
     });
   }
 
@@ -603,7 +643,9 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
             if (_loading)
               const Center(child: ExpressiveLoadingIndicator())
             else if (_detail != null)
-              _isPageMode ? _buildPageMode() : _buildScrollMode()
+              _buildDesktopReadingSurface(
+                _isPageMode ? _buildPageMode() : _buildScrollMode(),
+              )
             else
               Center(
                 child: Padding(
@@ -767,7 +809,14 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
           unawaited(_tapEditorKey.currentState?.requestClose());
         }
       },
-      child: content,
+      child: AppPlatform.supportsDesktopReaderInput
+          ? Focus(
+              focusNode: _desktopReaderFocus,
+              autofocus: true,
+              onKeyEvent: _handleDesktopPageKey,
+              child: content,
+            )
+          : content,
     );
   }
 }

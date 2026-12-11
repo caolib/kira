@@ -101,6 +101,7 @@ extension _ReaderChain on _ReaderPageState {
   bool get _canRebuildScrollList =>
       _scrollingPosition == null &&
       !_spreadScrollInProgress &&
+      !_desktopTurnInFlight &&
       !_isDraggingSlider;
 
   /// 按「前1后1」窗口裁剪连续阅读链，限制长会话内存与列表规模。

@@ -9,6 +9,30 @@ import 'prefs_store.dart';
 import 'reader_status_prefs.dart';
 import 'reader_tap_layout.dart';
 
+enum ReaderDesktopImageSize {
+  scrollWidth(400, 2400, 50),
+  pageScale(50, 100, 5);
+
+  const ReaderDesktopImageSize(this.min, this.max, this.step);
+
+  static const defaultPageScale = 100;
+
+  final int min;
+  final int max;
+  final int step;
+
+  int get divisions => (max - min) ~/ step;
+
+  int snap(double value) =>
+      ((value.clamp(min, max) / step).round() * step).clamp(min, max);
+
+  int stepFrom(double value, {required bool increase}) {
+    final units = value / step;
+    final next = increase ? units.floor() + 1 : units.ceil() - 1;
+    return (next * step).clamp(min, max);
+  }
+}
+
 /// Reader-specific settings, extracted from UserManager.
 ///
 /// Each field change notifies only the listeners of *this* store,
@@ -28,6 +52,10 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   static const _keyScrollDirection = 'reader_scroll_direction';
   static const tapLayoutsKey = 'reader_tap_layouts_v1';
   static const _keyImageGap = 'reader_image_gap';
+  static const _keyHorizontalImageScale = 'reader_horizontal_image_scale';
+  static const _keyDesktopScrollImageWidth =
+      'reader_desktop_scroll_image_width';
+  static const _keyDesktopPageImageScale = 'reader_desktop_page_image_scale';
   static const _keyVolumeKey = 'reader_volume_key';
   static const _keyKeepScreenOn = 'reader_keep_screen_on';
   static const _keyInstantPageTurn = 'reader_instant_page_turn';
@@ -88,6 +116,10 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   static const _keyNovelReadingStatsSectionOrder =
       'reader_reading_stats_novel_section_order';
 
+  /// 横向滚动图片占视口高度的范围；100% 为原有默认值。
+  static const horizontalImageScaleMin = 0.5;
+  static const horizontalImageScaleMax = 1.0;
+
   /// 统计页三个组件的默认显示顺序（与开关独立）。
   static const List<String> defaultReadingStatsSectionOrder = [
     'overview',
@@ -110,6 +142,9 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   int _scrollDirection = 2;
   ReaderTapLayouts _tapLayouts = const ReaderTapLayouts();
   double _imageGap = 0.0;
+  double _horizontalImageScale = horizontalImageScaleMax;
+  int? _desktopScrollImageWidth;
+  int _desktopPageImageScale = ReaderDesktopImageSize.defaultPageScale;
   bool _volumeKey = true;
   bool _keepScreenOn = true;
   bool _instantPageTurn = false;
@@ -182,6 +217,9 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   int get scrollDirection => _scrollDirection;
   ReaderTapLayouts get tapLayouts => _tapLayouts;
   double get imageGap => _imageGap;
+  double get horizontalImageScale => _horizontalImageScale;
+  int? get desktopScrollImageWidth => _desktopScrollImageWidth;
+  int get desktopPageImageScale => _desktopPageImageScale;
   bool get volumeKey => _volumeKey;
   bool get keepScreenOn => _keepScreenOn;
   bool get instantPageTurn => _instantPageTurn;
@@ -277,6 +315,18 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
     _scrollDirection = prefs.getInt(_keyScrollDirection) ?? 2;
     _tapLayouts = _readTapLayouts(prefs);
     _imageGap = prefs.getDouble(_keyImageGap) ?? 0.0;
+    final horizontalScale = prefs.get(_keyHorizontalImageScale);
+    _horizontalImageScale = horizontalScale is double
+        ? _clampHorizontalImageScale(horizontalScale)
+        : horizontalImageScaleMax;
+    final savedWidth = prefs.get(_keyDesktopScrollImageWidth);
+    _desktopScrollImageWidth = savedWidth is int
+        ? ReaderDesktopImageSize.scrollWidth.snap(savedWidth.toDouble())
+        : null;
+    final savedScale = prefs.get(_keyDesktopPageImageScale);
+    _desktopPageImageScale = savedScale is int
+        ? ReaderDesktopImageSize.pageScale.snap(savedScale.toDouble())
+        : ReaderDesktopImageSize.defaultPageScale;
     _volumeKey = prefs.getBool(_keyVolumeKey) ?? true;
     _keepScreenOn = prefs.getBool(_keyKeepScreenOn) ?? true;
     _instantPageTurn = prefs.getBool(_keyInstantPageTurn) ?? false;
@@ -409,6 +459,44 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   Future<void> setImageGap(double value) async {
     _imageGap = value;
     await setDouble(_keyImageGap, value);
+  }
+
+  static double _clampHorizontalImageScale(double value) =>
+      value.clamp(horizontalImageScaleMin, horizontalImageScaleMax);
+
+  Future<void> setHorizontalImageScale(double value) {
+    final scale = _clampHorizontalImageScale(value);
+    return _writeCheckedPreference(
+      _keyHorizontalImageScale,
+      scale,
+      shouldWrite: () => _horizontalImageScale != scale,
+      checkStoredValue: true,
+      onSaved: () => _horizontalImageScale = scale,
+    );
+  }
+
+  Future<void> setDesktopScrollImageWidth(int? value) {
+    final width = value == null
+        ? null
+        : ReaderDesktopImageSize.scrollWidth.snap(value.toDouble());
+    return _writeCheckedPreference(
+      _keyDesktopScrollImageWidth,
+      width,
+      shouldWrite: () => _desktopScrollImageWidth != width,
+      checkStoredValue: true,
+      onSaved: () => _desktopScrollImageWidth = width,
+    );
+  }
+
+  Future<void> setDesktopPageImageScale(int value) {
+    final scale = ReaderDesktopImageSize.pageScale.snap(value.toDouble());
+    return _writeCheckedPreference(
+      _keyDesktopPageImageScale,
+      scale == ReaderDesktopImageSize.defaultPageScale ? null : scale,
+      shouldWrite: () => _desktopPageImageScale != scale,
+      checkStoredValue: true,
+      onSaved: () => _desktopPageImageScale = scale,
+    );
   }
 
   Future<void> setVolumeKey(bool value) async {
@@ -725,7 +813,7 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
 
   Future<void> _writeCheckedPreference(
     String key,
-    Object value, {
+    Object? value, {
     required bool Function() shouldWrite,
     required void Function() onSaved,
     bool checkStoredValue = false,
@@ -737,7 +825,7 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
     try {
       if (previous != null) await previous;
       if (!shouldWrite()) {
-        // 默认内存可能来自缺失/损坏记录；显式重置仍应真正保存双 null。
+        // 内存可能已回退到默认值；显式保存时仍需检查原始记录。
         if (!checkStoredValue || (await prefs).get(key) == value) return;
       }
       final storage = await prefs;
@@ -745,8 +833,10 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
       try {
         // PrefsStore 的通用 helper 不检查 bool 结果，此处直接检查落盘成功。
         final saved = await switch (value) {
+          null => storage.remove(key),
           bool() => storage.setBool(key, value),
           int() => storage.setInt(key, value),
+          double() => storage.setDouble(key, value),
           String() => storage.setString(key, value),
           List<String>() => storage.setStringList(key, value),
           _ => throw ArgumentError.value(value, 'value'),

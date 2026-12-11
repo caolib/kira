@@ -24,6 +24,21 @@ void main() {
     expect(AppPlatform.supportsAutomaticPackageInstall, isTrue);
   });
 
+  test('desktop reader input is only enabled on native desktop', () {
+    for (final platform in TargetPlatform.values) {
+      debugDefaultTargetPlatformOverride = platform;
+      expect(
+        AppPlatform.supportsDesktopReaderInput,
+        {
+          TargetPlatform.windows,
+          TargetPlatform.macOS,
+          TargetPlatform.linux,
+        }.contains(platform),
+        reason: platform.name,
+      );
+    }
+  });
+
   test('desktop never attempts Android volume interception', () {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     expect(AppPlatform.supportsReaderVolumeKeys, isFalse);

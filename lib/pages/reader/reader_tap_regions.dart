@@ -23,13 +23,13 @@ extension _ReaderTapRegions on _ReaderPageState {
         _toggleToolbar();
       case ReaderTapAction.backward:
         if (_isPageMode) {
-          _prevPage();
+          unawaited(_prevPage());
         } else {
           unawaited(_scrollByTap(forward: false));
         }
       case ReaderTapAction.forward:
         if (_isPageMode) {
-          _nextPage();
+          unawaited(_nextPage());
         } else {
           unawaited(_scrollByTap(forward: true));
         }

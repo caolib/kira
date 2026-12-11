@@ -14,6 +14,15 @@ abstract final class AppPlatform {
   static bool get supportsReaderVolumeKeys => isAndroid;
   static bool get supportsReaderCutout => isAndroid;
 
+  static bool get supportsDesktopReaderInput =>
+      !kIsWeb &&
+      switch (defaultTargetPlatform) {
+        TargetPlatform.windows ||
+        TargetPlatform.macOS ||
+        TargetPlatform.linux => true,
+        _ => false,
+      };
+
   // iOS external folders need persisted security-scoped bookmarks, not just a
   // path string. Downloads stay in the app's own container until supported.
   static bool get supportsCustomDownloadDirectory => !kIsWeb && !isIOS;

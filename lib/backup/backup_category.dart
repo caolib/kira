@@ -124,6 +124,8 @@ abstract final class BackupSchema {
     'network_proxy_type',
     'network_selection_mode',
     'pref_display_mode_refresh_rate',
+    'reader_desktop_page_image_scale',
+    'reader_desktop_scroll_image_width',
     'reader_mode',
     'reader_reading_stats_chart_style',
     'reader_reading_stats_novel_chart_style',

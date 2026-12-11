@@ -192,18 +192,17 @@ extension _ReaderImagePipeline on _ReaderPageState {
   /// 在竖向滚动模式下，为指定图片源返回占位符的预估高度。
   /// 如果该图片自身已有缓存尺寸直接用；否则用当前最常见宽高比估算；
   /// 最后兜底返回屏幕高度 × 1.35（典型竖图比例）。
-  double _estimatedPlaceholderHeight(String imageSource) {
-    final screenWidth = MediaQuery.sizeOf(context).width;
+  double _estimatedPlaceholderHeight(String imageSource, double imageWidth) {
     final cached = _imageNaturalSizes[imageSource];
     if (cached != null && cached.width > 0) {
-      return screenWidth * (cached.height / cached.width);
+      return imageWidth * (cached.height / cached.width);
     }
     final typicalRatio = _typicalImageAspectRatio;
     if (typicalRatio != null && typicalRatio > 0) {
-      return screenWidth * typicalRatio;
+      return imageWidth * typicalRatio;
     }
     // 兜底：典型竖图宽高比约 1.35
-    return screenWidth * 1.35;
+    return imageWidth * 1.35;
   }
 
   /// 在横向滚动模式下，为指定图片源返回占位符的预估宽度。
@@ -216,7 +215,7 @@ extension _ReaderImagePipeline on _ReaderPageState {
   /// 兜底为渲染高度 ÷ 1.35（典型竖图比例）。
   double _estimatedPlaceholderWidth(String imageSource) {
     final renderedHeight =
-        MediaQuery.sizeOf(context).height * _user.readerHorizontalImageScale;
+        MediaQuery.sizeOf(context).height * _user.reader.horizontalImageScale;
     final cached = _imageNaturalSizes[imageSource];
     if (cached != null && cached.height > 0) {
       return renderedHeight * (cached.width / cached.height);
@@ -294,15 +293,22 @@ extension _ReaderImagePipeline on _ReaderPageState {
     int? retryKey,
     bool zoomActive = true,
     bool enablePinchZoom = true,
+    double? verticalImageWidth,
   }) {
     final key = retryKey ?? localIndex;
-    Widget image = _buildImage(chapter, localIndex, retryKey: key);
+    Widget image = _buildImage(
+      chapter,
+      localIndex,
+      retryKey: key,
+      verticalImageWidth: verticalImageWidth,
+    );
     if (_isPageMode && enablePinchZoom) {
-      // 翻页模式：捏合缩放当前页单图；滚动模式由 _buildScrollMode 的
-      // 整视图缩放负责。双击进查看器的手势在更外层，不受缩放影响。
-      image = PinchZoomable(
+      // 双击进查看器的手势在缩放层外，不受缩放影响。
+      image = _buildPageZoomSurface(
+        identity: (chapter.uuid, localIndex),
         active: zoomActive,
-        onZoomChanged: _handlePageZoomChanged,
+        contentBounds: (size) =>
+            _desktopSinglePageBounds(size, chapter.contents[localIndex]),
         child: image,
       );
     }
@@ -324,15 +330,25 @@ extension _ReaderImagePipeline on _ReaderPageState {
     );
   }
 
-  Widget _buildImage(ChapterDetail chapter, int localIndex, {int? retryKey}) {
+  Widget _buildImage(
+    ChapterDetail chapter,
+    int localIndex, {
+    required int retryKey,
+    double? verticalImageWidth,
+  }) {
     final cs = Theme.of(context).colorScheme;
-    final key = retryKey ?? localIndex;
+    final key = retryKey;
     final imageSource = chapter.contents[localIndex];
     final useFullViewport = _isPageMode || _isHorizontalScrollMode;
     final imageFit = _isHorizontalScrollMode
         ? BoxFit.fitHeight
         : (useFullViewport ? BoxFit.contain : BoxFit.fitWidth);
     final screenSize = MediaQuery.sizeOf(context);
+    final VoidCallback? onSizeResolved = _isDoublePageMode
+        ? _scheduleSpreadSizeRebuild
+        : _isPageMode && AppPlatform.supportsDesktopReaderInput
+        ? _scheduleDesktopPageBoundsRebuild
+        : null;
     final memCacheWidth = _isHorizontalScrollMode
         ? (screenSize.height * MediaQuery.devicePixelRatioOf(context)).round()
         : (screenSize.width * MediaQuery.devicePixelRatioOf(context)).round();
@@ -342,7 +358,10 @@ extension _ReaderImagePipeline on _ReaderPageState {
     // 但宽度无约束，占位符会塌缩成加载指示器的宽度，图片加载完成后
     // 宽度突变导致页面跳动，因此需要预估宽度。
     final estimatedPlaceholderH = !useFullViewport
-        ? _estimatedPlaceholderHeight(imageSource)
+        ? _estimatedPlaceholderHeight(
+            imageSource,
+            verticalImageWidth ?? screenSize.width,
+          )
         : null;
     final estimatedPlaceholderW = _isHorizontalScrollMode
         ? _estimatedPlaceholderWidth(imageSource)
@@ -370,7 +389,7 @@ extension _ReaderImagePipeline on _ReaderPageState {
                 FileImage(File(imageSource)),
               ),
               imageSource,
-              onResolved: _isDoublePageMode ? _scheduleSpreadSizeRebuild : null,
+              onResolved: onSizeResolved,
             );
           }
           // 解码是异步的：首帧前 Image.file 尺寸为 0，而 0 尺寸 item 不会
@@ -441,13 +460,13 @@ extension _ReaderImagePipeline on _ReaderPageState {
           // 图片加载成功后，异步解析其原始尺寸并缓存。
           // 双页模式下若此前尺寸解析失败（如首轮网络抖动），自动重试成功后
           // 补一次重排，避免宽高比和宽图分组停留在兜底值。
-          final needsSpreadRebuild =
-              _isDoublePageMode && !_imageNaturalSizes.containsKey(imageSource);
-          _resolveAndCacheImageSize(
-            imageProvider,
-            imageSource,
-            onResolved: needsSpreadRebuild ? _scheduleSpreadSizeRebuild : null,
-          );
+          if (!_imageNaturalSizes.containsKey(imageSource)) {
+            _resolveAndCacheImageSize(
+              imageProvider,
+              imageSource,
+              onResolved: onSizeResolved,
+            );
+          }
           final loadedImage = Image(
             image: imageProvider,
             fit: imageFit,

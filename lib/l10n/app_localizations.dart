@@ -4134,6 +4134,36 @@ abstract class AppLocalizations {
   /// **'横向图片大小'**
   String get readerHorizontalImageScale;
 
+  /// No description provided for @readerDesktopScrollWidth.
+  ///
+  /// In zh, this message translates to:
+  /// **'漫画列宽'**
+  String get readerDesktopScrollWidth;
+
+  /// No description provided for @readerDesktopPageScale.
+  ///
+  /// In zh, this message translates to:
+  /// **'翻页画面大小'**
+  String get readerDesktopPageScale;
+
+  /// No description provided for @readerDesktopFollowWindow.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随窗口'**
+  String get readerDesktopFollowWindow;
+
+  /// No description provided for @readerDesktopSizeReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复默认'**
+  String get readerDesktopSizeReset;
+
+  /// No description provided for @readerImageSizeSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存画面大小失败：{error}'**
+  String readerImageSizeSaveFailed(String error);
+
   /// No description provided for @readerAutoScroll.
   ///
   /// In zh, this message translates to:

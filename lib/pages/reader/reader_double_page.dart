@@ -191,125 +191,100 @@ extension _ReaderDoublePage on _ReaderPageState {
   }
 
   /// 切到指定跨页：同步当前章节、页码、历史与控制器位置。
-  void _applySpread(int spreadIndex, [DoublePageLayout? layout]) {
-    final target = layout ?? _doublePageLayout();
-    if (target.spreadCount <= 0) return;
-    final anchor = target.spreadStart(spreadIndex);
+  Future<void> _applySpread(int spreadIndex, DoublePageLayout layout) async {
+    final anchor = layout.spreadStart(spreadIndex);
     final chapterChanged = _syncActiveChapterFromGlobal(anchor.chapterIndex);
     _setState(() {
       _currentPage = anchor.imageIndex + 1;
       // 换页后新页面没有放大，恢复翻页手势。
       _pageImageZoomed = false;
     });
-    _jumpPageControllerTo(spreadIndex);
+    final turn = _jumpPageControllerTo(spreadIndex);
     _saveReadingHistory();
     _preloadChainImages(anchor.chapterIndex, anchor.imageIndex, range: 3);
-    if (chapterChanged) _preloadComments();
-  }
-
-  void _goToSpread(int spreadIndex) {
-    final layout = _doublePageLayout();
-    if (layout.spreadCount <= 0) return;
-    _applySpread(spreadIndex.clamp(0, layout.spreadCount - 1), layout);
+    if (chapterChanged) unawaited(_preloadComments());
+    return turn;
   }
 
   /// 前进一个跨页；链尾还有下一话时追加后跳到其首页。
-  void _nextSpread() {
-    if (_detail == null) return;
+  Future<void> _nextSpread() async {
+    final detail = _detail;
+    if (detail == null) return;
     final layout = _doublePageLayout();
     final current = _currentSpreadIndex(layout);
     if (current + 1 < layout.spreadCount) {
-      _goToSpread(current + 1);
-      return;
+      return _applySpread(current + 1, layout);
     }
     final nextUuid = _chain.last.next;
-    if (nextUuid != null) {
-      if (_loadingNextChainChapter) {
-        showToast(
-          context,
-          AppLocalizations.of(context)!.readerLoadingNextChapter,
-        );
-        return;
-      }
-      unawaited(
-        _appendNextChapterToChain().then((appended) {
-          // 追加失败时保持原位：不能把链尾当成新章节跳过去。
-          if (!mounted || !appended) return;
-          final newChapterIndex = _chain.indexWhere(
-            (chapter) => chapter.uuid == nextUuid,
-          );
-          if (newChapterIndex < 0) return;
-          final nextLayout = _doublePageLayout();
-          final target = nextLayout.spreadIndexOf(newChapterIndex, 0);
-          _syncActiveChapterFromGlobal(newChapterIndex);
-          _setState(() {
-            _currentPage = 1;
-            _pageImageZoomed = false;
-          });
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted) return;
-            _jumpPageControllerTo(target);
-          });
-          _saveReadingHistory();
-        }),
+    if (nextUuid == null) {
+      // 最后一话：翻到末尾空白页，由 onPageChanged 触发返回目录。
+      return _jumpPageControllerTo(layout.spreadCount);
+    }
+    if (_loadingNextChainChapter) {
+      showToast(
+        context,
+        AppLocalizations.of(context)!.readerLoadingNextChapter,
       );
       return;
     }
-    // 最后一话：翻到末尾空白页，由 onPageChanged 触发返回目录。
-    _jumpPageControllerTo(layout.spreadCount);
+    final appended = await _appendNextChapterToChain();
+    if (!mounted ||
+        !appended ||
+        _loading ||
+        !_isDoublePageMode ||
+        _detail != detail) {
+      return;
+    }
+    final nextIndex = _chain.indexWhere((chapter) => chapter.uuid == nextUuid);
+    if (nextIndex < 0) return;
+    _syncActiveChapterFromGlobal(nextIndex);
+    _setState(() {
+      _currentPage = 1;
+      _pageImageZoomed = false;
+    });
+    _saveReadingHistory();
+    return _jumpPageControllerAfterLayout();
   }
 
   /// 后退一个跨页；链首之前还有上一话时拼接后跳到其末个跨页。
-  void _prevSpread() {
-    if (_detail == null) return;
+  Future<void> _prevSpread() async {
+    final detail = _detail;
+    if (detail == null) return;
     final layout = _doublePageLayout();
     final current = _currentSpreadIndex(layout);
-    if (current > 0) {
-      _goToSpread(current - 1);
-      return;
-    }
+    if (current > 0) return _applySpread(current - 1, layout);
     final prevUuid = _chain.first.prev;
+    final l10n = AppLocalizations.of(context)!;
     if (prevUuid == null) {
-      showToast(context, AppLocalizations.of(context)!.readerNoPreviousChapter);
+      showToast(context, l10n.readerNoPreviousChapter);
       return;
     }
     if (_loadingPrevChainChapter) {
-      showToast(
-        context,
-        AppLocalizations.of(context)!.readerLoadingPrevChapter,
-      );
+      showToast(context, l10n.readerLoadingPrevChapter);
       return;
     }
-    unawaited(
-      _prependPrevChapterToChain().then((prepended) {
-        if (!mounted) return;
-        if (!prepended) {
-          // 拼接失败：降级为整章跳转（重新加载）。
-          _goChapter(prevUuid);
-          return;
-        }
-        final prevLayout = _doublePageLayout();
-        final targetSpread = prevLayout.spreadsInChapter(0) - 1;
-        if (targetSpread < 0) return;
-        final anchor = prevLayout.spreadStart(targetSpread);
-        _syncActiveChapterFromGlobal(anchor.chapterIndex);
-        _setState(() {
-          _currentPage = anchor.imageIndex + 1;
-          _pageImageZoomed = false;
-        });
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          _jumpPageControllerTo(targetSpread);
-        });
-        _saveReadingHistory();
-      }),
-    );
+    final prepended = await _prependPrevChapterToChain();
+    if (!mounted || _loading || !_isDoublePageMode || _detail != detail) return;
+    if (!prepended) {
+      // 拼接失败：降级为整章跳转。
+      _goChapter(prevUuid);
+      return;
+    }
+    final prevLayout = _doublePageLayout();
+    final targetSpread = prevLayout.spreadsInChapter(0) - 1;
+    if (targetSpread < 0) return;
+    final anchor = prevLayout.spreadStart(targetSpread);
+    _syncActiveChapterFromGlobal(anchor.chapterIndex);
+    _setState(() {
+      _currentPage = anchor.imageIndex + 1;
+      _pageImageZoomed = false;
+    });
+    _saveReadingHistory();
+    return _jumpPageControllerAfterLayout();
   }
 
   Widget _buildDoublePageSpreadMode() {
     final instantTurn = _user.readerInstantPageTurn;
-    final turnGesturesLocked = _pageImageZoomed;
-    final horizontalDrag = instantTurn && !turnGesturesLocked;
     final layout = _doublePageLayout();
     final totalSpreads = layout.spreadCount;
     // 最后一话无下一话时，末尾追加一个空白跨页用于返回目录。
@@ -332,44 +307,30 @@ extension _ReaderDoublePage on _ReaderPageState {
         }
         return false;
       },
-      child: GestureDetector(
-        onTapUp: (details) => _handlePageModeTapAt(details.globalPosition),
-        onHorizontalDragStart: horizontalDrag ? _onInstantTurnDragStart : null,
-        onHorizontalDragUpdate: horizontalDrag
-            ? _onInstantTurnDragUpdate
+      child: PageView.builder(
+        key: ValueKey('page-double-$_scrollWidgetVersion'),
+        controller: _pageController,
+        reverse: _user.readerScrollDirection == 1,
+        allowImplicitScrolling: true,
+        physics: instantTurn || _pageImageZoomed
+            ? const NeverScrollableScrollPhysics()
             : null,
-        onHorizontalDragEnd: horizontalDrag ? _onInstantTurnDragEnd : null,
-        onHorizontalDragCancel: horizontalDrag
-            ? _onInstantTurnDragCancel
-            : null,
-        child: PageView.builder(
-          key: ValueKey('page-double-$_scrollWidgetVersion'),
-          controller: _pageController,
-          reverse: _user.readerScrollDirection == 1,
-          allowImplicitScrolling: true,
-          physics: instantTurn || turnGesturesLocked
-              ? const NeverScrollableScrollPhysics()
-              : null,
-          itemCount: itemCount,
-          onPageChanged: (index) => _onSpreadChanged(
-            index,
-            layout: layout,
-            totalSpreads: totalSpreads,
-            hasEndBlank: hasEndBlank,
-          ),
-          itemBuilder: (_, i) => _buildSpreadItem(
-            i,
-            layout: layout,
-            totalSpreads: totalSpreads,
-            hasEndBlank: hasEndBlank,
-          ),
+        itemCount: itemCount,
+        onPageChanged: (index) => _onSpreadChanged(
+          index,
+          layout: layout,
+          totalSpreads: totalSpreads,
+          hasEndBlank: hasEndBlank,
+        ),
+        itemBuilder: (_, i) => _buildSpreadItem(
+          i,
+          layout: layout,
+          totalSpreads: totalSpreads,
+          hasEndBlank: hasEndBlank,
         ),
       ),
     );
-    return Listener(
-      onPointerDown: (_) => _flingBrakeGuard.onPointerDown(DateTime.now()),
-      child: pageView,
-    );
+    return _wrapPageModeGestures(pageView);
   }
 
   void _onSpreadChanged(
@@ -495,23 +456,21 @@ extension _ReaderDoublePage on _ReaderPageState {
         zoomActive: zoomActive,
         enablePinchZoom: false,
       );
-      return PinchZoomable(
-        active: zoomActive,
-        onZoomChanged: _handlePageZoomChanged,
-        child: _buildLoneSpreadSlot(anchor, image),
-      );
+      return _buildLoneSpreadSlot(anchor, image, zoomActive: zoomActive);
     }
     final ordered = _user.readerScrollDirection == 1
         ? pages.reversed.toList()
         : pages;
     // 两页并排时整组共用一个缩放手势容器：两根手指分别落在左右页时，
     // 每页各自独立的识别器只会各拿到一根指针，无法识别跨页捏合。
-    final content = LayoutBuilder(
+    final identity = (
+      _chain[pages.first.chapterIndex].uuid,
+      pages.first.imageIndex,
+      pages.last.imageIndex,
+    );
+    return LayoutBuilder(
       builder: (context, constraints) {
-        final maxWidth = constraints.maxWidth;
-        final maxHeight = constraints.hasBoundedHeight
-            ? constraints.maxHeight
-            : MediaQuery.sizeOf(context).height;
+        final viewport = constraints.biggest;
         final aspects = [
           for (final anchor in ordered) _spreadAspectRatio(anchor),
         ];
@@ -519,43 +478,40 @@ extension _ReaderDoublePage on _ReaderPageState {
           0,
           (sum, aspect) => sum + aspect,
         );
-        if (totalAspect <= 0) return const SizedBox.expand();
-        // 两页等高 → 总宽 = 高度 × 宽高比之和；取能同时装下两页的缩放。
-        final height = math.min(maxHeight, maxWidth / totalAspect);
-        if (height <= 0) return const SizedBox.expand();
-        return ColoredBox(
-          color: Colors.transparent,
-          child: Center(
-            child: SizedBox(
-              height: height,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < ordered.length; i++)
-                    SizedBox(
-                      width: height * aspects[i],
-                      height: height,
-                      child: _buildReaderImageGesture(
-                        _chain[ordered[i].chapterIndex],
-                        ordered[i].imageIndex,
-                        retryKey: _spreadImageRetryKey(ordered[i]),
-                        zoomActive: zoomActive,
-                        enablePinchZoom: false,
+        // 两页等高贴合；绘制与桌面平移边界复用同一个适配矩形。
+        final bounds = _fitDesktopPageBounds(viewport, Size(totalAspect, 1));
+        if (bounds.isEmpty) return const SizedBox.expand();
+        return _buildPageZoomSurface(
+          identity: identity,
+          active: zoomActive,
+          contentBounds: (_) => bounds,
+          child: ColoredBox(
+            color: Colors.transparent,
+            child: Center(
+              child: SizedBox(
+                height: bounds.height,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < ordered.length; i++)
+                      SizedBox(
+                        width: bounds.height * aspects[i],
+                        height: bounds.height,
+                        child: _buildReaderImageGesture(
+                          _chain[ordered[i].chapterIndex],
+                          ordered[i].imageIndex,
+                          retryKey: _spreadImageRetryKey(ordered[i]),
+                          zoomActive: zoomActive,
+                          enablePinchZoom: false,
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
         );
       },
-    );
-    return PinchZoomable(
-      active: zoomActive,
-      // 跨页内任一页放大都会锁定翻页：整组共用一个缩放状态，不会出现
-      // 「右页缩回 1x 就把仍放大的左页一并解锁」。
-      onZoomChanged: _handlePageZoomChanged,
-      child: content,
     );
   }
 
@@ -566,40 +522,53 @@ extension _ReaderDoublePage on _ReaderPageState {
   /// - 其余落单竖页（章末落单、横向大图前落单）按阅读动线放起始侧，空白补在
   ///   末尾侧：右到左时图在右、空白在左；左到右时图在左、空白在右。
   /// - 整组（两槽宽度之和）在视口中居中，与相邻双页槽位及书脊像素级对齐。
-  Widget _buildLoneSpreadSlot(DoublePageAnchor anchor, Widget image) {
+  Widget _buildLoneSpreadSlot(
+    DoublePageAnchor anchor,
+    Widget image, {
+    required bool zoomActive,
+  }) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final maxWidth = constraints.maxWidth;
-        final maxHeight = constraints.hasBoundedHeight
-            ? constraints.maxHeight
-            : MediaQuery.sizeOf(context).height;
         final aspect = _spreadAspectRatio(anchor);
-        if (aspect <= 0 || maxWidth <= 0) return Center(child: image);
-        // 与双页同基准：两槽等高，槽宽 = 高度 × 单页宽高比。
-        final height = math.min(maxHeight, maxWidth / (aspect * 2));
-        if (height <= 0) return Center(child: image);
-        final slotWidth = height * aspect;
+        final bounds = _fitDesktopPageBounds(
+          constraints.biggest,
+          Size(aspect * 2, 1),
+        );
+        if (bounds.isEmpty) return Center(child: image);
         final rtl = _user.readerScrollDirection == 1;
-        final isCoverSpread =
+        final isCover =
             _user.readerDoublePageCoverAlone && anchor.imageIndex == 0;
-        final placeOnRight = isCoverSpread ? !rtl : rtl;
+        final placeOnRight = isCover ? !rtl : rtl;
+        final slotWidth = bounds.width / 2;
+        final slot = Rect.fromLTWH(
+          bounds.left + (placeOnRight ? slotWidth : 0),
+          bounds.top,
+          slotWidth,
+          bounds.height,
+        );
         final pageSlot = SizedBox(
-          width: slotWidth,
-          height: height,
+          width: slot.width,
+          height: slot.height,
           child: image,
         );
-        final blankSlot = SizedBox(width: slotWidth, height: height);
-        return ColoredBox(
-          color: Colors.transparent,
-          child: Center(
-            child: SizedBox(
-              width: slotWidth * 2,
-              height: height,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: placeOnRight
-                    ? [blankSlot, pageSlot]
-                    : [pageSlot, blankSlot],
+        final blankSlot = SizedBox(width: slotWidth, height: bounds.height);
+        return _buildPageZoomSurface(
+          identity: (_chain[anchor.chapterIndex].uuid, anchor.imageIndex),
+          active: zoomActive,
+          // When the spread has a blank slot, keep the actual image reachable.
+          contentBounds: (_) => slot,
+          child: ColoredBox(
+            color: Colors.transparent,
+            child: Center(
+              child: SizedBox(
+                width: bounds.width,
+                height: bounds.height,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: placeOnRight
+                      ? [blankSlot, pageSlot]
+                      : [pageSlot, blankSlot],
+                ),
               ),
             ),
           ),

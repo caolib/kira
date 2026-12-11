@@ -33,9 +33,6 @@ extension UserManagerInitPart on UserManager {
     _bookshelfOrdering =
         prefs.getString(UserManager._keyBookshelfOrdering) ??
         ApiOrdering.datetimeUpdated;
-    _readerHorizontalImageScale =
-        (prefs.getDouble(UserManager._keyReaderHorizontalImageScale) ?? 1.0)
-            .clamp(0.7, 1.0);
     _updateCheckFrequency = UpdateCheckFrequency.fromPreference(
       prefs.get(UserManager._keyUpdateCheckFrequency),
       legacyEnabled: prefs.get(UserManager._keyAutoCheckUpdate) != false,
