@@ -100,7 +100,7 @@ class IosCiTest(unittest.TestCase):
     def environment(self):
         return {"GITHUB_REPOSITORY": "test/repo", "GITHUB_SHA": "0" * 40, "GITHUB_RUN_ID": "123",
                 "GITHUB_RUN_ATTEMPT": "2", "VERIFY_ANALYSIS": "success", "VERIFY_SCRIPTS": "success",
-                "FLUTTER_TESTS": "success", "SIMULATOR_TEST": "success",
+                "SIMULATOR_TEST": "success",
                 "NOTE": "$(touch unexpected); `uname`\n'quoted'\n中文说明"}
 
     def test_notes_keep_note_as_text_and_record_passed_tests(self):
@@ -108,11 +108,12 @@ class IosCiTest(unittest.TestCase):
         notes = ci.release_notes("1.7.7+656", "Flutter 3.44.2\nXcode 26.3\nCocoaPods 1.16.2",
                                  "Native lock generated; OrderedSet (6.0.3)", environment)
         for text in (environment["NOTE"], "https://github.com/test/repo/actions/runs/123",
-                     "未签名", "不能直接安装", "重签", "全量 Flutter 测试：通过", "iOS 模拟器烟测：通过"):
+                     "未签名", "不能直接安装", "重签", "本构建不包含全量 Flutter 测试", "iOS 模拟器烟测：通过"):
             self.assertIn(text, notes)
+        self.assertNotIn("全量 Flutter 测试：通过", notes)
 
     def test_non_successful_gates_never_generate_pass_notes(self):
-        for key in ("VERIFY_ANALYSIS", "VERIFY_SCRIPTS", "FLUTTER_TESTS", "SIMULATOR_TEST"):
+        for key in ("VERIFY_ANALYSIS", "VERIFY_SCRIPTS", "SIMULATOR_TEST"):
             for status in ("failure", "skipped", "cancelled", ""):
                 with self.subTest(key=key, status=status):
                     environment = self.environment()
@@ -351,19 +352,36 @@ class IosWorkflowTest(unittest.TestCase):
             "${{ needs.package-ios.outputs.artifact_id }}", "${{ needs.package-ios.outputs.provenance_id }}",
         ])
         self.assertTrue(all(step["with"]["merge-multiple"] == "true" for step in downloads))
-        self.assertEqual(publish["steps"][-1]["env"]["FLUTTER_TESTS"], "${{ needs.package-ios.outputs.flutter_tests }}")
+        self.assertNotIn("FLUTTER_TESTS", publish["steps"][-1]["env"])
+        self.assertEqual(publish["steps"][-1]["env"]["VERIFY_ANALYSIS"], "${{ needs.package-ios.outputs.analysis }}")
+        self.assertEqual(publish["steps"][-1]["env"]["VERIFY_SCRIPTS"], "${{ needs.package-ios.outputs.scripts }}")
         self.assertEqual(publish["steps"][-1]["env"]["SIMULATOR_TEST"], "${{ needs.package-ios.outputs.simulator_test }}")
 
-    def test_full_flutter_tests_and_smoke_gate_package_without_bypass(self):
+    def test_release_workflows_do_not_run_or_claim_full_flutter_tests(self):
+        self.assertNotIn("flutter_tests", self.workflow["on"]["workflow_call"]["outputs"])
+        self.assertNotIn("flutter-tests", self.jobs["verify"]["outputs"])
+        release = yaml.load(
+            (support.ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"),
+            Loader=yaml.BaseLoader,
+        )
+        for workflow in (self.workflow, self.beta, release):
+            for name, job in workflow["jobs"].items():
+                for step in job.get("steps", []):
+                    with self.subTest(workflow=workflow["name"], job=name, step=step.get("name")):
+                        self.assertNotIn("flutter test", step.get("run", ""))
+                        self.assertNotIn("FLUTTER_TESTS", step.get("env", {}))
+
+    def test_platform_verification_and_smoke_gate_package_without_bypass(self):
         self.assertEqual(self.jobs["build-ios"]["needs"], "verify")
         for job in self.jobs.values():
             self.assertNotIn("if", job)
             self.assertNotIn("continue-on-error", job)
             self.assertEqual(job["steps"][0]["with"]["ref"], "${{ inputs.source_ref }}")
-        tests = self.step("verify", "tests")
-        self.assertIn("flutter test --no-pub --concurrency 4", tests["run"])
-        self.assertIn("pipefail", tests["run"])
-        for job, identifiers in {"verify": ("contracts", "tests"), "build-ios": ("smoke", "archive", "package", "upload-ipa")}.items():
+        analyze = self.step("verify", "analyze")
+        self.assertIn("flutter analyze --no-pub", analyze["run"])
+        self.assertIn("pipefail", analyze["run"])
+        self.assertEqual(analyze["if"], "${{ !cancelled() }}")
+        for job, identifiers in {"verify": ("contracts",), "build-ios": ("smoke", "archive", "package", "upload-ipa")}.items():
             steps = [self.step(job, identifier) for identifier in identifiers]
             indices = [self.jobs[job]["steps"].index(step) for step in steps]
             self.assertEqual(indices, sorted(indices))

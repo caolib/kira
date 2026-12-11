@@ -1,0 +1,68 @@
+name: Full Flutter Tests
+
+# 独立手动入口；不构建安装包、不发布 Release、不启动模拟器。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flutter-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CI: "true"
+
+jobs:
+  test:
+    name: All unit and widget tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Flutter and locked dependencies
+        uses: ./.github/actions/setup-flutter
+
+      - name: Full Flutter tests
+        id: tests
+        timeout-minutes: 45
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/flutter-tests
+          flutter test --no-pub --concurrency "$(nproc)" --reporter expanded \
+            --file-reporter json:artifacts/flutter-tests/results.json \
+            2>&1 | tee artifacts/flutter-tests/flutter-tests.log
+
+      - name: Test status summary
+        if: ${{ always() }}
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+          TEST_OUTCOME: ${{ steps.tests.outcome }}
+        run: |
+          set -euo pipefail
+          {
+            printf '## Full Flutter tests\n\n'
+            printf -- '- Source commit: `%s`\n' "$SOURCE_SHA"
+            printf -- '- Runner: Ubuntu 24.04 (x64)\n'
+            printf -- '- Concurrent test processes: %s\n' "$(nproc)"
+            printf -- '- Test result: %s\n\n' "$TEST_OUTCOME"
+            printf 'Runs the complete `test/` suite, not device integration tests or native platform builds.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Retain test reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: flutter-tests-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/flutter-tests/
+          retention-days: 14
+          if-no-files-found: warn

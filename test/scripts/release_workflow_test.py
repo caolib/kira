@@ -224,7 +224,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertEqual(self.step("build-windows", "Build installer")["run"], "scripts/build_windows.ps1")
 
     def test_ios_append_verifies_the_sealed_artifact_before_upload(self):
-        gate = "Require passing iOS tests and sealed artifact ID"
+        gate = "Require passing iOS verification and sealed artifact ID"
         download = "Download sealed iOS IPA and checksum"
         verify = "Verify the iOS IPA before adding it to the release"
         attach = "Append verified IPA to GitHub Release"
@@ -234,11 +234,13 @@ class ReleaseWorkflowTest(unittest.TestCase):
         ])
         test_gate = self.step("append-ios", gate)
         self.assertEqual(test_gate["env"], {
-            "FLUTTER_TESTS": "${{ needs.build-ios.outputs.flutter_tests }}",
+            "VERIFY_ANALYSIS": "${{ needs.build-ios.outputs.analysis }}",
+            "VERIFY_SCRIPTS": "${{ needs.build-ios.outputs.scripts }}",
             "SIMULATOR_TEST": "${{ needs.build-ios.outputs.simulator_test }}",
             "IPA_ID": "${{ needs.build-ios.outputs.artifact_id }}",
         })
-        self.assertEqual(test_gate["run"], 'test "$FLUTTER_TESTS" = success && '
+        self.assertEqual(test_gate["run"], 'test "$VERIFY_ANALYSIS" = success && '
+                         'test "$VERIFY_SCRIPTS" = success && '
                          'test "$SIMULATOR_TEST" = success && test -n "$IPA_ID"')
         self.assertEqual(self.step("append-ios", download)["with"], {
             "artifact-ids": "${{ needs.build-ios.outputs.artifact_id }}",

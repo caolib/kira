@@ -2,6 +2,20 @@
 
 Windows / Android / iOS / Linux 构建配置、故障排查与验收边界。`CLAUDE.md` 只保留指针与硬性禁令；构建或平台配置变更前先读本文。
 
+## 手动全量 Flutter 测试
+
+- 在 GitHub Actions 选择 **Full Flutter Tests → Run workflow**，选择分支后手动运行；入口为 `.github/workflows/flutter-tests.yml`，不随推送触发，也不构建或发布安装包。同一分支再次触发会取消前一次未完成的运行。
+- 使用 Ubuntu 24.04 x64，复用 `.github/actions/setup-flutter/action.yml` 的 SDK/依赖缓存、`.flutter-version` 与严格锁定依赖；按 Runner 可用 CPU 数并行跑完整 `test/`，不开覆盖率、不启动模拟器。具体耗时以 Actions 实测为准。
+- 结果摘要记录源码提交与测试状态；完整文本日志与 JSON 报告保留 14 天，测试失败仍上传报告并使任务失败。
+- 全量通过不代表所有平台通过：单元/Widget 测试通常模拟原生插件，不验证 Android、Windows、iOS 的原生编译、系统权限或实际渲染，也不运行 `integration_test/`。发布可让各平台共享同一源码 SHA、同一 SDK 与依赖锁的全量测试结果，但各平台仍须构建与必要烟测；不同提交的成功结果不可复用。
+- 发布前先提交并推送最终代码、版本与日志，在本入口测试该提交；全量通过后再给同一 SHA 打标签发布。测试后若增加提交，须重跑。发布 workflow 不执行或核验全量测试，漏跑不会自动阻止发布；iOS 仍保留静态分析、脚本校验、模拟器烟测和原生构建。
+
+本入口的配置与 shell 失败传播可在仓库根目录验证：
+
+```sh
+python -I -m unittest discover -s test/scripts -p 'flutter_tests_workflow_test.py' -v
+```
+
 ## Windows
 
 `windows/CMakeLists.txt` passes `/utf-8` to MSVC and silences the STL1011 experimental-coroutine assertion. Do not remove either: on non-UTF-8 system locales (Chinese code page 936) MSVC reads sources using the system code page, so UTF-8 bytes in third-party plugin sources raise C4819 — which `APPLY_STANDARD_SETTINGS`' `/WX` promotes to a hard error (`connectivity_plus` fails this way); STL1011 comes from `flutter_inappwebview_windows` and `permission_handler_windows` still using `<experimental/coroutine>` under MSVC 14.51+.
@@ -28,7 +42,7 @@ Do **not** "fix" this by giving `MainActivity` a LAUNCHER intent-filter: that ad
 
 ### 工具链与原生启动
 
-- 正式版手动续发仍从不可变标签构建应用；仅从 workflow 提交单独读取 `scripts/ios_simulator.py`，不覆盖应用快照。产物附带应用与模拟器脚本各自的提交 SHA，全量测试与启动烟测照常执行。
+- 正式版手动续发仍从不可变标签构建应用；仅从 workflow 提交单独读取 `scripts/ios_simulator.py`，不覆盖应用快照。产物附带应用与模拟器脚本各自的提交 SHA，启动烟测照常执行。
 - Flutter 以 `.flutter-version` 为准；独立 Actions 使用 macOS 15 与 Xcode 26.3。Windows 只能跑 Dart/Widget 与脚本测试，不能代替 Xcode 编译或 iPhone 验收。
 - 最低 iOS **14.0**，统一于 `ios/Podfile`、Runner/RunnerTests 和 Project 的三种配置。锁定的 `file_picker_darwin` 要求 14，不通过降低插件声明绕过。
 - 项目在 `pubspec.yaml` 的 `flutter.config` 关闭 SwiftPM，使用 CocoaPods；Debug/Release/Profile 各自引用对应 Pods xcconfig，再引用 Generated 配置。首次 macOS 构建生成 `ios/Podfile.lock` 并保存为诊断 artifact；将真实生成的锁纳入版本控制后，后续构建按 deployment 模式检查，不在 Windows 伪造锁文件。
@@ -40,7 +54,7 @@ Do **not** "fix" this by giving `MainActivity` a LAUNCHER intent-filter: that ad
 
 - 非 beta 正式标签触发 `.github/workflows/release.yml`：与 Android、Windows 一起发布未签名 IPA，纳入正式 Release 的 `release.json`；不更新 `ios-build`。
 - Beta 标签或手动运行 `build-ci.yml` 时，Android 发布到 `CI`，iOS 发布到固定预发布 `ios-build`，两个任务独立。也可手动运行 `build-ios.yml` 单独发布 iOS Beta，`note` 为可选说明。`ios-build` 同版本附件覆盖、不同版本保留，全部上传成功后才更新说明。
-- 所有 iOS 发布复用 `build-ios-package.yml`。全量 `flutter test`、iOS 模拟器 `integration_test/ios_startup_test.dart`、静态分析、脚本校验、真机 Release 构建与 IPA 校验都必须通过，不能跳过。模拟器烟测使用实际插件和生产启动入口验证首帧，不代替重签后的真机验收。
+- 所有 iOS 发布复用 `build-ios-package.yml`。全量 Flutter 测试按上方手动入口在发布前独立完成，发布 workflow 不执行或核验；iOS 模拟器 `integration_test/ios_startup_test.dart`、静态分析、脚本校验、真机 Release 构建与 IPA 校验仍必须通过，不能跳过。模拟器烟测使用实际插件和生产启动入口验证首帧，不代替重签后的真机验收。
 - 真机构建明确使用 `lib/main.dart`。当前 Flutter 的 `flutter build ipa --no-codesign` 只生成 xcarchive，不导出 IPA；`scripts/package_ios.py` 在 macOS 将完整 app 放入 `Payload/Runner.app` 后封包，检查 device iOS arm64、版本、资源和解包结构，并生成 SHA-256。
 - 产物名为 `kira-<pubspec完整版本>-ios-unsigned.ipa`，同时保存 Actions artifact。iOS bundle 使用数字短版本和构建号；模拟器测试临时规范化 pubspec 版本后精确恢复，恢复失败阻止发布。
 - 无 Apple 证书签名的 IPA **不能直接安装**，需使用者自行重签/侧载；不接入 TestFlight。linker 的纯 ad-hoc 签名不等于 Apple 身份签名，不可把模拟器 app 或 xcarchive 改名后当 IPA 发布。

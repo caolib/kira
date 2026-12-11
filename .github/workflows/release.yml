@@ -8,7 +8,7 @@ name: Build & Release
 # 3. 未签名 iOS IPA 复用 build-ios-package.yml，只构建产物，不改 ios-build 预发布
 # 4. Android 和 Windows 构建成功即创建公开 GitHub Release（正文取标签快照内的 docs/CHANGELOG.md），上传安装包和基础 release.json
 # 5. 基础清单上传后即同步正式版 arm64 APK 和更新说明到固定 CI 预发布
-# 6. iOS 全量测试、烟测和构建成功后，将校验通过的 IPA 追加到同一 Release 并更新清单
+# 6. iOS 静态分析、脚本校验、烟测和构建成功后，追加校验通过的 IPA 并更新清单；全量测试由发布前独立手动运行
 # 7. Linux 独立构建并追加 tar.gz；iOS/Linux 追加任务串行更新清单，均不阻塞基础发布
 on:
   push:
@@ -363,13 +363,14 @@ jobs:
       - name: Test release manifest generator
         run: python3 -I -m unittest discover -s .release-manifest-tools/test/scripts -p 'generate_release_manifest_test.py'
 
-      - name: Require passing iOS tests and sealed artifact ID
+      - name: Require passing iOS verification and sealed artifact ID
         shell: bash
         env:
-          FLUTTER_TESTS: ${{ needs.build-ios.outputs.flutter_tests }}
+          VERIFY_ANALYSIS: ${{ needs.build-ios.outputs.analysis }}
+          VERIFY_SCRIPTS: ${{ needs.build-ios.outputs.scripts }}
           SIMULATOR_TEST: ${{ needs.build-ios.outputs.simulator_test }}
           IPA_ID: ${{ needs.build-ios.outputs.artifact_id }}
-        run: test "$FLUTTER_TESTS" = success && test "$SIMULATOR_TEST" = success && test -n "$IPA_ID"
+        run: test "$VERIFY_ANALYSIS" = success && test "$VERIFY_SCRIPTS" = success && test "$SIMULATOR_TEST" = success && test -n "$IPA_ID"
 
       - name: Download sealed iOS IPA and checksum
         uses: actions/download-artifact@v7

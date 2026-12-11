@@ -23,8 +23,6 @@ on:
         value: ${{ jobs.verify.outputs.analysis }}
       scripts:
         value: ${{ jobs.verify.outputs.scripts }}
-      flutter_tests:
-        value: ${{ jobs.verify.outputs.flutter-tests }}
       simulator_test:
         value: ${{ jobs.build-ios.outputs.simulator-test }}
 
@@ -47,7 +45,6 @@ jobs:
     outputs:
       analysis: ${{ steps.analyze.outcome }}
       scripts: ${{ steps.contracts.outcome }}
-      flutter-tests: ${{ steps.tests.outcome }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -87,27 +84,17 @@ jobs:
           mkdir -p artifacts/ios-verify
           flutter analyze --no-pub 2>&1 | tee artifacts/ios-verify/analyze.log
 
-      - name: Full Flutter tests
-        id: tests
-        timeout-minutes: 45
-        run: |
-          set -euo pipefail
-          mkdir -p artifacts/ios-verify
-          flutter test --no-pub --concurrency 4 --reporter expanded 2>&1 | tee artifacts/ios-verify/flutter-tests.log
-
       - name: Test status summary
         if: ${{ always() }}
         env:
           ANALYSIS: ${{ steps.analyze.outcome }}
           CONTRACTS: ${{ steps.contracts.outcome }}
-          FLUTTER_TESTS: ${{ steps.tests.outcome }}
         run: |
           set -euo pipefail
           {
             printf '## iOS verification\n\n'
             printf -- '- Configuration/script contracts: %s\n' "$CONTRACTS"
             printf -- '- Static analysis: %s\n' "$ANALYSIS"
-            printf -- '- Full Flutter tests: %s\n' "$FLUTTER_TESTS"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Retain verification reports

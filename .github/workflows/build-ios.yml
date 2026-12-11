@@ -79,7 +79,6 @@ jobs:
           NOTE: ${{ inputs.note }}
           VERIFY_ANALYSIS: ${{ needs.package-ios.outputs.analysis }}
           VERIFY_SCRIPTS: ${{ needs.package-ios.outputs.scripts }}
-          FLUTTER_TESTS: ${{ needs.package-ios.outputs.flutter_tests }}
           SIMULATOR_TEST: ${{ needs.package-ios.outputs.simulator_test }}
         run: |
           set -euo pipefail

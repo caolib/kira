@@ -42,7 +42,7 @@
 
 1. 标签推送与手动发布都从 `refs/tags/<tag>` 读取应用源码、版本与日志；清单脚本和对应测试来自不可变的 workflow 提交。手动续发可从同一 workflow 提交读取修复后的 `scripts/ios_simulator.py`，不改标签、不跳过烟测。创建 Release 时校验应用版本并使用 `--verify-tag`，不会自动创建缺失标签。
 2. 三种 Android APK 和 Windows 安装包全部构建成功后，立即创建正式 Release、上传这四个包的 `release.json`，并将同一 arm64 APK 同步到 Android `CI`。iOS 构建与该路径并行，iOS 失败也不撤回这些包。
-3. 含 `build-ios-package.yml` 的标签在 iOS 全量测试、模拟器烟测与 IPA/SHA-256 复验通过后，才把 `kira-<pubspec 完整版本>-ios-unsigned.ipa` 追加到同一个 Release，再更新清单。`.ipa.sha256` 留在 Actions artifact。无需另发版本，不更新固定 `ios-build` 预发布；没有 iOS 构建能力的历史标签仅走 Android/Windows 路径。
+3. 发布前由发布者独立手动确认同一源码 SHA 的全量 Flutter 测试通过，发布 workflow 不执行或核验该测试。含 `build-ios-package.yml` 的标签在静态分析、脚本校验、iOS 模拟器烟测与 IPA/SHA-256 复验通过后，才把 `kira-<pubspec 完整版本>-ios-unsigned.ipa` 追加到同一个 Release，再更新清单。`.ipa.sha256` 留在 Actions artifact。无需另发版本，不更新固定 `ios-build` 预发布；没有 iOS 构建能力的历史标签仅走 Android/Windows 路径。
 4. 标签快照有 Linux 工程、`.flutter-version` 与锁定依赖构建配置时，独立调用 `build-linux.yml`；归档经源码 SHA、SHA-256 与完整 bundle 检查后，`append-linux` 将 `kira-<pubspec 完整版本>-linux-x64.tar.gz` 追加到同一 Release，执行 `upload --phase linux`。Linux 不依赖 iOS，也不阻塞基础发布或 Android CI 同步；缺少 Linux 构建配置的历史标签跳过这一阶段。
 5. 重试时复用已发布的安装包，不覆盖。iOS/Linux 共用独立于工作流并发组的 job 并发组，保证资产追加与清单读改写串行；允许任意先后顺序。只有现有清单的元信息及所有已有资产元信息完全相同、且新增项仅为 iOS/Linux 时，追加阶段才替换为严格超集清单；其他差异报错。不删除或降级已发布平台，基础阶段不覆盖缺少可选平台的旧清单。网络、认证和权限错误不当作 Release 不存在。
 
