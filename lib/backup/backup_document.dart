@@ -61,6 +61,7 @@ class BackupDocument {
 
   final int sourceVersion;
   final DateTime? exportedAt;
+  final String? deviceId;
   final Set<BackupCategory> categories;
   final Map<String, BackupPreference> preferences;
   final int skippedCount;
@@ -70,6 +71,7 @@ class BackupDocument {
     required Set<BackupCategory> categories,
     required Map<String, BackupPreference> preferences,
     this.exportedAt,
+    this.deviceId,
     this.sourceVersion = currentVersion,
     this.skippedCount = 0,
   }) : categories = Set.unmodifiable(categories),
@@ -87,6 +89,7 @@ class BackupDocument {
             entry.key: entry.value,
       },
       exportedAt: exportedAt,
+      deviceId: deviceId,
       sourceVersion: sourceVersion,
       skippedCount: skippedCount,
     );
@@ -99,6 +102,7 @@ class BackupDocument {
     'kind': 'settings_backup',
     'version': currentVersion,
     'exported_at': exportedAt?.toUtc().toIso8601String(),
+    if (deviceId != null && deviceId!.isNotEmpty) 'device_id': deviceId,
     'categories': [
       for (final category in BackupCategory.values)
         if (categories.contains(category)) category.name,
@@ -234,10 +238,16 @@ class BackupDocument {
         SettingsBackupErrorCode.invalidFieldFormat,
       );
     }
+    final rawDeviceId = decoded['device_id'];
+    final parsedDeviceId =
+        rawDeviceId is String && rawDeviceId.trim().isNotEmpty
+        ? rawDeviceId.trim()
+        : null;
     final result = BackupDocument(
       categories: categories,
       preferences: preferences,
       exportedAt: date is String ? DateTime.parse(date) : null,
+      deviceId: parsedDeviceId,
       sourceVersion: version,
       skippedCount: skipped,
     );

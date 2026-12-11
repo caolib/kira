@@ -77,20 +77,25 @@ class SettingsBackupService {
        _runtime = runtime ?? SettingsBackupRuntime(),
        _logger = logger ?? AppLogger.instance;
 
-  Future<BackupDocument> capture() async {
+  Future<BackupDocument> capture({String? deviceId}) async {
     _ensureAvailable();
     await _runtime.flush();
     // A restore can start while pending writes are being drained. Do not read
     // credentials alongside a profile that is still being replaced.
     _ensureAvailable();
     final snapshot = await _preferences.readAll();
-    return _documentFrom(snapshot, BackupCategory.values.toSet());
+    return _documentFrom(
+      snapshot,
+      BackupCategory.values.toSet(),
+      deviceId: deviceId,
+    );
   }
 
   BackupDocument _documentFrom(
     Map<String, Object> snapshot,
-    Set<BackupCategory> categories,
-  ) => BackupDocument(
+    Set<BackupCategory> categories, {
+    String? deviceId,
+  }) => BackupDocument(
     categories: categories,
     preferences: {
       for (final entry in snapshot.entries)
@@ -98,6 +103,7 @@ class SettingsBackupService {
           entry.key: _preferenceOf(entry),
     },
     exportedAt: DateTime.now().toUtc(),
+    deviceId: deviceId,
   );
 
   /// One unsupported value type aborts the whole capture, so name the key and

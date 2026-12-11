@@ -1,3 +1,5 @@
+import '../../backup/backup_auto_sync.dart';
+import '../../backup/backup_auto_sync_config.dart';
 import '../../backup/backup_category.dart';
 import '../../backup/backup_controller.dart';
 import '../../backup/backup_error.dart';
@@ -76,3 +78,46 @@ String formatBackupTime(DateTime time) {
   return '${local.year}-${two(local.month)}-${two(local.day)} '
       '${two(local.hour)}:${two(local.minute)}';
 }
+
+String formatAutoSyncWindow(int minutes, AppLocalizations l10n) {
+  if (minutes >= 60 && minutes % 60 == 0) {
+    return l10n.backupAutoSyncWindowHours(minutes ~/ 60);
+  }
+  return l10n.backupAutoSyncWindowMinutes(minutes);
+}
+
+String formatAutoSyncStatus(
+  BackupAutoSyncStatus status,
+  AppLocalizations l10n,
+) {
+  final time = formatBackupTime(status.at);
+  return switch (status.outcome) {
+    BackupAutoSyncOutcome.restored => l10n.backupAutoSyncStatusRestored(time),
+    BackupAutoSyncOutcome.upToDate => l10n.backupAutoSyncStatusUpToDate(time),
+    BackupAutoSyncOutcome.skippedEncryptedNoPassword =>
+      l10n.backupAutoSyncStatusNoPassword(time),
+    BackupAutoSyncOutcome.skippedEncryptedWrongPassword =>
+      l10n.backupAutoSyncStatusWrongPassword(time),
+    BackupAutoSyncOutcome.failed => l10n.backupAutoSyncStatusFailed(time),
+  };
+}
+
+String formatAutoSyncEventMessage(
+  BackupAutoSyncEvent event,
+  AppLocalizations l10n,
+) => switch (event.kind) {
+  BackupAutoSyncEventKind.restored => l10n.backupAutoSyncRestored(
+    event.backupTime != null
+        ? formatBackupTime(event.backupTime!)
+        : formatBackupTime(DateTime.now()),
+  ),
+  BackupAutoSyncEventKind.skippedEncryptedNoPassword =>
+    l10n.backupAutoSyncSkippedNoPassword,
+  BackupAutoSyncEventKind.skippedEncryptedWrongPassword =>
+    l10n.backupAutoSyncSkippedWrongPassword,
+  BackupAutoSyncEventKind.failed => l10n.backupAutoSyncFailed(
+    event.error != null
+        ? backupErrorMessage(event.error!, l10n)
+        : l10n.backupOperationFailed,
+  ),
+};

@@ -199,15 +199,15 @@ void main() {
       600,
     );
     final networkTop = tester.getTopLeft(find.byIcon(Icons.dns_rounded)).dy;
-    final aiTop = tester.getTopLeft(find.text('AI配置')).dy;
+    final backupTop = tester.getTopLeft(find.text('备份与同步')).dy;
     final noticeTop = tester.getTopLeft(find.text('通知中心')).dy;
     final downloadTop = tester.getTopLeft(find.text('下载中心')).dy;
     final statsTop = tester.getTopLeft(find.text('阅读统计')).dy;
 
     expect(downloadTop, greaterThan(networkTop));
     expect(downloadTop, lessThan(statsTop));
-    expect(statsTop, lessThan(aiTop));
-    expect(noticeTop, greaterThan(aiTop));
+    expect(statsTop, lessThan(backupTop));
+    expect(noticeTop, greaterThan(backupTop));
     expect(noticeTop, lessThan(tester.getTopLeft(find.text('关于')).dy));
   });
 

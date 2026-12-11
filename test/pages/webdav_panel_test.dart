@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/backup/backup_auto_sync_config.dart';
 import 'package:kira/backup/backup_schedule.dart';
 import 'package:kira/backup/webdav_config.dart';
 import 'package:kira/pages/backup/webdav_panel.dart';
@@ -28,6 +29,7 @@ WebDavPanel _panel({
   WebDavConfig? config,
   List<WebDavBackupEntry> entries = const [],
   BackupSchedule schedule = const BackupSchedule(),
+  BackupAutoSyncConfig autoSync = const BackupAutoSyncConfig(),
   String? error,
   bool listed = false,
   ValueChanged<bool>? onToggle,
@@ -38,6 +40,7 @@ WebDavPanel _panel({
   Future<void> Function(List<WebDavBackupEntry>)? onDeleteSelected,
   int retentionLimit = 0,
   ValueChanged<int>? onRetentionChanged,
+  ValueChanged<BackupAutoSyncConfig>? onAutoSyncChanged,
 }) => WebDavPanel(
   key: key,
   config: config,
@@ -47,6 +50,8 @@ WebDavPanel _panel({
   canUpload: true,
   listed: listed,
   schedule: schedule,
+  autoSync: autoSync,
+  autoSyncReady: true,
   scheduleReady: true,
   error: error,
   onToggle: onToggle ?? (_) {},
@@ -60,6 +65,7 @@ WebDavPanel _panel({
   retentionLimit: retentionLimit,
   onRetentionChanged: onRetentionChanged ?? (_) {},
   onScheduleChanged: (_) {},
+  onAutoSyncChanged: onAutoSyncChanged ?? (_) {},
 );
 
 /// 定时备份也是 SwitchListTile，总开关按标题定位。

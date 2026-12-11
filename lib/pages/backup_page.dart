@@ -6,6 +6,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../backup/backup_auto_sync.dart';
+import '../backup/backup_auto_sync_config.dart';
 import '../backup/backup_category.dart';
 import '../backup/backup_codec.dart';
 import '../backup/backup_controller.dart';
@@ -39,12 +41,15 @@ class BackupPage extends ConsumerStatefulWidget {
 class _BackupPageState extends ConsumerState<BackupPage> {
   late final BackupController _controller;
   late final BackupScheduler _scheduler;
+  late final BackupAutoSyncService _autoSyncService;
   late final BackupSettings _settings;
 
-  /// 持久化备份内容勾选，首次或未保存过时默认全选；手动与定时备份共用。
+  /// 持久化备份内容勾选，首次或未保存过时默认全选；手动、定时与自动同步共用。
   final _selected = BackupCategory.values.toSet();
   Map<BackupCategory, int>? _sizes;
   BackupSchedule _schedule = const BackupSchedule();
+  BackupAutoSyncConfig _autoSync = const BackupAutoSyncConfig();
+  BackupAutoSyncStatus? _lastAutoSyncStatus;
   int _retentionLimit = 0;
   WebDavConfig? _config;
   WebDavCredentials _credentials = const WebDavCredentials(
@@ -56,7 +61,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   bool _remember = false;
   bool _encrypted = true;
   bool _autoAllowUnencryptedSensitive = false;
-  bool _webDav = false;
+  bool _webDav = true;
   bool _webDavEnabled = false;
   bool _working = true;
   bool _listed = false;
@@ -80,6 +85,8 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     super.initState();
     _controller = ref.read(backupControllerProvider)..addListener(_onChanged);
     _scheduler = ref.read(backupSchedulerProvider);
+    _autoSyncService = ref.read(backupAutoSyncProvider)
+      ..addListener(_onAutoSyncChanged);
     _settings = ref.read(backupSettingsProvider);
     unawaited(_loadSettings());
     unawaited(_loadSizes());
@@ -88,12 +95,31 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   @override
   void dispose() {
     _listingCancel?.cancel();
+    _autoSyncService.removeListener(_onAutoSyncChanged);
     _controller.removeListener(_onChanged);
     super.dispose();
   }
 
   void _onChanged() {
     if (mounted) setState(() {});
+  }
+
+  void _onAutoSyncChanged() {
+    if (!mounted || _autoSyncService.checking) return;
+    unawaited(_reloadAutoSyncStatus());
+  }
+
+  Future<void> _reloadAutoSyncStatus() async {
+    try {
+      final data = await _settings.load();
+      if (!mounted) return;
+      setState(() => _lastAutoSyncStatus = data.lastAutoSyncStatus);
+      if (data.lastAutoSyncStatus?.outcome == BackupAutoSyncOutcome.restored) {
+        unawaited(_loadSizes());
+      }
+    } catch (error, stack) {
+      _recordFailure(error, stack);
+    }
   }
 
   /// 定时备份也在跑同一个控制器，此时页面上的按钮一并禁用、显示其进度。
@@ -105,6 +131,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 
   /// 开启定时备份的前置条件：至少勾选一个分类，且加密开启时有可用密码。
   bool get _scheduleReady => _selected.isNotEmpty && _passwordReady;
+
+  /// 开启自动同步的前置条件：至少勾选一个分类。
+  bool get _autoSyncReady => _selected.isNotEmpty;
 
   /// 与 [BackupSettingsData.effectiveAutoCategories] 保持一致，判断定时备份
   /// 实际可上传的分类是否为空。
@@ -134,11 +163,17 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     return null;
   }
 
+  String? _autoSyncHint(AppLocalizations l10n) {
+    if (_selected.isEmpty) return l10n.backupScheduleCategoryRequired;
+    return null;
+  }
+
   Future<void> _loadSettings() async {
     setState(() {
       _working = true;
       _loadError = null;
     });
+    var shouldRefresh = false;
     try {
       final data = await _settings.load();
       if (!mounted) return;
@@ -149,15 +184,21 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       _password = data.rememberedPassword ?? '';
       _remember = data.rememberedPassword != null;
       _schedule = data.schedule;
+      _autoSync = data.autoSync;
+      _lastAutoSyncStatus = data.lastAutoSyncStatus;
       _retentionLimit = data.retentionLimit;
       _selected
         ..clear()
         ..addAll(data.selectedCategories);
       _autoAllowUnencryptedSensitive = data.autoAllowUnencryptedSensitive;
+      shouldRefresh = _webDav && _webDavEnabled && _config != null && !_listing;
     } catch (error) {
       _loadError = error;
     } finally {
       if (mounted) setState(() => _working = false);
+    }
+    if (shouldRefresh && mounted) {
+      unawaited(_refreshRemote());
     }
   }
 
@@ -353,6 +394,27 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     _scheduler.poke();
   }
 
+  Future<void> _updateAutoSync(BackupAutoSyncConfig config) async {
+    final previous = _autoSync;
+    setState(() => _autoSync = config);
+    try {
+      await _settings.saveAutoSync(config);
+      if (config.enabled) {
+        await _settings.ensureDeviceId();
+      }
+    } catch (error, stack) {
+      if (mounted) {
+        setState(() => _autoSync = previous);
+        showToast(
+          context,
+          backupErrorMessage(error, AppLocalizations.of(context)!),
+          isError: true,
+        );
+      }
+      _recordFailure(error, stack);
+    }
+  }
+
   Future<void> _configure() async {
     final choice = await showDialog<(WebDavConfig?, WebDavCredentials)>(
       context: context,
@@ -369,6 +431,8 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       setState(() {
         _config = null;
         _credentials = const WebDavCredentials(username: '', password: '');
+        _autoSync = _autoSync.copyWith(enabled: false);
+        _lastAutoSyncStatus = null;
         _entries = [];
         _listed = false;
         _listError = null;
@@ -387,6 +451,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       _listed = false;
       _listError = null;
     });
+    if (_webDavEnabled) {
+      unawaited(_refreshRemote());
+    }
   }
 
   Future<void> _toggleWebDav(bool value) async {
@@ -447,7 +514,11 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 
   Future<void> _export({required bool remote}) async {
     if (_encrypted && _password.isEmpty && !await _editPassword()) return;
-    final prepared = await _controller.prepare(Set.of(_selected));
+    final deviceId = remote ? await _settings.ensureDeviceId() : null;
+    final prepared = await _controller.prepare(
+      Set.of(_selected),
+      deviceId: deviceId,
+    );
     if (!mounted) return;
     final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
@@ -482,9 +553,11 @@ class _BackupPageState extends ConsumerState<BackupPage> {
           encoded,
           retentionLimit: _retentionLimit,
         );
+        await _settings.recordUploadedFileName(entry.name);
         _toast(l10n.backupUploaded);
       } on BackupRetentionException catch (failure) {
         entry = failure.entry;
+        await _settings.recordUploadedFileName(entry.name);
         unawaited(
           AppLogger.instance.recordWarning(
             failure.error,
@@ -519,24 +592,24 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     await _decodeAndRestore(await _controller.readLocal(file));
   }
 
-  Future<void> _decodeAndRestore(Uint8List bytes) async {
+  Future<bool> _decodeAndRestore(Uint8List bytes) async {
     var password = _password;
     BackupDocument? document;
     while (document == null) {
-      if (!mounted) return;
+      if (!mounted) return false;
       if (BackupCodec.isEncrypted(bytes) && password.isEmpty) {
         final choice = await showDialog<BackupPasswordChoice>(
           context: context,
           builder: (_) => const BackupPasswordDialog(decrypting: true),
         );
-        if (choice == null) return;
+        if (choice == null) return false;
         password = choice.password;
       }
       try {
         document = await _controller.decode(bytes, password: password);
       } on SettingsBackupException catch (error) {
         if (error.code != SettingsBackupErrorCode.authenticationFailed) rethrow;
-        if (!mounted) return;
+        if (!mounted) return false;
         showToast(
           context,
           error.localizedMessage(AppLocalizations.of(context)!),
@@ -545,7 +618,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         password = '';
       }
     }
-    if (!mounted) return;
+    if (!mounted) return false;
     if (document.categories.isEmpty) {
       throw const SettingsBackupException(SettingsBackupErrorCode.noCategories);
     }
@@ -555,11 +628,12 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       context: context,
       builder: (_) => BackupRestoreDialog(document: document!),
     );
-    if (categories == null || !mounted) return;
+    if (categories == null || !mounted) return false;
     await _controller.restore(document, categories);
     // The restored data replaces the local one, so the sizes changed too.
     await _loadSizes();
     if (mounted) _toast(AppLocalizations.of(context)!.backupRestored);
+    return true;
   }
 
   /// 非阻塞拉取远端文件列表：仅在 WebDAV 列表区展示加载或错误态，不锁住整页。
@@ -637,6 +711,48 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   Widget build(BuildContext context) {
     ref.watch(backupControllerProvider);
     final l10n = AppLocalizations.of(context)!;
+    final contentControls = BackupContentControls(
+      selected: _selected,
+      sizes: _sizes,
+      enabled: !_busy,
+      encrypted: _encrypted,
+      passwordSet: _password.isNotEmpty,
+      passwordRemembered: _remember,
+      onSelect: (category, selected) {
+        final next = Set<BackupCategory>.of(_selected);
+        if (selected) {
+          next.add(category);
+        } else {
+          next.remove(category);
+        }
+        unawaited(_updateSelected(next));
+      },
+      onSelectAll: (value) => unawaited(
+        _updateSelected(value ? BackupCategory.values.toSet() : {}),
+      ),
+      onEncryptionChanged: (value) => _perform(() async {
+        if (!value &&
+            _webDavEnabled &&
+            _schedule.enabled &&
+            !_autoAllowUnencryptedSensitive &&
+            _selected.any((c) => c.isSensitive)) {
+          if (!await _confirmAndSaveAutoSensitive()) return;
+        }
+        await _settings.saveEncryption(
+          encrypted: value,
+          remember: _remember,
+          password: _password,
+        );
+        if (mounted) setState(() => _encrypted = value);
+        if (!value && _webDavEnabled && _schedule.enabled) {
+          _scheduler.poke();
+        }
+      }),
+      onPassword: () => _perform(() async {
+        await _editPassword();
+      }),
+    );
+
     return PopScope(
       canPop: !_working,
       child: Scaffold(
@@ -659,14 +775,14 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                     child: SegmentedButton<bool>(
                       segments: [
                         ButtonSegment(
-                          value: false,
-                          label: Text(l10n.backupLocal),
-                          icon: const Icon(Icons.folder_outlined),
-                        ),
-                        ButtonSegment(
                           value: true,
                           label: Text(l10n.backupWebDav),
                           icon: const Icon(Icons.cloud_outlined),
+                        ),
+                        ButtonSegment(
+                          value: false,
+                          label: Text(l10n.backupLocal),
+                          icon: const Icon(Icons.folder_outlined),
                         ),
                       ],
                       selected: {_webDav},
@@ -735,51 +851,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                   child: ListView(
                     padding: const EdgeInsets.all(AppSpacing.lg),
                     children: [
-                      BackupContentControls(
-                        selected: _selected,
-                        sizes: _sizes,
-                        enabled: !_busy,
-                        encrypted: _encrypted,
-                        passwordSet: _password.isNotEmpty,
-                        passwordRemembered: _remember,
-                        onSelect: (category, selected) {
-                          final next = Set<BackupCategory>.of(_selected);
-                          if (selected) {
-                            next.add(category);
-                          } else {
-                            next.remove(category);
-                          }
-                          unawaited(_updateSelected(next));
-                        },
-                        onSelectAll: (value) => unawaited(
-                          _updateSelected(
-                            value ? BackupCategory.values.toSet() : {},
-                          ),
-                        ),
-                        onEncryptionChanged: (value) => _perform(() async {
-                          if (!value &&
-                              _webDavEnabled &&
-                              _schedule.enabled &&
-                              !_autoAllowUnencryptedSensitive &&
-                              _selected.any((c) => c.isSensitive)) {
-                            if (!await _confirmAndSaveAutoSensitive()) return;
-                          }
-                          await _settings.saveEncryption(
-                            encrypted: value,
-                            remember: _remember,
-                            password: _password,
-                          );
-                          if (mounted) setState(() => _encrypted = value);
-                          if (!value && _webDavEnabled && _schedule.enabled) {
-                            _scheduler.poke();
-                          }
-                        }),
-                        onPassword: () => _perform(() async {
-                          await _editPassword();
-                        }),
-                      ),
-                      const SizedBox(height: AppSpacing.xxl),
-                      if (_webDav)
+                      if (_webDav) ...[
                         WebDavPanel(
                           key: ValueKey((_config?.root, _credentials.username)),
                           config: _config,
@@ -796,6 +868,10 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                           listed: _listed,
                           listing: _listing,
                           schedule: _schedule,
+                          autoSync: _autoSync,
+                          lastAutoSyncStatus: _lastAutoSyncStatus,
+                          autoSyncReady: _autoSyncReady,
+                          autoSyncHint: _autoSyncHint(l10n),
                           scheduleReady: _scheduleReady,
                           scheduleHint: _scheduleHint(l10n),
                           onConfirmUnencryptedSensitive:
@@ -817,15 +893,22 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                               _credentials,
                               entry,
                             );
-                            await _decodeAndRestore(bytes);
+                            if (await _decodeAndRestore(bytes)) {
+                              await _settings.recordLastSyncedFileName(
+                                entry.name,
+                              );
+                            }
                           }),
                           onDelete: (entry) =>
                               _perform(() => _deleteRemote([entry])),
                           onDeleteSelected: (entries) =>
                               _perform(() => _deleteRemote(entries)),
                           onScheduleChanged: _updateSchedule,
-                        )
-                      else
+                          onAutoSyncChanged: _updateAutoSync,
+                        ),
+                        const SizedBox(height: AppSpacing.xxl),
+                        contentControls,
+                      ] else ...[
                         Wrap(
                           spacing: AppSpacing.md,
                           runSpacing: AppSpacing.md,
@@ -847,6 +930,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                             ),
                           ],
                         ),
+                        const SizedBox(height: AppSpacing.xxl),
+                        contentControls,
+                      ],
                       const SizedBox(height: AppSpacing.xxl),
                     ],
                   ),

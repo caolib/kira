@@ -220,6 +220,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     _repository = ref.read(novelRepositoryProvider);
     _api = ref.read(novelApiProvider);
     _store = ref.read(novelReadingStoreProvider);
+    NovelReadingStore.restored.addListener(_onNovelProgressRestored);
     _bookmarks = ref.read(novelBookmarkStoreProvider)
       ..addListener(_onBookmarksChanged);
     unawaited(_loadBookmarks());
@@ -674,8 +675,9 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     bool cachedOnly = false,
     bool lastEntry = false,
     bool preserveLanding = false,
+    bool flushBeforeLoad = true,
   }) async {
-    unawaited(_flush());
+    if (flushBeforeLoad) unawaited(_flush());
     // 异常/空卷页为返回而展开的工具栏，重试时重新收起；正常换卷不重置。
     if (!_loading &&
         (_error != null || _document == null || _document!.itemCount == 0)) {
@@ -959,11 +961,11 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     setState(() => _sliderValue = value);
   }
 
-  void _jumpTo(NovelReaderAnchor anchor) {
+  void _jumpTo(NovelReaderAnchor anchor, {bool flushBeforeJump = true}) {
     final document = _document;
     if (document == null || document.itemCount == 0) return;
     final wasPaged = _paged;
-    unawaited(_flush());
+    if (flushBeforeJump) unawaited(_flush());
     _clearHighlight();
     setState(() {
       _preserveLayoutLanding = false;
@@ -1530,6 +1532,43 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     );
   }
 
+  void _onNovelProgressRestored() {
+    unawaited(_syncRestoredNovelProgress());
+  }
+
+  Future<void> _syncRestoredNovelProgress() async {
+    // 丢弃旧页面待落盘进度，防止退出或翻页把旧位置反写覆盖刚同步的新进度。
+    _saveTimer?.cancel();
+    _pendingProgress = null;
+    final progress = await _store.readProgress(_pathWord);
+    if (!mounted || _disposed || progress == null) return;
+    if (progress.updatedAt.isAfter(_lastTimestamp)) {
+      _lastTimestamp = progress.updatedAt;
+    }
+    final currentAnchor = (_viewerLocation ?? _location)?.anchor ?? _target;
+    if (progress.volumeId == _currentVolumeId &&
+        progress.entryIndex == currentAnchor.entryIndex &&
+        progress.paragraphIndex == currentAnchor.paragraphIndex) {
+      return;
+    }
+    final targetAnchor = NovelReaderAnchor(
+      entryIndex: progress.entryIndex,
+      paragraphIndex: progress.paragraphIndex,
+      alignment: progress.paragraphAlignment,
+      volumeId: progress.volumeId,
+    );
+    if (progress.volumeId == _currentVolumeId && _document != null) {
+      _jumpTo(targetAnchor, flushBeforeJump: false);
+    } else {
+      await _loadVolume(
+        progress.volumeId,
+        anchor: targetAnchor,
+        preserveLanding: true,
+        flushBeforeLoad: false,
+      );
+    }
+  }
+
   @override
   void dispose() {
     unawaited(_flush());
@@ -1540,6 +1579,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     _locationRevision.dispose();
     _highlightTimer?.cancel();
     _highlightFade?.dispose();
+    NovelReadingStore.restored.removeListener(_onNovelProgressRestored);
     _bookmarks.removeListener(_onBookmarksChanged);
     _statusSettings.removeListener(_onStatusSettingsChanged);
     _statsSettings.removeListener(_onReadingStatsSettingChanged);

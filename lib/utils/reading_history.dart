@@ -37,6 +37,9 @@ class ReadingHistory {
   /// 否则页面常驻（底部导航分支 State 不重建）时会一直停留在旧记录。
   static final ValueNotifier<int> changes = ValueNotifier<int>(0);
 
+  /// 外部备份恢复完成通知：供正在打开的阅读页识别并跳转到同步后的新进度。
+  static final ValueNotifier<int> restored = ValueNotifier<int>(0);
+
   static String _legacyKey(String pathWord) => '$_prefix$pathWord';
 
   static String _groupKey(String pathWord, String group) =>
@@ -145,7 +148,10 @@ class ReadingHistory {
 
   static void resumeAfterRestore() => _restoring = false;
 
-  static void notifyRestored() => changes.value++;
+  static void notifyRestored() {
+    changes.value++;
+    restored.value++;
+  }
 
   static Future<void> _write(
     SharedPreferences prefs,

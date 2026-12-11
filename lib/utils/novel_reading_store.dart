@@ -19,13 +19,32 @@ class NovelReadingStore {
   /// [ReadingHistory.changes] 各管各的数据。
   static final ValueNotifier<int> changes = ValueNotifier<int>(0);
 
+  /// 外部备份恢复完成通知：供正在打开的小说阅读页识别并跳转到同步后的新进度。
+  static final ValueNotifier<int> restored = ValueNotifier<int>(0);
+
   /// 写入成功后自增，供调用方在完成时刷新界面。
   static void notifyChanged() => changes.value++;
+
+  /// 外部恢复完成后广播：同时刷新列表页与正在打开的小说阅读页。
+  static void notifyRestored() {
+    changes.value++;
+    restored.value++;
+  }
 
   // 默认 prefs 在实例间共享，因此队列也在实例间共享。读取和删除同样排队，
   // 避免慢写完成前读出旧位置，或删除后又被此前的异步写入恢复。
   static Future<void>? _queue;
+  static bool _restoring = false;
   final Future<SharedPreferences> _prefs;
+
+  static Future<void> flush() => _queue ?? Future<void>.value();
+
+  static Future<void> pauseForRestore() async {
+    _restoring = true;
+    await flush();
+  }
+
+  static void resumeAfterRestore() => _restoring = false;
 
   Future<NovelReadingProgress?> readProgress(String pathWord) =>
       _enqueue((prefs) => _read(prefs, '$prefix$pathWord'));
@@ -64,31 +83,34 @@ class NovelReadingStore {
       });
 
   /// 完成的 Future 表示已经写入；同书较旧的事件不会覆盖较新的位置。
-  Future<void> saveProgress(NovelReadingProgress progress) => _enqueue((
-    prefs,
-  ) async {
-    if (progress.pathWord.trim().isEmpty || progress.volumeId.trim().isEmpty) {
-      throw ArgumentError('Novel progress requires book and volume IDs');
-    }
-    final key = '$prefix${progress.pathWord}';
-    final existing = _read(prefs, key);
-    if (existing != null && progress.updatedAt.isBefore(existing.updatedAt)) {
-      return;
-    }
-    // 已读卷集合只增不减：并入旧记录的集合后加上当前卷，详情页据此淡化
-    // 已读章节卡片；旧记录没有该字段时也能从当前卷开始积累。
-    final merged = progress.copyWith(
-      readVolumeIds: {
-        ...?existing?.readVolumeIds,
-        ...progress.readVolumeIds,
-        progress.volumeId,
-      },
-    );
-    if (!await prefs.setString(key, jsonEncode(merged.toJson()))) {
-      throw StateError('Novel reading progress persistence failed');
-    }
-    notifyChanged();
-  });
+  Future<void> saveProgress(NovelReadingProgress progress) {
+    if (_restoring) return Future<void>.value();
+    return _enqueue((prefs) async {
+      if (_restoring) return;
+      if (progress.pathWord.trim().isEmpty ||
+          progress.volumeId.trim().isEmpty) {
+        throw ArgumentError('Novel progress requires book and volume IDs');
+      }
+      final key = '$prefix${progress.pathWord}';
+      final existing = _read(prefs, key);
+      if (existing != null && progress.updatedAt.isBefore(existing.updatedAt)) {
+        return;
+      }
+      // 已读卷集合只增不减：并入旧记录的集合后加上当前卷，详情页据此淡化
+      // 已读章节卡片；旧记录没有该字段时也能从当前卷开始积累。
+      final merged = progress.copyWith(
+        readVolumeIds: {
+          ...?existing?.readVolumeIds,
+          ...progress.readVolumeIds,
+          progress.volumeId,
+        },
+      );
+      if (!await prefs.setString(key, jsonEncode(merged.toJson()))) {
+        throw StateError('Novel reading progress persistence failed');
+      }
+      notifyChanged();
+    });
+  }
 
   Future<void> removeProgress(String pathWord) => _enqueue((prefs) async {
     if (!await prefs.remove('$prefix$pathWord')) {

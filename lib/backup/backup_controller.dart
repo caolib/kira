@@ -106,13 +106,15 @@ class BackupController extends ChangeNotifier {
     return measureBackupCategories(snapshot);
   }
 
-  Future<PreparedBackup> prepare(Set<BackupCategory> categories) =>
-      _run(BackupOperation.reading, (cancel) async {
-        final snapshot = await service.capture();
-        if (cancel.isCancelled) backupCancelled();
-        _stage(BackupOperation.compressing);
-        return codec.prepare(snapshot.select(categories));
-      });
+  Future<PreparedBackup> prepare(
+    Set<BackupCategory> categories, {
+    String? deviceId,
+  }) => _run(BackupOperation.reading, (cancel) async {
+    final snapshot = await service.capture(deviceId: deviceId);
+    if (cancel.isCancelled) backupCancelled();
+    _stage(BackupOperation.compressing);
+    return codec.prepare(snapshot.select(categories));
+  });
 
   Future<EncodedBackup> encode(PreparedBackup prepared, {String? password}) =>
       _run(

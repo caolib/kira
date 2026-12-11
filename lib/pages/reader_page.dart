@@ -404,6 +404,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     _user.reader.addListener(_onScreenOnSettingsChanged);
     _setScreenOn(_user.reader.keepScreenOn);
     _currentUuid = widget.chapterUuid;
+    ReadingHistory.restored.addListener(_onReadingHistoryRestored);
     _bookmarks.addListener(_onBookmarksChanged);
     unawaited(_bookmarks.ensureLoaded());
     // 书签入口不传 group：提前读取详情缓存的分组供历史记录回退。
@@ -436,6 +437,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     _setVolumeIntercept(false);
     _systemUi.restore();
     _volumeChannel.setMethodCallHandler(null);
+    ReadingHistory.restored.removeListener(_onReadingHistoryRestored);
     _bookmarks.removeListener(_onBookmarksChanged);
     _user.removeListener(_onUserSettingsChanged);
     _scrollZoomController.removeListener(_onScrollZoomControllerChanged);

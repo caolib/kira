@@ -142,13 +142,13 @@ class _GeneralPageState extends State<GeneralPage> {
         ),
       ],
     );
-    final backupGroup = SettingTileGroup(
+    final aiConfigGroup = SettingTileGroup(
       children: [
         ListTile(
-          leading: const Icon(Icons.backup_outlined),
-          title: Text(l10n.backupTitle),
+          leading: const Icon(Icons.smart_toy_outlined),
+          title: Text(l10n.aiConfigTitle),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => context.pushNamed(AppRoutes.backup),
+          onTap: () => context.pushNamed(AppRoutes.aiConfig),
         ),
       ],
     );
@@ -183,7 +183,7 @@ class _GeneralPageState extends State<GeneralPage> {
                 Expanded(
                   child: Column(
                     children: [
-                      backupGroup,
+                      aiConfigGroup,
                       const SizedBox(height: AppSpacing.md),
                       resetGroup,
                     ],
@@ -194,7 +194,7 @@ class _GeneralPageState extends State<GeneralPage> {
           else ...[
             settingsGroup,
             const SizedBox(height: AppSpacing.md),
-            backupGroup,
+            aiConfigGroup,
             const SizedBox(height: AppSpacing.md),
             resetGroup,
           ],

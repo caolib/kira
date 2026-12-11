@@ -6929,6 +6929,120 @@ abstract class AppLocalizations {
   /// **'没有内容，恢复后将清空'**
   String get backupEmptyCategory;
 
+  /// No description provided for @backupAutoSyncTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动同步最近配置变化'**
+  String get backupAutoSyncTitle;
+
+  /// No description provided for @backupAutoSyncWindowTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步时间窗口'**
+  String get backupAutoSyncWindowTitle;
+
+  /// No description provided for @backupAutoSyncWindowDialogHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅自动恢复此时间内其他设备上传的最新备份。'**
+  String get backupAutoSyncWindowDialogHint;
+
+  /// No description provided for @backupAutoSyncWindowMinutes.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近 {minutes} 分钟'**
+  String backupAutoSyncWindowMinutes(int minutes);
+
+  /// No description provided for @backupAutoSyncWindowHours.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近 {hours} 小时'**
+  String backupAutoSyncWindowHours(int hours);
+
+  /// No description provided for @backupAutoSyncWindowCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义（分钟）'**
+  String get backupAutoSyncWindowCustom;
+
+  /// No description provided for @backupAutoSyncWindowInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入 1 到 10080 之间的整数'**
+  String get backupAutoSyncWindowInvalid;
+
+  /// No description provided for @backupAutoSyncRestored.
+  ///
+  /// In zh, this message translates to:
+  /// **'已自动同步 {time} 的配置'**
+  String backupAutoSyncRestored(String time);
+
+  /// No description provided for @backupAutoSyncSkippedNoPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现其他设备的加密备份，但本机未保存密码，请前往备份页处理'**
+  String get backupAutoSyncSkippedNoPassword;
+
+  /// No description provided for @backupAutoSyncSkippedWrongPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现其他设备的加密备份，但本机密码不匹配，请前往备份页处理'**
+  String get backupAutoSyncSkippedWrongPassword;
+
+  /// No description provided for @backupAutoSyncFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动同步失败：{reason}'**
+  String backupAutoSyncFailed(String reason);
+
+  /// No description provided for @backupAutoSyncStatusRestored.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次同步：{time}（已恢复）'**
+  String backupAutoSyncStatusRestored(String time);
+
+  /// No description provided for @backupAutoSyncStatusUpToDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次检查：{time}（已是最新）'**
+  String backupAutoSyncStatusUpToDate(String time);
+
+  /// No description provided for @backupAutoSyncStatusNoPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次检查：{time}（加密备份缺少密码）'**
+  String backupAutoSyncStatusNoPassword(String time);
+
+  /// No description provided for @backupAutoSyncStatusWrongPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次检查：{time}（加密备份密码不匹配）'**
+  String backupAutoSyncStatusWrongPassword(String time);
+
+  /// No description provided for @backupAutoSyncStatusFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次检查：{time}（失败）'**
+  String backupAutoSyncStatusFailed(String time);
+
+  /// No description provided for @backupRemoteFilesSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'远端备份'**
+  String get backupRemoteFilesSection;
+
+  /// No description provided for @backupAutomationSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动同步与定时备份'**
+  String get backupAutomationSection;
+
+  /// No description provided for @backupWebDavSettingsSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'WebDAV 设置'**
+  String get backupWebDavSettingsSection;
+
   /// No description provided for @novelBookshelf.
   ///
   /// In zh, this message translates to:

@@ -114,38 +114,39 @@ void main() {
     expect(button().onPressed, isNotNull);
   });
 
-  // 「导出设置 / 导入设置」入口已由新的备份页（本地/WebDAV、加密与定时备份）取代，
-  // 原并排一行的断言不再适用；这里改为确认通用页只剩备份入口、不再有旧的导入导出按钮。
-  testWidgets('general page links to backup instead of legacy export tiles', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(800, 1400);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
+  // 备份与同步入口已迁至「我的」页，与「AI 配置」互换位置。
+  testWidgets(
+    'general page links to AI config instead of legacy export tiles',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
-    await UserManager().init();
+      await UserManager().init();
 
-    await tester.pumpWidget(
-      wrapWithApp(const GeneralPage(), wrapInScaffold: false),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        wrapWithApp(const GeneralPage(), wrapInScaffold: false),
+      );
+      await tester.pumpAndSettle();
 
-    expect(
-      find.ancestor(of: find.text('导出设置'), matching: find.byType(ListTile)),
-      findsNothing,
-    );
-    expect(
-      find.ancestor(of: find.text('导入设置'), matching: find.byType(ListTile)),
-      findsNothing,
-    );
-    expect(find.byType(SettingActionTile), findsNothing);
-    expect(find.textContaining('备份'), findsWidgets);
-  });
+      expect(
+        find.ancestor(of: find.text('导出设置'), matching: find.byType(ListTile)),
+        findsNothing,
+      );
+      expect(
+        find.ancestor(of: find.text('导入设置'), matching: find.byType(ListTile)),
+        findsNothing,
+      );
+      expect(find.byType(SettingActionTile), findsNothing);
+      expect(find.text('AI配置'), findsOneWidget);
+      expect(find.text('备份与同步'), findsNothing);
+    },
+  );
 
-  testWidgets('wide screen puts backup and reset in the right column', (
+  testWidgets('wide screen puts AI config and reset in the right column', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(900, 1200);
@@ -163,12 +164,12 @@ void main() {
     await tester.pumpAndSettle();
 
     final settings = tester.getTopLeft(find.text('显示Banner'));
-    final backup = tester.getTopLeft(find.text('备份与同步'));
+    final aiConfig = tester.getTopLeft(find.text('AI配置'));
     final reset = tester.getTopLeft(find.text('重置应用'));
 
-    // 左列设置组,右列备份在上、重置在下。
-    expect(backup.dx, greaterThan(settings.dx));
-    expect(reset.dx, backup.dx);
-    expect(reset.dy, greaterThan(backup.dy));
+    // 左列设置组,右列 AI 配置在上、重置在下。
+    expect(aiConfig.dx, greaterThan(settings.dx));
+    expect(reset.dx, aiConfig.dx);
+    expect(reset.dy, greaterThan(aiConfig.dy));
   });
 }

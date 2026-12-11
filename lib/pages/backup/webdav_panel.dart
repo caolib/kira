@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../../backup/backup_auto_sync_config.dart';
 import '../../backup/backup_schedule.dart';
 import '../../backup/webdav_config.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_icon_sizes.dart';
+import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_status_colors.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/error_retry_view.dart';
+import '../../widgets/section_header.dart';
 import '../../widgets/setting_tile_group.dart';
+import 'backup_auto_sync_controls.dart';
 import 'backup_labels.dart';
 import 'backup_schedule_controls.dart';
 import 'webdav_retention_dialog.dart';
@@ -17,7 +21,7 @@ class WebDavPanel extends StatefulWidget {
   final WebDavConfig? config;
   final List<WebDavBackupEntry> entries;
 
-  /// WebDAV 总开关：关闭时下面的连接设置、定时备份与远端列表全部收起来。
+  /// WebDAV 总开关：关闭时下面的连接设置、自动化与远端列表全部收起来。
   final bool enabled;
 
   /// 有备份操作在跑时为 false：此时连总开关也锁住，避免中途改设置。
@@ -28,6 +32,10 @@ class WebDavPanel extends StatefulWidget {
   /// 仅远端备份列表正在拉取中：不锁整页开关、设置或上传，只在列表区展示加载态。
   final bool listing;
   final BackupSchedule schedule;
+  final BackupAutoSyncConfig autoSync;
+  final BackupAutoSyncStatus? lastAutoSyncStatus;
+  final bool autoSyncReady;
+  final String? autoSyncHint;
   final int retentionLimit;
 
   /// 定时备份的开启条件：服务器已配置，且加密开启时有可用密码。
@@ -48,6 +56,7 @@ class WebDavPanel extends StatefulWidget {
   final ValueChanged<WebDavBackupEntry> onDelete;
   final Future<void> Function(List<WebDavBackupEntry>) onDeleteSelected;
   final ValueChanged<BackupSchedule> onScheduleChanged;
+  final ValueChanged<BackupAutoSyncConfig> onAutoSyncChanged;
   final ValueChanged<int> onRetentionChanged;
 
   const WebDavPanel({
@@ -60,6 +69,10 @@ class WebDavPanel extends StatefulWidget {
     required this.listed,
     this.listing = false,
     required this.schedule,
+    required this.autoSync,
+    this.lastAutoSyncStatus,
+    required this.autoSyncReady,
+    this.autoSyncHint,
     required this.retentionLimit,
     required this.scheduleReady,
     required this.error,
@@ -74,6 +87,7 @@ class WebDavPanel extends StatefulWidget {
     required this.onDelete,
     required this.onDeleteSelected,
     required this.onScheduleChanged,
+    required this.onAutoSyncChanged,
     required this.onRetentionChanged,
   });
 
@@ -82,11 +96,20 @@ class WebDavPanel extends StatefulWidget {
 }
 
 class _WebDavPanelState extends State<WebDavPanel> {
+  static const double _remoteListMaxHeight = 280;
+
   final _selected = <String>{};
+  final _remoteListScrollController = ScrollController();
   bool _selecting = false;
   bool _deleting = false;
 
   bool get _interactive => widget.interactive && !_deleting;
+
+  @override
+  void dispose() {
+    _remoteListScrollController.dispose();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(WebDavPanel oldWidget) {
@@ -238,14 +261,123 @@ class _WebDavPanelState extends State<WebDavPanel> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final config = widget.config;
-    final connected = widget.enabled && _interactive && config != null;
+  Widget _actionBar(AppLocalizations l10n, bool connected) {
+    return Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
+      children: [
+        FilledButton.icon(
+          onPressed: connected && widget.canUpload ? widget.onUpload : null,
+          icon: const Icon(Icons.cloud_upload_outlined),
+          label: Text(l10n.backupUpload),
+        ),
+        OutlinedButton.icon(
+          onPressed: connected && !widget.listing ? _refresh : null,
+          icon: widget.listing
+              ? const SizedBox.square(
+                  dimension: AppIconSize.sm,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.refresh_rounded),
+          label: Text(l10n.refreshButton),
+        ),
+        if (!_selecting &&
+            !widget.listing &&
+            widget.entries.isNotEmpty &&
+            widget.error == null)
+          OutlinedButton.icon(
+            onPressed: connected
+                ? () => setState(() => _selecting = true)
+                : null,
+            icon: const Icon(Icons.checklist),
+            label: Text(l10n.backupSelectFiles),
+          ),
+        OutlinedButton.icon(
+          onPressed: connected ? widget.onTest : null,
+          icon: const Icon(Icons.lan_outlined),
+          label: Text(l10n.backupTestConnection),
+        ),
+      ],
+    );
+  }
+
+  Widget _remoteListSection(AppLocalizations l10n, bool connected) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        SectionHeader(
+          title: l10n.backupRemoteFilesSection,
+          icon: Icons.cloud_done_outlined,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        if (widget.error case final message?)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+            child: ErrorRetryView(message: message, onRetry: _refresh),
+          )
+        else if (widget.listing && widget.entries.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const SizedBox.square(
+                  dimension: AppIconSize.sm,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Flexible(child: Text(l10n.backupListing)),
+              ],
+            ),
+          )
+        else if (widget.entries.isEmpty && connected)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+            child: Text(
+              widget.listed
+                  ? l10n.backupNoRemoteFiles
+                  : l10n.backupRemoteFilesHint,
+              textAlign: TextAlign.center,
+            ),
+          )
+        else ...[
+          if (_selecting) _selectionBar(l10n),
+          ClipRRect(
+            borderRadius: AppRadius.lgR,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxHeight: _remoteListMaxHeight,
+              ),
+              child: Scrollbar(
+                controller: _remoteListScrollController,
+                thumbVisibility: widget.entries.length > 4,
+                child: SingleChildScrollView(
+                  controller: _remoteListScrollController,
+                  primary: false,
+                  child: SettingTileGroup(
+                    children: [
+                      for (final entry in widget.entries)
+                        _entryTile(entry, l10n),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _settingsSection(AppLocalizations l10n, WebDavConfig? config) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          title: l10n.backupWebDavSettingsSection,
+          icon: Icons.cloud_outlined,
+        ),
+        const SizedBox(height: AppSpacing.sm),
         SettingTileGroup(
           children: [
             SwitchListTile(
@@ -254,9 +386,85 @@ class _WebDavPanelState extends State<WebDavPanel> {
               value: widget.enabled,
               onChanged: _interactive ? widget.onToggle : null,
             ),
+            ListTile(
+              leading: const Icon(Icons.settings_outlined),
+              title: Text(l10n.backupWebDavConfiguration),
+              subtitle: Text(
+                config?.root.toString() ?? l10n.backupWebDavNotConfigured,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              enabled: _interactive,
+              onTap: widget.onConfigure,
+            ),
+            ListTile(
+              leading: const Icon(Icons.inventory_2_outlined),
+              title: Text(l10n.backupRetentionTitle),
+              subtitle: Text(
+                widget.retentionLimit == 0
+                    ? l10n.backupRetentionUnlimited
+                    : l10n.backupRetentionCount(widget.retentionLimit),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              enabled: _interactive,
+              onTap: _editRetention,
+            ),
           ],
         ),
-        if (!widget.enabled)
+      ],
+    );
+  }
+
+  Widget _automationSection(AppLocalizations l10n, bool connected) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          title: l10n.backupAutomationSection,
+          icon: Icons.sync_rounded,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        BackupAutoSyncControls(
+          config: widget.autoSync,
+          lastStatus: widget.lastAutoSyncStatus,
+          canEnable: connected && widget.autoSyncReady,
+          enabled: _interactive,
+          hint: widget.autoSyncHint,
+          onChanged: widget.onAutoSyncChanged,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        BackupScheduleControls(
+          schedule: widget.schedule,
+          canEnable: connected && widget.scheduleReady,
+          enabled: _interactive,
+          hint: widget.scheduleHint,
+          onConfirmUnencryptedSensitive: widget.onConfirmUnencryptedSensitive,
+          onChanged: widget.onScheduleChanged,
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final config = widget.config;
+    final connected = widget.enabled && _interactive && config != null;
+    if (!widget.enabled) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SettingTileGroup(
+            children: [
+              SwitchListTile(
+                secondary: const Icon(Icons.cloud_outlined),
+                title: Text(l10n.backupWebDav),
+                value: widget.enabled,
+                onChanged: _interactive ? widget.onToggle : null,
+              ),
+            ],
+          ),
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.sm),
             // 已有配置时说明「设置还在」，否则关掉开关看起来像配置被清空了。
@@ -265,125 +473,28 @@ class _WebDavPanelState extends State<WebDavPanel> {
                   ? l10n.backupWebDavDisabledHint
                   : l10n.backupWebDavDisabledHintSaved,
             ),
-          )
-        else ...[
-          const SizedBox(height: AppSpacing.md),
-          SettingTileGroup(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.settings_outlined),
-                title: Text(l10n.backupWebDavConfiguration),
-                subtitle: Text(
-                  config?.root.toString() ?? l10n.backupWebDavNotConfigured,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                enabled: _interactive,
-                onTap: widget.onConfigure,
-              ),
-              ListTile(
-                leading: const Icon(Icons.inventory_2_outlined),
-                title: Text(l10n.backupRetentionTitle),
-                subtitle: Text(
-                  widget.retentionLimit == 0
-                      ? l10n.backupRetentionUnlimited
-                      : l10n.backupRetentionCount(widget.retentionLimit),
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                enabled: _interactive,
-                onTap: _editRetention,
-              ),
-            ],
           ),
-          const SizedBox(height: AppSpacing.md),
-          BackupScheduleControls(
-            schedule: widget.schedule,
-            canEnable: connected && widget.scheduleReady,
-            enabled: _interactive,
-            hint: widget.scheduleHint,
-            onConfirmUnencryptedSensitive: widget.onConfirmUnencryptedSensitive,
-            onChanged: widget.onScheduleChanged,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              OutlinedButton.icon(
-                onPressed: connected ? widget.onTest : null,
-                icon: const Icon(Icons.lan_outlined),
-                label: Text(l10n.backupTestConnection),
-              ),
-              FilledButton.icon(
-                onPressed: connected && widget.canUpload
-                    ? widget.onUpload
-                    : null,
-                icon: const Icon(Icons.cloud_upload_outlined),
-                label: Text(l10n.backupUpload),
-              ),
-              OutlinedButton.icon(
-                onPressed: connected && !widget.listing ? _refresh : null,
-                icon: widget.listing
-                    ? const SizedBox.square(
-                        dimension: AppIconSize.sm,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.refresh_rounded),
-                label: Text(l10n.refreshButton),
-              ),
-              if (!_selecting &&
-                  !widget.listing &&
-                  widget.entries.isNotEmpty &&
-                  widget.error == null)
-                OutlinedButton.icon(
-                  onPressed: connected
-                      ? () => setState(() => _selecting = true)
-                      : null,
-                  icon: const Icon(Icons.checklist),
-                  label: Text(l10n.backupSelectFiles),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          if (widget.error case final message?)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-              child: ErrorRetryView(message: message, onRetry: _refresh),
-            )
-          else if (widget.listing && widget.entries.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const SizedBox.square(
-                    dimension: AppIconSize.sm,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Flexible(child: Text(l10n.backupListing)),
-                ],
-              ),
-            )
-          else if (widget.entries.isEmpty && connected)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-              child: Text(
-                widget.listed
-                    ? l10n.backupNoRemoteFiles
-                    : l10n.backupRemoteFilesHint,
-                textAlign: TextAlign.center,
-              ),
-            )
-          else ...[
-            if (_selecting) _selectionBar(l10n),
-            SettingTileGroup(
-              children: [
-                for (final entry in widget.entries) _entryTile(entry, l10n),
-              ],
-            ),
-          ],
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // 顶部高频操作区：上传按钮置顶。
+        _actionBar(l10n, connected),
+        const SizedBox(height: AppSpacing.lg),
+        if (config != null) ...[
+          _remoteListSection(l10n, connected),
+          const SizedBox(height: AppSpacing.xxl),
+          _automationSection(l10n, connected),
+          const SizedBox(height: AppSpacing.xxl),
+          _settingsSection(l10n, config),
+        ] else ...[
+          // 尚未配置服务器时将连接设置优先展示，减少初次配置滚动距离。
+          _settingsSection(l10n, config),
+          const SizedBox(height: AppSpacing.xxl),
+          _automationSection(l10n, connected),
         ],
       ],
     );

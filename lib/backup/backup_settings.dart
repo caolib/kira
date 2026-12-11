@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import '../models/secure_credential_store.dart';
 import '../utils/app_logger.dart';
+import 'backup_auto_sync_config.dart';
 import 'backup_category.dart';
 import 'backup_preferences.dart';
 import 'backup_schedule.dart';
@@ -37,6 +39,24 @@ class BackupSettingsData {
   /// 仅影响定时备份，手动未加密导出仍每次提示。
   final bool autoAllowUnencryptedSensitive;
 
+  /// 自动同步最近配置变化配置（仅本机生效，不参与备份）。
+  final BackupAutoSyncConfig autoSync;
+
+  /// 本机唯一设备标识（仅本机生效，不参与备份）。
+  final String? deviceId;
+
+  /// 本机已上传到 WebDAV 的备份文件名环形表，用于在 PROPFIND 阶段零下载识别本机上传。
+  final List<String> uploadedFileNames;
+
+  /// 最近一次已同步/手动恢复的远端备份文件名，用于去重避免重复恢复。
+  final String? lastSyncedFileName;
+
+  /// 最近一次因缺密码/密码不匹配而跳过并已提示过的远端加密文件名，避免反复弹窗。
+  final String? lastEncryptedNotifiedFileName;
+
+  /// 最近一次自动同步执行摘要。
+  final BackupAutoSyncStatus? lastAutoSyncStatus;
+
   const BackupSettingsData({
     this.connection,
     this.credentials = const WebDavCredentials(username: '', password: ''),
@@ -48,6 +68,12 @@ class BackupSettingsData {
     this.lastAutoBackupAt,
     this.selectedCategories = defaultCategories,
     this.autoAllowUnencryptedSensitive = false,
+    this.autoSync = const BackupAutoSyncConfig(),
+    this.deviceId,
+    this.uploadedFileNames = const [],
+    this.lastSyncedFileName,
+    this.lastEncryptedNotifiedFileName,
+    this.lastAutoSyncStatus,
   });
 
   /// 定时备份实际会上传的分类：遵循持久化勾选；未加密且尚未确认明文风险时
@@ -80,6 +106,15 @@ class BackupSettings {
   static const selectedCategoriesKey = 'backup_selected_categories_v1';
   static const autoAllowUnencryptedSensitiveKey =
       'backup_auto_allow_unencrypted_sensitive';
+  static const autoSyncEnabledKey = 'backup_auto_sync_enabled';
+  static const autoSyncWindowMinutesKey = 'backup_auto_sync_window_minutes';
+  static const deviceIdKey = 'backup_device_id_v1';
+  static const uploadedFileNamesKey = 'backup_webdav_uploaded_names_v1';
+  static const lastSyncedFileNameKey = 'backup_auto_sync_last_file_v1';
+  static const lastEncryptedNotifiedFileNameKey =
+      'backup_auto_sync_encrypted_notified_v1';
+  static const lastAutoSyncStatusKey = 'backup_auto_sync_status_v1';
+  static const _maxUploadedFileNames = 50;
   final BackupPreferences _preferences;
   final SecureCredentialStore _secrets;
 
@@ -135,6 +170,27 @@ class BackupSettings {
     // 单位不再被当前版本认识时，数值也一并回到默认，避免出现「10 天」这类
     // 从已删除单位直接换算出来的怪间隔。
     final unit = BackupSchedule.tryFromName(prefs[scheduleUnitKey]);
+    final rawAutoSyncWindow = prefs[autoSyncWindowMinutesKey];
+    final rawDeviceId = prefs[deviceIdKey];
+    final rawLastSynced = prefs[lastSyncedFileNameKey];
+    final rawEncryptedNotified = prefs[lastEncryptedNotifiedFileNameKey];
+    BackupAutoSyncStatus? lastAutoSyncStatus;
+    final rawStatus = prefs[lastAutoSyncStatusKey];
+    if (rawStatus is String && rawStatus.isNotEmpty) {
+      try {
+        lastAutoSyncStatus = BackupAutoSyncStatus.fromJson(
+          jsonDecode(rawStatus),
+        );
+      } catch (error, stack) {
+        unawaited(
+          AppLogger.instance.recordWarning(
+            error,
+            stackTrace: stack,
+            source: 'backup.auto_sync.status.parse',
+          ),
+        );
+      }
+    }
     return BackupSettingsData(
       connection: config,
       credentials: credentials,
@@ -157,6 +213,31 @@ class BackupSettings {
       ),
       autoAllowUnencryptedSensitive:
           prefs[autoAllowUnencryptedSensitiveKey] == true,
+      autoSync: BackupAutoSyncConfig(
+        enabled: prefs[autoSyncEnabledKey] == true,
+        windowMinutes: rawAutoSyncWindow is int
+            ? BackupAutoSyncConfig.clampWindowMinutes(rawAutoSyncWindow)
+            : BackupAutoSyncConfig.defaultWindowMinutes,
+      ),
+      deviceId: rawDeviceId is String && rawDeviceId.isNotEmpty
+          ? rawDeviceId
+          : null,
+      uploadedFileNames: _parseStringList(prefs[uploadedFileNamesKey]),
+      lastSyncedFileName: rawLastSynced is String && rawLastSynced.isNotEmpty
+          ? rawLastSynced
+          : null,
+      lastEncryptedNotifiedFileName:
+          rawEncryptedNotified is String && rawEncryptedNotified.isNotEmpty
+          ? rawEncryptedNotified
+          : null,
+      lastAutoSyncStatus: lastAutoSyncStatus,
+    );
+  }
+
+  static List<String> _parseStringList(Object? raw) {
+    if (raw is! List) return const [];
+    return List.unmodifiable(
+      raw.whereType<String>().where((item) => item.isNotEmpty),
     );
   }
 
@@ -212,7 +293,16 @@ class BackupSettings {
   Future<void> clearConnection() async {
     await _secrets.writeWebDavCredentials(null);
     final prefs = await _preferences.readAll();
-    for (final key in [configKey, scheduleEnabledKey, lastAutoBackupKey]) {
+    for (final key in [
+      configKey,
+      scheduleEnabledKey,
+      lastAutoBackupKey,
+      autoSyncEnabledKey,
+      uploadedFileNamesKey,
+      lastSyncedFileNameKey,
+      lastEncryptedNotifiedFileNameKey,
+      lastAutoSyncStatusKey,
+    ]) {
       if (prefs.containsKey(key)) await _preferences.remove(key);
     }
     await _preferences.write(enabledKey, true);
@@ -295,6 +385,59 @@ class BackupSettings {
   /// 记下最近一次成功的定时备份时刻，跨进程重启后据此判断是否已到期。
   Future<void> markAutoBackup(DateTime at) =>
       _preferences.write(lastAutoBackupKey, at.millisecondsSinceEpoch);
+
+  /// 保存自动同步开关与时间窗口。
+  Future<void> saveAutoSync(BackupAutoSyncConfig config) async {
+    await _writeDurable(
+      autoSyncWindowMinutesKey,
+      BackupAutoSyncConfig.clampWindowMinutes(config.windowMinutes),
+      sourcePrefix: 'backup.auto_sync.window',
+    );
+    await _writeDurable(
+      autoSyncEnabledKey,
+      config.enabled,
+      sourcePrefix: 'backup.auto_sync.enabled',
+    );
+  }
+
+  /// 确保本机存在持久化设备 ID（仅本机存储，不随备份迁移）。
+  Future<String> ensureDeviceId() async {
+    final prefs = await _preferences.readAll();
+    final existing = prefs[deviceIdKey];
+    if (existing is String && existing.isNotEmpty) return existing;
+    final random = Random.secure();
+    final id = List<String>.generate(
+      16,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+    await _preferences.write(deviceIdKey, id);
+    return id;
+  }
+
+  /// 记录本机已上传到 WebDAV 的备份文件名，保持有界环形表。
+  Future<void> recordUploadedFileName(String name) async {
+    if (name.isEmpty) return;
+    final prefs = await _preferences.readAll();
+    final current = _parseStringList(prefs[uploadedFileNamesKey]);
+    final next = <String>[
+      name,
+      for (final item in current)
+        if (item != name) item,
+    ];
+    final trimmed = next.length > _maxUploadedFileNames
+        ? next.sublist(0, _maxUploadedFileNames)
+        : next;
+    await _preferences.write(uploadedFileNamesKey, trimmed);
+  }
+
+  Future<void> recordLastSyncedFileName(String name) =>
+      _preferences.write(lastSyncedFileNameKey, name);
+
+  Future<void> recordEncryptedNotifiedFileName(String name) =>
+      _preferences.write(lastEncryptedNotifiedFileNameKey, name);
+
+  Future<void> recordAutoSyncStatus(BackupAutoSyncStatus status) =>
+      _preferences.write(lastAutoSyncStatusKey, jsonEncode(status.toJson()));
 
   /// 可用的备份密码：已持久化的优先，其次是本次运行内输入过的。
   Future<String?> activePassword() async =>

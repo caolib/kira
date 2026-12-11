@@ -3791,6 +3791,82 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupEmptyCategory => '没有内容，恢复后将清空';
 
   @override
+  String get backupAutoSyncTitle => '自动同步最近配置变化';
+
+  @override
+  String get backupAutoSyncWindowTitle => '同步时间窗口';
+
+  @override
+  String get backupAutoSyncWindowDialogHint => '仅自动恢复此时间内其他设备上传的最新备份。';
+
+  @override
+  String backupAutoSyncWindowMinutes(int minutes) {
+    return '最近 $minutes 分钟';
+  }
+
+  @override
+  String backupAutoSyncWindowHours(int hours) {
+    return '最近 $hours 小时';
+  }
+
+  @override
+  String get backupAutoSyncWindowCustom => '自定义（分钟）';
+
+  @override
+  String get backupAutoSyncWindowInvalid => '请输入 1 到 10080 之间的整数';
+
+  @override
+  String backupAutoSyncRestored(String time) {
+    return '已自动同步 $time 的配置';
+  }
+
+  @override
+  String get backupAutoSyncSkippedNoPassword => '发现其他设备的加密备份，但本机未保存密码，请前往备份页处理';
+
+  @override
+  String get backupAutoSyncSkippedWrongPassword =>
+      '发现其他设备的加密备份，但本机密码不匹配，请前往备份页处理';
+
+  @override
+  String backupAutoSyncFailed(String reason) {
+    return '自动同步失败：$reason';
+  }
+
+  @override
+  String backupAutoSyncStatusRestored(String time) {
+    return '上次同步：$time（已恢复）';
+  }
+
+  @override
+  String backupAutoSyncStatusUpToDate(String time) {
+    return '上次检查：$time（已是最新）';
+  }
+
+  @override
+  String backupAutoSyncStatusNoPassword(String time) {
+    return '上次检查：$time（加密备份缺少密码）';
+  }
+
+  @override
+  String backupAutoSyncStatusWrongPassword(String time) {
+    return '上次检查：$time（加密备份密码不匹配）';
+  }
+
+  @override
+  String backupAutoSyncStatusFailed(String time) {
+    return '上次检查：$time（失败）';
+  }
+
+  @override
+  String get backupRemoteFilesSection => '远端备份';
+
+  @override
+  String get backupAutomationSection => '自动同步与定时备份';
+
+  @override
+  String get backupWebDavSettingsSection => 'WebDAV 设置';
+
+  @override
   String get novelBookshelf => '小说书架';
 
   @override
@@ -8355,6 +8431,82 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get backupEmptyCategory => '沒有內容，還原後將清空';
+
+  @override
+  String get backupAutoSyncTitle => '自動同步最近設定變更';
+
+  @override
+  String get backupAutoSyncWindowTitle => '同步時間視窗';
+
+  @override
+  String get backupAutoSyncWindowDialogHint => '僅自動還原此時間內其他裝置上傳的最新備份。';
+
+  @override
+  String backupAutoSyncWindowMinutes(int minutes) {
+    return '最近 $minutes 分鐘';
+  }
+
+  @override
+  String backupAutoSyncWindowHours(int hours) {
+    return '最近 $hours 小時';
+  }
+
+  @override
+  String get backupAutoSyncWindowCustom => '自訂（分鐘）';
+
+  @override
+  String get backupAutoSyncWindowInvalid => '請輸入 1 到 10080 之間的整數';
+
+  @override
+  String backupAutoSyncRestored(String time) {
+    return '已自動同步 $time 的設定';
+  }
+
+  @override
+  String get backupAutoSyncSkippedNoPassword => '發現其他裝置的加密備份，但本機未儲存密碼，請前往備份頁處理';
+
+  @override
+  String get backupAutoSyncSkippedWrongPassword =>
+      '發現其他裝置的加密備份，但本機密碼不符，請前往備份頁處理';
+
+  @override
+  String backupAutoSyncFailed(String reason) {
+    return '自動同步失敗：$reason';
+  }
+
+  @override
+  String backupAutoSyncStatusRestored(String time) {
+    return '上次同步：$time（已還原）';
+  }
+
+  @override
+  String backupAutoSyncStatusUpToDate(String time) {
+    return '上次檢查：$time（已是最新）';
+  }
+
+  @override
+  String backupAutoSyncStatusNoPassword(String time) {
+    return '上次檢查：$time（加密備份缺少密碼）';
+  }
+
+  @override
+  String backupAutoSyncStatusWrongPassword(String time) {
+    return '上次檢查：$time（加密備份密碼不符）';
+  }
+
+  @override
+  String backupAutoSyncStatusFailed(String time) {
+    return '上次檢查：$time（失敗）';
+  }
+
+  @override
+  String get backupRemoteFilesSection => '遠端備份';
+
+  @override
+  String get backupAutomationSection => '自動同步與定時備份';
+
+  @override
+  String get backupWebDavSettingsSection => 'WebDAV 設定';
 
   @override
   String get novelBookshelf => '小說書架';

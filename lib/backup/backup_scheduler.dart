@@ -45,12 +45,20 @@ class BackupScheduler {
   }) : controller = controller,
        upload =
            upload ??
-           ((config, credentials, backup, limit) => controller.upload(
-             config,
-             credentials,
-             backup,
-             retentionLimit: limit,
-           )),
+           ((config, credentials, backup, limit) async {
+             try {
+               final entry = await controller.upload(
+                 config,
+                 credentials,
+                 backup,
+                 retentionLimit: limit,
+               );
+               await settings.recordUploadedFileName(entry.name);
+             } on BackupRetentionException catch (failure) {
+               await settings.recordUploadedFileName(failure.entry.name);
+               rethrow;
+             }
+           }),
        now = now ?? DateTime.now,
        timerFactory =
            timerFactory ?? ((delay, callback) => Timer(delay, callback));
@@ -121,7 +129,8 @@ class BackupScheduler {
       }
       final categories = data.effectiveAutoCategories;
       if (categories.isEmpty) return false;
-      final prepared = await controller.prepare(categories);
+      final deviceId = data.deviceId ?? await settings.ensureDeviceId();
+      final prepared = await controller.prepare(categories, deviceId: deviceId);
       final encoded = await controller.encode(prepared, password: password);
       try {
         await upload(config, data.credentials, encoded, data.retentionLimit);

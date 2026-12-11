@@ -2389,6 +2389,88 @@
   "backupWebDavConflict": "无法保存到此文件夹，原有备份未被覆盖。",
   "backupPreviewContents": "内容占比（压缩前）",
   "backupEmptyCategory": "没有内容，恢复后将清空",
+  "backupAutoSyncTitle": "自动同步最近配置变化",
+  "backupAutoSyncWindowTitle": "同步时间窗口",
+  "backupAutoSyncWindowDialogHint": "仅自动恢复此时间内其他设备上传的最新备份。",
+  "backupAutoSyncWindowMinutes": "最近 {minutes} 分钟",
+  "@backupAutoSyncWindowMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "backupAutoSyncWindowHours": "最近 {hours} 小时",
+  "@backupAutoSyncWindowHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "backupAutoSyncWindowCustom": "自定义（分钟）",
+  "backupAutoSyncWindowInvalid": "请输入 1 到 10080 之间的整数",
+  "backupAutoSyncRestored": "已自动同步 {time} 的配置",
+  "@backupAutoSyncRestored": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "backupAutoSyncSkippedNoPassword": "发现其他设备的加密备份，但本机未保存密码，请前往备份页处理",
+  "backupAutoSyncSkippedWrongPassword": "发现其他设备的加密备份，但本机密码不匹配，请前往备份页处理",
+  "backupAutoSyncFailed": "自动同步失败：{reason}",
+  "@backupAutoSyncFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "backupAutoSyncStatusRestored": "上次同步：{time}（已恢复）",
+  "@backupAutoSyncStatusRestored": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "backupAutoSyncStatusUpToDate": "上次检查：{time}（已是最新）",
+  "@backupAutoSyncStatusUpToDate": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "backupAutoSyncStatusNoPassword": "上次检查：{time}（加密备份缺少密码）",
+  "@backupAutoSyncStatusNoPassword": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "backupAutoSyncStatusWrongPassword": "上次检查：{time}（加密备份密码不匹配）",
+  "@backupAutoSyncStatusWrongPassword": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "backupAutoSyncStatusFailed": "上次检查：{time}（失败）",
+  "@backupAutoSyncStatusFailed": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "backupRemoteFilesSection": "远端备份",
+  "backupAutomationSection": "自动同步与定时备份",
+  "backupWebDavSettingsSection": "WebDAV 设置",
   "novelBookshelf": "小说书架",
   "novelSearchHint": "搜索轻小说",
   "epubLibraryTitle": "本地书库",
