@@ -61,6 +61,23 @@ void main() {
       expect(next.right, lessThan(continuing.left));
       expect(backToTop.left, closeTo(row.left, 0.01));
       expect(continuing.right, closeTo(row.right, 0.01));
+      for (final (key, icon) in [
+        (const ValueKey('comic_next_action'), Icons.skip_next),
+        (const ValueKey('comic_continue_action'), Icons.play_arrow),
+      ]) {
+        final actionFinder = find.byKey(key);
+        final buttonRect = tester.getRect(actionFinder);
+        final iconRect = tester.getRect(
+          find.descendant(of: actionFinder, matching: find.byIcon(icon)),
+        );
+        final textRect = tester.getRect(
+          find.descendant(of: actionFinder, matching: find.byType(Text)),
+        );
+        expect(iconRect.left, greaterThanOrEqualTo(buttonRect.left));
+        expect(iconRect.right, lessThanOrEqualTo(buttonRect.right));
+        expect(textRect.left, greaterThanOrEqualTo(buttonRect.left));
+        expect(textRect.right, lessThanOrEqualTo(buttonRect.right));
+      }
     });
   }
 

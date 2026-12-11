@@ -15,11 +15,63 @@ class ComicDetailReadingActions extends StatelessWidget {
     this.onBackToTop,
   });
 
+  static const _extendedPadding = EdgeInsetsDirectional.only(
+    start: AppSpacing.md,
+    end: AppSpacing.lg,
+  );
+  static const _extendedIconLabelSpacing = AppSpacing.sm;
+
   final String continueLabel;
   final VoidCallback? onContinue;
   final String? nextLabel;
   final VoidCallback? onNext;
   final VoidCallback? onBackToTop;
+
+  Widget _buildExtendedAction({
+    required Key key,
+    required Object heroTag,
+    required Color backgroundColor,
+    required Color foregroundColor,
+    required VoidCallback onPressed,
+    required IconData icon,
+    required String label,
+    required TextStyle? labelStyle,
+  }) {
+    // FloatingActionButton.extended 内部通过 _ChildOverflowBox 解除子组件宽度约束，
+    // 这里按实际分配到的最大宽度限制文本，避免长章节名把图标与文字挤出按钮边界。
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final labelMaxWidth = constraints.hasBoundedWidth
+            ? (constraints.maxWidth -
+                      _extendedPadding.horizontal -
+                      AppIconSize.lg -
+                      _extendedIconLabelSpacing)
+                  .clamp(0.0, double.infinity)
+            : double.infinity;
+
+        return FloatingActionButton.extended(
+          key: key,
+          heroTag: heroTag,
+          clipBehavior: Clip.antiAlias,
+          backgroundColor: backgroundColor,
+          foregroundColor: foregroundColor,
+          extendedPadding: _extendedPadding,
+          extendedIconLabelSpacing: _extendedIconLabelSpacing,
+          onPressed: onPressed,
+          icon: Icon(icon, size: AppIconSize.lg),
+          label: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: labelMaxWidth),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: labelStyle,
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -58,26 +110,22 @@ class ComicDetailReadingActions extends StatelessWidget {
               children: [
                 if (onNext != null)
                   Flexible(
-                    child: FloatingActionButton.extended(
+                    child: _buildExtendedAction(
                       key: const ValueKey('comic_next_action'),
                       heroTag: 'next_chapter',
                       backgroundColor: cs.primaryContainer,
                       foregroundColor: cs.onPrimaryContainer,
-                      onPressed: onNext,
-                      icon: const Icon(Icons.skip_next, size: AppIconSize.lg),
-                      label: Text(
-                        nextLabel ?? '',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: labelStyle,
-                      ),
+                      onPressed: onNext!,
+                      icon: Icons.skip_next,
+                      label: nextLabel ?? '',
+                      labelStyle: labelStyle,
                     ),
                   ),
                 if (onNext != null && onContinue != null)
                   const SizedBox(width: AppSpacing.md),
                 if (onContinue != null)
                   Flexible(
-                    child: FloatingActionButton.extended(
+                    child: _buildExtendedAction(
                       key: const ValueKey('comic_continue_action'),
                       heroTag: 'continue_reading',
                       backgroundColor: onNext == null
@@ -86,14 +134,10 @@ class ComicDetailReadingActions extends StatelessWidget {
                       foregroundColor: onNext == null
                           ? cs.onPrimaryContainer
                           : cs.onSecondaryContainer,
-                      onPressed: onContinue,
-                      icon: const Icon(Icons.play_arrow, size: AppIconSize.lg),
-                      label: Text(
-                        continueLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: labelStyle,
-                      ),
+                      onPressed: onContinue!,
+                      icon: Icons.play_arrow,
+                      label: continueLabel,
+                      labelStyle: labelStyle,
                     ),
                   ),
               ],
