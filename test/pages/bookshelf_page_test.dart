@@ -640,16 +640,16 @@ void main() {
     await h.pump(tester);
 
     // 旧版开启过「有更新」时自动顺带勾上「未读」，新收藏不再被过滤掉。
-    expect(
-      tester
-          .widget<FilterChip>(find.widgetWithText(FilterChip, '有更新'))
-          .selected,
-      isTrue,
+    final updateChip = tester.widget<FilterChip>(
+      find.widgetWithText(FilterChip, '有更新'),
     );
-    expect(
-      tester.widget<FilterChip>(find.widgetWithText(FilterChip, '未读')).selected,
-      isTrue,
+    final unreadChip = tester.widget<FilterChip>(
+      find.widgetWithText(FilterChip, '未读'),
     );
+    expect(updateChip.selected, isTrue);
+    expect(updateChip.showCheckmark, isFalse);
+    expect(unreadChip.selected, isTrue);
+    expect(unreadChip.showCheckmark, isFalse);
     expect(find.text('新收藏'), findsOneWidget);
     expect(find.text('已追平'), findsNothing);
     expect(find.byType(UnreadBadge), findsOneWidget);

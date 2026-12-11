@@ -4266,6 +4266,12 @@ abstract class AppLocalizations {
   /// **'拖动灵敏度'**
   String get readerLongPressZoomPanSensitivity;
 
+  /// No description provided for @readerLongPressZoomHoldDuration.
+  ///
+  /// In zh, this message translates to:
+  /// **'触发时长'**
+  String get readerLongPressZoomHoldDuration;
+
   /// No description provided for @readerStatusOverlay.
   ///
   /// In zh, this message translates to:

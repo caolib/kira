@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../../models/reader_settings.dart';
 import '../../theme/app_spacing.dart';
 
 enum ReaderLongPressZoomTarget { page, viewport }
@@ -89,7 +90,9 @@ class ReaderLongPressZoomSurface extends StatefulWidget {
     this.canStart,
     this.onZoomStarted,
     this.onZoomEnded,
-    this.holdDuration = const Duration(milliseconds: 250),
+    this.holdDuration = const Duration(
+      milliseconds: ReaderSettings.defaultLongPressZoomHoldDurationMs,
+    ),
     this.zoomScale = 1.75,
     this.panSensitivity = 2.0,
     this.contentScrollAxis,
@@ -143,7 +146,8 @@ class _ReaderLongPressZoomSurfaceState extends State<ReaderLongPressZoomSurface>
     if (oldWidget.enabled && !widget.enabled) {
       _finishZoom();
     }
-    if (oldWidget.contentScrollAxis != widget.contentScrollAxis) {
+    if (oldWidget.contentScrollAxis != widget.contentScrollAxis ||
+        oldWidget.holdDuration != widget.holdDuration) {
       _finishZoom();
     }
   }
@@ -274,6 +278,9 @@ class _ReaderLongPressZoomSurfaceState extends State<ReaderLongPressZoomSurface>
       onPointerUp: _handlePointerFinished,
       onPointerCancel: _handlePointerFinished,
       child: RawGestureDetector(
+        // 长按 recognizer 的 deadline 不可变；翻页模式改时长时需重建。
+        // 滚动模式使用 Timer，保留子树与当前阅读位置。
+        key: ValueKey(_usesNativeContentScroll ? null : widget.holdDuration),
         behavior: HitTestBehavior.opaque,
         gestures: !widget.enabled
             ? const {}

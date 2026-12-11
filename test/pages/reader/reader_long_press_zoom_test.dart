@@ -8,6 +8,7 @@ const _transformKey = ValueKey('reader-long-press-zoom-transform');
 Widget _buildSubject({
   bool enabled = true,
   double panSensitivity = 2.0,
+  Duration holdDuration = const Duration(milliseconds: 250),
   Axis? contentScrollAxis,
   bool Function()? canStart,
   VoidCallback? onZoomStarted,
@@ -24,6 +25,7 @@ Widget _buildSubject({
             key: _surfaceKey,
             enabled: enabled,
             panSensitivity: panSensitivity,
+            holdDuration: holdDuration,
             contentScrollAxis: contentScrollAxis,
             canStart: canStart,
             onZoomStarted: onZoomStarted,
@@ -108,6 +110,82 @@ void main() {
     slider.onChangeEnd!(2.5);
     await tester.pump();
     expect(committed, [2.5]);
+  });
+
+  for (final axis in <Axis?>[null, Axis.vertical, Axis.horizontal]) {
+    for (final milliseconds in [250, 750, 1500]) {
+      testWidgets('触发时长 $milliseconds 毫秒生效，滚动轴：$axis', (tester) async {
+        var starts = 0;
+        await tester.pumpWidget(
+          _buildSubject(
+            holdDuration: Duration(milliseconds: milliseconds),
+            contentScrollAxis: axis,
+            onZoomStarted: () => starts++,
+          ),
+        );
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byKey(_surfaceKey)),
+        );
+        await tester.pump(Duration(milliseconds: milliseconds - 1));
+        expect(starts, 0);
+        expect(_transform(tester).transform.getMaxScaleOnAxis(), 1.0);
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(starts, 1);
+        await _finishAnimation(tester);
+        expect(
+          _transform(tester).transform.getMaxScaleOnAxis(),
+          closeTo(1.75, 0.01),
+        );
+        await gesture.up();
+        await _finishAnimation(tester);
+        expect(
+          _transform(tester).transform.getMaxScaleOnAxis(),
+          closeTo(1.0, 0.01),
+        );
+      });
+    }
+
+    testWidgets('修改时长后下一次长按立即采用新值，滚动轴：$axis', (tester) async {
+      var starts = 0;
+      Widget subject(int milliseconds) => _buildSubject(
+        holdDuration: Duration(milliseconds: milliseconds),
+        contentScrollAxis: axis,
+        onZoomStarted: () => starts++,
+      );
+      await tester.pumpWidget(subject(250));
+      final originalState = tester.state(find.byKey(_surfaceKey));
+      await tester.pumpWidget(subject(750));
+      expect(tester.state(find.byKey(_surfaceKey)), same(originalState));
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byKey(_surfaceKey)),
+      );
+      await tester.pump(const Duration(milliseconds: 749));
+      expect(starts, 0);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(starts, 1);
+      await gesture.up();
+      await _finishAnimation(tester);
+    });
+  }
+
+  testWidgets('滚动模式修改时长不重建列表或丢失阅读位置', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    Widget subject(int milliseconds) => _buildSubject(
+      holdDuration: Duration(milliseconds: milliseconds),
+      contentScrollAxis: Axis.vertical,
+      child: ListView(
+        controller: controller,
+        children: const [SizedBox(height: 2000)],
+      ),
+    );
+    await tester.pumpWidget(subject(250));
+    controller.jumpTo(300);
+    await tester.pump();
+    final originalState = tester.state(find.byType(Scrollable));
+    await tester.pumpWidget(subject(750));
+    expect(tester.state(find.byType(Scrollable)), same(originalState));
+    expect(controller.offset, 300);
   });
 
   testWidgets('long press zooms to 1.75 and release resets to 1.0', (

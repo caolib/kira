@@ -9,6 +9,7 @@ import 'package:kira/api/api_client.dart';
 import 'package:kira/api/manga/manga_api.dart';
 import 'package:kira/models/chapter.dart';
 import 'package:kira/models/user_manager.dart';
+import 'package:kira/pages/reader/reader_long_press_zoom.dart';
 import 'package:kira/pages/reader_page.dart';
 import 'package:kira/utils/bookmark_store.dart';
 import 'package:kira/utils/reading_history.dart';
@@ -617,10 +618,9 @@ void main() {
     expect(tester.widget<Switch>(switchTile).value, isTrue);
     expect(_isExpanded(tester, _detailsOf('滚动幅度')), isFalse);
 
-    final sensitivitySlider = find.descendant(
-      of: zoomDetails,
-      matching: find.byType(Slider),
-    );
+    final sensitivitySlider = find
+        .descendant(of: zoomDetails, matching: find.byType(Slider))
+        .first;
     await _ensureVisible(tester, sensitivitySlider);
     expect(sensitivitySlider.hitTestable(), findsOneWidget);
     await tester.drag(
@@ -669,6 +669,64 @@ void main() {
     expect(prefs.getDouble('reader_long_press_zoom_pan_sensitivity'), 3.0);
     expect(tester.takeException(), isNull);
   });
+
+  for (final mode in [0, 1]) {
+    testWidgets('模式 $mode 的触发时长默认 250 毫秒，上限 1.5 秒且松手才保存', (tester) async {
+      await _pumpReader(tester);
+      await _openSettings(tester);
+      if (mode == 1) {
+        await tester.tap(find.text('翻页'));
+        await tester.pumpAndSettle();
+      }
+      final header = find.text('长按缩放');
+      await _ensureVisible(tester, header);
+      await tester.tap(header);
+      await tester.pumpAndSettle();
+      final durationSlider = find.descendant(
+        of: find.byKey(
+          const ValueKey('reader-long-press-zoom-duration-control'),
+        ),
+        matching: find.byType(Slider),
+      );
+      await _ensureVisible(tester, durationSlider);
+      final slider = tester.widget<Slider>(durationSlider);
+      expect(slider.value, 250);
+      expect(slider.min, 100);
+      expect(slider.max, 1500);
+      expect(slider.divisions, 28);
+      expect(find.text('250 ms'), findsOneWidget);
+      final gesture = await tester.startGesture(
+        tester.getCenter(durationSlider),
+      );
+      await gesture.moveBy(Offset(tester.getSize(durationSlider).width, 0));
+      await tester.pump();
+      expect(find.text('1500 ms'), findsOneWidget);
+      expect(UserManager().reader.longPressZoomHoldDurationMs, 250);
+      expect(
+        (await SharedPreferences.getInstance()).getInt(
+          'reader_long_press_zoom_hold_duration_ms',
+        ),
+        isNull,
+      );
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(UserManager().reader.longPressZoomHoldDurationMs, 1500);
+      expect(
+        (await SharedPreferences.getInstance()).getInt(
+          'reader_long_press_zoom_hold_duration_ms',
+        ),
+        1500,
+      );
+      final surfaces = tester.widgetList<ReaderLongPressZoomSurface>(
+        find.byType(ReaderLongPressZoomSurface),
+      );
+      expect(surfaces, isNotEmpty);
+      for (final surface in surfaces) {
+        expect(surface.holdDuration, const Duration(milliseconds: 1500));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('减少动画时设置面板无过渡', (tester) async {
     await _pumpReader(tester, reduceMotion: true);

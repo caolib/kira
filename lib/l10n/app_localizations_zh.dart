@@ -2319,6 +2319,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get readerLongPressZoomPanSensitivity => '拖动灵敏度';
 
   @override
+  String get readerLongPressZoomHoldDuration => '触发时长';
+
+  @override
   String get readerStatusOverlay => '状态显示';
 
   @override
@@ -6958,6 +6961,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get readerLongPressZoomPanSensitivity => '拖動靈敏度';
+
+  @override
+  String get readerLongPressZoomHoldDuration => '觸發時長';
 
   @override
   String get readerStatusOverlay => '狀態顯示';

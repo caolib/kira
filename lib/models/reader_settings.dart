@@ -62,6 +62,12 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   static const _keyDoublePage = 'reader_double_page';
   static const _keyDoublePageCoverAlone = 'reader_double_page_cover_alone';
   static const _keyLongPressZoomEnabled = 'reader_long_press_zoom_enabled';
+  static const longPressZoomHoldDurationKey =
+      'reader_long_press_zoom_hold_duration_ms';
+  static const defaultLongPressZoomHoldDurationMs = 250;
+  static const minLongPressZoomHoldDurationMs = 100;
+  static const maxLongPressZoomHoldDurationMs = 1500;
+  static const longPressZoomHoldDurationStepMs = 50;
   static const _keyLongPressZoomPanSensitivity =
       'reader_long_press_zoom_pan_sensitivity';
   static const _keyPageRTL = 'reader_page_rtl';
@@ -151,6 +157,7 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   bool _doublePage = false;
   bool _doublePageCoverAlone = true;
   bool _longPressZoomEnabled = true;
+  int _longPressZoomHoldDurationMs = defaultLongPressZoomHoldDurationMs;
   double _longPressZoomPanSensitivity = 2.0;
   bool _pageRTL = false;
   bool _pageVertical = false;
@@ -226,6 +233,7 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   bool get doublePage => _doublePage;
   bool get doublePageCoverAlone => _doublePageCoverAlone;
   bool get longPressZoomEnabled => _longPressZoomEnabled;
+  int get longPressZoomHoldDurationMs => _longPressZoomHoldDurationMs;
   double get longPressZoomPanSensitivity => _longPressZoomPanSensitivity;
   bool get pageRTL => _pageRTL;
   bool get pageVertical => _pageVertical;
@@ -333,6 +341,13 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
     _doublePage = prefs.getBool(_keyDoublePage) ?? false;
     _doublePageCoverAlone = prefs.getBool(_keyDoublePageCoverAlone) ?? true;
     _longPressZoomEnabled = prefs.getBool(_keyLongPressZoomEnabled) ?? true;
+    final savedHoldDuration = prefs.get(longPressZoomHoldDurationKey);
+    _longPressZoomHoldDurationMs = savedHoldDuration is int
+        ? savedHoldDuration.clamp(
+            minLongPressZoomHoldDurationMs,
+            maxLongPressZoomHoldDurationMs,
+          )
+        : defaultLongPressZoomHoldDurationMs;
     _longPressZoomPanSensitivity =
         (prefs.getDouble(_keyLongPressZoomPanSensitivity) ?? 2.0).clamp(
           1.0,
@@ -531,6 +546,20 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
     if (_longPressZoomEnabled == value) return;
     _longPressZoomEnabled = value;
     await setBool(_keyLongPressZoomEnabled, value);
+  }
+
+  Future<void> setLongPressZoomHoldDurationMs(int value) {
+    final duration = value.clamp(
+      minLongPressZoomHoldDurationMs,
+      maxLongPressZoomHoldDurationMs,
+    );
+    return _writeCheckedPreference(
+      longPressZoomHoldDurationKey,
+      duration,
+      shouldWrite: () => _longPressZoomHoldDurationMs != duration,
+      checkStoredValue: true,
+      onSaved: () => _longPressZoomHoldDurationMs = duration,
+    );
   }
 
   Future<void> setLongPressZoomPanSensitivity(double value) async {

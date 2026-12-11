@@ -382,4 +382,54 @@ void main() {
       expect(find.byType(ReaderPage), findsNothing);
     });
   }
+
+  testWidgets('章节评论区点击下一话进入下一话后立刻隐藏阅读器工具栏', (tester) async {
+    final manga = _ReaderMangaApi({
+      'ch1': _chapter('ch1', next: 'ch2'),
+      'ch2': _chapter('ch2', prev: 'ch1'),
+    });
+    ApiClient.setTestInstance(_ReaderApi(manga));
+
+    await _openReader(
+      tester,
+      chapterUuid: 'ch1',
+      direction: 2,
+      continuousReading: false,
+    );
+
+    // 点击画面中心呼出工具栏（图片上有双击识别器，需等待双击窗口超时）
+    final readerRect = tester.getRect(find.byType(ReaderPage));
+    await tester.tapAt(readerRect.center);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+
+    List<AnimatedSlide> toolbarSlides() =>
+        tester.widgetList<AnimatedSlide>(find.byType(AnimatedSlide)).toList();
+
+    expect(toolbarSlides(), isNotEmpty);
+    for (final slide in toolbarSlides()) {
+      expect(slide.offset, Offset.zero);
+    }
+
+    // 打开底部工具栏中的章节评论区
+    await tester.tap(find.byTooltip('章节评论'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('chapter_next_action')), findsOneWidget);
+
+    // 点击评论区里的「下一话」
+    await tester.tap(find.byKey(const ValueKey('chapter_next_action')));
+    await tester.pump();
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    });
+    await tester.pumpAndSettle();
+
+    expect(manga.requestedChapters, contains('ch2'));
+    expect(find.byKey(const ValueKey('chapter_next_action')), findsNothing);
+    for (final slide in toolbarSlides()) {
+      expect(slide.offset, isNot(Offset.zero));
+    }
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

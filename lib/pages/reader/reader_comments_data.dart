@@ -248,6 +248,7 @@ extension _ReaderCommentsData on _ReaderPageState {
             ? null
             : () {
                 Navigator.of(context).maybePop();
+                _hideToolbar();
                 _goChapter(detail.next);
               },
       ),

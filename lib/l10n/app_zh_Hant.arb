@@ -1406,6 +1406,7 @@
   "readerLongPressZoom": "長按縮放",
   "readerLongPressZoomDesc": "長按圖片放大，按住移動可查看細節，放開後恢復",
   "readerLongPressZoomPanSensitivity": "拖動靈敏度",
+  "readerLongPressZoomHoldDuration": "觸發時長",
   "readerStatusOverlay": "狀態顯示",
   "readerStatusTime": "時間",
   "readerStatusNetwork": "網路",

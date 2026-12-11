@@ -168,6 +168,10 @@ Future<T> load() async {
 - 横向滚动的图片高度比例为 50%–100%，默认 100%。`ReaderSettings` 沿用设置备份中的 `reader_horizontal_image_scale`（`double`），不迁移已有值。
 - `ReaderSettings` 分别保存桌面纵向滚动列宽（`reader_desktop_scroll_image_width`，逻辑像素）和翻页画面倍率（`reader_desktop_page_image_scale`，50%–100% 的整数百分比）；两者均为 `int`，归入「设置」备份。键缺失时分别跟随窗口、以 100% 显示；恢复默认删除对应键。窄窗口只限制显示宽度，不改已存列宽；旧版超过 100% 的倍率按 100% 显示，加载时不改写记录。
 
+### 漫画长按放大
+
+- `ReaderSettings` 的 `reader_long_press_zoom_hold_duration_ms` 以 `int` 保存触发时长，默认沿用 250 毫秒；设置面板范围为 100–1500 毫秒，步进 50 毫秒，拖动结束才落盘并更新阅读器。滚动、翻页与双页模式共用，写入失败保留原值；随「设置」分类备份与恢复，现有子 store 重载后生效。
+
 ### 漫画自定义点击区域
 
 - `reader_tap_layouts_v1` 由 `lib/models/reader_settings.dart` 的 `ReaderSettings` 持有，实际类型为 `string`（版本化 JSON），归入设置备份。滚动与翻页布局在同一键原子保存，`null` 表示沿用该模式随阅读方向适配的默认布局；自定义布局按视口比例缩放，不随方向重排。

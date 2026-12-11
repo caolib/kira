@@ -101,6 +101,55 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
     );
   }
 
+  Widget _buildLongPressZoomHoldDuration(AppLocalizations l10n) {
+    var duration = _user.reader.longPressZoomHoldDurationMs.toDouble();
+    return StatefulBuilder(
+      builder: (context, setSliderState) => Padding(
+        key: const ValueKey('reader-long-press-zoom-duration-control'),
+        padding: const EdgeInsets.only(left: AppSpacing.xl),
+        child: _slider(
+          title: l10n.readerLongPressZoomHoldDuration,
+          valueText: '${duration.round()} ms',
+          value: duration,
+          min: ReaderSettings.minLongPressZoomHoldDurationMs.toDouble(),
+          max: ReaderSettings.maxLongPressZoomHoldDurationMs.toDouble(),
+          divisions:
+              (ReaderSettings.maxLongPressZoomHoldDurationMs -
+                  ReaderSettings.minLongPressZoomHoldDurationMs) ~/
+              ReaderSettings.longPressZoomHoldDurationStepMs,
+          onChanged: (value) => setSliderState(() => duration = value),
+          onChangeEnd: (value) async {
+            try {
+              await _user.reader.setLongPressZoomHoldDurationMs(value.round());
+            } catch (error, stack) {
+              unawaited(
+                AppLogger.instance.recordWarning(
+                  error,
+                  stackTrace: stack,
+                  source: 'reader.long_press_zoom_duration',
+                ),
+              );
+              if (!context.mounted) return;
+              setSliderState(
+                () => duration = _user.reader.longPressZoomHoldDurationMs
+                    .toDouble(),
+              );
+              showToast(
+                context,
+                l10n.readerTapSaveFailed(error.toString()),
+                isError: true,
+              );
+              return;
+            }
+            if (!mounted) return;
+            setState(() {});
+            widget.onChanged();
+          },
+        ),
+      ),
+    );
+  }
+
   Future<void> _setHorizontalImageScale(double value) async {
     try {
       await _user.reader.setHorizontalImageScale(value);
@@ -592,16 +641,23 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
                     ),
                     _details(
                       expanded: _zoomExpanded,
-                      child: ReaderLongPressZoomSensitivityControl(
-                        title: l10n.readerLongPressZoomPanSensitivity,
-                        value: _user.reader.longPressZoomPanSensitivity,
-                        onCommitted: (value) async {
-                          await _user.reader.setLongPressZoomPanSensitivity(
-                            value,
-                          );
-                          if (!mounted) return;
-                          widget.onChanged();
-                        },
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ReaderLongPressZoomSensitivityControl(
+                            title: l10n.readerLongPressZoomPanSensitivity,
+                            value: _user.reader.longPressZoomPanSensitivity,
+                            onCommitted: (value) async {
+                              await _user.reader.setLongPressZoomPanSensitivity(
+                                value,
+                              );
+                              if (!mounted) return;
+                              widget.onChanged();
+                            },
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          _buildLongPressZoomHoldDuration(l10n),
+                        ],
                       ),
                     ),
                   ],

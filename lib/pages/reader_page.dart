@@ -198,6 +198,12 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     setState(() {});
   }
 
+  void _hideToolbar() {
+    _showToolbar = false;
+    _systemUi.setToolbarVisible(false);
+    setState(() {});
+  }
+
   /// 猛滑后点一下只是给惯性刹车，这种点击不切换工具栏。
   final _flingBrakeGuard = FlingBrakeTapGuard();
 
@@ -221,6 +227,9 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   Widget _buildLongPressZoomSurface(Widget child, {bool active = true}) {
     return ReaderLongPressZoomSurface(
       enabled: _user.reader.longPressZoomEnabled && active,
+      holdDuration: Duration(
+        milliseconds: _user.reader.longPressZoomHoldDurationMs,
+      ),
       panSensitivity: _user.reader.longPressZoomPanSensitivity,
       contentScrollAxis: _isPageMode
           ? null

@@ -31,12 +31,14 @@ extension _BookshelfToolbar on _BookshelfPageState {
                   FilterChip(
                     label: Text(l10n.hasUpdate),
                     selected: _showUpdateOnly,
+                    showCheckmark: false,
                     onSelected: _setShowUpdateOnly,
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   FilterChip(
                     label: Text(l10n.unread),
                     selected: _showUnread,
+                    showCheckmark: false,
                     onSelected: _setShowUnread,
                   ),
                   if (cacheLabel.isNotEmpty) ...[
