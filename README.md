@@ -12,7 +12,7 @@
   <img alt="GitHub Issues or Pull Requests" src="https://img.shields.io/github/issues/caolib/kira">
   <img src="https://img.shields.io/github/stars/caolib/kira" alt="Stars"/>
   <img src="https://img.shields.io/github/downloads/caolib/kira/latest/total">
-  <a href="https://qm.qq.com/q/rezw7xWuK4"><img src="https://img.shields.io/badge/1群-white?logo=QQ" alt="QQ Group"/></a>
+  <a href="https://qm.qq.com/q/rezw7xWuK4"><img src="https://img.shields.io/badge/1群(已满)-white?logo=QQ" alt="QQ Group"/></a>
   <a href="https://qm.qq.com/q/AHEQsmL4cw"><img src="https://img.shields.io/badge/2群-white?logo=QQ" alt="QQ Group"/></a>
 </p>
 
