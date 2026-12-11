@@ -293,6 +293,7 @@ extension _ReaderImagePipeline on _ReaderPageState {
     int? retryKey,
     bool zoomActive = true,
     bool enablePinchZoom = true,
+    bool enableLongPressZoom = true,
     double? verticalImageWidth,
   }) {
     final key = retryKey ?? localIndex;
@@ -320,8 +321,9 @@ extension _ReaderImagePipeline on _ReaderPageState {
       onDoubleTap: () => _openImageViewer(chapter, localIndex),
       child: image,
     );
-    if (readerLongPressZoomTargetForMode(isPageMode: _isPageMode) !=
-        ReaderLongPressZoomTarget.page) {
+    if (!enableLongPressZoom ||
+        readerLongPressZoomTargetForMode(isPageMode: _isPageMode) !=
+            ReaderLongPressZoomTarget.page) {
       return imageGesture;
     }
     return _buildLongPressZoomSurface(

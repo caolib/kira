@@ -8,6 +8,7 @@ import 'package:kira/api/api_client.dart';
 import 'package:kira/api/manga/manga_api.dart';
 import 'package:kira/models/chapter.dart';
 import 'package:kira/models/user_manager.dart';
+import 'package:kira/pages/reader/reader_long_press_zoom.dart';
 import 'package:kira/pages/reader_page.dart';
 import 'package:kira/utils/bookmark_store.dart';
 import 'package:kira/utils/double_page_layout.dart';
@@ -721,5 +722,158 @@ void main() {
     expect(right.width, closeTo(400, 2));
     expect(left.right, closeTo(right.left, 1));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('双页并排长按放大作用于整组跨页，两页同步放大并可跨图拖动', (tester) async {
+    await _openDoublePageReader(
+      tester,
+      chapters: {
+        'only': _chapter('only', contents: [_portraitPath, _portraitPath]),
+      },
+      coverAlone: false,
+    );
+    await _settleImages(tester);
+
+    final leftImage = find.byKey(const ValueKey('reader-image-only-0'));
+    final rightImage = find.byKey(const ValueKey('reader-image-only-1'));
+    final spreadSurface = find.ancestor(
+      of: leftImage,
+      matching: find.byType(ReaderLongPressZoomSurface),
+    );
+    expect(spreadSurface, findsOneWidget);
+    // 两张图片共用同一个外层长按放大容器，单图内部不再各自嵌套。
+    expect(
+      find.ancestor(
+        of: rightImage,
+        matching: find.byType(ReaderLongPressZoomSurface),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<ReaderLongPressZoomSurface>(spreadSurface),
+      same(
+        tester.widget<ReaderLongPressZoomSurface>(
+          find.ancestor(
+            of: rightImage,
+            matching: find.byType(ReaderLongPressZoomSurface),
+          ),
+        ),
+      ),
+    );
+    expect(
+      find.descendant(
+        of: leftImage,
+        matching: find.byType(ReaderLongPressZoomSurface),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: rightImage,
+        matching: find.byType(ReaderLongPressZoomSurface),
+      ),
+      findsNothing,
+    );
+
+    final leftBefore = tester.getRect(leftImage);
+    final rightBefore = tester.getRect(rightImage);
+
+    // 在左图长按触发放大：两张图同步放大且保持紧贴。
+    final gesture = await tester.startGesture(leftBefore.center);
+    await tester.pump(const Duration(milliseconds: 251));
+    await tester.pump(const Duration(milliseconds: 370));
+
+    final transform = tester.widget<Transform>(
+      find.descendant(
+        of: spreadSurface,
+        matching: find.byKey(
+          const ValueKey('reader-long-press-zoom-transform'),
+        ),
+      ),
+    );
+    expect(transform.transform.getMaxScaleOnAxis(), closeTo(1.75, 0.01));
+
+    final leftZoomed = tester.getRect(leftImage);
+    final rightZoomed = tester.getRect(rightImage);
+    expect(leftZoomed.width, closeTo(leftBefore.width * 1.75, 2));
+    expect(rightZoomed.width, closeTo(rightBefore.width * 1.75, 2));
+    expect(leftZoomed.right, closeTo(rightZoomed.left, 2));
+
+    // 向左拖动把视野移向右侧图片：两张图一起平移。
+    await gesture.moveBy(const Offset(-120, 0));
+    await tester.pump();
+    final leftPanned = tester.getRect(leftImage);
+    final rightPanned = tester.getRect(rightImage);
+    expect(leftPanned.left, lessThan(leftZoomed.left));
+    expect(rightPanned.left, lessThan(rightZoomed.left));
+    expect(leftPanned.right, closeTo(rightPanned.left, 2));
+
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 370));
+    final transformAfter = tester.widget<Transform>(
+      find.descendant(
+        of: spreadSurface,
+        matching: find.byKey(
+          const ValueKey('reader-long-press-zoom-transform'),
+        ),
+      ),
+    );
+    expect(transformAfter.transform.getMaxScaleOnAxis(), closeTo(1.0, 0.01));
+  });
+
+  testWidgets('双页落单竖页长按放大位于全屏跨页外层，空白区亦可触发且不被半屏裁切', (tester) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await _openDoublePageReader(
+      tester,
+      chapters: {
+        'only': _chapter(
+          'only',
+          contents: [_portraitPath, _portraitPath, _portraitPath],
+        ),
+      },
+      direction: 1,
+    );
+    await _settleImages(tester);
+
+    final coverImage = find.byKey(const ValueKey('reader-image-only-0'));
+    final spreadSurface = find.ancestor(
+      of: coverImage,
+      matching: find.byType(ReaderLongPressZoomSurface),
+    );
+    expect(spreadSurface, findsOneWidget);
+    expect(
+      find.descendant(
+        of: coverImage,
+        matching: find.byType(ReaderLongPressZoomSurface),
+      ),
+      findsNothing,
+    );
+
+    final surfaceSize = tester.getSize(spreadSurface);
+    expect(surfaceSize.width, closeTo(1600, 1));
+    expect(surfaceSize.height, closeTo(900, 1));
+
+    // 右到左首图在左槽，右侧为空白区；在右侧空白区长按也能触发整屏放大。
+    final gesture = await tester.startGesture(const Offset(1200, 450));
+    await tester.pump(const Duration(milliseconds: 251));
+    await tester.pump(const Duration(milliseconds: 370));
+
+    final transform = tester.widget<Transform>(
+      find.descendant(
+        of: spreadSurface,
+        matching: find.byKey(
+          const ValueKey('reader-long-press-zoom-transform'),
+        ),
+      ),
+    );
+    expect(transform.transform.getMaxScaleOnAxis(), closeTo(1.75, 0.01));
+
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 370));
   });
 }

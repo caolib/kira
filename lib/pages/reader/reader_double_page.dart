@@ -455,6 +455,7 @@ extension _ReaderDoublePage on _ReaderPageState {
         retryKey: _spreadImageRetryKey(anchor),
         zoomActive: zoomActive,
         enablePinchZoom: false,
+        enableLongPressZoom: false,
       );
       return _buildLoneSpreadSlot(anchor, image, zoomActive: zoomActive);
     }
@@ -481,35 +482,39 @@ extension _ReaderDoublePage on _ReaderPageState {
         // 两页等高贴合；绘制与桌面平移边界复用同一个适配矩形。
         final bounds = _fitDesktopPageBounds(viewport, Size(totalAspect, 1));
         if (bounds.isEmpty) return const SizedBox.expand();
-        return _buildPageZoomSurface(
-          identity: identity,
-          active: zoomActive,
-          contentBounds: (_) => bounds,
-          child: ColoredBox(
-            color: Colors.transparent,
-            child: Center(
-              child: SizedBox(
-                height: bounds.height,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (var i = 0; i < ordered.length; i++)
-                      SizedBox(
-                        width: bounds.height * aspects[i],
-                        height: bounds.height,
-                        child: _buildReaderImageGesture(
-                          _chain[ordered[i].chapterIndex],
-                          ordered[i].imageIndex,
-                          retryKey: _spreadImageRetryKey(ordered[i]),
-                          zoomActive: zoomActive,
-                          enablePinchZoom: false,
+        return _buildLongPressZoomSurface(
+          _buildPageZoomSurface(
+            identity: identity,
+            active: zoomActive,
+            contentBounds: (_) => bounds,
+            child: ColoredBox(
+              color: Colors.transparent,
+              child: Center(
+                child: SizedBox(
+                  height: bounds.height,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < ordered.length; i++)
+                        SizedBox(
+                          width: bounds.height * aspects[i],
+                          height: bounds.height,
+                          child: _buildReaderImageGesture(
+                            _chain[ordered[i].chapterIndex],
+                            ordered[i].imageIndex,
+                            retryKey: _spreadImageRetryKey(ordered[i]),
+                            zoomActive: zoomActive,
+                            enablePinchZoom: false,
+                            enableLongPressZoom: false,
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
+          active: zoomActive && !_pageImageZoomed,
         );
       },
     );
@@ -552,26 +557,29 @@ extension _ReaderDoublePage on _ReaderPageState {
           child: image,
         );
         final blankSlot = SizedBox(width: slotWidth, height: bounds.height);
-        return _buildPageZoomSurface(
-          identity: (_chain[anchor.chapterIndex].uuid, anchor.imageIndex),
-          active: zoomActive,
-          // When the spread has a blank slot, keep the actual image reachable.
-          contentBounds: (_) => slot,
-          child: ColoredBox(
-            color: Colors.transparent,
-            child: Center(
-              child: SizedBox(
-                width: bounds.width,
-                height: bounds.height,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: placeOnRight
-                      ? [blankSlot, pageSlot]
-                      : [pageSlot, blankSlot],
+        return _buildLongPressZoomSurface(
+          _buildPageZoomSurface(
+            identity: (_chain[anchor.chapterIndex].uuid, anchor.imageIndex),
+            active: zoomActive,
+            // When the spread has a blank slot, keep the actual image reachable.
+            contentBounds: (_) => slot,
+            child: ColoredBox(
+              color: Colors.transparent,
+              child: Center(
+                child: SizedBox(
+                  width: bounds.width,
+                  height: bounds.height,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: placeOnRight
+                        ? [blankSlot, pageSlot]
+                        : [pageSlot, blankSlot],
+                  ),
                 ),
               ),
             ),
           ),
+          active: zoomActive && !_pageImageZoomed,
         );
       },
     );
