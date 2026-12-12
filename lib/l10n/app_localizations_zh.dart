@@ -29,6 +29,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get localHistorySwipeToDeleteHint => '左滑可删除';
+
+  @override
   String localHistoryPageProgress(int page, int total) {
     return '第 $page / $total 页';
   }
@@ -4671,6 +4674,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String localHistoryTotal(int count) {
     return '共 $count 條閱讀記錄';
   }
+
+  @override
+  String get localHistorySwipeToDeleteHint => '左滑可刪除';
 
   @override
   String localHistoryPageProgress(int page, int total) {

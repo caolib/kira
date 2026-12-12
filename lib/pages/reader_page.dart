@@ -537,6 +537,9 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   /// 详情本地缓存中的漫画名（_comicMetaFromCache 顺带填充），
   /// 供阅读记录写入「继续阅读」副标题展示；widget.comicName 为空时回退。
   String? _cachedComicName;
+
+  /// 详情本地缓存中的封面 URL，供本地阅读记录展示。
+  String? _cachedComicCover;
   void _onSettingsChanged() {
     var page = _currentPage;
     _lastAppliedDoublePageMode = _isDoublePageMode;

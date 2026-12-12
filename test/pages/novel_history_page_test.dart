@@ -308,10 +308,8 @@ Future<void> _localMode(bool value) async {
   await ThemeSettings().initFromPrefs(prefs, persistMigrations: false);
 }
 
-Future<void> _menu(WidgetTester tester, String key, String label) async {
-  await tester.tap(find.byKey(ValueKey(key)));
-  await _settle(tester);
-  await tester.tap(find.text(label));
+Future<void> _swipeRemove(WidgetTester tester, String key) async {
+  await tester.drag(find.byKey(ValueKey(key)), const Offset(-400, 0));
   await _settle(tester);
 }
 
@@ -690,16 +688,17 @@ void main() {
       await _seedComic();
       final harness = _Harness();
       await harness.mount(tester);
-      await _menu(tester, 'novel_history_actions_book', '移除阅读记录');
+      expect(find.byType(PopupMenuButton<String>), findsNothing);
+      await _swipeRemove(tester, 'novel_history_dismiss_book');
       await _confirm(tester, false);
       expect(harness.store.removeCalls, 0);
       harness.store.removeError = StateError('本机写入失败');
-      await _menu(tester, 'novel_history_actions_book', '移除阅读记录');
+      await _swipeRemove(tester, 'novel_history_dismiss_book');
       await _confirm(tester, true);
       expect(harness.store.items, hasLength(1));
       expect(find.textContaining('本机写入失败'), findsOneWidget);
       harness.store.removeError = null;
-      await _menu(tester, 'novel_history_actions_book', '移除阅读记录');
+      await _swipeRemove(tester, 'novel_history_dismiss_book');
       await _confirm(tester, true);
       expect(harness.store.items, isEmpty);
       harness.store.items = [_position()];
@@ -739,10 +738,10 @@ void main() {
       expect(find.text('comic-reader:chapter-new:7:番外'), findsOneWidget);
       harness.router!.pop();
       await _settle(tester);
-      await _menu(tester, 'comic_history_actions_comic', '移除阅读记录');
+      await _swipeRemove(tester, 'comic_history_dismiss_comic');
       await _confirm(tester, false);
       expect(await ReadingHistory.latestForComic('comic'), isNotNull);
-      await _menu(tester, 'comic_history_actions_comic', '移除阅读记录');
+      await _swipeRemove(tester, 'comic_history_dismiss_comic');
       await _confirm(tester, true);
       final prefs = await SharedPreferences.getInstance();
       expect(

@@ -1,9 +1,60 @@
 part of '../browse_history_page.dart';
 
+/// 响应式多列 Sliver 网格：按最小卡片宽度计算每行列数，
+/// 放不下新列时将剩余宽度均分给同行所有卡片，同行卡片等高对齐。
+class _HistoryResponsiveSliverGrid extends StatelessWidget {
+  const _HistoryResponsiveSliverGrid({
+    required this.itemCount,
+    required this.itemBuilder,
+    this.minCardWidth = 320.0,
+    this.spacing = AppSpacing.sm,
+  });
+
+  final int itemCount;
+  final Widget Function(BuildContext context, int index) itemBuilder;
+  final double minCardWidth;
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context) {
+    return SliverLayoutBuilder(
+      builder: (context, constraints) {
+        final available = constraints.crossAxisExtent;
+        final cols = ((available + spacing) / (minCardWidth + spacing))
+            .floor()
+            .clamp(1, 100);
+        final rowCount = (itemCount + cols - 1) ~/ cols;
+        return SliverList.builder(
+          itemCount: rowCount,
+          itemBuilder: (context, rowIndex) {
+            final start = rowIndex * cols;
+            return Padding(
+              padding: EdgeInsets.only(bottom: spacing),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var c = 0; c < cols; c++) ...[
+                      if (c > 0) SizedBox(width: spacing),
+                      if (start + c < itemCount)
+                        Expanded(child: itemBuilder(context, start + c))
+                      else
+                        const Expanded(child: SizedBox.shrink()),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
 class _ComicBrowseHistoryCard extends StatelessWidget {
   final BrowseHistoryItem item;
-  final bool hugText;
-  const _ComicBrowseHistoryCard({required this.item, this.hugText = false});
+  const _ComicBrowseHistoryCard({required this.item});
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +77,6 @@ class _ComicBrowseHistoryCard extends StatelessWidget {
           lastBrowseName: item.lastBrowseName,
         ),
       ),
-      hugText: hugText,
       cover: _hero(
         heroTagBase,
         ComicHeroTags.cover,
@@ -89,10 +139,6 @@ class _HistoryCardShell extends StatelessWidget {
   final String? latestName;
   final List<Widget> metadata;
 
-  /// 宽屏流式布局：文本列用宽松约束，卡片宽度随文本内容收缩，
-  /// 由外层 Wrap 决定一行排几张；窄屏保持 Expanded 铺满。
-  final bool hugText;
-
   const _HistoryCardShell({
     required this.onTap,
     required this.cover,
@@ -101,7 +147,6 @@ class _HistoryCardShell extends StatelessWidget {
     this.lastBrowseName,
     this.latestName,
     required this.metadata,
-    this.hugText = false,
   });
 
   @override
@@ -188,9 +233,6 @@ class _HistoryCardShell extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(
-            // hugText 时 min 让卡片收缩到内容宽度；
-            // 窄屏 Expanded(tight) 依然撑满，结果一致。
-            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
@@ -198,9 +240,7 @@ class _HistoryCardShell extends StatelessWidget {
                 child: AspectRatio(aspectRatio: 0.72, child: cover),
               ),
               const SizedBox(width: AppSpacing.md),
-              hugText
-                  ? Flexible(child: textColumn)
-                  : Expanded(child: textColumn),
+              Expanded(child: textColumn),
               const SizedBox(width: AppSpacing.sm),
               Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
             ],
@@ -220,18 +260,20 @@ class _HistoryCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final placeholder = Container(
+      color: cs.surfaceContainerHighest,
+      child: Center(child: Icon(icon, color: cs.onSurfaceVariant, size: 28)),
+    );
+    if (imageUrl.trim().isEmpty) {
+      return ClipRRect(borderRadius: AppRadius.mdR, child: placeholder);
+    }
 
     return ClipRRect(
       borderRadius: AppRadius.mdR,
       child: CoverBrightnessFilter(
         child: CoverImage(
           url: imageUrl,
-          placeholder: Container(
-            color: cs.surfaceContainerHighest,
-            child: Center(
-              child: Icon(icon, color: cs.onSurfaceVariant, size: 28),
-            ),
-          ),
+          placeholder: placeholder,
           errorWidget: Container(
             color: cs.surfaceContainerHighest,
             child: Center(

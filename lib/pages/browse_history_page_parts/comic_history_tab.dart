@@ -402,30 +402,11 @@ class _BrowseHistoryPageState extends State<_ComicBrowseHistoryPage>
                     ),
                     SliverPadding(
                       padding: EdgeInsets.fromLTRB(hp, 0, hp, 24),
-                      sliver: SliverToBoxAdapter(
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            // 宽屏：卡片宽度贴合文本内容，一行能容纳几张
-                            // 就排几张，列数随窗口宽度自适应；
-                            // 窄屏：卡片 Expanded 铺满单列。
-                            // 卡片为横向行卡、高度由内容撑起，
-                            // 不能用固定宽高比的 SliverGrid。
-                            final wide =
-                                constraints.maxWidth >=
-                                ScreenLayout.wideBreakpoint;
-                            return Wrap(
-                              spacing: 12,
-                              runSpacing: 12,
-                              children: [
-                                for (var i = 0; i < _currentLength; i++)
-                                  _ComicBrowseHistoryCard(
-                                    item: _comicItems[i],
-                                    hugText: wide,
-                                  ),
-                              ],
-                            );
-                          },
-                        ),
+                      sliver: _HistoryResponsiveSliverGrid(
+                        spacing: AppSpacing.md,
+                        itemCount: _currentLength,
+                        itemBuilder: (context, index) =>
+                            _ComicBrowseHistoryCard(item: _comicItems[index]),
                       ),
                     ),
                     if (_offset < _total)

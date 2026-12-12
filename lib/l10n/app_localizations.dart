@@ -133,6 +133,12 @@ abstract class AppLocalizations {
   /// **'共 {count} 条阅读记录'**
   String localHistoryTotal(int count);
 
+  /// No description provided for @localHistorySwipeToDeleteHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'左滑可删除'**
+  String get localHistorySwipeToDeleteHint;
+
   /// No description provided for @localHistoryPageProgress.
   ///
   /// In zh, this message translates to:

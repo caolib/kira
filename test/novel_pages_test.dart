@@ -1290,9 +1290,11 @@ void main() {
     expect(h.readerExtra?.entryIndex, 7);
     h.router.pop();
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('novel_history_actions_book')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('移除阅读记录'));
+    expect(find.byType(PopupMenuButton<String>), findsNothing);
+    await tester.drag(
+      find.byKey(const ValueKey('novel_history_dismiss_book')),
+      const Offset(-400, 0),
+    );
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(

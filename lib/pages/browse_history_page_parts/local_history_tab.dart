@@ -116,17 +116,12 @@ class _LocalReadingHistoryTabState
     );
   }
 
-  Future<void> _open(_LocalHistoryEntry entry, {bool details = false}) async {
+  Future<void> _open(_LocalHistoryEntry entry) async {
     if (_opening || _deleting) return;
     _opening = true;
     FocusScope.of(context).unfocus();
     try {
-      if (details) {
-        await context.pushNamed(
-          widget.novel ? AppRoutes.novelDetail : AppRoutes.comicDetail,
-          pathParameters: {'pathWord': entry.pathWord},
-        );
-      } else if (widget.novel) {
+      if (widget.novel) {
         // 导航前读取最新进度，列表更新尚未完成时也不恢复旧卷。
         final latest = await _novelStore.readProgress(entry.pathWord);
         if (!mounted) return;
@@ -332,7 +327,9 @@ class _LocalReadingHistoryTabState
                         children: [
                           Expanded(
                             child: Text(
-                              l10n.localHistoryTotal(visible.length),
+                              visible.isEmpty
+                                  ? l10n.localHistoryTotal(visible.length)
+                                  : '${l10n.localHistoryTotal(visible.length)} · ${l10n.localHistorySwipeToDeleteHint}',
                               style: AppTypography.meta(
                                 Theme.of(context).textTheme,
                               )?.copyWith(color: cs.onSurfaceVariant),
@@ -374,25 +371,20 @@ class _LocalReadingHistoryTabState
                   else
                     SliverPadding(
                       padding: EdgeInsets.fromLTRB(hp, 0, hp, AppSpacing.lg),
-                      sliver: SliverList.builder(
+                      sliver: _HistoryResponsiveSliverGrid(
+                        minCardWidth: 300,
                         itemCount: visible.length,
                         itemBuilder: (context, index) {
                           final entry = visible[index];
-                          return Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppSpacing.sm,
+                          return _LocalHistoryCard(
+                            key: ValueKey(
+                              '${widget.novel ? 'novel' : 'comic'}_history_${entry.pathWord}',
                             ),
-                            child: _LocalHistoryCard(
-                              key: ValueKey(
-                                '${widget.novel ? 'novel' : 'comic'}_history_${entry.pathWord}',
-                              ),
-                              entry: entry,
-                              onRead: () => _open(entry),
-                              onDetails: () => _open(entry, details: true),
-                              onRemove: _deleting
-                                  ? null
-                                  : () => _remove(entry: entry),
-                            ),
+                            entry: entry,
+                            onRead: () => _open(entry),
+                            onRemove: _deleting
+                                ? null
+                                : () => _remove(entry: entry),
                           );
                         },
                       ),
@@ -431,14 +423,12 @@ class _LocalHistoryCard extends ConsumerWidget {
     super.key,
     required this.entry,
     required this.onRead,
-    required this.onDetails,
     required this.onRemove,
   });
 
   final _LocalHistoryEntry entry;
   final VoidCallback onRead;
-  final VoidCallback onDetails;
-  final VoidCallback? onRemove;
+  final Future<void> Function()? onRemove;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -470,82 +460,102 @@ class _LocalHistoryCard extends ConsumerWidget {
               ? l10n.localHistoryPageProgress(comic.page, comic.totalPage)
               : '')
         : '${novel.progress >= 1 ? 100 : (novel.progress * 100).floor()}%';
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onRead,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
+    return ClipRRect(
+      borderRadius: AppRadius.lgR,
+      child: Dismissible(
+        key: ValueKey(
+          '${novel == null ? 'comic' : 'novel'}_history_dismiss_${entry.pathWord}',
+        ),
+        direction: onRemove == null
+            ? DismissDirection.none
+            : DismissDirection.endToStart,
+        background: Container(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: AppSpacing.xl),
+          color: cs.errorContainer,
+          child: Icon(Icons.delete_outline, color: cs.onErrorContainer),
+        ),
+        // 等待确认并落盘后由列表重载移除条目；取消或失败时保留原卡片。
+        confirmDismiss: (_) async {
+          await onRemove?.call();
+          return false;
+        },
+        child: Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onRead,
+            child: SizedBox(
+              width: double.infinity,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: tt.titleSmall,
+                    SizedBox(
+                      width: 56,
+                      child: AspectRatio(
+                        aspectRatio: 0.72,
+                        child: novel != null
+                            ? NovelCover(url: novel.cover)
+                            : _HistoryCover(
+                                imageUrl: comic?.cover ?? '',
+                                icon: Icons.image,
+                              ),
+                      ),
                     ),
-                    if (location.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: '${l10n.browseHistorySeenLabel} ',
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: tt.titleSmall,
+                          ),
+                          if (location.isNotEmpty) ...[
+                            const SizedBox(height: AppSpacing.xs),
+                            Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: '${l10n.browseHistorySeenLabel} ',
+                                    style: AppTypography.meta(
+                                      tt,
+                                    )?.copyWith(color: cs.onSurfaceVariant),
+                                  ),
+                                  TextSpan(
+                                    text: location,
+                                    style: tt.bodyMedium,
+                                  ),
+                                ],
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                          if (progress.isNotEmpty || updatedAt != null) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            Text(
+                              [
+                                if (progress.isNotEmpty) progress,
+                                if (updatedAt != null)
+                                  TimeFormat.relative(updatedAt, l10n),
+                              ].join(' · '),
                               style: AppTypography.meta(
                                 tt,
                               )?.copyWith(color: cs.onSurfaceVariant),
                             ),
-                            TextSpan(text: location, style: tt.bodyMedium),
                           ],
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        ],
                       ),
-                    ],
-                    if (progress.isNotEmpty || updatedAt != null) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        [
-                          if (progress.isNotEmpty) progress,
-                          if (updatedAt != null)
-                            TimeFormat.relative(updatedAt, l10n),
-                        ].join(' · '),
-                        style: AppTypography.meta(
-                          tt,
-                        )?.copyWith(color: cs.onSurfaceVariant),
-                      ),
-                    ],
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              PopupMenuButton<String>(
-                key: ValueKey(
-                  '${novel == null ? 'comic' : 'novel'}_history_actions_${entry.pathWord}',
-                ),
-                onSelected: (action) {
-                  if (action == 'details') onDetails();
-                  if (action == 'remove') onRemove?.call();
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 'details',
-                    child: Text(l10n.novelBookDetails),
-                  ),
-                  PopupMenuItem(
-                    value: 'remove',
-                    enabled: onRemove != null,
-                    child: Text(l10n.novelRemoveHistory),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
       ),

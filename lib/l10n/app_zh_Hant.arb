@@ -7,6 +7,7 @@
   "localHistorySearchEmpty": "沒有符合的作品",
   "localHistoryTotal": "共 {count} 條閱讀記錄",
   "@localHistoryTotal": {"placeholders": {"count": {"type": "int"}}},
+  "localHistorySwipeToDeleteHint": "左滑可刪除",
   "localHistoryPageProgress": "第 {page} / {total} 頁",
   "@localHistoryPageProgress": {"placeholders": {"page": {"type": "int"}, "total": {"type": "int"}}},
   "localHistoryRemoveConfirm": "確定移除《{name}》的本機閱讀進度和已讀標記嗎？不會刪除下載內容、書籤或線上記錄。",

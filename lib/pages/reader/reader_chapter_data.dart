@@ -347,6 +347,8 @@ extension _ReaderChapterData on _ReaderPageState {
       if (cachedGroup.isNotEmpty) _cachedSelectedGroup = cachedGroup;
       final name = comic?.name ?? '';
       if (name.isNotEmpty) _cachedComicName = name;
+      final cover = comic?.cover ?? '';
+      if (cover.isNotEmpty) _cachedComicCover = cover;
       // 显式类别避免 ?. 链推断为 List<dynamic>
       var tags = const <String>[];
       if (comic != null) {
@@ -395,6 +397,7 @@ extension _ReaderChapterData on _ReaderPageState {
       comicName: widget.comicName?.trim().isNotEmpty == true
           ? widget.comicName!.trim()
           : _cachedComicName?.trim() ?? '',
+      cover: _cachedComicCover?.trim() ?? '',
       chapterUuid: _currentUuid,
       chapterName: _detail?.name ?? widget.chapterName,
       chapterListPage: widget.chapterListPage,

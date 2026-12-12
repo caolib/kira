@@ -369,50 +369,42 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
               ),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(hp, 0, hp, AppSpacing.lg),
-              sliver: SliverToBoxAdapter(
-                child: LayoutBuilder(
-                  builder: (context, constraints) => Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.sm,
-                    children: [
-                      for (final entry in _items)
-                        _HistoryCardShell(
-                          onTap: () => _open(entry),
-                          cover: NovelCover(url: entry.book.cover),
-                          title: entry.book.name,
-                          subtitle: entry.book.authors.isEmpty
-                              ? null
-                              : entry.book.authors
-                                    .map((author) => author.name)
-                                    .join(' / '),
-                          lastBrowseName: entry.lastChapterName,
-                          latestName: entry.book.lastChapterName,
-                          hugText:
-                              constraints.maxWidth >=
-                              ScreenLayout.wideBreakpoint,
-                          metadata: [
-                            _HistoryMetaItem(
-                              icon: Icons.local_fire_department,
-                              label: _BrowseHistoryPageState.formatPopular(
-                                context,
-                                entry.book.popular,
-                              ),
+              sliver: _HistoryResponsiveSliverGrid(
+                itemCount: _items.length,
+                itemBuilder: (context, index) {
+                  final entry = _items[index];
+                  return _HistoryCardShell(
+                    onTap: () => _open(entry),
+                    cover: NovelCover(url: entry.book.cover),
+                    title: entry.book.name,
+                    subtitle: entry.book.authors.isEmpty
+                        ? null
+                        : entry.book.authors
+                              .map((author) => author.name)
+                              .join(' / '),
+                    lastBrowseName: entry.lastChapterName,
+                    latestName: entry.book.lastChapterName,
+                    metadata: [
+                      _HistoryMetaItem(
+                        icon: Icons.local_fire_department,
+                        label: _BrowseHistoryPageState.formatPopular(
+                          context,
+                          entry.book.popular,
+                        ),
+                      ),
+                      if (entry.book.datetimeUpdated.isNotEmpty)
+                        _HistoryMetaItem(
+                          icon: Icons.schedule,
+                          label: l10n.browseHistoryUpdatedAt(
+                            TimeFormat.relativeOf(
+                              entry.book.datetimeUpdated,
+                              l10n,
                             ),
-                            if (entry.book.datetimeUpdated.isNotEmpty)
-                              _HistoryMetaItem(
-                                icon: Icons.schedule,
-                                label: l10n.browseHistoryUpdatedAt(
-                                  TimeFormat.relativeOf(
-                                    entry.book.datetimeUpdated,
-                                    l10n,
-                                  ),
-                                ),
-                              ),
-                          ],
+                          ),
                         ),
                     ],
-                  ),
-                ),
+                  );
+                },
               ),
             ),
             if (_offset < _total || _moreError != null)
