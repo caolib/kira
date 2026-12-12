@@ -32,11 +32,13 @@ Widget wrapWithApp(
   Widget child, {
   bool wrapInScaffold = true,
   ThemeData? theme,
+  ScrollBehavior? scrollBehavior,
   TransitionBuilder? builder,
   Locale locale = const Locale('zh'),
 }) {
   return MaterialApp(
     theme: theme,
+    scrollBehavior: scrollBehavior,
     builder: builder,
     locale: locale,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
