@@ -334,6 +334,8 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
   // 每次 UserManager 通知（任意设置变化都会触发）都会重建 GoRouter，
   // 导致导航栈被重置到 initialLocation '/'（跳回首页）。
   late final GoRouter _router = createAppRouter();
+  late final BackupAutoSyncService _backupAutoSync;
+  Timer? _startupSyncTimer;
   EpubIncomingDocuments? _incomingEpubs;
 
   void _listenForEpubs() {
@@ -384,8 +386,11 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
     _user.addListener(_onChanged);
     WidgetsBinding.instance.addObserver(this);
     // 先尝试自动同步最近配置变化，再启动定时备份，避免旧设备抢先上传覆盖远端最新备份。
-    ref.read(backupAutoSyncProvider).addEventListener(_onAutoSyncEvent);
-    unawaited(_runStartupSyncAndSchedule());
+    _backupAutoSync = ref.read(backupAutoSyncProvider);
+    _backupAutoSync.addEventListener(_onAutoSyncEvent);
+    _startupSyncTimer = Timer(const Duration(milliseconds: 1500), () {
+      unawaited(_runStartupSyncAndSchedule());
+    });
     ref.read(networkAutoTestSchedulerProvider).start();
     unawaited(
       DisplayModePreference.applyRefreshRate(_user.displayModeRefreshRate),
@@ -399,9 +404,8 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
   }
 
   Future<void> _runStartupSyncAndSchedule() async {
-    await Future<void>.delayed(const Duration(milliseconds: 1500));
     if (!mounted) return;
-    await ref.read(backupAutoSyncProvider).checkNow(force: true);
+    await _backupAutoSync.checkNow(force: true);
     if (!mounted) return;
     ref.read(backupSchedulerProvider).start();
   }
@@ -500,7 +504,8 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    ref.read(backupAutoSyncProvider).removeEventListener(_onAutoSyncEvent);
+    _startupSyncTimer?.cancel();
+    _backupAutoSync.removeEventListener(_onAutoSyncEvent);
     _incomingEpubs?.dispose();
     _user.removeListener(_onChanged);
     WidgetsBinding.instance.removeObserver(this);
