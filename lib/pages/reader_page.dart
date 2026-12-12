@@ -11,7 +11,8 @@ import 'package:flutter/gestures.dart'
         PointerDeviceKind,
         PointerScrollEvent,
         PointerSignalEvent,
-        VelocityTracker;
+        VelocityTracker,
+        kPrimaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -139,8 +140,8 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     maxScale: _scrollZoomMaxScale,
   );
 
-  /// 滚动模式阅读区当前按下的手指数（含鼠标），供单指平移判定。
-  int _scrollTouchFingers = 0;
+  /// 滚动模式阅读区当前按下的指针集合，供单指/单笔平移判定。
+  final Set<int> _scrollActivePointers = {};
 
   /// 放大后单指平移的速度采样：抬手时交给控制器启动惯性滑行。
   /// 每段触摸（按下）重建实例，避免上一段的旧样本混入本段松手速度。

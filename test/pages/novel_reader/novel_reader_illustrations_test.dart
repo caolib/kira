@@ -1,15 +1,18 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/main.dart' show AppScrollBehavior;
 import 'package:kira/models/novel.dart';
 import 'package:kira/models/reader_settings.dart';
 import 'package:kira/pages/novel_reader/novel_reader_illustrations.dart';
 import 'package:kira/pages/reader/reader_image_viewer.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/error_retry_view.dart';
+import 'package:kira/widgets/pinch_zoomable.dart';
 import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -520,4 +523,102 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets('stylus scrolls gallery and pans zoomed viewport cross-axis', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final bytes = await tester.runAsync(() => _png(40, 80));
+    await tester.pumpWidget(
+      wrapWithApp(
+        NovelReaderIllustrations(
+          volumeName: '测试卷',
+          illustrations: List.generate(
+            6,
+            (i) => NovelContentEntry(
+              name: '插图 $i',
+              contentType: 2,
+              content: 'image-$i',
+            ),
+          ),
+          loadBytes: (_) async => bytes!,
+        ),
+        wrapInScaffold: false,
+        scrollBehavior: const AppScrollBehavior(),
+      ),
+    );
+    await _settleImages(tester);
+
+    final gallery = find.byKey(const ValueKey('novel-illustrations-list'));
+    final scrollable = find.descendant(
+      of: gallery,
+      matching: find.byType(Scrollable),
+    );
+    final position = tester.state<ScrollableState>(scrollable).position;
+    final initialPixels = position.pixels;
+
+    await tester.drag(
+      gallery,
+      const Offset(0, -200),
+      kind: PointerDeviceKind.stylus,
+    );
+    await _settleImages(tester);
+    expect(position.pixels, greaterThan(initialPixels));
+
+    // Pinch to zoom, then pan horizontally with stylus.
+    final g1 = await tester.startGesture(const Offset(100, 200));
+    final g2 = await tester.startGesture(const Offset(300, 600));
+    await tester.pump();
+    for (var i = 0; i < 10; i++) {
+      await g1.moveBy(const Offset(-5, -10));
+      await g2.moveBy(const Offset(5, 10));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+    await g1.up();
+    await g2.up();
+    await tester.pumpAndSettle();
+
+    Transform pinchTransform() => tester
+        .widgetList<Transform>(
+          find.descendant(
+            of: find.byType(PinchZoomable),
+            matching: find.byType(Transform),
+          ),
+        )
+        .first;
+    expect(pinchTransform().transform.getMaxScaleOnAxis(), greaterThan(1.3));
+    final beforeDx = pinchTransform().transform.getTranslation().x;
+
+    final stylus = TestPointer(91, PointerDeviceKind.stylus);
+    await tester.sendEventToBinding(
+      stylus.down(
+        const Offset(200, 400),
+        timeStamp: const Duration(milliseconds: 1000),
+      ),
+    );
+    await tester.pump();
+    for (var i = 1; i <= 5; i++) {
+      await tester.sendEventToBinding(
+        stylus.move(
+          Offset(200 - 15.0 * i, 400),
+          timeStamp: Duration(milliseconds: 1000 + 16 * i),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.sendEventToBinding(
+      stylus.up(timeStamp: const Duration(milliseconds: 1096)),
+    );
+    await tester.pump();
+    expect(pinchTransform().transform.getTranslation().x, lessThan(beforeDx));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
 }

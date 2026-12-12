@@ -252,13 +252,14 @@ Future<void> _bootstrap() async {
   runApp(const ProviderScope(child: KiraApp()));
 }
 
-/// 允许鼠标拖拽触发滚动和下拉刷新（桌面端适配）
-class _AppScrollBehavior extends MaterialScrollBehavior {
+/// 在保留默认触控/触控笔等拖拽设备的基础上，额外允许鼠标拖拽触发滚动和下拉刷新（桌面端适配）
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
+
   @override
   Set<PointerDeviceKind> get dragDevices => {
-    PointerDeviceKind.touch,
+    ...super.dragDevices,
     PointerDeviceKind.mouse,
-    PointerDeviceKind.trackpad,
   };
 }
 
@@ -729,7 +730,7 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
       debugShowCheckedModeBanner: false,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      scrollBehavior: _AppScrollBehavior(),
+      scrollBehavior: const AppScrollBehavior(),
       builder: _buildAppContent,
       theme: _buildTheme(Brightness.light, _dynamicPalettes),
       darkTheme: _buildTheme(Brightness.dark, _dynamicPalettes),

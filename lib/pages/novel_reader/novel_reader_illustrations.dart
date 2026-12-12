@@ -91,7 +91,7 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
     maxScale: _scrollZoomMaxScale,
   );
   bool _zoomed = false;
-  int _scrollTouchFingers = 0;
+  final Set<int> _scrollActivePointers = {};
   VelocityTracker _panVelocityTracker = VelocityTracker.withKind(
     PointerDeviceKind.touch,
   );
@@ -474,9 +474,22 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
     if (!_closed) _systemUi.setToolbarVisible(_toolbarVisible);
   }
 
+  bool _canPanScrollPointer(PointerMoveEvent event) => switch (event.kind) {
+    PointerDeviceKind.touch ||
+    PointerDeviceKind.stylus ||
+    PointerDeviceKind.invertedStylus ||
+    PointerDeviceKind.unknown => true,
+    PointerDeviceKind.mouse => (event.buttons & kPrimaryButton) != 0,
+    PointerDeviceKind.trackpad => false,
+  };
+
   void _handleScrollPointerPan(PointerMoveEvent event) {
-    if (event.kind != PointerDeviceKind.touch) return;
-    if (_scrollTouchFingers != 1 || !_scrollZoomController.zoomed) return;
+    if (!_canPanScrollPointer(event)) return;
+    if (_scrollActivePointers.length != 1 ||
+        !_scrollActivePointers.contains(event.pointer) ||
+        !_scrollZoomController.zoomed) {
+      return;
+    }
     // The pinch recognizer may still own the gesture (one finger lifted);
     // let it keep driving the pan to avoid applying the same delta twice.
     if (_scrollZoomController.isScaleGestureActive) return;
@@ -490,15 +503,15 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
   Widget _buildGallery(BuildContext context) {
     return Listener(
       onPointerDown: (event) {
-        _scrollTouchFingers++;
-        _panVelocityTracker = VelocityTracker.withKind(PointerDeviceKind.touch);
+        _scrollActivePointers.add(event.pointer);
+        _panVelocityTracker = VelocityTracker.withKind(event.kind);
         _scrollPanGestureActive = false;
         _scrollZoomController.stopFling();
       },
       onPointerMove: _handleScrollPointerPan,
       onPointerUp: (event) {
-        _scrollTouchFingers--;
-        if (_scrollTouchFingers == 0 && _scrollPanGestureActive) {
+        _scrollActivePointers.remove(event.pointer);
+        if (_scrollActivePointers.isEmpty && _scrollPanGestureActive) {
           _scrollPanGestureActive = false;
           final velocity = _panVelocityTracker.getVelocity().pixelsPerSecond;
           _scrollZoomController.beginFling(
@@ -507,8 +520,10 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
         }
       },
       onPointerCancel: (event) {
-        _scrollTouchFingers--;
-        _scrollPanGestureActive = false;
+        _scrollActivePointers.remove(event.pointer);
+        if (_scrollActivePointers.isEmpty) {
+          _scrollPanGestureActive = false;
+        }
       },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
