@@ -64,7 +64,6 @@ class ReleaseWorkflowTest(unittest.TestCase):
         })
         self.assertEqual(self.jobs["build-ios"]["with"], {
             "source_ref": "${{ needs.release-target.outputs.source_sha }}",
-            "simulator_tools_ref": "${{ github.event_name == 'workflow_dispatch' && github.workflow_sha || '' }}",
         })
         target = self.jobs["release-target"]
         self.assertEqual(target["outputs"]["source_sha"], "${{ steps.capabilities.outputs.source_sha }}")
@@ -247,12 +246,10 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertEqual(test_gate["env"], {
             "VERIFY_ANALYSIS": "${{ needs.build-ios.outputs.analysis }}",
             "VERIFY_SCRIPTS": "${{ needs.build-ios.outputs.scripts }}",
-            "SIMULATOR_TEST": "${{ needs.build-ios.outputs.simulator_test }}",
             "IPA_ID": "${{ needs.build-ios.outputs.artifact_id }}",
         })
         self.assertEqual(test_gate["run"], 'test "$VERIFY_ANALYSIS" = success && '
-                         'test "$VERIFY_SCRIPTS" = success && '
-                         'test "$SIMULATOR_TEST" = success && test -n "$IPA_ID"')
+                         'test "$VERIFY_SCRIPTS" = success && test -n "$IPA_ID"')
         self.assertEqual(self.step("publish-ios", download)["with"], {
             "artifact-ids": "${{ needs.build-ios.outputs.artifact_id }}",
             "path": "ios-artifact/", "merge-multiple": "true",

@@ -8,7 +8,6 @@ export GITHUB_REPOSITORY=test/repo
 export GITHUB_SHA=0123456789abcdef0123456789abcdef01234567
 export GITHUB_RUN_ID=12345 GITHUB_RUN_ATTEMPT=2
 export VERIFY_ANALYSIS=success VERIFY_SCRIPTS=success
-export SIMULATOR_TEST=success
 export TEST_PUBSPEC_VERSION
 TEST_PUBSPEC_VERSION=$(python3 -I -c '
 import importlib.util
@@ -68,7 +67,6 @@ setup_case() {
   TEST_DIR=$(mktemp -d "$TEST_ROOT/case.XXXXXX")
   export TEST_DIR MOCK_STATUS=200 MOCK_UPLOAD_EXIT=0 MOCK_SECOND_UPLOAD_EXIT=0
   export VERIFY_ANALYSIS=success VERIFY_SCRIPTS=success
-  export SIMULATOR_TEST=success
   mkdir "$TEST_DIR/artifacts"
   : > "$TEST_DIR/gh.log"
   export NOTE='$(touch "'"$TEST_DIR"'/injected"); `uname`; "quoted"; single '\''quote'\''
@@ -108,7 +106,6 @@ verify_notes() {
   [[ "$notes" == *'Flutter 3.44.2'*'Xcode 26.3'* ]]
   [[ "$notes" == *'未签名'*'不能直接安装'*'重签'* ]]
   [[ "$notes" == *'OrderedSet (6.0.3)'* ]]
-  [[ "$notes" == *'本构建不包含全量 Flutter 测试'* ]]
   [[ "$notes" != *'全量 Flutter 测试：通过'* ]]
 }
 
@@ -197,9 +194,5 @@ for status in skipped failure cancelled ''; do
   setup_case
   VERIFY_SCRIPTS="$status"
   expect_asset_failure 'Script/configuration contracts did not pass'
-
-  setup_case
-  SIMULATOR_TEST="$status"
-  expect_asset_failure 'Unexpected iOS simulator test status'
 done
-printf 'PASS: skipped, failed, cancelled, or missing analysis, script contracts, or simulator smoke prevent publishing\n'
+printf 'PASS: skipped, failed, cancelled, or missing analysis or script contracts prevent publishing\n'

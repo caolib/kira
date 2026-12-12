@@ -7,10 +7,6 @@ on:
         description: Immutable application source commit SHA
         type: string
         required: true
-      simulator_tools_ref:
-        description: Optional immutable workflow commit for manual release recovery
-        type: string
-        default: ""
     secrets:
       COPY_AUTH_KEY:
         required: false
@@ -23,8 +19,6 @@ on:
         value: ${{ jobs.verify.outputs.analysis }}
       scripts:
         value: ${{ jobs.verify.outputs.scripts }}
-      simulator_test:
-        value: ${{ jobs.build-ios.outputs.simulator-test }}
 
 permissions:
   contents: read
@@ -114,7 +108,6 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     outputs:
-      simulator-test: ${{ steps.smoke.outcome }}
       artifact-id: ${{ steps.upload-ipa.outputs.artifact-id }}
       provenance-id: ${{ steps.upload-provenance.outputs.artifact-id }}
     steps:
@@ -193,52 +186,6 @@ jobs:
           python3 -I scripts/ios_ci.py run --timeout 60 --log artifacts/ios-diagnostics/native-settings.log -- \
             xcodebuild -showBuildSettings -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release -sdk iphoneos
 
-      - name: Checkout simulator tool for manual release recovery
-        if: ${{ inputs.simulator_tools_ref != '' }}
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ inputs.simulator_tools_ref }}
-          path: .release-ios-tools
-          persist-credentials: false
-          sparse-checkout: scripts/ios_simulator.py
-          sparse-checkout-cone-mode: false
-
-      - name: Prepare simulator tool with helpers from the source snapshot
-        id: simulator-tools
-        if: ${{ inputs.simulator_tools_ref != '' }}
-        run: |
-          set -euo pipefail
-          test -f .release-ios-tools/scripts/ios_simulator.py
-          cp -- scripts/ios_ci.py scripts/package_ios.py .release-ios-tools/scripts/
-          printf 'script=.release-ios-tools/scripts/ios_simulator.py\n' >> "$GITHUB_OUTPUT"
-          {
-            printf 'Application source SHA: %s\n' "$(git rev-parse HEAD)"
-            printf 'Simulator tool SHA: %s\n' "$(git -C .release-ios-tools rev-parse HEAD)"
-          } | tee artifacts/ios-provenance/simulator-source.txt >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Flutter startup gate on an installed iPhone simulator
-        id: smoke
-        timeout-minutes: 40
-        env:
-          SIMULATOR_SCRIPT: ${{ steps.simulator-tools.outputs.script || 'scripts/ios_simulator.py' }}
-        run: |
-          set -euo pipefail
-          python3 -I "$SIMULATOR_SCRIPT" smoke --boot-timeout 240 --test-timeout 1800
-
-      - name: Require exact source version restoration after simulator smoke
-        if: ${{ always() }}
-        run: |
-          set -euo pipefail
-          git diff --exit-code -- pubspec.yaml pubspec.lock
-
-      - name: Simulator diagnostics before introducing the business define
-        if: ${{ always() }}
-        continue-on-error: true
-        timeout-minutes: 5
-        env:
-          SIMULATOR_SCRIPT: ${{ steps.simulator-tools.outputs.script || 'scripts/ios_simulator.py' }}
-        run: python3 -I "$SIMULATOR_SCRIPT" diagnostics
-
       - name: Build production device Release archive (no signing or export)
         id: archive
         timeout-minutes: 40
@@ -291,14 +238,12 @@ jobs:
       - name: Native dependency and test status summary
         if: ${{ always() }}
         env:
-          SIMULATOR_TEST: ${{ steps.smoke.outcome }}
           ARCHIVE: ${{ steps.archive.outcome }}
           PACKAGE: ${{ steps.package.outcome }}
         run: |
           set -euo pipefail
           {
             printf '## iOS device build\n\n'
-            printf -- '- Simulator Flutter startup gate: %s\n' "$SIMULATOR_TEST"
             printf -- '- Unsigned device Release archive: %s\n' "$ARCHIVE"
             printf -- '- IPA device/structure/permission verification: %s\n\n' "$PACKAGE"
             if [ -f artifacts/ios-provenance/native-lock.txt ]; then

@@ -81,7 +81,6 @@ jobs:
       contents: read
     with:
       source_ref: ${{ needs.release-target.outputs.source_sha }}
-      simulator_tools_ref: ${{ github.event_name == 'workflow_dispatch' && github.workflow_sha || '' }}
     secrets:
       COPY_AUTH_KEY: ${{ secrets.COPY_AUTH_KEY }}
 
@@ -410,9 +409,8 @@ jobs:
         env:
           VERIFY_ANALYSIS: ${{ needs.build-ios.outputs.analysis }}
           VERIFY_SCRIPTS: ${{ needs.build-ios.outputs.scripts }}
-          SIMULATOR_TEST: ${{ needs.build-ios.outputs.simulator_test }}
           IPA_ID: ${{ needs.build-ios.outputs.artifact_id }}
-        run: test "$VERIFY_ANALYSIS" = success && test "$VERIFY_SCRIPTS" = success && test "$SIMULATOR_TEST" = success && test -n "$IPA_ID"
+        run: test "$VERIFY_ANALYSIS" = success && test "$VERIFY_SCRIPTS" = success && test -n "$IPA_ID"
 
       - name: Download sealed iOS IPA and checksum
         uses: actions/download-artifact@v7

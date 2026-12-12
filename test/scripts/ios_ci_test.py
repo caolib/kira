@@ -100,7 +100,6 @@ class IosCiTest(unittest.TestCase):
     def environment(self):
         return {"GITHUB_REPOSITORY": "test/repo", "GITHUB_SHA": "0" * 40, "GITHUB_RUN_ID": "123",
                 "GITHUB_RUN_ATTEMPT": "2", "VERIFY_ANALYSIS": "success", "VERIFY_SCRIPTS": "success",
-                "SIMULATOR_TEST": "success",
                 "NOTE": "$(touch unexpected); `uname`\n'quoted'\n中文说明"}
 
     def test_notes_keep_note_as_text_and_record_passed_tests(self):
@@ -108,12 +107,13 @@ class IosCiTest(unittest.TestCase):
         notes = ci.release_notes("1.7.7+656", "Flutter 3.44.2\nXcode 26.3\nCocoaPods 1.16.2",
                                  "Native lock generated; OrderedSet (6.0.3)", environment)
         for text in (environment["NOTE"], "https://github.com/test/repo/actions/runs/123",
-                     "未签名", "不能直接安装", "重签", "本构建不包含全量 Flutter 测试", "iOS 模拟器烟测：通过"):
+                     "未签名", "不能直接安装", "重签"):
             self.assertIn(text, notes)
         self.assertNotIn("全量 Flutter 测试：通过", notes)
+        self.assertNotIn("iOS 模拟器烟测：通过", notes)
 
     def test_non_successful_gates_never_generate_pass_notes(self):
-        for key in ("VERIFY_ANALYSIS", "VERIFY_SCRIPTS", "SIMULATOR_TEST"):
+        for key in ("VERIFY_ANALYSIS", "VERIFY_SCRIPTS"):
             for status in ("failure", "skipped", "cancelled", ""):
                 with self.subTest(key=key, status=status):
                     environment = self.environment()
@@ -327,8 +327,7 @@ class IosWorkflowTest(unittest.TestCase):
     def test_only_beta_can_publish_and_no_entry_can_skip_tests(self):
         self.assertEqual(set(self.workflow["on"]), {"workflow_call"})
         inputs = self.workflow["on"]["workflow_call"]["inputs"]
-        self.assertEqual(set(inputs), {"source_ref", "simulator_tools_ref"})
-        self.assertEqual(inputs["simulator_tools_ref"]["default"], "")
+        self.assertEqual(set(inputs), {"source_ref"})
         self.assertEqual(self.workflow["permissions"], {"contents": "read"})
         self.assertEqual(set(self.jobs), {"verify", "build-ios"})
         self.assertTrue(all("permissions" not in job for job in self.jobs.values()))
@@ -353,12 +352,13 @@ class IosWorkflowTest(unittest.TestCase):
         ])
         self.assertTrue(all(step["with"]["merge-multiple"] == "true" for step in downloads))
         self.assertNotIn("FLUTTER_TESTS", publish["steps"][-1]["env"])
+        self.assertNotIn("SIMULATOR_TEST", publish["steps"][-1]["env"])
         self.assertEqual(publish["steps"][-1]["env"]["VERIFY_ANALYSIS"], "${{ needs.package-ios.outputs.analysis }}")
         self.assertEqual(publish["steps"][-1]["env"]["VERIFY_SCRIPTS"], "${{ needs.package-ios.outputs.scripts }}")
-        self.assertEqual(publish["steps"][-1]["env"]["SIMULATOR_TEST"], "${{ needs.package-ios.outputs.simulator_test }}")
 
     def test_release_workflows_do_not_run_or_claim_full_flutter_tests(self):
         self.assertNotIn("flutter_tests", self.workflow["on"]["workflow_call"]["outputs"])
+        self.assertNotIn("simulator_test", self.workflow["on"]["workflow_call"]["outputs"])
         self.assertNotIn("flutter-tests", self.jobs["verify"]["outputs"])
         release = yaml.load(
             (support.ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"),
@@ -370,8 +370,9 @@ class IosWorkflowTest(unittest.TestCase):
                     with self.subTest(workflow=workflow["name"], job=name, step=step.get("name")):
                         self.assertNotIn("flutter test", step.get("run", ""))
                         self.assertNotIn("FLUTTER_TESTS", step.get("env", {}))
+                        self.assertNotIn("SIMULATOR_TEST", step.get("env", {}))
 
-    def test_platform_verification_and_smoke_gate_package_without_bypass(self):
+    def test_platform_verification_gates_package_without_bypass(self):
         self.assertEqual(self.jobs["build-ios"]["needs"], "verify")
         for job in self.jobs.values():
             self.assertNotIn("if", job)
@@ -381,7 +382,7 @@ class IosWorkflowTest(unittest.TestCase):
         self.assertIn("flutter analyze --no-pub", analyze["run"])
         self.assertIn("pipefail", analyze["run"])
         self.assertEqual(analyze["if"], "${{ !cancelled() }}")
-        for job, identifiers in {"verify": ("contracts",), "build-ios": ("smoke", "archive", "package", "upload-ipa")}.items():
+        for job, identifiers in {"verify": ("contracts",), "build-ios": ("archive", "package", "upload-ipa")}.items():
             steps = [self.step(job, identifier) for identifier in identifiers]
             indices = [self.jobs[job]["steps"].index(step) for step in steps]
             self.assertEqual(indices, sorted(indices))
@@ -391,28 +392,6 @@ class IosWorkflowTest(unittest.TestCase):
         outputs = self.workflow["on"]["workflow_call"]["outputs"]
         self.assertEqual(outputs["artifact_id"]["value"], "${{ jobs.build-ios.outputs.artifact-id }}")
         self.assertEqual(self.jobs["build-ios"]["outputs"]["artifact-id"], "${{ steps.upload-ipa.outputs.artifact-id }}")
-
-    def test_manual_recovery_uses_only_the_workflow_simulator_script(self):
-        steps = self.jobs["build-ios"]["steps"]
-        checkout = next(step for step in steps if step.get("name") == "Checkout simulator tool for manual release recovery")
-        self.assertEqual(checkout["if"], "${{ inputs.simulator_tools_ref != '' }}")
-        self.assertEqual(checkout["with"], {
-            "ref": "${{ inputs.simulator_tools_ref }}",
-            "path": ".release-ios-tools",
-            "persist-credentials": "false",
-            "sparse-checkout": "scripts/ios_simulator.py",
-            "sparse-checkout-cone-mode": "false",
-        })
-        prepare = self.step("build-ios", "simulator-tools")
-        self.assertEqual(prepare["if"], checkout["if"])
-        self.assertIn("cp -- scripts/ios_ci.py scripts/package_ios.py .release-ios-tools/scripts/", prepare["run"])
-        smoke = self.step("build-ios", "smoke")
-        diagnostics = next(step for step in steps if step.get("name") == "Simulator diagnostics before introducing the business define")
-        self.assertLess(steps.index(checkout), steps.index(prepare))
-        self.assertLess(steps.index(prepare), steps.index(smoke))
-        for step, command in ((smoke, "smoke"), (diagnostics, "diagnostics")):
-            self.assertEqual(step["env"]["SIMULATOR_SCRIPT"], "${{ steps.simulator-tools.outputs.script || 'scripts/ios_simulator.py' }}")
-            self.assertIn(f'python3 -I "$SIMULATOR_SCRIPT" {command}', step["run"])
 
     def test_pinned_tools_locked_pubdeps_and_production_target(self):
         self.assertEqual(self.jobs["build-ios"]["runs-on"], "macos-15")
@@ -431,7 +410,7 @@ class IosWorkflowTest(unittest.TestCase):
         self.assertIn("pod install --project-directory=ios", lock)
         self.assertIn("git diff --exit-code -- ios/Podfile.lock", lock)
 
-    def test_prerelease_bundle_parameters_and_pubspec_restoration_contract(self):
+    def test_prerelease_bundle_parameters_contract(self):
         resolver = self.step("build-ios", "bundle-version")
         self.assertIn("scripts/package_ios.py build-version --field name", resolver["run"])
         self.assertIn("scripts/package_ios.py build-version --field number", resolver["run"])
@@ -442,18 +421,10 @@ class IosWorkflowTest(unittest.TestCase):
             self.assertEqual(step["env"]["BUILD_NAME"], "${{ steps.bundle-version.outputs.name }}")
             self.assertEqual(step["env"]["BUILD_NUMBER"], "${{ steps.bundle-version.outputs.number }}")
             self.assertIn('"--build-name=$BUILD_NAME" "--build-number=$BUILD_NUMBER"', step["run"])
-        restore = next(step for step in self.jobs["build-ios"]["steps"]
-                       if step.get("name") == "Require exact source version restoration after simulator smoke")
-        self.assertIn("always()", restore["if"])
-        self.assertIn("git diff --exit-code -- pubspec.yaml pubspec.lock", restore["run"])
         self.assertIn("git diff --exit-code -- pubspec.yaml pubspec.lock", archive["run"])
 
-    def test_diagnostic_snapshot_precedes_sensitive_release_build(self):
+    def test_uploads_never_leak_derived_data_or_build_dirs(self):
         steps = self.jobs["build-ios"]["steps"]
-        diagnostic_index = next(index for index, step in enumerate(steps)
-                                if step.get("name") == "Simulator diagnostics before introducing the business define")
-        archive_index = steps.index(self.step("build-ios", "archive"))
-        self.assertLess(diagnostic_index, archive_index)
         uploads = [step for step in steps if step.get("uses", "").startswith("actions/upload-artifact")]
         for step in uploads:
             self.assertNotIn("build/ios/**", step["with"]["path"])

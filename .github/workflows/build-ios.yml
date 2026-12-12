@@ -79,7 +79,6 @@ jobs:
           NOTE: ${{ inputs.note }}
           VERIFY_ANALYSIS: ${{ needs.package-ios.outputs.analysis }}
           VERIFY_SCRIPTS: ${{ needs.package-ios.outputs.scripts }}
-          SIMULATOR_TEST: ${{ needs.package-ios.outputs.simulator_test }}
         run: |
           set -euo pipefail
           GITHUB_SHA="$(git rev-parse HEAD)" bash scripts/publish_ios_release.sh artifacts/ios-release \
