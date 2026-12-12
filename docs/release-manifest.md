@@ -1,6 +1,6 @@
 # 正式版发布清单
 
-`.github/workflows/release.yml` 的 `release` job 先公开 Android 和 Windows 安装包及基础 `release.json`；独立的 `append-ios` / `append-linux` job 分别追加通过校验的 IPA / Linux tar.gz，并串行更新同一份清单，供官网或外部脚本读取。任一可选平台失败不阻塞其他平台发布。应用内更新仍使用现有 GitHub Releases API，不改客户端协议。
+`.github/workflows/release.yml` 为 Android、Windows、iOS、Linux 各自提供独立的发布 job（`publish-android` / `publish-windows` / `publish-ios` / `publish-linux`），共用同一 job 级并发组串行读写 Release 与 `release.json`：最先完成构建的平台立即创建公开 Release 并上传初版清单，后续完成的平台追加各自安装包并单调扩展清单。任一平台失败或较慢均不阻塞其他平台发布。应用内更新仍使用现有 GitHub Releases API，不改客户端协议。
 
 ## 访问入口
 

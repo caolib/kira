@@ -758,6 +758,104 @@ class ReleaseManifestTest(unittest.TestCase):
         fetch.assert_called_once()
         gh.assert_not_called()
 
+    def test_publish_platform_allows_any_order_and_produces_identical_manifest(self):
+        self.add_linux()
+        final_manifests = []
+        for order in (
+            ("linux", "android", "ios", "windows"),
+            ("android", "windows", "linux", "ios"),
+        ):
+            with self.subTest(order=order):
+                remote = None
+                platform_dirs = {}
+                for platform in ("android", "windows", "ios", "linux"):
+                    pdir = self.root / f"stage_{order[0]}_{platform}"
+                    pdir.mkdir()
+                    for name in manifest_script.platform_installers(self.version, self.build, platform):
+                        (pdir / name).write_bytes(self.payloads[name])
+                    if platform == "ios":
+                        (pdir / f"{self.ipa_name}.sha256").write_text("checksum", encoding="utf-8")
+                    if platform == "linux":
+                        (pdir / "SHA256SUMS").write_text("checksum", encoding="utf-8")
+                        (pdir / "source-commit.txt").write_text("sha", encoding="utf-8")
+                    platform_dirs[platform] = pdir
+
+                def fake_gh(*args):
+                    nonlocal remote
+                    if args[:2] == ("release", "download"):
+                        return self.mock_download(*args)
+                    if args[:2] == ("release", "create"):
+                        self.assertIsNone(remote)
+                        repo_idx = args.index(f"--repo={self.repo}")
+                        uploaded = [Path(p) for p in args[3:repo_idx]]
+                        remote = {
+                            "tag_name": self.tag,
+                            "name": f"App {self.tag}",
+                            "body": self.notes.read_text(encoding="utf-8"),
+                            "html_url": f"https://github.com/{self.repo}/releases/tag/{self.tag}",
+                            "published_at": "2026-11-07T20:30:00Z",
+                            "draft": False,
+                            "prerelease": False,
+                            "assets": [
+                                {
+                                    "name": path.name,
+                                    "state": "uploaded",
+                                    "size": path.stat().st_size,
+                                    "browser_download_url": f"https://github.com/{self.repo}/releases/download/{self.tag}/{path.name}",
+                                    "digest": f"sha256:{hashlib.sha256(path.read_bytes()).hexdigest()}",
+                                }
+                                for path in uploaded
+                            ],
+                        }
+                        return
+                    self.assertEqual(args[:3], ("release", "upload", self.tag))
+                    repo_idx = args.index(f"--repo={self.repo}")
+                    uploaded = [Path(p) for p in args[3:repo_idx]]
+                    for path in uploaded:
+                        if path.name == "release.json":
+                            existing = any(a["name"] == "release.json" for a in remote["assets"])
+                            self.assertEqual("--clobber" in args, existing)
+                            remote["assets"] = [a for a in remote["assets"] if a["name"] != "release.json"]
+                            payload = path.read_bytes()
+                            self.payloads["release.json"] = payload
+                            remote["assets"].append({
+                                "name": "release.json",
+                                "state": "uploaded",
+                                "size": len(payload),
+                            })
+                        else:
+                            self.assertNotIn("--clobber", args)
+                            remote["assets"].append({
+                                "name": path.name,
+                                "state": "uploaded",
+                                "size": path.stat().st_size,
+                                "browser_download_url": f"https://github.com/{self.repo}/releases/download/{self.tag}/{path.name}",
+                                "digest": f"sha256:{hashlib.sha256(path.read_bytes()).hexdigest()}",
+                            })
+
+                seen_platforms = set()
+                with patch.object(manifest_script, "fetch_release", side_effect=lambda *_: copy.deepcopy(remote)), \
+                        patch.object(manifest_script, "gh", side_effect=fake_gh):
+                    for platform in order:
+                        self.output.unlink(missing_ok=True)
+                        manifest_script.publish_platform(
+                            self.repo, self.tag, self.pubspec, platform,
+                            platform_dirs[platform], self.notes, self.output,
+                        )
+                        seen_platforms.add(platform)
+                        published = json.loads(self.payloads["release.json"])
+                        self.assertEqual({a["platform"] for a in published["assets"]}, seen_platforms)
+                    # 重试已发布平台幂等不报错
+                    self.output.unlink(missing_ok=True)
+                    manifest_script.publish_platform(
+                        self.repo, self.tag, self.pubspec, order[0],
+                        platform_dirs[order[0]], self.notes, self.output,
+                    )
+                final_manifests.append(json.loads(self.payloads["release.json"]))
+        self.assertEqual(final_manifests[0], final_manifests[1])
+        self.assertEqual([a["platform"] for a in final_manifests[0]["assets"]],
+                         ["android", "android", "android", "windows", "ios", "linux"])
+
     def test_attach_linux_rejects_wrong_version_build_name_empty_and_missing_archive(self):
         names = ("kira-1.7.5+629-linux-x64.tar.gz", "kira-1.7.6+630-linux-x64.tar.gz",
                  "kira-v1.7.6-629-linux-x64.tar.gz", self.linux_name + ".sha256",

@@ -59,6 +59,17 @@ def expected_installers(version, build, *, include_ios=True, include_linux=False
     return expected
 
 
+def platform_installers(version, build, platform):
+    all_expected = expected_installers(version, build, include_ios=True, include_linux=True)
+    matched = {
+        name: meta for name, meta in all_expected.items()
+        if meta[0] == platform
+    }
+    if not matched:
+        raise ValueError(f"Unsupported release platform: {platform}")
+    return matched
+
+
 def gh(*args):
     subprocess.run(["gh", *args], check=True)
 
@@ -262,8 +273,8 @@ def attach_linux(repo, tag, pubspec, archive):
     attach_installer(repo, tag, pubspec, archive, platform="linux")
 
 
-def is_optional_manifest_extension(existing, manifest):
-    """只允许同元信息、同已发布资产的严格超集，新增平台限于 iOS/Linux。"""
+def is_manifest_extension(existing, manifest, *, allowed_platforms=("android", "windows", "ios", "linux")):
+    """只允许同元信息、同已发布资产的严格超集，新增平台限于 allowed_platforms。"""
     if not isinstance(existing, dict) or not isinstance(existing.get("assets"), list):
         return False
     metadata = {key: value for key, value in manifest.items() if key != "assets"}
@@ -284,8 +295,135 @@ def is_optional_manifest_extension(existing, manifest):
     for name, asset in old_assets.items():
         if json.dumps(asset, sort_keys=True) != json.dumps(new_assets[name], sort_keys=True):
             return False
-    return all(new_assets[name]["platform"] in ("ios", "linux")
+    return all(new_assets[name]["platform"] in allowed_platforms
                for name in new_assets.keys() - old_assets.keys())
+
+
+def is_optional_manifest_extension(existing, manifest):
+    """只允许同元信息、同已发布资产的严格超集，新增平台限于 iOS/Linux。"""
+    return is_manifest_extension(existing, manifest, allowed_platforms=("ios", "linux"))
+
+
+def _platform_ignored_artifact_names(version, build, platform):
+    if platform == "ios":
+        return {f"{ios_installer_name(version, build)}.sha256"}
+    if platform == "linux":
+        return {"SHA256SUMS", "source-commit.txt", f"{linux_installer_name(version, build)}.sha256"}
+    return set()
+
+
+def _build_manifest_for_present_assets(release, repo, tag, version, build, required_expected):
+    all_expected = expected_installers(version, build, include_ios=True, include_linux=True)
+    optional = tuple(name for name in all_expected if name not in required_expected)
+    installers = installer_assets(release, repo, tag, required_expected, optional=optional)
+    name = release.get("name")
+    notes = release.get("body")
+    published_at = release.get("published_at")
+    if not isinstance(name, str) or not isinstance(notes, str):
+        raise ValueError("Release title and notes must be strings")
+    if not isinstance(published_at, str):
+        raise ValueError("Release has no publication time")
+    timestamp = datetime.fromisoformat(published_at.replace("Z", "+00:00"))
+    if timestamp.utcoffset() is None:
+        raise ValueError("Release publication time has no timezone")
+    return {
+        "schema_version": 1,
+        "version": version,
+        "build_number": int(build),
+        "tag": tag,
+        "name": name,
+        "published_at": timestamp.astimezone(RELEASE_TIMEZONE).isoformat(timespec="seconds"),
+        "release_url": release["html_url"],
+        "release_notes": notes,
+        "assets": [
+            {
+                "name": asset_name,
+                "platform": platform,
+                "arch": arch,
+                "size": installers[asset_name]["size"],
+                "download_url": installers[asset_name]["browser_download_url"],
+                "sha256": asset_sha256(repo, tag, installers[asset_name]),
+            }
+            for asset_name, (platform, arch) in all_expected.items()
+            if asset_name in installers
+        ],
+    }
+
+
+def publish_platform(repo, tag, pubspec, platform, artifacts, notes, output):
+    """独立发布单一平台安装包：首发创建 Release，后续追加资产并单调更新 release.json。"""
+    version, build = read_version(pubspec, tag)
+    required = platform_installers(version, build, platform)
+    all_expected = expected_installers(version, build, include_ios=True, include_linux=True)
+    ignored = _platform_ignored_artifact_names(version, build, platform)
+    paths = sorted(path for path in Path(artifacts).iterdir() if path.name not in ignored)
+    names = {path.name for path in paths}
+    missing = required.keys() - names
+    unexpected = names - required.keys()
+    if missing or unexpected:
+        details = []
+        if missing:
+            details.append(f"missing: {', '.join(sorted(missing))}")
+        if unexpected:
+            details.append(f"unexpected: {', '.join(sorted(unexpected))}")
+        raise ValueError(
+            f"Build artifacts do not match expected {platform} installers ({'; '.join(details)})"
+        )
+    if any(not path.is_file() or path.stat().st_size == 0 for path in paths):
+        raise ValueError("Build artifacts must be non-empty files")
+
+    release = fetch_release(repo, tag)
+    if release is None:
+        if not Path(notes).read_text(encoding="utf-8").strip():
+            raise ValueError("Release notes are empty")
+        gh(
+            "release", "create", tag, *(str(path) for path in paths),
+            f"--repo={repo}", "--verify-tag", f"--title=App {tag}",
+            "--notes-file", str(notes),
+        )
+        release = fetch_release(repo, tag)
+        if release is None:
+            raise ValueError("Created Release could not be read back")
+    else:
+        existing_installers = installer_assets(
+            release, repo, tag, {}, optional=tuple(all_expected.keys()),
+        )
+        to_upload = [path for path in paths if path.name not in existing_installers]
+        if to_upload:
+            gh("release", "upload", tag, *(str(path) for path in to_upload), f"--repo={repo}")
+            release = fetch_release(repo, tag)
+            if release is None:
+                raise ValueError("Updated Release could not be read back")
+        else:
+            print(f"Reusing published {platform} installers for {tag}; they will not be overwritten")
+
+    manifest = _build_manifest_for_present_assets(release, repo, tag, version, build, required)
+    output = Path(output)
+    if output.name != "release.json":
+        raise ValueError("Manifest output must be named release.json")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("x", encoding="utf-8", newline="\n") as file:
+        json.dump(manifest, file, ensure_ascii=False, indent=2)
+        file.write("\n")
+
+    existing = next((asset for asset in release["assets"] if asset["name"] == "release.json"), None)
+    if existing is not None:
+        if existing.get("state") != "uploaded" or type(existing.get("size")) is not int or existing["size"] <= 0:
+            raise ValueError("Existing release.json is not fully uploaded")
+        with tempfile.TemporaryDirectory(prefix="kira-release-json-") as directory:
+            path = download_asset(repo, tag, existing, directory)
+            existing_manifest = json.loads(path.read_text(encoding="utf-8"))
+        current = json.dumps(existing_manifest, sort_keys=True)
+        if current == json.dumps(manifest, sort_keys=True):
+            print(f"release.json for {tag} is already correct; skipping upload")
+            return
+        if not is_manifest_extension(existing_manifest, manifest):
+            raise ValueError("Existing release.json differs; refusing to overwrite it")
+        # 各平台 publish job 共用 concurrency group 串行执行；只替换已验证的子集清单。
+        gh("release", "upload", tag, str(output), f"--repo={repo}", "--clobber")
+    else:
+        gh("release", "upload", tag, str(output), f"--repo={repo}")
+    print(f"Published {platform} and updated release.json for {tag}")
 
 
 def publish_manifest(repo, tag, pubspec, output, *, phase=None):
@@ -332,7 +470,7 @@ def main():
     sys.stderr.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("create", "upload", "attach-ios", "attach-linux"):
+    for command in ("create", "upload", "attach-ios", "attach-linux", "publish"):
         subparser = commands.add_parser(command)
         subparser.add_argument("--repo", required=True)
         subparser.add_argument("--tag", required=True)
@@ -346,8 +484,13 @@ def main():
             subparser.add_argument("--output", default="build/release/release.json")
         elif command == "attach-ios":
             subparser.add_argument("--ipa", required=True)
-        else:
+        elif command == "attach-linux":
             subparser.add_argument("--archive", required=True)
+        else:
+            subparser.add_argument("--platform", choices=("android", "windows", "ios", "linux"), required=True)
+            subparser.add_argument("--artifacts", required=True)
+            subparser.add_argument("--notes", required=True)
+            subparser.add_argument("--output", default="build/release/release.json")
     args = parser.parse_args()
     if args.command == "create":
         create_release(args.repo, args.tag, args.pubspec, args.artifacts, args.notes, include_ios=args.phase != "base")
@@ -355,8 +498,13 @@ def main():
         publish_manifest(args.repo, args.tag, args.pubspec, args.output, phase=args.phase)
     elif args.command == "attach-ios":
         attach_ios(args.repo, args.tag, args.pubspec, args.ipa)
-    else:
+    elif args.command == "attach-linux":
         attach_linux(args.repo, args.tag, args.pubspec, args.archive)
+    else:
+        publish_platform(
+            args.repo, args.tag, args.pubspec, args.platform,
+            args.artifacts, args.notes, args.output,
+        )
 
 
 if __name__ == "__main__":

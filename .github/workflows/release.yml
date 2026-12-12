@@ -6,10 +6,11 @@ name: Build & Release
 #    复用 scripts/build_apk.ps1
 # 2. Windows x64 安装包（Inno Setup），复用 scripts/build_windows.ps1
 # 3. 未签名 iOS IPA 复用 build-ios-package.yml，只构建产物，不改 ios-build 预发布
-# 4. Android 和 Windows 构建成功即创建公开 GitHub Release（正文取标签快照内的 docs/CHANGELOG.md），上传安装包和基础 release.json
-# 5. 基础清单上传后即同步正式版 arm64 APK 和更新说明到固定 CI 预发布
-# 6. iOS 静态分析、脚本校验、烟测和构建成功后，追加校验通过的 IPA 并更新清单；全量测试由发布前独立手动运行
-# 7. Linux 独立构建并追加 tar.gz；iOS/Linux 追加任务串行更新清单，均不阻塞基础发布
+# 4. Linux 独立构建 tar.gz（build-linux.yml）
+# 5. Android / Windows / iOS / Linux 四个发布 job 彼此独立、互不阻塞，共用 release-assets-<tag> 并发组串行读写：
+#    最先完成的平台创建公开 GitHub Release（正文取标签快照内的 docs/CHANGELOG.md）并上传初版 release.json，
+#    后续完成的平台追加各自安装包并单调扩展 release.json；任一平台失败不影响其他平台发布
+# 6. Android 发布完成后立即同步正式版 arm64 APK 和更新说明到固定 CI 预发布，不等待其他平台
 on:
   push:
     tags:
@@ -265,10 +266,13 @@ jobs:
           path: build/windows/installer/kira-*-setup.exe
           if-no-files-found: error
 
-  release:
-    name: Publish Android and Windows Release
-    needs: [release-target, build-android, build-windows]
+  publish-android:
+    name: Publish Android to Release
+    needs: [release-target, build-android]
     runs-on: ubuntu-latest
+    concurrency:
+      group: release-assets-${{ github.event.inputs.tag_name || github.ref_name }}
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
@@ -303,35 +307,72 @@ jobs:
           path: artifacts/
           merge-multiple: true
 
-      - name: Download Windows installer
-        uses: actions/download-artifact@v7
-        with:
-          name: windows-installer
-          path: artifacts/
-
-      - name: Create or reuse GitHub Release
+      - name: Publish Android APKs and update release.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 -I .release-manifest-tools/scripts/generate_release_manifest.py create --phase base \
+          python3 -I .release-manifest-tools/scripts/generate_release_manifest.py publish \
+            --platform android \
             --repo "$GITHUB_REPOSITORY" \
             --tag "$RELEASE_TAG" \
             --pubspec pubspec.yaml \
             --artifacts artifacts/ \
             --notes docs/CHANGELOG.md
 
-      - name: Upload base release.json
+  publish-windows:
+    name: Publish Windows to Release
+    needs: [release-target, build-windows]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-assets-${{ github.event.inputs.tag_name || github.ref_name }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+          sparse-checkout: |
+            docs/CHANGELOG.md
+            pubspec.yaml
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout workflow release manifest tools
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .release-manifest-tools
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/generate_release_manifest.py
+            test/scripts/generate_release_manifest_test.py
+          sparse-checkout-cone-mode: false
+
+      - name: Test release manifest generator
+        run: python3 -I -m unittest discover -s .release-manifest-tools/test/scripts -p 'generate_release_manifest_test.py'
+
+      - name: Download Windows installer
+        uses: actions/download-artifact@v7
+        with:
+          name: windows-installer
+          path: artifacts/
+
+      - name: Publish Windows installer and update release.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 -I .release-manifest-tools/scripts/generate_release_manifest.py upload --phase base \
+          python3 -I .release-manifest-tools/scripts/generate_release_manifest.py publish \
+            --platform windows \
             --repo "$GITHUB_REPOSITORY" \
             --tag "$RELEASE_TAG" \
-            --pubspec pubspec.yaml
+            --pubspec pubspec.yaml \
+            --artifacts artifacts/ \
+            --notes docs/CHANGELOG.md
 
-  append-ios:
-    name: Append iOS to Release
-    needs: [release-target, release, build-ios]
+  publish-ios:
+    name: Publish iOS to Release
+    needs: [release-target, build-ios]
     if: ${{ success() && needs.release-target.outputs.build_ios == 'true' }}
     runs-on: ubuntu-latest
     concurrency:
@@ -345,6 +386,7 @@ jobs:
           ref: refs/tags/${{ env.RELEASE_TAG }}
           persist-credentials: false
           sparse-checkout: |
+            docs/CHANGELOG.md
             pubspec.yaml
             scripts/package_ios.py
           sparse-checkout-cone-mode: false
@@ -383,28 +425,21 @@ jobs:
         shell: bash
         run: python3 -I scripts/package_ios.py verify-release --artifact-dir ios-artifact/ --pubspec pubspec.yaml
 
-      - name: Append verified IPA to GitHub Release
+      - name: Publish verified IPA and update release.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 -I .release-manifest-tools/scripts/generate_release_manifest.py attach-ios \
+          python3 -I .release-manifest-tools/scripts/generate_release_manifest.py publish \
+            --platform ios \
             --repo "$GITHUB_REPOSITORY" \
             --tag "$RELEASE_TAG" \
             --pubspec pubspec.yaml \
-            --ipa ios-artifact/*.ipa
+            --artifacts ios-artifact/ \
+            --notes docs/CHANGELOG.md
 
-      - name: Upload complete release.json
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          python3 -I .release-manifest-tools/scripts/generate_release_manifest.py upload --phase complete \
-            --repo "$GITHUB_REPOSITORY" \
-            --tag "$RELEASE_TAG" \
-            --pubspec pubspec.yaml
-
-  append-linux:
-    name: Append Linux to Release
-    needs: [release-target, release, build-linux]
+  publish-linux:
+    name: Publish Linux to Release
+    needs: [release-target, build-linux]
     if: ${{ success() && needs.release-target.outputs.build_linux == 'true' }}
     runs-on: ubuntu-latest
     concurrency:
@@ -417,7 +452,9 @@ jobs:
         with:
           ref: refs/tags/${{ env.RELEASE_TAG }}
           persist-credentials: false
-          sparse-checkout: pubspec.yaml
+          sparse-checkout: |
+            docs/CHANGELOG.md
+            pubspec.yaml
           sparse-checkout-cone-mode: false
 
       - name: Checkout workflow release manifest tools
@@ -460,28 +497,21 @@ jobs:
             --artifact-dir linux-artifact/ --pubspec pubspec.yaml \
             --tag "$RELEASE_TAG" --source-sha "$SOURCE_SHA"
 
-      - name: Append verified Linux archive to GitHub Release
+      - name: Publish verified Linux archive and update release.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 -I .release-manifest-tools/scripts/generate_release_manifest.py attach-linux \
+          python3 -I .release-manifest-tools/scripts/generate_release_manifest.py publish \
+            --platform linux \
             --repo "$GITHUB_REPOSITORY" \
             --tag "$RELEASE_TAG" \
             --pubspec pubspec.yaml \
-            --archive linux-artifact/*.tar.gz
-
-      - name: Upload release.json with Linux
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          python3 -I .release-manifest-tools/scripts/generate_release_manifest.py upload --phase linux \
-            --repo "$GITHUB_REPOSITORY" \
-            --tag "$RELEASE_TAG" \
-            --pubspec pubspec.yaml
+            --artifacts linux-artifact/ \
+            --notes docs/CHANGELOG.md
 
   sync-ci-release:
     name: Sync release APK to CI
-    needs: release
+    needs: publish-android
     runs-on: ubuntu-latest
     permissions:
       contents: write
