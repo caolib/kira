@@ -1,4 +1,3 @@
-import shlex
 import shutil
 import subprocess
 import tempfile
@@ -37,7 +36,10 @@ class FlutterTestsWorkflowTest(unittest.TestCase):
         })
         self.assertEqual(set(self.workflow["jobs"]), {"test"})
         self.assertEqual(self.job["runs-on"], "ubuntu-24.04")
-        self.assertNotIn("strategy", self.job)
+        self.assertEqual(self.job["strategy"], {
+            "fail-fast": "false",
+            "matrix": {"shard": ["1", "2", "3", "4"]},
+        })
 
     def test_source_is_immutable_and_setup_is_shared(self):
         checkout = self.job["steps"][0]
@@ -50,21 +52,18 @@ class FlutterTestsWorkflowTest(unittest.TestCase):
         self.assertEqual(setup["uses"], "./.github/actions/setup-flutter")
         self.assertIs(self.job["steps"][1], setup)
 
-    def test_full_suite_is_parallel_without_filters_or_coverage(self):
+    def test_full_suite_is_sharded_without_filters_or_coverage(self):
         tests = self.step("Full Flutter tests")
         self.assertEqual(tests["id"], "tests")
         self.assertNotIn("if", tests)
+        self.assertEqual(tests["env"], {
+            "SHARD_INDEX": "${{ matrix.shard }}",
+            "SHARD_TOTAL": "4",
+        })
         self.assertEqual(self.job["timeout-minutes"], "60")
         self.assertEqual(tests["timeout-minutes"], "45")
-        self.assertEqual(tests["run"].splitlines()[:2], [
-            "set -euo pipefail", "mkdir -p artifacts/flutter-tests",
-        ])
-        self.assertEqual(shlex.split(tests["run"].replace("\\\n", " ").splitlines()[2]), [
-            "flutter", "test", "--no-pub", "--concurrency", "$(nproc)",
-            "--reporter", "expanded", "--file-reporter",
-            "json:artifacts/flutter-tests/results.json", "2>&1", "|", "tee",
-            "artifacts/flutter-tests/flutter-tests.log",
-        ])
+        self.assertIn("flutter test --no-pub --concurrency \"$(nproc)\" --reporter expanded", tests["run"])
+        self.assertIn('"${shard_files[@]}"', tests["run"])
         for step in self.job["steps"]:
             self.assertNotIn("continue-on-error", step)
         self.assertNotIn("continue-on-error", self.job)
@@ -74,7 +73,7 @@ class FlutterTestsWorkflowTest(unittest.TestCase):
         self.assertEqual(upload["if"], "${{ always() }}")
         self.assertEqual(upload["uses"], "actions/upload-artifact@v6")
         self.assertEqual(upload["with"], {
-            "name": "flutter-tests-${{ github.run_id }}-${{ github.run_attempt }}",
+            "name": "flutter-tests-${{ github.run_id }}-${{ github.run_attempt }}-shard-${{ matrix.shard }}",
             "path": "artifacts/flutter-tests/",
             "retention-days": "14",
             "if-no-files-found": "warn",
@@ -85,6 +84,8 @@ class FlutterTestsWorkflowTest(unittest.TestCase):
         self.assertEqual(summary["if"], "${{ always() }}")
         self.assertEqual(summary["env"], {
             "SOURCE_SHA": "${{ github.sha }}",
+            "SHARD_INDEX": "${{ matrix.shard }}",
+            "SHARD_TOTAL": "4",
             "TEST_OUTCOME": "${{ steps.tests.outcome }}",
         })
         self.assertIn('"$SOURCE_SHA"', summary["run"])
@@ -105,11 +106,51 @@ class FlutterTestsWorkflowTest(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stderr)
 
     @unittest.skipUnless(BASH, "Bash is required for shell contracts")
-    def test_flutter_exit_code_survives_log_pipeline(self):
+    def test_sharding_partitions_all_files_and_preserves_exit_code(self):
         script = self.step("Full Flutter tests")["run"]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            test_dir = root / "test" / "sub"
+            test_dir.mkdir(parents=True)
+            expected = {
+                "test/a_test.dart": "x" * 100,
+                "test/b_test.dart": "x" * 50,
+                "test/sub/c_test.dart": "x" * 30,
+                "test/sub/d_test.dart": "x" * 10,
+                "test/sub/e_test.dart": "x" * 5,
+            }
+            for rel, content in expected.items():
+                (root / rel).write_text(content, encoding="utf-8")
+            (root / "test/helper.dart").write_text("// helper", encoding="utf-8")
+
+            seen = []
+            for shard in range(1, 5):
+                stub = (
+                    f"export SHARD_INDEX={shard} SHARD_TOTAL=4\n"
+                    "nproc() { printf '4\\n'; }\n"
+                    "flutter() { printf '%s\\n' \"$@\"; return 0; }\n"
+                )
+                result = subprocess.run(
+                    [BASH, "-c", stub + script], cwd=directory, text=True,
+                    capture_output=True, encoding="utf-8", check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                log = root / f"artifacts/flutter-tests/flutter-tests-shard-{shard}.log"
+                shard_files = [
+                    line for line in log.read_text(encoding="utf-8").splitlines()
+                    if line.endswith("_test.dart")
+                ]
+                self.assertTrue(shard_files, f"shard {shard} had no files")
+                seen.extend(shard_files)
+
+            self.assertEqual(sorted(seen), sorted(expected.keys()))
+
         for exit_code in (0, 23):
             with self.subTest(exit_code=exit_code), tempfile.TemporaryDirectory() as directory:
+                (Path(directory) / "test").mkdir()
+                (Path(directory) / "test/only_test.dart").write_text("void main() {}", encoding="utf-8")
                 stub = (
+                    "export SHARD_INDEX=1 SHARD_TOTAL=1\n"
                     "nproc() { printf '4\\n'; }\n"
                     f"flutter() {{ printf 'stub test output\\n'; return {exit_code}; }}\n"
                 )
@@ -118,7 +159,7 @@ class FlutterTestsWorkflowTest(unittest.TestCase):
                     capture_output=True, encoding="utf-8", check=False,
                 )
                 self.assertEqual(result.returncode, exit_code, result.stderr)
-                log = Path(directory) / "artifacts/flutter-tests/flutter-tests.log"
+                log = Path(directory) / "artifacts/flutter-tests/flutter-tests-shard-1.log"
                 self.assertEqual(log.read_text(encoding="utf-8"), "stub test output\n")
 
 

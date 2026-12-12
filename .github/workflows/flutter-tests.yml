@@ -20,9 +20,13 @@ env:
 
 jobs:
   test:
-    name: All unit and widget tests
+    name: All unit and widget tests (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -35,34 +39,54 @@ jobs:
       - name: Full Flutter tests
         id: tests
         timeout-minutes: 45
+        env:
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_TOTAL: "4"
         run: |
           set -euo pipefail
           mkdir -p artifacts/flutter-tests
+          mapfile -t shard_files < <(python3 -c '
+          import os, sys
+          from pathlib import Path
+          shard_index = int(os.environ["SHARD_INDEX"]) - 1
+          shard_total = int(os.environ["SHARD_TOTAL"])
+          files = sorted(
+              Path("test").rglob("*_test.dart"),
+              key=lambda p: (-p.stat().st_size, p.as_posix()),
+          )
+          for i, path in enumerate(files):
+              if i % shard_total == shard_index:
+                  print(path.as_posix())
+          ')
+          test "${#shard_files[@]}" -gt 0
           flutter test --no-pub --concurrency "$(nproc)" --reporter expanded \
-            --file-reporter json:artifacts/flutter-tests/results.json \
-            2>&1 | tee artifacts/flutter-tests/flutter-tests.log
+            --file-reporter "json:artifacts/flutter-tests/results-shard-${SHARD_INDEX}.json" \
+            "${shard_files[@]}" \
+            2>&1 | tee "artifacts/flutter-tests/flutter-tests-shard-${SHARD_INDEX}.log"
 
       - name: Test status summary
         if: ${{ always() }}
         env:
           SOURCE_SHA: ${{ github.sha }}
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_TOTAL: "4"
           TEST_OUTCOME: ${{ steps.tests.outcome }}
         run: |
           set -euo pipefail
           {
-            printf '## Full Flutter tests\n\n'
+            printf '## Full Flutter tests (shard %s/%s)\n\n' "$SHARD_INDEX" "$SHARD_TOTAL"
             printf -- '- Source commit: `%s`\n' "$SOURCE_SHA"
             printf -- '- Runner: Ubuntu 24.04 (x64)\n'
             printf -- '- Concurrent test processes: %s\n' "$(nproc)"
             printf -- '- Test result: %s\n\n' "$TEST_OUTCOME"
-            printf 'Runs the complete `test/` suite, not device integration tests or native platform builds.\n'
+            printf 'Runs shard %s/%s of the complete `test/` suite, not device integration tests or native platform builds.\n' "$SHARD_INDEX" "$SHARD_TOTAL"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Retain test reports
         if: ${{ always() }}
         uses: actions/upload-artifact@v6
         with:
-          name: flutter-tests-${{ github.run_id }}-${{ github.run_attempt }}
+          name: flutter-tests-${{ github.run_id }}-${{ github.run_attempt }}-shard-${{ matrix.shard }}
           path: artifacts/flutter-tests/
           retention-days: 14
           if-no-files-found: warn
