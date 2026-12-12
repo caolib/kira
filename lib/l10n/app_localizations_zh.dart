@@ -1260,6 +1260,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bookmarksTitle => '书签';
 
   @override
+  String get sideNavBrowseLabel => '浏览';
+
+  @override
+  String get sideNavDownloadLabel => '下载';
+
+  @override
   String bookmarksTabClearContent(String type) {
     return '确定清空所有$type书签？';
   }
@@ -5905,6 +5911,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get bookmarksTitle => '書籤';
+
+  @override
+  String get sideNavBrowseLabel => '瀏覽';
+
+  @override
+  String get sideNavDownloadLabel => '下載';
 
   @override
   String bookmarksTabClearContent(String type) {

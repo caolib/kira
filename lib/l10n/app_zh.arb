@@ -764,6 +764,8 @@
   "downloadCenterTitle": "下载中心",
   "browseHistoryTitle": "浏览记录",
   "bookmarksTitle": "书签",
+  "sideNavBrowseLabel": "浏览",
+  "sideNavDownloadLabel": "下载",
   "bookmarksTabClearContent": "确定清空所有{type}书签？",
   "@bookmarksTabClearContent": {
     "placeholders": {"type": {"type": "String"}}

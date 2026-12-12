@@ -737,6 +737,8 @@
   "downloadCenterTitle": "下載中心",
   "browseHistoryTitle": "瀏覽記錄",
   "bookmarksTitle": "書籤",
+  "sideNavBrowseLabel": "瀏覽",
+  "sideNavDownloadLabel": "下載",
   "bookmarksTabClearContent": "確定清空所有{type}書籤？",
   "@bookmarksTabClearContent": {
     "placeholders": {"type": {"type": "String"}}

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/user_manager.dart';
+import 'package:kira/routing/app_router.dart';
 import 'package:kira/routing/main_shell.dart';
 import 'package:kira/utils/app_update.dart';
 import 'package:kira/utils/remote_notice_service.dart';
@@ -120,6 +121,21 @@ GoRouter _buildRouter() {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: '/bookmarks',
+        name: AppRoutes.bookmarks,
+        builder: (_, _) => const _MarkerPage('page-bookmarks'),
+      ),
+      GoRoute(
+        path: '/browse-history',
+        name: AppRoutes.browseHistory,
+        builder: (_, _) => const _MarkerPage('page-browse-history'),
+      ),
+      GoRoute(
+        path: '/download-center',
+        name: AppRoutes.downloadCenter,
+        builder: (_, _) => const _MarkerPage('page-download-center'),
       ),
     ],
   );
@@ -387,5 +403,42 @@ void main() {
     for (final marker in branchMarkers) {
       expect(_branchBoundary(tester, marker), isNotNull, reason: marker);
     }
+  });
+
+  testWidgets('横屏侧边栏居中且提供书签、浏览记录、下载中心快捷入口', (tester) async {
+    tester.view.physicalSize = const Size(960, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final router = _buildRouter();
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_buildApp(router));
+    await tester.pumpAndSettle();
+    await _pumpThroughWarmUp(tester);
+
+    final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+    expect(rail.groupAlignment, 0.0);
+
+    for (final entry in [
+      ('书签', 'page-bookmarks'),
+      ('浏览', 'page-browse-history'),
+      ('下载', 'page-download-center'),
+    ]) {
+      final button = find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text(entry.$1),
+      );
+      expect(button, findsOneWidget);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text(entry.$2), findsOneWidget);
+      router.pop();
+      await tester.pumpAndSettle();
+    }
+
+    // 矮横屏（如手机横屏）下侧边栏可滚动，不发生溢出。
+    tester.view.physicalSize = const Size(800, 360);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

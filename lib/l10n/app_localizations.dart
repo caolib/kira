@@ -2365,6 +2365,18 @@ abstract class AppLocalizations {
   /// **'书签'**
   String get bookmarksTitle;
 
+  /// No description provided for @sideNavBrowseLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'浏览'**
+  String get sideNavBrowseLabel;
+
+  /// No description provided for @sideNavDownloadLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载'**
+  String get sideNavDownloadLabel;
+
   /// No description provided for @bookmarksTabClearContent.
   ///
   /// In zh, this message translates to:

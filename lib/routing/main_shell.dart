@@ -8,6 +8,7 @@ import 'package:google_nav_bar/google_nav_bar.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/user_manager.dart';
+import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_shadows.dart';
 import '../theme/app_spacing.dart';
@@ -18,6 +19,7 @@ import '../utils/remote_notice_service.dart';
 import '../utils/settings_rebuild_guard.dart';
 import '../utils/toast.dart';
 import '../widgets/nav_bar_inset.dart';
+import 'app_router.dart';
 import 'branch_activation.dart';
 
 part 'main_shell_parts/main_shell_badges.dart';
@@ -397,23 +399,85 @@ class _MainShellState extends State<MainShell>
         : widget.navigationShell;
   }
 
+  void _openSideNavShortcut(String routeName) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    context.pushNamed(routeName);
+  }
+
   Widget _buildSideNavRail({
     required List<String> orderedKeys,
     required int selectedIndex,
     required AppLocalizations l10n,
   }) {
     final cs = Theme.of(context).colorScheme;
-    return SafeArea(
-      child: NavigationRail(
-        selectedIndex: selectedIndex,
-        onDestinationSelected: (index) =>
-            _goToDestination(orderedKeys, index, resetIfSelected: true),
-        backgroundColor: cs.surfaceContainer,
-        labelType: NavigationRailLabelType.all,
-        groupAlignment: -1.0,
-        destinations: [
-          for (final key in orderedKeys)
-            _buildRailDestination(key: key, label: _navLabel(l10n, key)),
+    return ColoredBox(
+      color: cs.surfaceContainer,
+      child: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: NavigationRail(
+                  selectedIndex: selectedIndex,
+                  onDestinationSelected: (index) => _goToDestination(
+                    orderedKeys,
+                    index,
+                    resetIfSelected: true,
+                  ),
+                  backgroundColor: Colors.transparent,
+                  labelType: NavigationRailLabelType.all,
+                  groupAlignment: 0.0,
+                  destinations: [
+                    for (final key in orderedKeys)
+                      _buildRailDestination(
+                        key: key,
+                        label: _navLabel(l10n, key),
+                      ),
+                  ],
+                  trailing: _buildSideNavShortcuts(l10n),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSideNavShortcuts(AppLocalizations l10n) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 28,
+            child: Divider(
+              height: 1,
+              thickness: 1,
+              color: cs.outlineVariant.withValues(alpha: 0.6),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _SideNavShortcutButton(
+            icon: Icons.bookmark_outline_rounded,
+            label: l10n.bookmarksTitle,
+            onTap: () => _openSideNavShortcut(AppRoutes.bookmarks),
+          ),
+          _SideNavShortcutButton(
+            icon: Icons.history_rounded,
+            label: l10n.sideNavBrowseLabel,
+            tooltip: l10n.browseHistoryTitle,
+            onTap: () => _openSideNavShortcut(AppRoutes.browseHistory),
+          ),
+          _SideNavShortcutButton(
+            icon: Icons.download_done_rounded,
+            label: l10n.sideNavDownloadLabel,
+            tooltip: l10n.downloadCenterTitle,
+            onTap: () => _openSideNavShortcut(AppRoutes.downloadCenter),
+          ),
         ],
       ),
     );
@@ -570,6 +634,60 @@ class _MainShellState extends State<MainShell>
       icon: item.selectedIcon,
       text: label,
       leading: _NoticeBadgeIcon(child: Icon(item.selectedIcon, size: iconSize)),
+    );
+  }
+}
+
+/// 侧边栏快捷入口按钮：与 [NavigationRailDestination] 保持相同的宽度与图文层级。
+class _SideNavShortcutButton extends StatelessWidget {
+  const _SideNavShortcutButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.tooltip,
+  });
+
+  final IconData icon;
+  final String label;
+  final String? tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    return Tooltip(
+      message: tooltip ?? label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: AppRadius.lgR,
+          onTap: onTap,
+          child: SizedBox(
+            width: 64,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs,
+                vertical: AppSpacing.sm,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: AppIconSize.xl, color: cs.onSurfaceVariant),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
