@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/widgets/pinch_zoomable.dart';
@@ -554,5 +555,241 @@ void main() {
     await g3.up();
     await tester.pumpAndSettle();
     expect(controller.isScaleGestureActive, isFalse);
+  });
+
+  testWidgets('PinchZoomPanTracker 在缩放识别器接管后不触发起手残留速度滑行', (tester) async {
+    final controller = PinchZoomController();
+    final tracker = PinchZoomPanTracker(controller);
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Listener(
+          onPointerDown: tracker.onPointerDown,
+          onPointerMove: (e) =>
+              tracker.onPointerMove(e, panAxis: Axis.horizontal),
+          onPointerUp: (e) => tracker.onPointerUp(e, panAxis: Axis.horizontal),
+          onPointerCancel: tracker.onPointerCancel,
+          child: PinchZoomable(
+            controller: controller,
+            child: const ColoredBox(color: Colors.white),
+          ),
+        ),
+      ),
+    );
+
+    await pinch(
+      tester,
+      finger1: const Offset(200, 200),
+      finger2: const Offset(600, 400),
+      delta1: const Offset(-90, -90),
+      delta2: const Offset(90, 90),
+    );
+    expect(controller.zoomed, isTrue);
+
+    // 前两帧快速向左移动（总位移 14px < kTouchSlop），此时由 tracker 采样并平移。
+    final stylus = TestPointer(50, PointerDeviceKind.stylus);
+    await tester.sendEventToBinding(
+      stylus.down(
+        const Offset(400, 300),
+        timeStamp: const Duration(milliseconds: 1000),
+      ),
+    );
+    await tester.pump();
+    final beforeFirstMove = controller.offset.dx;
+    await tester.sendEventToBinding(
+      stylus.move(
+        const Offset(393, 300),
+        timeStamp: const Duration(milliseconds: 1008),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 8));
+    expect(controller.offset.dx, lessThan(beforeFirstMove));
+    await tester.sendEventToBinding(
+      stylus.move(
+        const Offset(386, 300),
+        timeStamp: const Duration(milliseconds: 1016),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 8));
+
+    // 继续移动越过 kTouchSlop，使内层 ScaleGestureRecognizer 接管，随后原地停顿再抬起。
+    await tester.sendEventToBinding(
+      stylus.move(
+        const Offset(350, 300),
+        timeStamp: const Duration(milliseconds: 1032),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(controller.isScaleGestureActive, isTrue);
+
+    await tester.sendEventToBinding(
+      stylus.move(
+        const Offset(350, 300),
+        timeStamp: const Duration(milliseconds: 1300),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 268));
+    final atReleaseDx = controller.offset.dx;
+    await tester.sendEventToBinding(
+      stylus.up(timeStamp: const Duration(milliseconds: 1320)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+
+    // 松手前已停住：不得沿前 14px 的残留向左速度继续滑行。
+    expect(controller.offset.dx, closeTo(atReleaseDx, 0.01));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('PinchZoomable 与 PinchZoomPanTracker 忽略鼠标右键拖动，并在多指取消后恢复单笔平移', (
+    tester,
+  ) async {
+    final controller = PinchZoomController();
+    final tracker = PinchZoomPanTracker(controller);
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Listener(
+          onPointerDown: tracker.onPointerDown,
+          onPointerMove: (e) =>
+              tracker.onPointerMove(e, panAxis: Axis.horizontal),
+          onPointerUp: (e) => tracker.onPointerUp(e, panAxis: Axis.horizontal),
+          onPointerCancel: tracker.onPointerCancel,
+          child: PinchZoomable(
+            controller: controller,
+            child: const ColoredBox(color: Colors.white),
+          ),
+        ),
+      ),
+    );
+
+    await pinch(
+      tester,
+      finger1: const Offset(200, 200),
+      finger2: const Offset(600, 400),
+      delta1: const Offset(-90, -90),
+      delta2: const Offset(90, 90),
+    );
+    expect(controller.zoomed, isTrue);
+
+    // 鼠标右键大距离拖动不应触发平移或滑行（同时覆盖 tracker 与 ScaleGestureRecognizer）。
+    final secondaryDx = controller.offset.dx;
+    final rightMouse = TestPointer(60, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(
+      rightMouse.down(
+        const Offset(400, 300),
+        buttons: kSecondaryMouseButton,
+        timeStamp: const Duration(milliseconds: 1000),
+      ),
+    );
+    await tester.pump();
+    for (var i = 1; i <= 4; i++) {
+      await tester.sendEventToBinding(
+        rightMouse.move(
+          Offset(400 - 20.0 * i, 300),
+          timeStamp: Duration(milliseconds: 1000 + 16 * i),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.sendEventToBinding(
+      rightMouse.up(timeStamp: const Duration(milliseconds: 1080)),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.offset.dx, equals(secondaryDx));
+
+    // 触控笔按下期间有第二根误触指针按下并取消，剩余触控笔仍可恢复平移。
+    final beforeStylusDx = controller.offset.dx;
+    final stylus = TestPointer(62, PointerDeviceKind.stylus);
+    final palm = TestPointer(63);
+    await tester.sendEventToBinding(
+      stylus.down(
+        const Offset(400, 300),
+        timeStamp: const Duration(milliseconds: 3000),
+      ),
+    );
+    await tester.sendEventToBinding(
+      palm.down(
+        const Offset(450, 300),
+        timeStamp: const Duration(milliseconds: 3004),
+      ),
+    );
+    await tester.sendEventToBinding(
+      palm.cancel(timeStamp: const Duration(milliseconds: 3008)),
+    );
+    await tester.pump();
+    await tester.sendEventToBinding(
+      stylus.move(
+        const Offset(390, 300),
+        timeStamp: const Duration(milliseconds: 3016),
+      ),
+    );
+    await tester.pump();
+    expect(controller.offset.dx, lessThan(beforeStylusDx));
+    await tester.sendEventToBinding(
+      stylus.up(timeStamp: const Duration(milliseconds: 3032)),
+    );
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('PinchZoomPanTracker 鼠标左键切换非主键后清除残留滑行速度', (tester) async {
+    final controller = PinchZoomController();
+    final tracker = PinchZoomPanTracker(controller);
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: PinchZoomable(
+          controller: controller,
+          child: const ColoredBox(color: Colors.white),
+        ),
+      ),
+    );
+
+    await pinch(
+      tester,
+      finger1: const Offset(200, 200),
+      finger2: const Offset(600, 400),
+      delta1: const Offset(-90, -90),
+      delta2: const Offset(90, 90),
+    );
+    expect(controller.zoomed, isTrue);
+
+    // 直接向 tracker 喂事件以隔离 ScaleGestureRecognizer。
+    final startDx = controller.offset.dx;
+    final mouse = TestPointer(70, PointerDeviceKind.mouse);
+    tracker.onPointerDown(
+      mouse.down(
+        const Offset(400, 300),
+        buttons: kPrimaryMouseButton,
+        timeStamp: const Duration(milliseconds: 1000),
+      ),
+    );
+    for (var i = 1; i <= 3; i++) {
+      tracker.onPointerMove(
+        mouse.move(
+          Offset(400 - 20.0 * i, 300),
+          timeStamp: Duration(milliseconds: 1000 + 8 * i),
+        ),
+        panAxis: Axis.horizontal,
+      );
+    }
+    expect(controller.offset.dx, lessThan(startDx));
+
+    // 切换为右键移动后抬起：不应按先前左键高速启动滑行。
+    final beforeSwapDx = controller.offset.dx;
+    tracker.onPointerMove(
+      mouse.move(
+        const Offset(330, 300),
+        buttons: kSecondaryMouseButton,
+        timeStamp: const Duration(milliseconds: 1032),
+      ),
+      panAxis: Axis.horizontal,
+    );
+    tracker.onPointerUp(
+      mouse.up(timeStamp: const Duration(milliseconds: 1040)),
+      panAxis: Axis.horizontal,
+    );
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(controller.offset.dx, closeTo(beforeSwapDx, 0.01));
   });
 }
