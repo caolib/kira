@@ -11,6 +11,7 @@ import '../../theme/app_status_colors.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/error_retry_view.dart';
 import '../../widgets/section_header.dart';
+import '../../widgets/setting_search_target.dart';
 import '../../widgets/setting_tile_group.dart';
 import 'backup_auto_sync_controls.dart';
 import 'backup_labels.dart';
@@ -266,10 +267,13 @@ class _WebDavPanelState extends State<WebDavPanel> {
       spacing: AppSpacing.sm,
       runSpacing: AppSpacing.sm,
       children: [
-        FilledButton.icon(
-          onPressed: connected && widget.canUpload ? widget.onUpload : null,
-          icon: const Icon(Icons.cloud_upload_outlined),
-          label: Text(l10n.backupUpload),
+        SettingAnchor(
+          id: 'backup.backupUpload',
+          child: FilledButton.icon(
+            onPressed: connected && widget.canUpload ? widget.onUpload : null,
+            icon: const Icon(Icons.cloud_upload_outlined),
+            label: Text(l10n.backupUpload),
+          ),
         ),
         OutlinedButton.icon(
           onPressed: connected && !widget.listing ? _refresh : null,
@@ -292,10 +296,13 @@ class _WebDavPanelState extends State<WebDavPanel> {
             icon: const Icon(Icons.checklist),
             label: Text(l10n.backupSelectFiles),
           ),
-        OutlinedButton.icon(
-          onPressed: connected ? widget.onTest : null,
-          icon: const Icon(Icons.lan_outlined),
-          label: Text(l10n.backupTestConnection),
+        SettingAnchor(
+          id: 'backup.backupTestConnection',
+          child: OutlinedButton.icon(
+            onPressed: connected ? widget.onTest : null,
+            icon: const Icon(Icons.lan_outlined),
+            label: Text(l10n.backupTestConnection),
+          ),
         ),
       ],
     );
@@ -305,9 +312,12 @@ class _WebDavPanelState extends State<WebDavPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(
-          title: l10n.backupRemoteFilesSection,
-          icon: Icons.cloud_done_outlined,
+        SettingAnchor(
+          id: 'backup.backupRemoteFilesSection',
+          child: SectionHeader(
+            title: l10n.backupRemoteFilesSection,
+            icon: Icons.cloud_done_outlined,
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         if (widget.error case final message?)
@@ -373,42 +383,73 @@ class _WebDavPanelState extends State<WebDavPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(
-          title: l10n.backupWebDavSettingsSection,
-          icon: Icons.cloud_outlined,
+        SettingAnchor(
+          id: 'backup.backupWebDavSettingsSection',
+          child: SectionHeader(
+            title: l10n.backupWebDavSettingsSection,
+            icon: Icons.cloud_outlined,
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         SettingTileGroup(
           children: [
-            SwitchListTile(
-              secondary: const Icon(Icons.cloud_outlined),
-              title: Text(l10n.backupWebDav),
-              value: widget.enabled,
-              onChanged: _interactive ? widget.onToggle : null,
-            ),
-            ListTile(
-              leading: const Icon(Icons.settings_outlined),
-              title: Text(l10n.backupWebDavConfiguration),
-              subtitle: Text(
-                config?.root.toString() ?? l10n.backupWebDavNotConfigured,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
+            SettingAnchor(
+              id: 'backup.backupWebDav',
+              child: SwitchListTile(
+                secondary: const Icon(Icons.cloud_outlined),
+                title: Text(l10n.backupWebDav),
+                value: widget.enabled,
+                onChanged: _interactive ? widget.onToggle : null,
               ),
-              trailing: const Icon(Icons.chevron_right),
-              enabled: _interactive,
-              onTap: widget.onConfigure,
             ),
-            ListTile(
-              leading: const Icon(Icons.inventory_2_outlined),
-              title: Text(l10n.backupRetentionTitle),
-              subtitle: Text(
-                widget.retentionLimit == 0
-                    ? l10n.backupRetentionUnlimited
-                    : l10n.backupRetentionCount(widget.retentionLimit),
+            SettingAnchor(
+              id: 'backup.backupWebDavConfiguration',
+              child: SettingAnchor(
+                id: 'backup.backupWebDavServer',
+                child: SettingAnchor(
+                  id: 'backup.backupWebDavDirectory',
+                  child: SettingAnchor(
+                    id: 'backup.backupWebDavUsername',
+                    child: SettingAnchor(
+                      id: 'backup.backupWebDavPassword',
+                      child: SettingAnchor(
+                        id: 'backup.backupWebDavPresetTitle',
+                        child: ListTile(
+                          leading: const Icon(Icons.settings_outlined),
+                          title: Text(l10n.backupWebDavConfiguration),
+                          subtitle: Text(
+                            config?.root.toString() ??
+                                l10n.backupWebDavNotConfigured,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          enabled: _interactive,
+                          onTap: widget.onConfigure,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
-              trailing: const Icon(Icons.chevron_right),
-              enabled: _interactive,
-              onTap: _editRetention,
+            ),
+            SettingAnchor(
+              id: 'backup.backupRetentionTitle',
+              child: SettingAnchor(
+                id: 'backup.backupRetentionUnlimited',
+                child: ListTile(
+                  leading: const Icon(Icons.inventory_2_outlined),
+                  title: Text(l10n.backupRetentionTitle),
+                  subtitle: Text(
+                    widget.retentionLimit == 0
+                        ? l10n.backupRetentionUnlimited
+                        : l10n.backupRetentionCount(widget.retentionLimit),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  enabled: _interactive,
+                  onTap: _editRetention,
+                ),
+              ),
             ),
           ],
         ),
@@ -420,9 +461,12 @@ class _WebDavPanelState extends State<WebDavPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(
-          title: l10n.backupAutomationSection,
-          icon: Icons.sync_rounded,
+        SettingAnchor(
+          id: 'backup.backupAutomationSection',
+          child: SectionHeader(
+            title: l10n.backupAutomationSection,
+            icon: Icons.sync_rounded,
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         BackupAutoSyncControls(
@@ -457,11 +501,14 @@ class _WebDavPanelState extends State<WebDavPanel> {
         children: [
           SettingTileGroup(
             children: [
-              SwitchListTile(
-                secondary: const Icon(Icons.cloud_outlined),
-                title: Text(l10n.backupWebDav),
-                value: widget.enabled,
-                onChanged: _interactive ? widget.onToggle : null,
+              SettingAnchor(
+                id: 'backup.backupWebDav',
+                child: SwitchListTile(
+                  secondary: const Icon(Icons.cloud_outlined),
+                  title: Text(l10n.backupWebDav),
+                  value: widget.enabled,
+                  onChanged: _interactive ? widget.onToggle : null,
+                ),
               ),
             ],
           ),

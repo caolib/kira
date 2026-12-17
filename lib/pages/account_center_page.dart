@@ -18,6 +18,7 @@ import '../utils/screen_layout.dart';
 import '../utils/toast.dart';
 import '../widgets/account_avatar.dart';
 import '../widgets/select_tile.dart';
+import '../widgets/setting_search_target.dart';
 import '../widgets/setting_tile_group.dart';
 
 class AccountCenterPage extends StatefulWidget {
@@ -260,21 +261,27 @@ class _AccountCenterPageState extends State<AccountCenterPage> {
     final hp = ScreenLayout.horizontalPadding(MediaQuery.sizeOf(context).width);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.accountCenterTitle)),
-      body: ListView(
+      body: SettingsListView(
         padding: EdgeInsets.fromLTRB(hp, AppSpacing.md, hp, AppSpacing.xl),
         children: [
           _SectionLabel(l10n.accountCenterActiveLabel),
           SettingTileGroup(
             children: [
-              _accountSelectTile(
-                Icons.menu_book_rounded,
-                l10n.accountCenterComicAccount,
-                _comicSelect(l10n),
+              SettingAnchor(
+                id: 'account.accountCenterComicAccount',
+                child: _accountSelectTile(
+                  Icons.menu_book_rounded,
+                  l10n.accountCenterComicAccount,
+                  _comicSelect(l10n),
+                ),
               ),
-              _accountSelectTile(
-                Icons.auto_stories_rounded,
-                l10n.accountCenterNovelAccount,
-                _novelSelect(l10n),
+              SettingAnchor(
+                id: 'account.accountCenterNovelAccount',
+                child: _accountSelectTile(
+                  Icons.auto_stories_rounded,
+                  l10n.accountCenterNovelAccount,
+                  _novelSelect(l10n),
+                ),
               ),
             ],
           ),
@@ -341,11 +348,14 @@ class _AccountCenterPageState extends State<AccountCenterPage> {
                   onCopy: () => _copyToken(account.token),
                   onLogout: () => _removeCopy(account),
                 ),
-              ListTile(
-                key: const ValueKey('add-account'),
-                leading: const Icon(Icons.person_add_alt_1),
-                title: Text(l10n.addAccountButton),
-                onTap: _busy ? null : _login,
+              SettingAnchor(
+                id: 'account.addAccountButton',
+                child: ListTile(
+                  key: const ValueKey('add-account'),
+                  leading: const Icon(Icons.person_add_alt_1),
+                  title: Text(l10n.addAccountButton),
+                  onTap: _busy ? null : _login,
+                ),
               ),
             ],
           ),

@@ -18,6 +18,15 @@ String backupCategoryLabel(BackupCategory category, AppLocalizations l10n) =>
       BackupCategory.aiConnection => l10n.backupCategoryAiConnection,
     };
 
+String backupCategorySettingId(BackupCategory category) => switch (category) {
+  BackupCategory.settings => 'backup.backupCategorySettings',
+  BackupCategory.readingHistory => 'backup.backupCategoryHistory',
+  BackupCategory.readingStatistics => 'backup.backupCategoryStatistics',
+  BackupCategory.bookmarks => 'backup.backupCategoryBookmarks',
+  BackupCategory.account => 'backup.backupCategoryAccount',
+  BackupCategory.aiConnection => 'backup.backupCategoryAiConnection',
+};
+
 String backupIntervalUnitLabel(
   BackupIntervalUnit unit,
   AppLocalizations l10n,

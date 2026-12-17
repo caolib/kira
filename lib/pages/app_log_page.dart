@@ -14,6 +14,7 @@ import '../utils/toast.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/error_retry_view.dart';
 import '../widgets/select_tile.dart';
+import '../widgets/setting_search_target.dart';
 import '../widgets/settings_section.dart';
 
 class AppLogPage extends StatefulWidget {
@@ -36,10 +37,24 @@ class _AppLogPageState extends State<AppLogPage> {
   final TextEditingController _searchController = TextEditingController();
 
   AppLogger get _logger => widget.logger ?? AppLogger.instance;
+  bool _searchTargetHandled = false;
+  final _settingsRevision = ValueNotifier<int>(0);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final targetId = SettingSearchScope.targetOf(context);
+    if (_searchTargetHandled || targetId?.startsWith('log.') != true) return;
+    _searchTargetHandled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showSettings(context, targetId: targetId);
+    });
+  }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _settingsRevision.dispose();
     super.dispose();
   }
 
@@ -59,6 +74,7 @@ class _AppLogPageState extends State<AppLogPage> {
       _loggingEnabled = _logger.loggingEnabled;
       _minimumLevel = _logger.minimumLevel;
     });
+    _settingsRevision.value++;
   }
 
   Future<void> _refresh() async {
@@ -179,17 +195,24 @@ class _AppLogPageState extends State<AppLogPage> {
     await _logger.setMinimumLevel(level);
   }
 
-  void _showSettings(BuildContext context) {
+  void _showSettings(BuildContext context, {String? targetId}) {
+    final searchTarget = targetId ?? SettingSearchScope.targetOf(context);
     showAppSheet<void>(
       context,
       maxHeightFactor: 0.9,
-      child: _LogSettingsPanel(
-        loggingEnabled: _loggingEnabled,
-        minimumLevel: _minimumLevel,
-        onLoggingEnabledChanged: _setLoggingEnabled,
-        onMinimumLevelChanged: (level) {
-          _setMinimumLevel(level);
-        },
+      child: SettingSearchScope(
+        targetId: searchTarget,
+        child: ValueListenableBuilder<int>(
+          valueListenable: _settingsRevision,
+          builder: (_, _, _) => _LogSettingsPanel(
+            loggingEnabled: _loggingEnabled,
+            minimumLevel: _minimumLevel,
+            onLoggingEnabledChanged: _setLoggingEnabled,
+            onMinimumLevelChanged: (level) {
+              _setMinimumLevel(level);
+            },
+          ),
+        ),
       ),
     );
   }
@@ -366,44 +389,50 @@ class _LogSettingsPanelState extends State<_LogSettingsPanel> {
             key: const ValueKey('log-recording-settings-card'),
             child: Column(
               children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  secondary: const Icon(Icons.fact_check_outlined),
-                  title: Text(l10n.appLogRecordLogs),
-                  value: _loggingEnabled,
-                  onChanged: (value) {
-                    setState(() => _loggingEnabled = value);
-                    widget.onLoggingEnabledChanged(value);
-                  },
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.tune_rounded),
-                  title: Text(l10n.appLogLevel),
-                  trailing: SelectTile<AppLogLevel>(
-                    value: _minimumLevel,
-                    foregroundColor: _levelColor(
-                      Theme.of(context).colorScheme,
-                      _minimumLevel,
-                    ),
-                    leadingIcon: _levelIcon(_minimumLevel),
-                    items: [
-                      for (final level in AppLogLevel.values)
-                        SelectItem(
-                          level,
-                          level.displayName(l10n),
-                          icon: _levelIcon(level),
-                          color: _levelColor(
-                            Theme.of(context).colorScheme,
-                            level,
-                          ),
-                        ),
-                    ],
-                    onChanged: (level) {
-                      if (level == _minimumLevel) return;
-                      setState(() => _minimumLevel = level);
-                      widget.onMinimumLevelChanged(level);
+                SettingAnchor(
+                  id: 'log.appLogRecordLogs',
+                  child: SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: const Icon(Icons.fact_check_outlined),
+                    title: Text(l10n.appLogRecordLogs),
+                    value: _loggingEnabled,
+                    onChanged: (value) {
+                      setState(() => _loggingEnabled = value);
+                      widget.onLoggingEnabledChanged(value);
                     },
+                  ),
+                ),
+                SettingAnchor(
+                  id: 'log.appLogLevel',
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.tune_rounded),
+                    title: Text(l10n.appLogLevel),
+                    trailing: SelectTile<AppLogLevel>(
+                      value: _minimumLevel,
+                      foregroundColor: _levelColor(
+                        Theme.of(context).colorScheme,
+                        _minimumLevel,
+                      ),
+                      leadingIcon: _levelIcon(_minimumLevel),
+                      items: [
+                        for (final level in AppLogLevel.values)
+                          SelectItem(
+                            level,
+                            level.displayName(l10n),
+                            icon: _levelIcon(level),
+                            color: _levelColor(
+                              Theme.of(context).colorScheme,
+                              level,
+                            ),
+                          ),
+                      ],
+                      onChanged: (level) {
+                        if (level == _minimumLevel) return;
+                        setState(() => _minimumLevel = level);
+                        widget.onMinimumLevelChanged(level);
+                      },
+                    ),
                   ),
                 ),
               ],

@@ -14,6 +14,8 @@ import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../utils/network_error.dart';
 import '../utils/toast.dart';
+import '../widgets/app_sheet.dart';
+import '../widgets/setting_search_target.dart';
 
 part 'ai_config/ai_config_bubbles.dart';
 part 'ai_config/ai_config_models.dart';
@@ -40,6 +42,36 @@ class _AiConfigPageState extends State<AiConfigPage> {
   String? _activeSessionId;
   bool _sending = false;
   CancelToken? _cancelToken;
+  bool _searchTargetHandled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final targetId = SettingSearchScope.targetOf(context);
+    if (_searchTargetHandled || targetId?.startsWith('ai.') != true) return;
+    _searchTargetHandled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      // 本机配置加载不依赖网络；只编辑确定存在的活动供应商。
+      await _settings.load();
+      if (!mounted) return;
+      final provider = _settings.providers
+          .where((provider) => provider.id == _settings.activeProviderId)
+          .firstOrNull;
+      if (provider != null &&
+          const {
+            'ai.apiKey',
+            'ai.baseUrl',
+            'ai.aiConfigProviderNameLabel',
+            'ai.aiConfigApiFormatLabel',
+            'ai.aiConfigDefaultModelLabel',
+          }.contains(targetId)) {
+        unawaited(_openProviderEditor(provider: provider, targetId: targetId));
+      } else {
+        unawaited(_openProviderConfigDialog(targetId: targetId));
+      }
+    });
+  }
 
   /// extension part 文件里的成员不是 State 子类成员，不能直接调用受保护的
   /// [setState]，统一经由这个转发方法。

@@ -28,64 +28,76 @@ extension _NetworkNodesSection on _NetworkPageState {
         _buildExtraGroup(l10n, tt, cs),
     ];
 
-    return SettingsSection(
-      icon: Icons.alt_route_rounded,
-      title: l10n.networkNodesSectionTitle,
-      // 模式切换下拉放标题行右上角；标题下方直接跟模式说明。
-      trailing: SelectTile<NetworkSelectionMode>(
-        value: _user.networkSelectionMode,
-        items: [
-          SelectItem(NetworkSelectionMode.route, l10n.networkModeRoute),
-          SelectItem(
-            NetworkSelectionMode.fixedNode,
-            l10n.networkModeFixedNodeShort,
-          ),
-        ],
-        onChanged: _setSelectionMode,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: AppSpacing.md),
-          if (isWide)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var i = 0; i < cards.length; i++) ...[
-                  if (i > 0) const SizedBox(width: AppSpacing.md),
-                  Expanded(child: cards[i]),
-                ],
-              ],
-            )
-          else
-            for (var i = 0; i < cards.length; i++) ...[
-              if (i > 0) const SizedBox(height: AppSpacing.md),
-              cards[i],
-            ],
-          const SizedBox(height: AppSpacing.md),
-          SettingTileGroup(
-            children: [
-              SwitchListTile(
-                title: Text(l10n.networkAutoTestEnabled),
-                value: _user.network.autoTestEnabled,
-                onChanged: _user.network.setAutoTestEnabled,
+    return SettingAnchor(
+      id: 'network.networkNodesSectionTitle',
+      child: SettingsSection(
+        icon: Icons.alt_route_rounded,
+        title: l10n.networkNodesSectionTitle,
+        // 模式切换下拉放标题行右上角；标题下方直接跟模式说明。
+        trailing: SettingAnchor(
+          id: 'network.networkSelectionMode',
+          child: SelectTile<NetworkSelectionMode>(
+            value: _user.networkSelectionMode,
+            items: [
+              SelectItem(NetworkSelectionMode.route, l10n.networkModeRoute),
+              SelectItem(
+                NetworkSelectionMode.fixedNode,
+                l10n.networkModeFixedNodeShort,
               ),
-              if (_user.network.autoTestEnabled)
-                ListTile(
-                  title: Text(l10n.networkAutoTestInterval),
-                  trailing: SelectTile<int>(
-                    value: _user.network.autoTestIntervalHours,
-                    items: [
-                      for (final hours
-                          in NetworkSettings.autoTestIntervalOptions)
-                        SelectItem(hours, '${hours}h'),
-                    ],
-                    onChanged: _user.network.setAutoTestIntervalHours,
+            ],
+            onChanged: _setSelectionMode,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: AppSpacing.md),
+            if (isWide)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var i = 0; i < cards.length; i++) ...[
+                    if (i > 0) const SizedBox(width: AppSpacing.md),
+                    Expanded(child: cards[i]),
+                  ],
+                ],
+              )
+            else
+              for (var i = 0; i < cards.length; i++) ...[
+                if (i > 0) const SizedBox(height: AppSpacing.md),
+                cards[i],
+              ],
+            const SizedBox(height: AppSpacing.md),
+            SettingTileGroup(
+              children: [
+                SettingAnchor(
+                  id: 'network.networkAutoTestEnabled',
+                  child: SwitchListTile(
+                    title: Text(l10n.networkAutoTestEnabled),
+                    value: _user.network.autoTestEnabled,
+                    onChanged: _user.network.setAutoTestEnabled,
                   ),
                 ),
-            ],
-          ),
-        ],
+                if (_user.network.autoTestEnabled)
+                  SettingAnchor(
+                    id: 'network.networkAutoTestInterval',
+                    child: ListTile(
+                      title: Text(l10n.networkAutoTestInterval),
+                      trailing: SelectTile<int>(
+                        value: _user.network.autoTestIntervalHours,
+                        items: [
+                          for (final hours
+                              in NetworkSettings.autoTestIntervalOptions)
+                            SelectItem(hours, '${hours}h'),
+                        ],
+                        onChanged: _user.network.setAutoTestIntervalHours,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

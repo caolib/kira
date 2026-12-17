@@ -23,6 +23,7 @@ import '../theme/app_spacing.dart';
 import '../utils/app_logger.dart';
 import '../utils/toast.dart';
 import '../widgets/error_retry_view.dart';
+import '../widgets/setting_search_target.dart';
 import 'backup/backup_content_controls.dart';
 import 'backup/backup_labels.dart';
 import 'backup/backup_password_dialog.dart';
@@ -65,6 +66,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   bool _webDavEnabled = false;
   bool _working = true;
   bool _listed = false;
+  bool _searchTargetHandled = false;
   CancelToken? _listingCancel;
   int _listGeneration = 0;
   Object? _loadError;
@@ -90,6 +92,21 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     _settings = ref.read(backupSettingsProvider);
     unawaited(_loadSettings());
     unawaited(_loadSizes());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_searchTargetHandled) return;
+    _searchTargetHandled = true;
+    const localTargets = {
+      'backup.backupLocal',
+      'backup.backupSaveLocal',
+      'backup.backupImportLocal',
+    };
+    if (localTargets.contains(SettingSearchScope.targetOf(context))) {
+      _webDav = false;
+    }
   }
 
   @override
@@ -848,7 +865,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 720),
-                  child: ListView(
+                  child: SettingsListView(
                     padding: const EdgeInsets.all(AppSpacing.lg),
                     children: [
                       if (_webDav) ...[
@@ -909,26 +926,36 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                         const SizedBox(height: AppSpacing.xxl),
                         contentControls,
                       ] else ...[
-                        Wrap(
-                          spacing: AppSpacing.md,
-                          runSpacing: AppSpacing.md,
-                          children: [
-                            FilledButton.icon(
-                              onPressed: _busy || _selected.isEmpty
-                                  ? null
-                                  : () =>
-                                        _perform(() => _export(remote: false)),
-                              icon: const Icon(Icons.save_alt_rounded),
-                              label: Text(l10n.backupSaveLocal),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: _busy
-                                  ? null
-                                  : () => _perform(_importLocal),
-                              icon: const Icon(Icons.file_open_outlined),
-                              label: Text(l10n.backupImportLocal),
-                            ),
-                          ],
+                        SettingAnchor(
+                          id: 'backup.backupLocal',
+                          child: Wrap(
+                            spacing: AppSpacing.md,
+                            runSpacing: AppSpacing.md,
+                            children: [
+                              SettingAnchor(
+                                id: 'backup.backupSaveLocal',
+                                child: FilledButton.icon(
+                                  onPressed: _busy || _selected.isEmpty
+                                      ? null
+                                      : () => _perform(
+                                          () => _export(remote: false),
+                                        ),
+                                  icon: const Icon(Icons.save_alt_rounded),
+                                  label: Text(l10n.backupSaveLocal),
+                                ),
+                              ),
+                              SettingAnchor(
+                                id: 'backup.backupImportLocal',
+                                child: OutlinedButton.icon(
+                                  onPressed: _busy
+                                      ? null
+                                      : () => _perform(_importLocal),
+                                  icon: const Icon(Icons.file_open_outlined),
+                                  label: Text(l10n.backupImportLocal),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: AppSpacing.xxl),
                         contentControls,

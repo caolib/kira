@@ -12,6 +12,7 @@ import '../utils/novel_download_manager.dart';
 import '../utils/toast.dart';
 import '../widgets/download_settings_sheet.dart';
 import '../widgets/select_tile.dart';
+import '../widgets/setting_search_target.dart';
 import 'local_comics_page.dart';
 import 'local_novels_page.dart';
 
@@ -42,6 +43,28 @@ class _DownloadCenterPageState extends State<DownloadCenterPage>
   late final _comicDownloads = widget.comicDownloads ?? DownloadManager();
   late final _novelDownloads = widget.novelDownloads ?? NovelDownloadManager();
   late bool _showNovel;
+  bool _searchTargetHandled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final targetId = SettingSearchScope.targetOf(context);
+    if (_searchTargetHandled || targetId?.startsWith('download.') != true) {
+      return;
+    }
+    _searchTargetHandled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        showDownloadSettingsSheet(
+          context,
+          downloads: _comicDownloads,
+          novelDownloads: _novelDownloads,
+          targetId: targetId,
+        ),
+      );
+    });
+  }
 
   @override
   void initState() {

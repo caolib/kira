@@ -289,47 +289,62 @@ extension _AboutPageUpdateSettings on _AboutPageState {
   Widget _buildUpdateSettingsCard(ColorScheme cs, AppLocalizations l10n) {
     return SettingTileGroup(
       children: [
-        ListTile(
-          leading: const Icon(Icons.system_update_alt),
-          title: Text(l10n.aboutCheckUpdateTitle),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildUpdateChannelSelect(cs, l10n),
-              const SizedBox(width: AppSpacing.xs),
-              const Icon(Icons.chevron_right),
-            ],
-          ),
-          onTap: () => AppUpdateService.checkAndPrompt(context),
-        ),
-        ListTile(
-          leading: const Icon(Icons.autorenew),
-          title: Text(l10n.aboutAutoCheckUpdateTitle),
-          trailing: Semantics(
-            label: l10n.aboutAutoCheckUpdateTitle,
-            child: SelectTile<UpdateCheckFrequency>(
-              value: _user.updateCheckFrequency,
-              items: [
-                SelectItem(UpdateCheckFrequency.never, l10n.updateCheckNever),
-                SelectItem(
-                  UpdateCheckFrequency.startup,
-                  l10n.updateCheckStartup,
+        SettingAnchor(
+          id: 'about.aboutCheckUpdateTitle',
+          child: ListTile(
+            leading: const Icon(Icons.system_update_alt),
+            title: Text(l10n.aboutCheckUpdateTitle),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SettingAnchor(
+                  id: 'about.aboutStableChannelShort',
+                  child: _buildUpdateChannelSelect(cs, l10n),
                 ),
-                SelectItem(UpdateCheckFrequency.daily, l10n.updateCheckDaily),
-                SelectItem(UpdateCheckFrequency.weekly, l10n.updateCheckWeekly),
-                SelectItem(
-                  UpdateCheckFrequency.monthly,
-                  l10n.updateCheckMonthly,
-                ),
+                const SizedBox(width: AppSpacing.xs),
+                const Icon(Icons.chevron_right),
               ],
-              onChanged: _onUpdateCheckFrequencySelected,
+            ),
+            onTap: () => AppUpdateService.checkAndPrompt(context),
+          ),
+        ),
+        SettingAnchor(
+          id: 'about.aboutAutoCheckUpdateTitle',
+          child: ListTile(
+            leading: const Icon(Icons.autorenew),
+            title: Text(l10n.aboutAutoCheckUpdateTitle),
+            trailing: Semantics(
+              label: l10n.aboutAutoCheckUpdateTitle,
+              child: SelectTile<UpdateCheckFrequency>(
+                value: _user.updateCheckFrequency,
+                items: [
+                  SelectItem(UpdateCheckFrequency.never, l10n.updateCheckNever),
+                  SelectItem(
+                    UpdateCheckFrequency.startup,
+                    l10n.updateCheckStartup,
+                  ),
+                  SelectItem(UpdateCheckFrequency.daily, l10n.updateCheckDaily),
+                  SelectItem(
+                    UpdateCheckFrequency.weekly,
+                    l10n.updateCheckWeekly,
+                  ),
+                  SelectItem(
+                    UpdateCheckFrequency.monthly,
+                    l10n.updateCheckMonthly,
+                  ),
+                ],
+                onChanged: _onUpdateCheckFrequencySelected,
+              ),
             ),
           ),
         ),
-        ListTile(
-          leading: const Icon(Icons.public),
-          title: Text(l10n.aboutMirrorPrefixTitle),
-          trailing: _buildUpdateMirrorDropdown(l10n),
+        SettingAnchor(
+          id: 'about.aboutMirrorPrefixTitle',
+          child: ListTile(
+            leading: const Icon(Icons.public),
+            title: Text(l10n.aboutMirrorPrefixTitle),
+            trailing: _buildUpdateMirrorDropdown(l10n),
+          ),
         ),
       ],
     );

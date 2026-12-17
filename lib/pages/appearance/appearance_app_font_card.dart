@@ -19,11 +19,24 @@ class _AppFontCardState extends State<_AppFontCard> {
   double? _previewDefaultFontSize;
   bool _fontCatalogLoaded = false;
   bool _loading = false;
+  bool _searchExpansionHandled = false;
 
   @override
   void initState() {
     super.initState();
     _refreshDownloadStates();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_searchExpansionHandled) return;
+    _searchExpansionHandled = true;
+    if (SettingSearchScope.targets(context, 'appearance.appearanceAppFont')) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_loadFonts());
+      });
+    }
   }
 
   Future<void> _refreshDownloadStates() async {
@@ -340,166 +353,191 @@ class _AppFontCardState extends State<_AppFontCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // 全局文字缩放常驻显示，不随字体列表折叠。
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: _AppearanceSliderControl(
-              icon: Icons.format_size_rounded,
-              title: l10n.appearanceTextScale,
-              valueText: _textScaleLabel(defaultFontSize),
-              semanticFormatterCallback: _textScaleLabel,
-              value: defaultFontSize,
-              min: ThemeSettings.minDefaultFontSize,
-              max: ThemeSettings.maxDefaultFontSize,
-              divisions:
-                  (ThemeSettings.maxDefaultFontSize -
-                          ThemeSettings.minDefaultFontSize)
-                      .round(),
-              onChanged: (value) {
-                setState(() => _previewDefaultFontSize = value);
-              },
-              onChangeEnd: (value) {
-                setState(() => _previewDefaultFontSize = null);
-                unawaited(widget.user.theme.setDefaultFontSize(value));
-              },
+          SettingAnchor(
+            id: 'appearance.appearanceTextScale',
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: _AppearanceSliderControl(
+                icon: Icons.format_size_rounded,
+                title: l10n.appearanceTextScale,
+                valueText: _textScaleLabel(defaultFontSize),
+                semanticFormatterCallback: _textScaleLabel,
+                value: defaultFontSize,
+                min: ThemeSettings.minDefaultFontSize,
+                max: ThemeSettings.maxDefaultFontSize,
+                divisions:
+                    (ThemeSettings.maxDefaultFontSize -
+                            ThemeSettings.minDefaultFontSize)
+                        .round(),
+                onChanged: (value) {
+                  setState(() => _previewDefaultFontSize = value);
+                },
+                onChangeEnd: (value) {
+                  setState(() => _previewDefaultFontSize = null);
+                  unawaited(widget.user.theme.setDefaultFontSize(value));
+                },
+              ),
             ),
           ),
           const Divider(height: 1),
-          ExpansionTile(
-            shape: const Border(),
-            collapsedShape: const Border(),
-            leading: Icon(Icons.text_fields, color: cs.onSurfaceVariant),
-            title: Text(l10n.appearanceAppFont),
-            subtitle: Text(
-              currentLabel,
-              style: tt.bodySmall?.copyWith(
-                fontFamily: currentFont.isEmpty ? null : currentFont,
+          SettingAnchor(
+            id: 'appearance.appearanceAppFont',
+            child: ExpansionTile(
+              initiallyExpanded: SettingSearchScope.targets(
+                context,
+                'appearance.appearanceAppFont',
               ),
-            ),
-            trailing: SizedBox(
-              height: 40,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: 40,
-                    height: 40,
-                    child: PopupMenuButton<_AppFontAddAction>(
-                      tooltip: l10n.appearanceAddCustomFont,
-                      icon: Icon(Icons.add_rounded, color: cs.primary),
-                      iconSize: 22,
-                      padding: EdgeInsets.zero,
-                      onSelected: (action) {
-                        switch (action) {
-                          case _AppFontAddAction.customUrl:
-                            unawaited(_showAddCustomFontDialog());
-                          case _AppFontAddAction.localFile:
-                            unawaited(_importLocalFont());
-                        }
-                      },
-                      itemBuilder: (ctx) => [
-                        PopupMenuItem(
-                          value: _AppFontAddAction.customUrl,
-                          child: Text(l10n.appearanceAddCustomFont),
+              shape: const Border(),
+              collapsedShape: const Border(),
+              leading: Icon(Icons.text_fields, color: cs.onSurfaceVariant),
+              title: Text(l10n.appearanceAppFont),
+              subtitle: Text(
+                currentLabel,
+                style: tt.bodySmall?.copyWith(
+                  fontFamily: currentFont.isEmpty ? null : currentFont,
+                ),
+              ),
+              trailing: SizedBox(
+                height: 40,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SettingAnchor(
+                      id: 'appearance.appearanceAddCustomFont',
+                      child: SettingAnchor(
+                        id: 'appearance.appearanceImportLocalFont',
+                        child: SettingAnchor(
+                          id: 'appearance.appearanceCustomFontNameLabel',
+                          child: SettingAnchor(
+                            id: 'appearance.appearanceCustomFontUrlLabel',
+                            child: SizedBox(
+                              width: 40,
+                              height: 40,
+                              child: PopupMenuButton<_AppFontAddAction>(
+                                tooltip: l10n.appearanceAddCustomFont,
+                                icon: Icon(
+                                  Icons.add_rounded,
+                                  color: cs.primary,
+                                ),
+                                iconSize: 22,
+                                padding: EdgeInsets.zero,
+                                onSelected: (action) {
+                                  switch (action) {
+                                    case _AppFontAddAction.customUrl:
+                                      unawaited(_showAddCustomFontDialog());
+                                    case _AppFontAddAction.localFile:
+                                      unawaited(_importLocalFont());
+                                  }
+                                },
+                                itemBuilder: (ctx) => [
+                                  PopupMenuItem(
+                                    value: _AppFontAddAction.customUrl,
+                                    child: Text(l10n.appearanceAddCustomFont),
+                                  ),
+                                  PopupMenuItem(
+                                    value: _AppFontAddAction.localFile,
+                                    child: Text(l10n.appearanceImportLocalFont),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                        PopupMenuItem(
-                          value: _AppFontAddAction.localFile,
-                          child: Text(l10n.appearanceImportLocalFont),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  if (_loading)
-                    const SizedBox(
+                    const SizedBox(width: AppSpacing.xs),
+                    if (_loading)
+                      const SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: Center(
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      )
+                    else
+                      IconButton(
+                        tooltip: l10n.refreshButton,
+                        onPressed: () => _loadFonts(force: true),
+                        icon: Icon(
+                          Icons.refresh_rounded,
+                          color: cs.onSurfaceVariant,
+                        ),
+                        iconSize: 22,
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 40,
+                          height: 40,
+                        ),
+                        style: IconButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      ),
+                    const SizedBox(width: AppSpacing.xs),
+                    SizedBox(
                       width: 40,
                       height: 40,
                       child: Center(
-                        child: SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                        child: Icon(
+                          Icons.expand_more,
+                          size: 22,
+                          color: cs.onSurfaceVariant,
                         ),
                       ),
-                    )
-                  else
-                    IconButton(
-                      tooltip: l10n.refreshButton,
-                      onPressed: () => _loadFonts(force: true),
-                      icon: Icon(
-                        Icons.refresh_rounded,
-                        color: cs.onSurfaceVariant,
-                      ),
-                      iconSize: 22,
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(
-                        width: 40,
-                        height: 40,
-                      ),
-                      style: IconButton.styleFrom(
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ],
+                ),
+              ),
+              onExpansionChanged: (expanded) {
+                if (expanded && !_fontCatalogLoaded && !_loading) {
+                  _loadFonts();
+                }
+              },
+              children: [
+                const Divider(height: 1),
+                if (_loading && _fonts.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(
+                      child: SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2.5),
                       ),
                     ),
-                  const SizedBox(width: AppSpacing.xs),
-                  SizedBox(
-                    width: 40,
-                    height: 40,
-                    child: Center(
-                      child: Icon(
-                        Icons.expand_more,
-                        size: 22,
-                        color: cs.onSurfaceVariant,
-                      ),
+                  )
+                else ...[
+                  RadioGroup<String>(
+                    groupValue: currentFont.isEmpty
+                        ? FontManager.defaultFontId
+                        : currentFont,
+                    onChanged: (value) {
+                      if (value != null) _selectFont(value);
+                    },
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        RadioListTile<String>(
+                          value: FontManager.defaultFontId,
+                          title: Text(l10n.appearanceSystemDefault),
+                        ),
+                        for (final font in _fonts)
+                          RadioListTile<String>(
+                            value: font.name,
+                            title: Text(font.name),
+                            subtitle: _buildFontSubtitle(font, l10n, cs),
+                            secondary: _buildFontActions(font, l10n, cs),
+                          ),
+                      ],
                     ),
                   ),
                 ],
-              ),
-            ),
-            onExpansionChanged: (expanded) {
-              if (expanded && !_fontCatalogLoaded && !_loading) {
-                _loadFonts();
-              }
-            },
-            children: [
-              const Divider(height: 1),
-              if (_loading && _fonts.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(
-                    child: SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2.5),
-                    ),
-                  ),
-                )
-              else ...[
-                RadioGroup<String>(
-                  groupValue: currentFont.isEmpty
-                      ? FontManager.defaultFontId
-                      : currentFont,
-                  onChanged: (value) {
-                    if (value != null) _selectFont(value);
-                  },
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      RadioListTile<String>(
-                        value: FontManager.defaultFontId,
-                        title: Text(l10n.appearanceSystemDefault),
-                      ),
-                      for (final font in _fonts)
-                        RadioListTile<String>(
-                          value: font.name,
-                          title: Text(font.name),
-                          subtitle: _buildFontSubtitle(font, l10n, cs),
-                          secondary: _buildFontActions(font, l10n, cs),
-                        ),
-                    ],
-                  ),
-                ),
               ],
-            ],
+            ),
           ),
         ],
       ),

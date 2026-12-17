@@ -1,109 +1,127 @@
 part of '../ai_config_page.dart';
 
 extension _AiConfigProviderDialogs on _AiConfigPageState {
-  Future<void> _openProviderConfigDialog() async {
+  Future<void> _openProviderConfigDialog({String? targetId}) async {
     final l10n = AppLocalizations.of(context)!;
+    final searchTarget = targetId ?? SettingSearchScope.targetOf(context);
     if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) {
-          final providers = _settings.providers;
-          return SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l10n.aiConfigProvidersTitle,
-                          style: Theme.of(ctx).textTheme.titleMedium,
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: () async {
-                          await _openProviderEditor();
-                          if (ctx.mounted) setLocal(() {});
-                        },
-                        icon: const Icon(Icons.add, size: 18),
-                        label: Text(l10n.aiConfigAdd),
-                      ),
-                    ],
-                  ),
+    await showAppSheet<void>(
+      context,
+      maxHeightFactor: 0.9,
+      child: SettingSearchScope(
+        targetId: searchTarget,
+        child: ListenableBuilder(
+          listenable: _settings,
+          builder: (ctx, _) {
+            final providers = _settings.providers;
+            Widget providerTile(int i) {
+              final provider = providers[i];
+              final editButton = IconButton(
+                tooltip: l10n.aiConfigEdit,
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => _openProviderEditor(provider: provider),
+              );
+              return ListTile(
+                leading: Switch(
+                  value: provider.enabled,
+                  onChanged: (enabled) =>
+                      _settings.setProviderEnabled(provider.id, enabled),
                 ),
-                const Divider(height: 24),
-                Flexible(
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: providers.length,
-                    itemBuilder: (_, i) {
-                      final provider = providers[i];
-                      return ListTile(
-                        leading: Switch(
-                          value: provider.enabled,
-                          onChanged: (enabled) async {
-                            await _settings.setProviderEnabled(
-                              provider.id,
-                              enabled,
-                            );
-                            if (ctx.mounted) setLocal(() {});
-                          },
+                title: Text(provider.name),
+                subtitle: Text(
+                  l10n.aiConfigProviderSummary(
+                    provider.models.length,
+                    provider.apiFormat.label,
+                    provider.baseUrl,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                isThreeLine: true,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (i == 0)
+                      SettingAnchor(
+                        id: searchTarget == 'ai.aiConfigAddProvider'
+                            ? 'ai.aiConfigEditProvider'
+                            : searchTarget ?? 'ai.aiConfigProvidersTitle',
+                        child: editButton,
+                      )
+                    else
+                      editButton,
+                    if (!provider.isBuiltIn)
+                      IconButton(
+                        tooltip: l10n.deleteButton,
+                        icon: Icon(
+                          Icons.delete_outline,
+                          color: Theme.of(ctx).colorScheme.error,
                         ),
-                        title: Text(provider.name),
-                        subtitle: Text(
-                          l10n.aiConfigProviderSummary(
-                            provider.models.length,
-                            provider.apiFormat.label,
-                            provider.baseUrl,
+                        onPressed: () => _settings.removeProvider(provider.id),
+                      ),
+                  ],
+                ),
+              );
+            }
+
+            return SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.aiConfigProvidersTitle,
+                            style: Theme.of(ctx).textTheme.titleMedium,
                           ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                         ),
-                        isThreeLine: true,
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: l10n.aiConfigEdit,
-                              icon: const Icon(Icons.edit_outlined),
-                              onPressed: () async {
-                                await _openProviderEditor(provider: provider);
-                                if (ctx.mounted) setLocal(() {});
-                              },
-                            ),
-                            if (!provider.isBuiltIn)
-                              IconButton(
-                                tooltip: l10n.deleteButton,
-                                icon: Icon(
-                                  Icons.delete_outline,
-                                  color: Theme.of(ctx).colorScheme.error,
-                                ),
-                                onPressed: () async {
-                                  await _settings.removeProvider(provider.id);
-                                  if (ctx.mounted) setLocal(() {});
-                                },
-                              ),
-                          ],
+                        SettingAnchor(
+                          id: 'ai.aiConfigAddProvider',
+                          child: TextButton.icon(
+                            onPressed: () => _openProviderEditor(),
+                            icon: const Icon(Icons.add, size: 18),
+                            label: Text(l10n.aiConfigAdd),
+                          ),
                         ),
-                      );
-                    },
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-              ],
-            ),
-          );
-        },
+                  const Divider(height: 24),
+                  Flexible(
+                    child: searchTarget == null
+                        ? ListView.builder(
+                            shrinkWrap: true,
+                            itemCount: providers.length,
+                            itemBuilder: (_, i) => providerTile(i),
+                          )
+                        : SingleChildScrollView(
+                            child: Column(
+                              children: [
+                                for (var i = 0; i < providers.length; i++)
+                                  providerTile(i),
+                              ],
+                            ),
+                          ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
 
-  Future<void> _openProviderEditor({AiProviderConfig? provider}) async {
+  Future<void> _openProviderEditor({
+    AiProviderConfig? provider,
+    String? targetId,
+  }) async {
     final l10n = AppLocalizations.of(context)!;
+    final searchTarget = targetId ?? SettingSearchScope.targetOf(context);
     final editing = provider ?? _settings.activeProvider;
     final isNew = provider == null;
     const customPreset = 'custom';
@@ -314,264 +332,288 @@ extension _AiConfigProviderDialogs on _AiConfigPageState {
 
     final result = await showDialog<AiProviderConfig>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: Text(
-            isNew ? l10n.aiConfigAddProvider : l10n.aiConfigEditProvider,
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
-                  initialValue: providerPreset,
-                  decoration: InputDecoration(
-                    labelText: l10n.aiConfigProviderNameLabel,
-                    border: const OutlineInputBorder(),
-                  ),
-                  items: [
-                    DropdownMenuItem(
-                      value: customPreset,
-                      child: Text(l10n.aiConfigCustomProvider),
-                    ),
-                    DropdownMenuItem(
-                      value: zhipuPreset,
-                      child: Text(l10n.aiConfigZhipuName),
-                    ),
-                    DropdownMenuItem(
-                      value: agnesPreset,
-                      child: Text(l10n.aiConfigAgnesName),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    if (value == null) return;
-                    if (value == zhipuPreset) {
-                      applyZhipuPreset(setLocal);
-                    } else if (value == agnesPreset) {
-                      applyAgnesPreset(setLocal);
-                    } else {
-                      setLocal(() {
-                        providerPreset = customPreset;
-                        baseUrlCtrl.text = '';
-                        models = [];
-                        selectedModel = '';
-                        final name = nameCtrl.text.trim();
-                        if (name.isEmpty ||
-                            name == l10n.aiConfigZhipuName ||
-                            name == l10n.aiConfigAgnesName) {
-                          nameCtrl.text = '';
+      builder: (ctx) => SettingSearchScope(
+        targetId: searchTarget,
+        child: StatefulBuilder(
+          builder: (ctx, setLocal) => AlertDialog(
+            title: Text(
+              isNew ? l10n.aiConfigAddProvider : l10n.aiConfigEditProvider,
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SettingAnchor(
+                    id: 'ai.aiConfigProviderNameLabel',
+                    child: DropdownButtonFormField<String>(
+                      initialValue: providerPreset,
+                      decoration: InputDecoration(
+                        labelText: l10n.aiConfigProviderNameLabel,
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: customPreset,
+                          child: Text(l10n.aiConfigCustomProvider),
+                        ),
+                        DropdownMenuItem(
+                          value: zhipuPreset,
+                          child: Text(l10n.aiConfigZhipuName),
+                        ),
+                        DropdownMenuItem(
+                          value: agnesPreset,
+                          child: Text(l10n.aiConfigAgnesName),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        if (value == zhipuPreset) {
+                          applyZhipuPreset(setLocal);
+                        } else if (value == agnesPreset) {
+                          applyAgnesPreset(setLocal);
+                        } else {
+                          setLocal(() {
+                            providerPreset = customPreset;
+                            baseUrlCtrl.text = '';
+                            models = [];
+                            selectedModel = '';
+                            final name = nameCtrl.text.trim();
+                            if (name.isEmpty ||
+                                name == l10n.aiConfigZhipuName ||
+                                name == l10n.aiConfigAgnesName) {
+                              nameCtrl.text = '';
+                            }
+                          });
                         }
-                      });
-                    }
-                  },
-                ),
-                if (providerPreset == customPreset) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  TextField(
-                    controller: nameCtrl,
-                    decoration: InputDecoration(
-                      labelText: l10n.aiConfigCustomNameLabel,
-                      hintText: l10n.aiConfigCustomNameHint,
-                      border: const OutlineInputBorder(),
+                      },
                     ),
                   ),
-                ],
-                const SizedBox(height: AppSpacing.md),
-                TextField(
-                  controller: baseUrlCtrl,
-                  onChanged: (_) => setLocal(() {}),
-                  decoration: const InputDecoration(
-                    labelText: 'Base URL',
-                    hintText: 'https://api.openai.com/v1',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                TextField(
-                  controller: apiKeyCtrl,
-                  onChanged: (_) => setLocal(() {}),
-                  obscureText: obscure,
-                  decoration: InputDecoration(
-                    labelText: 'API Key',
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        obscure ? Icons.visibility_off : Icons.visibility,
+                  if (providerPreset == customPreset) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    TextField(
+                      controller: nameCtrl,
+                      decoration: InputDecoration(
+                        labelText: l10n.aiConfigCustomNameLabel,
+                        hintText: l10n.aiConfigCustomNameHint,
+                        border: const OutlineInputBorder(),
                       ),
-                      onPressed: () => setLocal(() => obscure = !obscure),
-                    ),
-                  ),
-                ),
-                if (providerPreset == zhipuPreset ||
-                    providerPreset == agnesPreset) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () => launchUrl(
-                        Uri.parse(
-                          providerPreset == zhipuPreset
-                              ? 'https://open.bigmodel.cn/apikey/platform'
-                              : 'https://platform.agnes-ai.com/settings/apiKeys',
-                        ),
-                        mode: LaunchMode.externalApplication,
-                      ),
-                      icon: const Icon(Icons.open_in_new, size: 14),
-                      label: Text(
-                        providerPreset == zhipuPreset
-                            ? l10n.aiConfigGetZhipuApiKey
-                            : l10n.aiConfigGetAgnesApiKey,
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.md),
-                DropdownButtonFormField<OpenAiApiFormat>(
-                  initialValue: apiFormat,
-                  decoration: InputDecoration(
-                    labelText: l10n.aiConfigApiFormatLabel,
-                    border: const OutlineInputBorder(),
-                  ),
-                  items: OpenAiApiFormat.values
-                      .map(
-                        (format) => DropdownMenuItem(
-                          value: format,
-                          child: Text(format.label),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) setLocal(() => apiFormat = value);
-                  },
-                ),
-                const SizedBox(height: AppSpacing.md),
-                DropdownButtonFormField<String>(
-                  initialValue: models.contains(selectedModel)
-                      ? selectedModel
-                      : null,
-                  decoration: InputDecoration(
-                    labelText: l10n.aiConfigDefaultModelLabel,
-                    border: const OutlineInputBorder(),
-                  ),
-                  items: [
-                    if (models.isEmpty)
-                      DropdownMenuItem(child: Text(l10n.aiConfigNoSelection)),
-                    ...models.map(
-                      (model) =>
-                          DropdownMenuItem(value: model, child: Text(model)),
                     ),
                   ],
-                  onChanged: (value) {
-                    setLocal(() => selectedModel = value ?? '');
-                  },
-                ),
-                if (models.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  SettingAnchor(
+                    id: 'ai.baseUrl',
+                    child: TextField(
+                      controller: baseUrlCtrl,
+                      onChanged: (_) => setLocal(() {}),
+                      decoration: const InputDecoration(
+                        labelText: 'Base URL',
+                        hintText: 'https://api.openai.com/v1',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  SettingAnchor(
+                    id: 'ai.apiKey',
+                    child: TextField(
+                      controller: apiKeyCtrl,
+                      onChanged: (_) => setLocal(() {}),
+                      obscureText: obscure,
+                      decoration: InputDecoration(
+                        labelText: 'API Key',
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            obscure ? Icons.visibility_off : Icons.visibility,
+                          ),
+                          onPressed: () => setLocal(() => obscure = !obscure),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (providerPreset == zhipuPreset ||
+                      providerPreset == agnesPreset) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => launchUrl(
+                          Uri.parse(
+                            providerPreset == zhipuPreset
+                                ? 'https://open.bigmodel.cn/apikey/platform'
+                                : 'https://platform.agnes-ai.com/settings/apiKeys',
+                          ),
+                          mode: LaunchMode.externalApplication,
+                        ),
+                        icon: const Icon(Icons.open_in_new, size: 14),
+                        label: Text(
+                          providerPreset == zhipuPreset
+                              ? l10n.aiConfigGetZhipuApiKey
+                              : l10n.aiConfigGetAgnesApiKey,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.md),
+                  SettingAnchor(
+                    id: 'ai.aiConfigApiFormatLabel',
+                    child: DropdownButtonFormField<OpenAiApiFormat>(
+                      initialValue: apiFormat,
+                      decoration: InputDecoration(
+                        labelText: l10n.aiConfigApiFormatLabel,
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: OpenAiApiFormat.values
+                          .map(
+                            (format) => DropdownMenuItem(
+                              value: format,
+                              child: Text(format.label),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        if (value != null) setLocal(() => apiFormat = value);
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  SettingAnchor(
+                    id: 'ai.aiConfigDefaultModelLabel',
+                    child: DropdownButtonFormField<String>(
+                      initialValue: models.contains(selectedModel)
+                          ? selectedModel
+                          : null,
+                      decoration: InputDecoration(
+                        labelText: l10n.aiConfigDefaultModelLabel,
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: [
+                        if (models.isEmpty)
+                          DropdownMenuItem(
+                            child: Text(l10n.aiConfigNoSelection),
+                          ),
+                        ...models.map(
+                          (model) => DropdownMenuItem(
+                            value: model,
+                            child: Text(model),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        setLocal(() => selectedModel = value ?? '');
+                      },
+                    ),
+                  ),
+                  if (models.isNotEmpty) ...[
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          for (final model in models)
+                            InputChip(
+                              label: Text(model),
+                              onDeleted: () => setLocal(() {
+                                models = models
+                                    .where((item) => item != model)
+                                    .toList();
+                                if (selectedModel == model) {
+                                  selectedModel = models.isEmpty
+                                      ? ''
+                                      : models.first;
+                                }
+                              }),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Wrap(
                       spacing: 8,
                       runSpacing: 4,
                       children: [
-                        for (final model in models)
-                          InputChip(
-                            label: Text(model),
-                            onDeleted: () => setLocal(() {
-                              models = models
-                                  .where((item) => item != model)
-                                  .toList();
-                              if (selectedModel == model) {
-                                selectedModel = models.isEmpty
-                                    ? ''
-                                    : models.first;
-                              }
+                        ActionChip(
+                          avatar: const Icon(Icons.add, size: 18),
+                          label: Text(l10n.aiConfigAdd),
+                          onPressed: () => addModel(setLocal),
+                        ),
+                        if (models.isNotEmpty)
+                          ActionChip(
+                            avatar: const Icon(Icons.clear_all, size: 18),
+                            label: Text(l10n.aiConfigClear),
+                            onPressed: () => setLocal(() {
+                              models = [];
+                              selectedModel = '';
                             }),
                           ),
+                        ActionChip(
+                          avatar: const Icon(
+                            Icons.cloud_download_outlined,
+                            size: 18,
+                          ),
+                          label: Text(l10n.aiConfigFetch),
+                          backgroundColor: canFetch()
+                              ? Theme.of(ctx).colorScheme.primaryContainer
+                              : null,
+                          onPressed: canFetch()
+                              ? () => fetchModels(setLocal)
+                              : null,
+                        ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
                 ],
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      ActionChip(
-                        avatar: const Icon(Icons.add, size: 18),
-                        label: Text(l10n.aiConfigAdd),
-                        onPressed: () => addModel(setLocal),
-                      ),
-                      if (models.isNotEmpty)
-                        ActionChip(
-                          avatar: const Icon(Icons.clear_all, size: 18),
-                          label: Text(l10n.aiConfigClear),
-                          onPressed: () => setLocal(() {
-                            models = [];
-                            selectedModel = '';
-                          }),
-                        ),
-                      ActionChip(
-                        avatar: const Icon(
-                          Icons.cloud_download_outlined,
-                          size: 18,
-                        ),
-                        label: Text(l10n.aiConfigFetch),
-                        backgroundColor: canFetch()
-                            ? Theme.of(ctx).colorScheme.primaryContainer
-                            : null,
-                        onPressed: canFetch()
-                            ? () => fetchModels(setLocal)
-                            : null,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              ),
             ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(l10n.cancelButton),
+              ),
+              FilledButton(
+                onPressed: models.isEmpty
+                    ? null
+                    : () {
+                        final model = selectedModel.trim();
+                        final name = providerPreset == zhipuPreset
+                            ? l10n.aiConfigZhipuName
+                            : providerPreset == agnesPreset
+                            ? l10n.aiConfigAgnesName
+                            : nameCtrl.text.trim().isEmpty
+                            ? (isNew
+                                  ? l10n.aiConfigCustomProvider
+                                  : editing.name)
+                            : nameCtrl.text.trim();
+                        Navigator.pop(
+                          ctx,
+                          AiProviderConfig(
+                            id: isNew
+                                ? 'custom_${DateTime.now().millisecondsSinceEpoch}'
+                                : editing.id,
+                            name: name,
+                            baseUrl: baseUrlCtrl.text.trim(),
+                            apiKey: apiKeyCtrl.text.trim().isEmpty
+                                ? null
+                                : apiKeyCtrl.text.trim(),
+                            apiFormat: apiFormat,
+                            model: model,
+                            models: {
+                              ...models,
+                              if (model.isNotEmpty) model,
+                            }.toList(),
+                            isBuiltIn: isNew ? false : editing.isBuiltIn,
+                            enabled: isNew ? true : editing.enabled,
+                          ),
+                        );
+                      },
+                child: Text(l10n.commentSettingsSaveButton),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(l10n.cancelButton),
-            ),
-            FilledButton(
-              onPressed: models.isEmpty
-                  ? null
-                  : () {
-                      final model = selectedModel.trim();
-                      final name = providerPreset == zhipuPreset
-                          ? l10n.aiConfigZhipuName
-                          : providerPreset == agnesPreset
-                          ? l10n.aiConfigAgnesName
-                          : nameCtrl.text.trim().isEmpty
-                          ? (isNew ? l10n.aiConfigCustomProvider : editing.name)
-                          : nameCtrl.text.trim();
-                      Navigator.pop(
-                        ctx,
-                        AiProviderConfig(
-                          id: isNew
-                              ? 'custom_${DateTime.now().millisecondsSinceEpoch}'
-                              : editing.id,
-                          name: name,
-                          baseUrl: baseUrlCtrl.text.trim(),
-                          apiKey: apiKeyCtrl.text.trim().isEmpty
-                              ? null
-                              : apiKeyCtrl.text.trim(),
-                          apiFormat: apiFormat,
-                          model: model,
-                          models: {
-                            ...models,
-                            if (model.isNotEmpty) model,
-                          }.toList(),
-                          isBuiltIn: isNew ? false : editing.isBuiltIn,
-                          enabled: isNew ? true : editing.enabled,
-                        ),
-                      );
-                    },
-              child: Text(l10n.commentSettingsSaveButton),
-            ),
-          ],
         ),
       ),
     );

@@ -24,6 +24,7 @@ import '../utils/novel_illustration_cache.dart';
 import '../utils/reading_history.dart';
 import '../utils/settings_reload.dart';
 import '../utils/toast.dart';
+import '../widgets/setting_search_target.dart';
 
 part 'cache_management/cache_models.dart';
 part 'cache_management/entry_format.dart';
@@ -254,7 +255,18 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
     final maxSectionEntriesHeight = (maxSectionCardHeight - 73)
         .clamp(96.0, maxSectionCardHeight)
         .toDouble();
-    final fontSection = _fontSection;
+    // 搜索定位仍展示原管理卡的空状态，不下载字体或执行清理。
+    final fontSection =
+        _fontSection ??
+        (SettingSearchScope.targets(context, 'cache.cacheFontLabel')
+            ? _FontCacheSection(
+                id: _fontSectionId,
+                label: l10n.cacheFontLabel,
+                description: l10n.cacheFontDesc,
+                fonts: const [],
+                sizeBytes: 0,
+              )
+            : null);
 
     return Scaffold(
       appBar: AppBar(
@@ -294,7 +306,7 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
           ? const Center(child: ExpressiveLoadingIndicator())
           : _error != null
           ? _ErrorView(error: _error!, onRetry: _loadEntries)
-          : ListView(
+          : SettingsListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
                 Card(
@@ -320,14 +332,22 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
                   ..._imageCacheSections.map(
                     (section) => Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: _FileCacheSectionCard(
-                        section: section,
-                        selectionMode: _selectionMode,
-                        selected: _selectedSectionIds.contains(section.id),
-                        sizeLabel: _formatBytes(section.sizeBytes),
-                        onToggleSelected: () =>
-                            _toggleImageSectionSelected(section),
-                        onClear: () => _deleteImageCacheSection(section),
+                      child: SettingAnchor(
+                        id:
+                            'cache.${switch (section.id) {
+                              'image:reader' => 'cacheReaderImageLabel',
+                              'image:novel' => 'cacheNovelIllustrationLabel',
+                              _ => 'cacheDefaultImageLabel',
+                            }}',
+                        child: _FileCacheSectionCard(
+                          section: section,
+                          selectionMode: _selectionMode,
+                          selected: _selectedSectionIds.contains(section.id),
+                          sizeLabel: _formatBytes(section.sizeBytes),
+                          onToggleSelected: () =>
+                              _toggleImageSectionSelected(section),
+                          onClear: () => _deleteImageCacheSection(section),
+                        ),
                       ),
                     ),
                   ),
@@ -345,16 +365,20 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
                   ),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: _FileCacheSectionCard(
-                      section: novelTextSection,
-                      selectionMode: _selectionMode,
-                      selected: _selectedSectionIds.contains(
-                        novelTextSection.id,
+                    child: SettingAnchor(
+                      id: 'cache.cacheNovelTextLabel',
+                      child: _FileCacheSectionCard(
+                        section: novelTextSection,
+                        selectionMode: _selectionMode,
+                        selected: _selectedSectionIds.contains(
+                          novelTextSection.id,
+                        ),
+                        sizeLabel: _formatBytes(novelTextSection.sizeBytes),
+                        onToggleSelected: () =>
+                            _toggleNovelTextSectionSelected(novelTextSection),
+                        onClear: () =>
+                            _deleteNovelTextSection(novelTextSection),
                       ),
-                      sizeLabel: _formatBytes(novelTextSection.sizeBytes),
-                      onToggleSelected: () =>
-                          _toggleNovelTextSectionSelected(novelTextSection),
-                      onClear: () => _deleteNovelTextSection(novelTextSection),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
@@ -371,14 +395,17 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
                   ),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: _FontCacheSectionCard(
-                      section: fontSection,
-                      selectionMode: _selectionMode,
-                      selected: _selectedSectionIds.contains(fontSection.id),
-                      sizeLabel: _formatBytes(fontSection.sizeBytes),
-                      onToggleSelected: () =>
-                          _toggleFontSectionSelected(fontSection),
-                      onClear: () => _deleteFontSection(fontSection),
+                    child: SettingAnchor(
+                      id: 'cache.cacheFontLabel',
+                      child: _FontCacheSectionCard(
+                        section: fontSection,
+                        selectionMode: _selectionMode,
+                        selected: _selectedSectionIds.contains(fontSection.id),
+                        sizeLabel: _formatBytes(fontSection.sizeBytes),
+                        onToggleSelected: () =>
+                            _toggleFontSectionSelected(fontSection),
+                        onClear: () => _deleteFontSection(fontSection),
+                      ),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),

@@ -13,6 +13,7 @@ import '../utils/download_manager.dart';
 import '../utils/novel_download_manager.dart';
 import '../utils/toast.dart';
 import 'app_sheet.dart';
+import 'setting_search_target.dart';
 import 'settings_section.dart';
 
 /// 弹出下载设置面板（并发数量、章节评论、保存位置等），
@@ -24,13 +25,18 @@ Future<void> showDownloadSettingsSheet(
   BuildContext context, {
   DownloadManager? downloads,
   NovelDownloadManager? novelDownloads,
+  String? targetId,
 }) {
+  final searchTarget = targetId ?? SettingSearchScope.targetOf(context);
   return showAppSheet<void>(
     context,
     maxHeightFactor: 0.9,
-    child: DownloadSettingsSheet(
-      downloads: downloads,
-      novelDownloads: novelDownloads,
+    child: SettingSearchScope(
+      targetId: searchTarget,
+      child: DownloadSettingsSheet(
+        downloads: downloads,
+        novelDownloads: novelDownloads,
+      ),
     ),
   );
 }
@@ -107,74 +113,83 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(l10n.downloadImageConcurrency, style: tt.bodyMedium),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Slider(
-                          min: 1,
-                          max: 32,
-                          divisions: 31,
-                          value: _concurrency.toDouble(),
-                          label: '$_concurrency',
-                          onChanged: (v) =>
-                              setState(() => _concurrency = v.round()),
-                          onChangeEnd: (v) => unawaited(
-                            downloads.setImageDownloadConcurrency(v.round()),
+                  SettingAnchor(
+                    id: 'download.downloadImageConcurrency',
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Slider(
+                            min: 1,
+                            max: 32,
+                            divisions: 31,
+                            value: _concurrency.toDouble(),
+                            label: '$_concurrency',
+                            onChanged: (v) =>
+                                setState(() => _concurrency = v.round()),
+                            onChangeEnd: (v) => unawaited(
+                              downloads.setImageDownloadConcurrency(v.round()),
+                            ),
                           ),
                         ),
-                      ),
-                      SizedBox(
-                        width: 40,
-                        child: Text(
-                          '$_concurrency',
-                          style: tt.titleMedium,
-                          textAlign: TextAlign.center,
+                        SizedBox(
+                          width: 40,
+                          child: Text(
+                            '$_concurrency',
+                            style: tt.titleMedium,
+                            textAlign: TextAlign.center,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   const Divider(height: AppSpacing.xl),
                   Text(l10n.downloadSaveLocation, style: tt.titleSmall),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    leading: const Icon(Icons.folder_open_outlined),
-                    title: Text(
-                      downloads.customSaveDirectory ??
-                          l10n.downloadSaveLocationDefault,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                  SettingAnchor(
+                    id: 'download.downloadSaveLocation',
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      leading: const Icon(Icons.folder_open_outlined),
+                      title: Text(
+                        downloads.customSaveDirectory ??
+                            l10n.downloadSaveLocationDefault,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: !AppPlatform.supportsCustomDownloadDirectory
+                          ? null
+                          : downloads.customSaveDirectory == null
+                          ? const Icon(Icons.chevron_right)
+                          : PopupMenuButton<String>(
+                              onSelected: (value) {
+                                if (value == 'reset') {
+                                  unawaited(_resetSaveLocation(l10n));
+                                }
+                              },
+                              itemBuilder: (ctx) => [
+                                PopupMenuItem(
+                                  value: 'reset',
+                                  child: Text(l10n.downloadSaveLocationReset),
+                                ),
+                              ],
+                            ),
+                      onTap: AppPlatform.supportsCustomDownloadDirectory
+                          ? _changeSaveLocation
+                          : null,
                     ),
-                    trailing: !AppPlatform.supportsCustomDownloadDirectory
-                        ? null
-                        : downloads.customSaveDirectory == null
-                        ? const Icon(Icons.chevron_right)
-                        : PopupMenuButton<String>(
-                            onSelected: (value) {
-                              if (value == 'reset') {
-                                unawaited(_resetSaveLocation(l10n));
-                              }
-                            },
-                            itemBuilder: (ctx) => [
-                              PopupMenuItem(
-                                value: 'reset',
-                                child: Text(l10n.downloadSaveLocationReset),
-                              ),
-                            ],
-                          ),
-                    onTap: AppPlatform.supportsCustomDownloadDirectory
-                        ? _changeSaveLocation
-                        : null,
                   ),
                   const Divider(height: AppSpacing.xl),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.downloadChapterComments),
-                    value: _downloadComments,
-                    onChanged: (v) {
-                      setState(() => _downloadComments = v);
-                      unawaited(downloads.setDownloadCommentsEnabled(v));
-                    },
+                  SettingAnchor(
+                    id: 'download.downloadChapterComments',
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.downloadChapterComments),
+                      value: _downloadComments,
+                      onChanged: (v) {
+                        setState(() => _downloadComments = v);
+                        unawaited(downloads.setDownloadCommentsEnabled(v));
+                      },
+                    ),
                   ),
                 ],
               ),
@@ -190,65 +205,71 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(l10n.downloadImageConcurrency, style: tt.bodyMedium),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Slider(
-                          min: 1,
-                          max: 32,
-                          divisions: 31,
-                          value: _novelConcurrency.toDouble(),
-                          label: '$_novelConcurrency',
-                          onChanged: (v) =>
-                              setState(() => _novelConcurrency = v.round()),
-                          onChangeEnd: (v) =>
-                              unawaited(novels.setConcurrency(v.round())),
+                  SettingAnchor(
+                    id: 'download.novelConcurrency',
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Slider(
+                            min: 1,
+                            max: 32,
+                            divisions: 31,
+                            value: _novelConcurrency.toDouble(),
+                            label: '$_novelConcurrency',
+                            onChanged: (v) =>
+                                setState(() => _novelConcurrency = v.round()),
+                            onChangeEnd: (v) =>
+                                unawaited(novels.setConcurrency(v.round())),
+                          ),
                         ),
-                      ),
-                      SizedBox(
-                        width: 40,
-                        child: Text(
-                          '$_novelConcurrency',
-                          style: tt.titleMedium,
-                          textAlign: TextAlign.center,
+                        SizedBox(
+                          width: 40,
+                          child: Text(
+                            '$_novelConcurrency',
+                            style: tt.titleMedium,
+                            textAlign: TextAlign.center,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(l10n.downloadSaveLocation, style: tt.titleSmall),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    leading: const Icon(Icons.folder_open_outlined),
-                    title: Text(
-                      novels.customSaveDirectory ??
-                          l10n.downloadSaveLocationDefault,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                  SettingAnchor(
+                    id: 'download.novelSaveLocation',
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      leading: const Icon(Icons.folder_open_outlined),
+                      title: Text(
+                        novels.customSaveDirectory ??
+                            l10n.downloadSaveLocationDefault,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: !AppPlatform.supportsCustomDownloadDirectory
+                          ? null
+                          : novels.customSaveDirectory == null
+                          ? const Icon(Icons.chevron_right)
+                          : PopupMenuButton<String>(
+                              onSelected: (value) {
+                                if (value == 'reset') {
+                                  unawaited(
+                                    _resetNovelSaveLocation(l10n, novels),
+                                  );
+                                }
+                              },
+                              itemBuilder: (ctx) => [
+                                PopupMenuItem(
+                                  value: 'reset',
+                                  child: Text(l10n.downloadSaveLocationReset),
+                                ),
+                              ],
+                            ),
+                      onTap: AppPlatform.supportsCustomDownloadDirectory
+                          ? () => _changeNovelSaveLocation(novels)
+                          : null,
                     ),
-                    trailing: !AppPlatform.supportsCustomDownloadDirectory
-                        ? null
-                        : novels.customSaveDirectory == null
-                        ? const Icon(Icons.chevron_right)
-                        : PopupMenuButton<String>(
-                            onSelected: (value) {
-                              if (value == 'reset') {
-                                unawaited(
-                                  _resetNovelSaveLocation(l10n, novels),
-                                );
-                              }
-                            },
-                            itemBuilder: (ctx) => [
-                              PopupMenuItem(
-                                value: 'reset',
-                                child: Text(l10n.downloadSaveLocationReset),
-                              ),
-                            ],
-                          ),
-                    onTap: AppPlatform.supportsCustomDownloadDirectory
-                        ? () => _changeNovelSaveLocation(novels)
-                        : null,
                   ),
                 ],
               ),

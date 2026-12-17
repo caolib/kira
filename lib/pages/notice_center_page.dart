@@ -16,6 +16,7 @@ import '../utils/remote_notice_service.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
 import '../widgets/app_sheet.dart';
+import '../widgets/setting_search_target.dart';
 import '../widgets/settings_section.dart';
 
 class NoticeCenterPage extends StatefulWidget {
@@ -40,6 +41,18 @@ class _NoticeCenterPageState extends State<NoticeCenterPage> {
   bool _refreshing = false;
   bool _expiredExpanded = false;
   String? _error;
+  bool _searchTargetHandled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final targetId = SettingSearchScope.targetOf(context);
+    if (_searchTargetHandled || targetId != 'notice.remoteNoticeTitle') return;
+    _searchTargetHandled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_openNoticeSettings(targetId: targetId));
+    });
+  }
 
   @override
   void initState() {
@@ -170,32 +183,39 @@ class _NoticeCenterPageState extends State<NoticeCenterPage> {
     }
   }
 
-  Future<void> _openNoticeSettings() async {
+  Future<void> _openNoticeSettings({String? targetId}) async {
+    final searchTarget = targetId ?? SettingSearchScope.targetOf(context);
     await showAppSheet<void>(
       context,
       maxHeightFactor: 0.9,
-      child: StatefulBuilder(
-        builder: (context, setModalState) {
-          final l10n = AppLocalizations.of(context)!;
-          final tt = Theme.of(context).textTheme;
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: SettingsSection(
-              key: const ValueKey('notice-settings-card'),
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                secondary: const Icon(Icons.notifications_outlined),
-                title: Text(l10n.remoteNoticeTitle),
-                subtitle: Text(l10n.remoteNoticeDesc, style: tt.bodySmall),
-                value: _user.remoteNoticeEnabled,
-                onChanged: (value) async {
-                  await _user.setRemoteNoticeEnabled(value);
-                  setModalState(() {});
-                },
+      child: SettingSearchScope(
+        targetId: searchTarget,
+        child: StatefulBuilder(
+          builder: (context, setModalState) {
+            final l10n = AppLocalizations.of(context)!;
+            final tt = Theme.of(context).textTheme;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: SettingsSection(
+                key: const ValueKey('notice-settings-card'),
+                child: SettingAnchor(
+                  id: 'notice.remoteNoticeTitle',
+                  child: SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: const Icon(Icons.notifications_outlined),
+                    title: Text(l10n.remoteNoticeTitle),
+                    subtitle: Text(l10n.remoteNoticeDesc, style: tt.bodySmall),
+                    value: _user.remoteNoticeEnabled,
+                    onChanged: (value) async {
+                      await _user.setRemoteNoticeEnabled(value);
+                      setModalState(() {});
+                    },
+                  ),
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

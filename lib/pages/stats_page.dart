@@ -16,6 +16,7 @@ import '../widgets/bar_chart_grid.dart';
 import '../widgets/error_retry_view.dart';
 import '../widgets/heatmap_grid.dart';
 import '../widgets/section_header.dart';
+import '../widgets/setting_search_target.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/shimmer_skeleton.dart';
 
@@ -41,6 +42,19 @@ class _StatsPageState extends ConsumerState<StatsPage> {
   bool _initializing = false;
   String? _error;
   ReadingStatsSnapshot? _snapshot;
+  bool _searchTargetHandled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final targetId = SettingSearchScope.targetOf(context);
+    if (_searchTargetHandled || targetId?.startsWith('stats.') != true) return;
+    _searchTargetHandled = true;
+    if (!_reader.readingStatsEnabled) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showSettingsSheet(targetId: targetId);
+    });
+  }
 
   @override
   void initState() {
@@ -129,73 +143,82 @@ class _StatsPageState extends ConsumerState<StatsPage> {
   }
 
   /// 沿用阅读设置的 AppSheet / 分段切换；主统计页仍同时展示两类数据。
-  void _showSettingsSheet() {
+  void _showSettingsSheet({String? targetId}) {
+    final searchTarget = targetId ?? SettingSearchScope.targetOf(context);
     final l10n = AppLocalizations.of(context)!;
     final tt = Theme.of(context).textTheme;
-    var isNovel = false;
+    var isNovel = searchTarget?.startsWith('stats.novel') == true;
     showAppSheet<void>(
       context,
       maxHeightFactor: 0.7,
-      child: StatefulBuilder(
-        builder: (ctx, setSheetState) => SingleChildScrollView(
-          key: PageStorageKey('stats-${isNovel ? 'novel' : 'comic'}-settings'),
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(l10n.statsSettings, style: tt.titleMedium),
-              const SizedBox(height: AppSpacing.sm),
-              SettingsSection(
-                child: SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  secondary: const Icon(Icons.insights_rounded),
-                  title: Text(l10n.statsDisableButton),
-                  value: _reader.readingStatsEnabled,
-                  onChanged: (value) async {
-                    if (!value) {
-                      await _reader.setReadingStatsEnabled(false);
-                      if (!ctx.mounted) return;
-                      setSheetState(() {});
-                      if (!mounted) return;
-                      setState(() {
-                        _snapshot = null;
-                        _loading = false;
-                        _error = null;
-                      });
-                      Navigator.pop(ctx);
-                    }
-                    // 开启在未开启态的 body 内处理，此抽屉仅在已开启态可见。
-                  },
+      child: SettingSearchScope(
+        targetId: searchTarget,
+        child: StatefulBuilder(
+          builder: (ctx, setSheetState) => SingleChildScrollView(
+            key: PageStorageKey(
+              'stats-${isNovel ? 'novel' : 'comic'}-settings',
+            ),
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l10n.statsSettings, style: tt.titleMedium),
+                const SizedBox(height: AppSpacing.sm),
+                SettingsSection(
+                  child: SettingAnchor(
+                    id: 'stats.statsDisableButton',
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      secondary: const Icon(Icons.insights_rounded),
+                      title: Text(l10n.statsDisableButton),
+                      value: _reader.readingStatsEnabled,
+                      onChanged: (value) async {
+                        if (!value) {
+                          await _reader.setReadingStatsEnabled(false);
+                          if (!ctx.mounted) return;
+                          setSheetState(() {});
+                          if (!mounted) return;
+                          setState(() {
+                            _snapshot = null;
+                            _loading = false;
+                            _error = null;
+                          });
+                          Navigator.pop(ctx);
+                        }
+                        // 开启在未开启态的 body 内处理，此抽屉仅在已开启态可见。
+                      },
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              SegmentedButton<bool>(
-                key: const ValueKey('stats-settings-tabs'),
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(
-                    value: false,
-                    label: Text(
-                      l10n.comicTabLabel,
-                      key: const ValueKey('stats-settings-comic-tab'),
+                const SizedBox(height: AppSpacing.md),
+                SegmentedButton<bool>(
+                  key: const ValueKey('stats-settings-tabs'),
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: false,
+                      label: Text(
+                        l10n.comicTabLabel,
+                        key: const ValueKey('stats-settings-comic-tab'),
+                      ),
                     ),
-                  ),
-                  ButtonSegment(
-                    value: true,
-                    label: Text(
-                      l10n.novelTitle,
-                      key: const ValueKey('stats-settings-novel-tab'),
+                    ButtonSegment(
+                      value: true,
+                      label: Text(
+                        l10n.novelTitle,
+                        key: const ValueKey('stats-settings-novel-tab'),
+                      ),
                     ),
-                  ),
-                ],
-                selected: {isNovel},
-                onSelectionChanged: (selection) =>
-                    setSheetState(() => isNovel = selection.single),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              ..._buildDomainSettings(ctx, setSheetState, isNovel: isNovel),
-            ],
+                  ],
+                  selected: {isNovel},
+                  onSelectionChanged: (selection) =>
+                      setSheetState(() => isNovel = selection.single),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                ..._buildDomainSettings(ctx, setSheetState, isNovel: isNovel),
+              ],
+            ),
           ),
         ),
       ),
@@ -212,30 +235,33 @@ class _StatsPageState extends ConsumerState<StatsPage> {
     final tt = Theme.of(ctx).textTheme;
     final domain = isNovel ? 'novel' : 'comic';
     return [
-      SwitchListTile(
-        key: ValueKey('stats-$domain-visible'),
-        contentPadding: EdgeInsets.zero,
-        title: Text(isNovel ? l10n.novelTitle : l10n.comicTabLabel),
-        subtitle: Text(l10n.statsVisibilityHint, style: tt.bodySmall),
-        value: isNovel
-            ? _reader.readingStatsShowNovels
-            : _reader.readingStatsShowComics,
-        onChanged: (value) async {
-          final otherVisible = isNovel
-              ? _reader.readingStatsShowComics
-              : _reader.readingStatsShowNovels;
-          if (!value && !otherVisible) {
-            showToast(ctx, l10n.statsKeepAtLeastOneType, isError: true);
-            return;
-          }
-          await _saveStatsSetting(
-            ctx,
-            setSheetState,
-            () => isNovel
-                ? _reader.setReadingStatsShowNovels(value)
-                : _reader.setReadingStatsShowComics(value),
-          );
-        },
+      SettingAnchor(
+        id: isNovel ? 'stats.novelTitle' : 'stats.comicTabLabel',
+        child: SwitchListTile(
+          key: ValueKey('stats-$domain-visible'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(isNovel ? l10n.novelTitle : l10n.comicTabLabel),
+          subtitle: Text(l10n.statsVisibilityHint, style: tt.bodySmall),
+          value: isNovel
+              ? _reader.readingStatsShowNovels
+              : _reader.readingStatsShowComics,
+          onChanged: (value) async {
+            final otherVisible = isNovel
+                ? _reader.readingStatsShowComics
+                : _reader.readingStatsShowNovels;
+            if (!value && !otherVisible) {
+              showToast(ctx, l10n.statsKeepAtLeastOneType, isError: true);
+              return;
+            }
+            await _saveStatsSetting(
+              ctx,
+              setSheetState,
+              () => isNovel
+                  ? _reader.setReadingStatsShowNovels(value)
+                  : _reader.setReadingStatsShowComics(value),
+            );
+          },
+        ),
       ),
       SettingsSection(
         key: ValueKey(
@@ -265,26 +291,32 @@ class _StatsPageState extends ConsumerState<StatsPage> {
               ),
             ),
             // 可拖拽排序 + 显示开关。拖拽把手在行首，长按拖动。
-            _SectionReorderList(
-              ctx: ctx,
-              setSheetState: setSheetState,
-              order: _sectionOrder(isNovel),
-              visibility: _sectionVisibility(isNovel),
-              onToggle:
-                  (sheetCtx, update, {required sectionId, required next}) =>
-                      _toggleSection(
-                        sheetCtx,
-                        update,
-                        isNovel: isNovel,
-                        sectionId: sectionId,
-                        next: next,
-                      ),
-              onReorder: (newOrder) => _saveStatsSetting(
-                ctx,
-                setSheetState,
-                () => isNovel
-                    ? _reader.setNovelReadingStatsSectionOrder(newOrder)
-                    : _reader.setReadingStatsSectionOrder(newOrder),
+            SettingAnchor(
+              id: isNovel
+                  ? 'stats.novelShowSections'
+                  : 'stats.statsShowSections',
+              child: _SectionReorderList(
+                ctx: ctx,
+                setSheetState: setSheetState,
+                isNovel: isNovel,
+                order: _sectionOrder(isNovel),
+                visibility: _sectionVisibility(isNovel),
+                onToggle:
+                    (sheetCtx, update, {required sectionId, required next}) =>
+                        _toggleSection(
+                          sheetCtx,
+                          update,
+                          isNovel: isNovel,
+                          sectionId: sectionId,
+                          next: next,
+                        ),
+                onReorder: (newOrder) => _saveStatsSetting(
+                  ctx,
+                  setSheetState,
+                  () => isNovel
+                      ? _reader.setNovelReadingStatsSectionOrder(newOrder)
+                      : _reader.setReadingStatsSectionOrder(newOrder),
+                ),
               ),
             ),
           ],
@@ -308,44 +340,47 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                 style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
               ),
             ),
-            RadioGroup<int>(
-              groupValue: isNovel
-                  ? _reader.novelReadingStatsChartStyle
-                  : _reader.readingStatsChartStyle,
-              onChanged: (value) async {
-                if (value == null) return;
-                await _saveStatsSetting(
-                  ctx,
-                  setSheetState,
-                  () => isNovel
-                      ? _reader.setNovelReadingStatsChartStyle(value)
-                      : _reader.setReadingStatsChartStyle(value),
-                );
-              },
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  RadioListTile<int>(
-                    value: 0,
-                    title: Text(l10n.statsChartStyleHeatmap),
-                    subtitle: Text(
-                      l10n.statsChartStyleHeatmapDesc,
-                      style: tt.bodySmall,
+            SettingAnchor(
+              id: isNovel ? 'stats.novelChartStyle' : 'stats.statsChartStyle',
+              child: RadioGroup<int>(
+                groupValue: isNovel
+                    ? _reader.novelReadingStatsChartStyle
+                    : _reader.readingStatsChartStyle,
+                onChanged: (value) async {
+                  if (value == null) return;
+                  await _saveStatsSetting(
+                    ctx,
+                    setSheetState,
+                    () => isNovel
+                        ? _reader.setNovelReadingStatsChartStyle(value)
+                        : _reader.setReadingStatsChartStyle(value),
+                  );
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    RadioListTile<int>(
+                      value: 0,
+                      title: Text(l10n.statsChartStyleHeatmap),
+                      subtitle: Text(
+                        l10n.statsChartStyleHeatmapDesc,
+                        style: tt.bodySmall,
+                      ),
+                      dense: true,
                     ),
-                    dense: true,
-                  ),
-                  RadioListTile<int>(
-                    value: 1,
-                    title: Text(l10n.statsChartStyleBar),
-                    subtitle: Text(
-                      isNovel
-                          ? l10n.statsNovelChartStyleBarDesc
-                          : l10n.statsChartStyleBarDesc,
-                      style: tt.bodySmall,
+                    RadioListTile<int>(
+                      value: 1,
+                      title: Text(l10n.statsChartStyleBar),
+                      subtitle: Text(
+                        isNovel
+                            ? l10n.statsNovelChartStyleBarDesc
+                            : l10n.statsChartStyleBarDesc,
+                        style: tt.bodySmall,
+                      ),
+                      dense: true,
                     ),
-                    dense: true,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -536,10 +571,15 @@ class _StatsPageState extends ConsumerState<StatsPage> {
             if (_initializing)
               const CircularProgressIndicator()
             else
-              FilledButton.icon(
-                onPressed: _enableStats,
-                icon: const Icon(Icons.power_settings_new_rounded),
-                label: Text(l10n.statsEnableButton),
+              SettingAnchor(
+                id:
+                    SettingSearchScope.targetOf(context) ??
+                    'stats.statsDisableButton',
+                child: FilledButton.icon(
+                  onPressed: _enableStats,
+                  icon: const Icon(Icons.power_settings_new_rounded),
+                  label: Text(l10n.statsEnableButton),
+                ),
               ),
           ],
         ),
@@ -1071,6 +1111,7 @@ class _SectionReorderList extends StatelessWidget {
   final Future<void> Function(List<String> newOrder) onReorder;
   final List<String> order;
   final Map<String, bool> visibility;
+  final bool isNovel;
 
   const _SectionReorderList({
     required this.ctx,
@@ -1079,6 +1120,7 @@ class _SectionReorderList extends StatelessWidget {
     required this.onReorder,
     required this.order,
     required this.visibility,
+    required this.isNovel,
   });
 
   @override
@@ -1128,33 +1170,41 @@ class _SectionReorderList extends StatelessWidget {
         return Padding(
           key: ValueKey(id),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-          child: Row(
-            children: [
-              // 拖拽把手：长按启动拖动
-              ReorderableDragStartListener(
-                index: i,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.sm),
-                  child: Icon(
-                    Icons.drag_handle_rounded,
-                    color: cs.onSurfaceVariant,
+          child: SettingAnchor(
+            id:
+                'stats.${isNovel ? 'novel' : 'stats'}Section${switch (id) {
+                  'overview' => 'Overview',
+                  'tags' => 'Tags',
+                  _ => 'Activity',
+                }}',
+            child: Row(
+              children: [
+                // 拖拽把手：长按启动拖动
+                ReorderableDragStartListener(
+                  index: i,
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    child: Icon(
+                      Icons.drag_handle_rounded,
+                      color: cs.onSurfaceVariant,
+                    ),
                   ),
                 ),
-              ),
-              Icon(m.icon, color: cs.primary),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  m.label,
-                  style: Theme.of(context).textTheme.bodyLarge,
+                Icon(m.icon, color: cs.primary),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    m.label,
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
                 ),
-              ),
-              Switch(
-                value: m.value,
-                onChanged: (v) =>
-                    onToggle(ctx, setSheetState, sectionId: id, next: v),
-              ),
-            ],
+                Switch(
+                  value: m.value,
+                  onChanged: (v) =>
+                      onToggle(ctx, setSheetState, sectionId: id, next: v),
+                ),
+              ],
+            ),
           ),
         );
       },

@@ -1,5 +1,10 @@
 {
   "@@locale": "zh_Hant",
+  "settingsSearchTitle": "搜尋設定",
+  "settingsSearchHint": "搜尋設定名稱或關鍵字",
+  "settingsSearchEmpty": "沒有符合的設定",
+  "settingsSearchPrerequisite": "需先調整：{reason}",
+  "@settingsSearchPrerequisite": {"placeholders": {"reason": {"type": "String"}}},
   "historyModeOnline": "線上",
   "historyModeLocal": "本機",
   "localReadingHistoryTitle": "本機閱讀記錄",

@@ -1,7 +1,9 @@
 import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../api/api_client.dart';
 import '../api/api_transport.dart'
     show
@@ -27,6 +29,7 @@ import '../utils/screen_layout.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
 import '../widgets/select_tile.dart';
+import '../widgets/setting_search_target.dart';
 import '../widgets/setting_tile_group.dart';
 import '../widgets/settings_section.dart';
 
@@ -70,6 +73,7 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
   bool _autoFillingCopySettings = false;
   bool _advancedExpanded = false;
   bool _addingLoginHost = false;
+  bool _searchTargetHandled = false;
   NetworkProxyType _manualProxyType = NetworkProxyType.http;
 
   /// 节点延迟结果。key 为线路索引(>=0)或 -1(其他固定 host)。
@@ -97,12 +101,32 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
     _user.addListener(_onChanged);
     _latencyTester.addListener(_onLatencyChanged);
     _syncLatencyResults();
-    // 进入页面即自动测速一次,让用户第一时间看到各线路/节点延迟。
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _testLatency();
-      }
-    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_searchTargetHandled) return;
+    _searchTargetHandled = true;
+    final target = SettingSearchScope.targetOf(context);
+    const advancedTargets = {
+      'network.networkAdvancedSettings',
+      'network.networkCopyLoginDomain',
+      'network.networkCopyLoginDomainCustom',
+      'network.networkCopyAutoUpdate',
+      'network.networkCopyApiUrl',
+      'network.networkCopyAppVersion',
+      'network.networkCopyVersionCode',
+      'network.networkFill',
+    };
+    _advancedExpanded = advancedTargets.contains(target);
+    _addingLoginHost = target == 'network.networkCopyLoginDomainCustom';
+    // 普通访问保留自动择优；搜索定位只展示控件，不改写线路偏好。
+    if (target == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_testLatency());
+      });
+    }
   }
 
   @override
@@ -177,24 +201,27 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
       appBar: AppBar(
         title: Text(l10n.networkTitle),
         actions: [
-          IconButton(
-            tooltip: l10n.networkRefreshSystemProxy,
-            onPressed: _refreshingSystemProxy ? null : _refreshSystemProxy,
-            icon: _refreshingSystemProxy
-                ? SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: cs.primary,
-                    ),
-                  )
-                : const Icon(Icons.refresh_rounded),
+          SettingAnchor(
+            id: 'network.networkRefreshSystemProxy',
+            child: IconButton(
+              tooltip: l10n.networkRefreshSystemProxy,
+              onPressed: _refreshingSystemProxy ? null : _refreshSystemProxy,
+              icon: _refreshingSystemProxy
+                  ? SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: cs.primary,
+                      ),
+                    )
+                  : const Icon(Icons.refresh_rounded),
+            ),
           ),
           const SizedBox(width: AppSpacing.xs),
         ],
       ),
-      body: ListView(
+      body: SettingsListView(
         padding: EdgeInsets.fromLTRB(hp, 8, hp, 32),
         children: [
           _buildStatusSection(l10n, tt, cs),
@@ -277,23 +304,26 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
   }
 
   Widget _buildTestButton(AppLocalizations l10n, TextTheme tt, ColorScheme cs) {
-    return FilledButton.tonalIcon(
-      onPressed: _testingLatency ? null : _testLatency,
-      style: FilledButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        visualDensity: VisualDensity.compact,
+    return SettingAnchor(
+      id: 'network.networkTestLatencyShort',
+      child: FilledButton.tonalIcon(
+        onPressed: _testingLatency ? null : _testLatency,
+        style: FilledButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          visualDensity: VisualDensity.compact,
+        ),
+        icon: _testingLatency
+            ? SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: cs.primary,
+                ),
+              )
+            : const Icon(Icons.bolt_rounded, size: 18),
+        label: Text(l10n.networkTestLatencyShort),
       ),
-      icon: _testingLatency
-          ? SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: cs.primary,
-              ),
-            )
-          : const Icon(Icons.bolt_rounded, size: 18),
-      label: Text(l10n.networkTestLatencyShort),
     );
   }
 

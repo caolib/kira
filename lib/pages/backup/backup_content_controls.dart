@@ -5,6 +5,7 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/section_header.dart';
+import '../../widgets/setting_search_target.dart';
 import '../../widgets/setting_tile_group.dart';
 import 'backup_labels.dart';
 
@@ -44,54 +45,78 @@ class BackupContentControls extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionHeader(title: l10n.backupContent, icon: Icons.checklist_rounded),
+        SettingAnchor(
+          id: 'backup.backupContent',
+          child: SectionHeader(
+            title: l10n.backupContent,
+            icon: Icons.checklist_rounded,
+          ),
+        ),
         const SizedBox(height: AppSpacing.sm),
         SettingTileGroup(
           children: [
-            CheckboxListTile(
-              title: Text(l10n.selectAll),
-              value: selected.length == BackupCategory.values.length,
-              onChanged: enabled
-                  ? (value) => onSelectAll(value ?? false)
-                  : null,
+            SettingAnchor(
+              id: 'backup.selectAll',
+              child: CheckboxListTile(
+                title: Text(l10n.selectAll),
+                value: selected.length == BackupCategory.values.length,
+                onChanged: enabled
+                    ? (value) => onSelectAll(value ?? false)
+                    : null,
+              ),
             ),
             for (final category in BackupCategory.values)
-              CheckboxListTile(
-                title: Text(backupCategoryLabel(category, l10n)),
-                subtitle: sizes == null
-                    ? null
-                    : Text(
-                        formatBackupBytes(sizes[category] ?? 0),
-                        style: AppTypography.meta(tt),
-                      ),
-                value: selected.contains(category),
-                onChanged: enabled
-                    ? (value) => onSelect(category, value ?? false)
-                    : null,
+              SettingAnchor(
+                id: backupCategorySettingId(category),
+                child: CheckboxListTile(
+                  title: Text(backupCategoryLabel(category, l10n)),
+                  subtitle: sizes == null
+                      ? null
+                      : Text(
+                          formatBackupBytes(sizes[category] ?? 0),
+                          style: AppTypography.meta(tt),
+                        ),
+                  value: selected.contains(category),
+                  onChanged: enabled
+                      ? (value) => onSelect(category, value ?? false)
+                      : null,
+                ),
               ),
           ],
         ),
         const SizedBox(height: AppSpacing.xxl),
         SettingTileGroup(
           children: [
-            SwitchListTile(
-              title: Text(l10n.backupEncryption),
-              value: encrypted,
-              onChanged: enabled ? onEncryptionChanged : null,
+            SettingAnchor(
+              id: 'backup.backupEncryption',
+              child: SwitchListTile(
+                title: Text(l10n.backupEncryption),
+                value: encrypted,
+                onChanged: enabled ? onEncryptionChanged : null,
+              ),
             ),
             if (encrypted)
-              ListTile(
-                leading: const Icon(Icons.password_rounded),
-                title: Text(l10n.backupPassword),
-                subtitle: Text(
-                  passwordSet
-                      ? (passwordRemembered
-                            ? l10n.backupPasswordRemembered
-                            : l10n.backupPasswordSessionOnly)
-                      : l10n.backupPasswordNotSet,
+              SettingAnchor(
+                id: 'backup.backupPassword',
+                child: SettingAnchor(
+                  id: 'backup.backupConfirmPassword',
+                  child: SettingAnchor(
+                    id: 'backup.backupRememberPassword',
+                    child: ListTile(
+                      leading: const Icon(Icons.password_rounded),
+                      title: Text(l10n.backupPassword),
+                      subtitle: Text(
+                        passwordSet
+                            ? (passwordRemembered
+                                  ? l10n.backupPasswordRemembered
+                                  : l10n.backupPasswordSessionOnly)
+                            : l10n.backupPasswordNotSet,
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: enabled ? onPassword : null,
+                    ),
+                  ),
                 ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: enabled ? onPassword : null,
               ),
           ],
         ),

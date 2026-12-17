@@ -11,23 +11,26 @@ extension _NetworkProxySection on _NetworkPageState {
 
     return SettingTileGroup(
       children: [
-        ListTile(
-          leading: const Icon(Icons.shield_outlined),
-          title: Text(l10n.networkProxySettings),
-          subtitle: Text(
-            NetworkProxy.activeProxyDescription(l10n),
-            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          trailing: SelectTile<NetworkProxyMode>(
-            value: mode,
-            items: [
-              SelectItem(NetworkProxyMode.system, l10n.networkProxySystem),
-              SelectItem(NetworkProxyMode.manual, l10n.networkProxyManual),
-              SelectItem(NetworkProxyMode.direct, l10n.networkProxyDirect),
-            ],
-            onChanged: _setProxyMode,
+        SettingAnchor(
+          id: 'network.networkProxySettings',
+          child: ListTile(
+            leading: const Icon(Icons.shield_outlined),
+            title: Text(l10n.networkProxySettings),
+            subtitle: Text(
+              NetworkProxy.activeProxyDescription(l10n),
+              style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: SelectTile<NetworkProxyMode>(
+              value: mode,
+              items: [
+                SelectItem(NetworkProxyMode.system, l10n.networkProxySystem),
+                SelectItem(NetworkProxyMode.manual, l10n.networkProxyManual),
+                SelectItem(NetworkProxyMode.direct, l10n.networkProxyDirect),
+              ],
+              onChanged: _setProxyMode,
+            ),
           ),
         ),
         if (mode == NetworkProxyMode.manual)
@@ -36,44 +39,53 @@ extension _NetworkProxySection on _NetworkPageState {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<NetworkProxyType>(
-                    segments: const [
-                      ButtonSegment(
-                        value: NetworkProxyType.http,
-                        label: Text('HTTP'),
-                      ),
-                      ButtonSegment(
-                        value: NetworkProxyType.socks,
-                        label: Text('SOCKS5'),
-                      ),
-                    ],
-                    selected: {_manualProxyType},
-                    onSelectionChanged: (v) {
-                      _setState(() => _manualProxyType = v.first);
-                    },
+                SettingAnchor(
+                  id: 'network.networkProxyManual',
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<NetworkProxyType>(
+                      segments: const [
+                        ButtonSegment(
+                          value: NetworkProxyType.http,
+                          label: Text('HTTP'),
+                        ),
+                        ButtonSegment(
+                          value: NetworkProxyType.socks,
+                          label: Text('SOCKS5'),
+                        ),
+                      ],
+                      selected: {_manualProxyType},
+                      onSelectionChanged: (v) {
+                        _setState(() => _manualProxyType = v.first);
+                      },
+                    ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                TextField(
-                  controller: _proxyAddressController,
-                  decoration: InputDecoration(
-                    labelText: l10n.networkProxyAddress,
-                    hintText: l10n.networkProxyAddressHint,
-                    border: const OutlineInputBorder(),
-                    isDense: true,
+                SettingAnchor(
+                  id: 'network.networkProxyAddress',
+                  child: TextField(
+                    controller: _proxyAddressController,
+                    decoration: InputDecoration(
+                      labelText: l10n.networkProxyAddress,
+                      hintText: l10n.networkProxyAddressHint,
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _saveManualProxy(),
                   ),
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _saveManualProxy(),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _saveManualProxy,
-                    icon: const Icon(Icons.save_outlined),
-                    label: Text(l10n.networkSaveAndEnableManualProxy),
+                SettingAnchor(
+                  id: 'network.networkSaveAndEnableManualProxy',
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _saveManualProxy,
+                      icon: const Icon(Icons.save_outlined),
+                      label: Text(l10n.networkSaveAndEnableManualProxy),
+                    ),
                   ),
                 ),
               ],

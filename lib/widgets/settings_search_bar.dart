@@ -1,0 +1,51 @@
+import 'package:flutter/material.dart';
+
+import '../l10n/app_localizations.dart';
+import 'app_hero.dart';
+
+/// Shared by the profile entry and the search page for the expand transition.
+const settingsSearchBarHeroTag = 'settings-search-bar';
+
+/// A pressable search field entry styled like [SearchBar].
+///
+/// It is intentionally not focusable: tapping expands the shared field into
+/// the dedicated search page instead of opening a keyboard over the entry.
+class SettingsSearchEntryBar extends StatelessWidget {
+  const SettingsSearchEntryBar({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    return AppHero(
+      tag: settingsSearchBarHeroTag,
+      child: Material(
+        color: cs.surfaceContainerHigh,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: Semantics(
+          button: true,
+          label: l10n.settingsSearchTitle,
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: onTap,
+            child: AbsorbPointer(
+              child: ExcludeFocus(
+                child: SearchBar(
+                  leading: const Icon(Icons.search_rounded),
+                  hintText: l10n.settingsSearchTitle,
+                  elevation: const WidgetStatePropertyAll(0),
+                  backgroundColor: const WidgetStatePropertyAll(
+                    Colors.transparent,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

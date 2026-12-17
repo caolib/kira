@@ -40,13 +40,16 @@ import '../pages/ranking_page.dart';
 import '../pages/reader_page.dart';
 import '../pages/recommend_page.dart';
 import '../pages/search_page.dart';
+import '../pages/settings_search_page.dart';
 import '../pages/stats_page.dart';
 import '../pages/webview_login_page.dart';
 import '../providers/epub_providers.dart';
 import '../repositories/epub_library.dart';
+import '../utils/adaptive_motion.dart';
 import '../utils/kira_links.dart';
 import '../widgets/comic_hero_tags.dart';
 import '../widgets/novel_hero_tags.dart';
+import '../widgets/setting_search_target.dart';
 import 'dismiss_keyboard_observer.dart';
 import 'main_shell.dart';
 
@@ -84,6 +87,7 @@ final class AppRoutes {
   static const webviewLogin = 'webview_login';
   static const accountCenter = 'account_center';
   static const general = 'general';
+  static const settingsSearch = 'settings_search';
   static const backup = 'backup';
   static const appearance = 'appearance';
   static const network = 'network';
@@ -101,6 +105,12 @@ final class AppRoutes {
   static const cacheManagement = 'cache_management';
   static const stats = 'stats';
 }
+
+Widget _settingDestination(GoRouterState state, Widget child) =>
+    SettingSearchScope(
+      targetId: state.uri.queryParameters['setting'],
+      child: child,
+    );
 
 /// Extra data for [ComicDetailPage] route.
 class ComicDetailExtra {
@@ -506,34 +516,70 @@ GoRouter createAppRouter() {
         ),
       ),
       GoRoute(
+        path: '/settings-search',
+        name: AppRoutes.settingsSearch,
+        pageBuilder: (context, state) => CustomTransitionPage(
+          key: state.pageKey,
+          transitionDuration: adaptiveDuration(
+            context,
+            const Duration(milliseconds: 260),
+          ),
+          reverseTransitionDuration: adaptiveDuration(
+            context,
+            const Duration(milliseconds: 200),
+          ),
+          child: const SettingsSearchPage(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            if (prefersReducedMotion(context)) return child;
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic,
+            );
+            return FadeTransition(
+              opacity: curved,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.025),
+                  end: Offset.zero,
+                ).animate(curved),
+                child: child,
+              ),
+            );
+          },
+        ),
+      ),
+      GoRoute(
         path: '/accounts',
         name: AppRoutes.accountCenter,
-        builder: (_, _) => const AccountCenterPage(),
+        builder: (_, state) =>
+            _settingDestination(state, const AccountCenterPage()),
       ),
       GoRoute(
         path: '/general',
         name: AppRoutes.general,
-        builder: (_, _) => const GeneralPage(),
+        builder: (_, state) => _settingDestination(state, const GeneralPage()),
       ),
       GoRoute(
         path: '/general/backup',
         name: AppRoutes.backup,
-        builder: (_, _) => const BackupPage(),
+        builder: (_, state) => _settingDestination(state, const BackupPage()),
       ),
       GoRoute(
         path: '/appearance',
         name: AppRoutes.appearance,
-        builder: (_, _) => const AppearancePage(),
+        builder: (_, state) =>
+            _settingDestination(state, const AppearancePage()),
       ),
       GoRoute(
         path: '/network',
         name: AppRoutes.network,
-        builder: (_, _) => const NetworkPage(),
+        builder: (_, state) => _settingDestination(state, const NetworkPage()),
       ),
       GoRoute(
         path: '/ai-config',
         name: AppRoutes.aiConfig,
-        builder: (_, _) => const AiConfigPage(),
+        builder: (_, state) => _settingDestination(state, const AiConfigPage()),
       ),
       GoRoute(
         path: '/download-center',
@@ -541,7 +587,10 @@ GoRouter createAppRouter() {
         builder: (context, state) {
           final initialTab =
               int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0;
-          return DownloadCenterPage(initialTab: initialTab);
+          return _settingDestination(
+            state,
+            DownloadCenterPage(initialTab: initialTab),
+          );
         },
       ),
       GoRoute(
@@ -558,17 +607,18 @@ GoRouter createAppRouter() {
       GoRoute(
         path: '/stats',
         name: AppRoutes.stats,
-        builder: (_, _) => const StatsPage(),
+        builder: (_, state) => _settingDestination(state, const StatsPage()),
       ),
       GoRoute(
         path: '/notices',
         name: AppRoutes.noticeCenter,
-        builder: (_, _) => const NoticeCenterPage(),
+        builder: (_, state) =>
+            _settingDestination(state, const NoticeCenterPage()),
       ),
       GoRoute(
         path: '/about',
         name: AppRoutes.about,
-        builder: (_, _) => const AboutPage(),
+        builder: (_, state) => _settingDestination(state, const AboutPage()),
       ),
       GoRoute(
         path: '/disclaimer',
@@ -578,7 +628,7 @@ GoRouter createAppRouter() {
       GoRoute(
         path: '/app-log',
         name: AppRoutes.appLog,
-        builder: (_, _) => const AppLogPage(),
+        builder: (_, state) => _settingDestination(state, const AppLogPage()),
       ),
       GoRoute(
         path: '/license',
@@ -603,7 +653,8 @@ GoRouter createAppRouter() {
       GoRoute(
         path: '/cache-management',
         name: AppRoutes.cacheManagement,
-        builder: (_, _) => const CacheManagementPage(),
+        builder: (_, state) =>
+            _settingDestination(state, const CacheManagementPage()),
       ),
     ],
   );

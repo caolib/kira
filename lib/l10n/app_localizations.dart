@@ -97,6 +97,30 @@ abstract class AppLocalizations {
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
   ];
 
+  /// No description provided for @settingsSearchTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索设置'**
+  String get settingsSearchTitle;
+
+  /// No description provided for @settingsSearchHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索设置名称或关键词'**
+  String get settingsSearchHint;
+
+  /// No description provided for @settingsSearchEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配的设置'**
+  String get settingsSearchEmpty;
+
+  /// No description provided for @settingsSearchPrerequisite.
+  ///
+  /// In zh, this message translates to:
+  /// **'需先调整：{reason}'**
+  String settingsSearchPrerequisite(String reason);
+
   /// No description provided for @historyModeOnline.
   ///
   /// In zh, this message translates to:

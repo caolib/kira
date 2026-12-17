@@ -7,6 +7,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_status_colors.dart';
 import '../../theme/app_typography.dart';
 import '../../utils/dialog_width.dart';
+import '../../widgets/setting_search_target.dart';
 import '../../widgets/setting_tile_group.dart';
 import 'backup_labels.dart';
 
@@ -63,23 +64,34 @@ class BackupAutoSyncControls extends StatelessWidget {
 
     return SettingTileGroup(
       children: [
-        SwitchListTile(
-          secondary: const Icon(Icons.sync_rounded),
-          title: Text(l10n.backupAutoSyncTitle),
-          subtitle: subtitle,
-          value: config.enabled,
-          onChanged: enabled && (canEnable || config.enabled)
-              ? (value) => onChanged(config.copyWith(enabled: value))
-              : null,
+        SettingAnchor(
+          id: 'backup.backupAutoSyncTitle',
+          child: SwitchListTile(
+            secondary: const Icon(Icons.sync_rounded),
+            title: Text(l10n.backupAutoSyncTitle),
+            subtitle: subtitle,
+            value: config.enabled,
+            onChanged: enabled && (canEnable || config.enabled)
+                ? (value) => onChanged(config.copyWith(enabled: value))
+                : null,
+          ),
         ),
         if (config.enabled)
-          ListTile(
-            leading: const Icon(Icons.schedule_rounded),
-            title: Text(l10n.backupAutoSyncWindowTitle),
-            subtitle: Text(formatAutoSyncWindow(config.windowMinutes, l10n)),
-            trailing: const Icon(Icons.chevron_right),
-            enabled: enabled,
-            onTap: () => _editWindow(context),
+          SettingAnchor(
+            id: 'backup.backupAutoSyncWindowTitle',
+            child: SettingAnchor(
+              id: 'backup.backupAutoSyncWindowCustom',
+              child: ListTile(
+                leading: const Icon(Icons.schedule_rounded),
+                title: Text(l10n.backupAutoSyncWindowTitle),
+                subtitle: Text(
+                  formatAutoSyncWindow(config.windowMinutes, l10n),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                enabled: enabled,
+                onTap: () => _editWindow(context),
+              ),
+            ),
           ),
       ],
     );

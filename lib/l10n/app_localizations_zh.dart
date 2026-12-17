@@ -9,6 +9,20 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get settingsSearchTitle => '搜索设置';
+
+  @override
+  String get settingsSearchHint => '搜索设置名称或关键词';
+
+  @override
+  String get settingsSearchEmpty => '没有匹配的设置';
+
+  @override
+  String settingsSearchPrerequisite(String reason) {
+    return '需先调整：$reason';
+  }
+
+  @override
   String get historyModeOnline => '在线';
 
   @override
@@ -4660,6 +4674,20 @@ class AppLocalizationsZh extends AppLocalizations {
 /// The translations for Chinese, using the Han script (`zh_Hant`).
 class AppLocalizationsZhHant extends AppLocalizationsZh {
   AppLocalizationsZhHant() : super('zh_Hant');
+
+  @override
+  String get settingsSearchTitle => '搜尋設定';
+
+  @override
+  String get settingsSearchHint => '搜尋設定名稱或關鍵字';
+
+  @override
+  String get settingsSearchEmpty => '沒有符合的設定';
+
+  @override
+  String settingsSearchPrerequisite(String reason) {
+    return '需先調整：$reason';
+  }
 
   @override
   String get historyModeOnline => '線上';

@@ -25,6 +25,7 @@ import '../utils/toast.dart';
 import '../widgets/github_markdown.dart';
 import '../widgets/select_tile.dart';
 import '../widgets/setting_action_tile.dart';
+import '../widgets/setting_search_target.dart';
 import '../widgets/setting_tile_group.dart';
 import '../widgets/text_controller_scope.dart';
 
@@ -116,7 +117,7 @@ class _AboutPageState extends State<AboutPage> {
           return Column(
             children: [
               Expanded(
-                child: ListView(
+                child: SettingsListView(
                   padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
                   children: [
                     // Compact horizontal brand header: logo + name/version/tagline.
@@ -187,10 +188,13 @@ class _AboutPageState extends State<AboutPage> {
                             'https://github.com/caolib/kira/issues/new/choose',
                           ),
                         ),
-                        SettingActionTile(
-                          icon: const Icon(Icons.bug_report_outlined),
-                          label: l10n.aboutLogTitle,
-                          onTap: () => context.pushNamed(AppRoutes.appLog),
+                        SettingAnchor(
+                          id: 'about.aboutLogTitle',
+                          child: SettingActionTile(
+                            icon: const Icon(Icons.bug_report_outlined),
+                            label: l10n.aboutLogTitle,
+                            onTap: () => context.pushNamed(AppRoutes.appLog),
+                          ),
                         ),
                       ],
                     ),

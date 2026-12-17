@@ -25,6 +25,7 @@ import '../utils/screen_layout.dart';
 import '../widgets/account_avatar.dart';
 import '../widgets/branch_bottom_slack.dart';
 import '../widgets/setting_tile_group.dart';
+import '../widgets/settings_search_bar.dart';
 part 'profile/profile_cards.dart';
 
 const _noticeCenterColor = Color(0xFFEB6F92);
@@ -149,6 +150,17 @@ class _ProfilePageState extends State<ProfilePage> {
             child: SizedBox(height: MediaQuery.of(context).padding.top),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(hp, 0, hp, AppSpacing.md),
+              child: SettingsSearchEntryBar(
+                onTap: () {
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  context.pushNamed(AppRoutes.settingsSearch);
+                },
+              ),
+            ),
+          ),
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(hp, 0, hp, 16),

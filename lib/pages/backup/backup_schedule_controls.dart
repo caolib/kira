@@ -5,6 +5,7 @@ import '../../backup/backup_schedule.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_status_colors.dart';
+import '../../widgets/setting_search_target.dart';
 import '../../widgets/setting_tile_group.dart';
 import 'backup_labels.dart';
 
@@ -65,82 +66,93 @@ class _BackupScheduleControlsState extends State<BackupScheduleControls> {
     final warningColor = AppStatusColors.warning(Theme.of(context).colorScheme);
     return SettingTileGroup(
       children: [
-        SwitchListTile(
-          title: Text(l10n.backupSchedule),
-          // 无原因时不显示，避免常驻说明文案。
-          subtitle: widget.hint == null
-              ? null
-              : Text(
-                  widget.hint!,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: warningColor),
-                ),
-          value: schedule.enabled,
-          onChanged: widget.enabled && (widget.canEnable || schedule.enabled)
-              ? (value) => widget.onChanged(schedule.copyWith(enabled: value))
-              : null,
+        SettingAnchor(
+          id: 'backup.backupSchedule',
+          child: SwitchListTile(
+            title: Text(l10n.backupSchedule),
+            // 无原因时不显示，避免常驻说明文案。
+            subtitle: widget.hint == null
+                ? null
+                : Text(
+                    widget.hint!,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: warningColor),
+                  ),
+            value: schedule.enabled,
+            onChanged: widget.enabled && (widget.canEnable || schedule.enabled)
+                ? (value) => widget.onChanged(schedule.copyWith(enabled: value))
+                : null,
+          ),
         ),
         if (schedule.enabled && widget.onConfirmUnencryptedSensitive != null)
-          ListTile(
-            leading: Icon(Icons.warning_amber_rounded, color: warningColor),
-            title: Text(
-              l10n.backupScheduleUnencryptedSensitiveHint,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: warningColor),
+          SettingAnchor(
+            id: 'backup.backupScheduleUnencryptedSensitiveHint',
+            child: ListTile(
+              leading: Icon(Icons.warning_amber_rounded, color: warningColor),
+              title: Text(
+                l10n.backupScheduleUnencryptedSensitiveHint,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: warningColor),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              enabled: widget.enabled,
+              onTap: widget.onConfirmUnencryptedSensitive,
             ),
-            trailing: const Icon(Icons.chevron_right),
-            enabled: widget.enabled,
-            onTap: widget.onConfirmUnencryptedSensitive,
           ),
         if (schedule.enabled)
-          ListTile(
-            title: Text(l10n.backupScheduleInterval),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 56,
-                  child: TextField(
-                    controller: _value,
-                    enabled: widget.enabled,
-                    textAlign: TextAlign.end,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(4),
-                    ],
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: AppSpacing.sm,
-                      ),
-                    ),
-                    onChanged: _commitValue,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                DropdownButtonHideUnderline(
-                  child: DropdownButton<BackupIntervalUnit>(
-                    value: schedule.unit,
-                    onChanged: widget.enabled
-                        ? (unit) => unit == null
-                              ? null
-                              : widget.onChanged(schedule.copyWith(unit: unit))
-                        : null,
-                    items: [
-                      for (final unit in BackupIntervalUnit.values)
-                        DropdownMenuItem(
-                          value: unit,
-                          child: Text(backupIntervalUnitLabel(unit, l10n)),
+          SettingAnchor(
+            id: 'backup.backupScheduleInterval',
+            child: ListTile(
+              title: Text(l10n.backupScheduleInterval),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 56,
+                    child: TextField(
+                      controller: _value,
+                      enabled: widget.enabled,
+                      textAlign: TextAlign.end,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(4),
+                      ],
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                          vertical: AppSpacing.sm,
                         ),
-                    ],
+                      ),
+                      onChanged: _commitValue,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: AppSpacing.sm),
+                  DropdownButtonHideUnderline(
+                    child: DropdownButton<BackupIntervalUnit>(
+                      value: schedule.unit,
+                      onChanged: widget.enabled
+                          ? (unit) => unit == null
+                                ? null
+                                : widget.onChanged(
+                                    schedule.copyWith(unit: unit),
+                                  )
+                          : null,
+                      items: [
+                        for (final unit in BackupIntervalUnit.values)
+                          DropdownMenuItem(
+                            value: unit,
+                            child: Text(backupIntervalUnitLabel(unit, l10n)),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
       ],

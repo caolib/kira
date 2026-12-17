@@ -1,5 +1,10 @@
 {
   "@@locale": "zh",
+  "settingsSearchTitle": "搜索设置",
+  "settingsSearchHint": "搜索设置名称或关键词",
+  "settingsSearchEmpty": "没有匹配的设置",
+  "settingsSearchPrerequisite": "需先调整：{reason}",
+  "@settingsSearchPrerequisite": {"placeholders": {"reason": {"type": "String"}}},
   "historyModeOnline": "在线",
   "historyModeLocal": "本地",
   "localReadingHistoryTitle": "本地阅读记录",
