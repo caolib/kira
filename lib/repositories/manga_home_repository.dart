@@ -42,7 +42,7 @@ class MangaHomeRepository
     extends DualCachedRepository<MangaHomeData, CopyMangaHomeData> {
   MangaHomeRepository()
     : super(
-        cacheKeyA: 'manga_home_v1',
+        cacheKeyA: 'manga_home_v2',
         cacheKeyB: 'manga_home_copy_v1',
         ttlA: const Duration(hours: 1),
         ttlB: const Duration(hours: 1),
@@ -57,9 +57,9 @@ class MangaHomeRepository
   @override
   Future<MangaHomeData> fetchAFromApi() async {
     final homeFuture = _api.manga.getMangaHome();
+    // 沿用列表接口默认的 21 条，供宽屏取完整行；手机仍只展示 6 条。
     final rankingFuture = _api.manga.getComicList(
       ordering: ApiOrdering.datetimeUpdated,
-      limit: 6,
     );
     final home = await homeFuture;
     final ranking = await rankingFuture;

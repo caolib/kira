@@ -9,6 +9,7 @@ import 'package:kira/pages/home_page.dart';
 import 'package:kira/providers/repository_providers.dart';
 import 'package:kira/repositories/manga_home_repository.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/widgets/cover_image.dart';
 import 'package:kira/widgets/section_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -45,6 +46,34 @@ class _ControlledHomeRepository extends MangaHomeRepository {
   }
 }
 
+class _HotHomeRepository extends MangaHomeRepository {
+  _HotHomeRepository({int rankingCount = 21})
+    : data = MangaHomeData(
+        home: MangaHome(
+          recommendations: [
+            for (var i = 0; i < 3; i++)
+              Comic(name: '推荐作品$i', pathWord: 'recommend-$i', cover: ''),
+          ],
+        ),
+        ranking: [
+          for (var i = 0; i < rankingCount; i++)
+            Comic(name: '排行作品$i', pathWord: 'ranking-$i', cover: ''),
+        ],
+      );
+
+  final MangaHomeData data;
+  int calls = 0;
+
+  @override
+  Future<MangaHomeData?> loadAFromCache() async => data;
+
+  @override
+  Future<MangaHomeData> loadA() async {
+    calls++;
+    return data;
+  }
+}
+
 void main() {
   setUp(() async {
     setupSecureCredentialStoreForTest();
@@ -60,11 +89,20 @@ void main() {
   Future<void> mount(
     WidgetTester tester, {
     double textScale = 1,
+    Size size = const Size(375, 800),
+    double? contentWidth,
+    ThemeData? theme,
     MangaHomeRepository? repository,
   }) async {
-    tester.view.physicalSize = const Size(375, 800);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final Widget home = contentWidth == null
+        ? const HomePage()
+        : Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(width: contentWidth, child: const HomePage()),
+          );
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -79,9 +117,10 @@ void main() {
                 disableAnimations: true,
                 textScaler: TextScaler.linear(textScale),
               ),
-              child: const HomePage(),
+              child: home,
             ),
           ),
+          theme: theme,
           wrapInScaffold: false,
         ),
       ),
@@ -89,6 +128,181 @@ void main() {
     await tester.pump();
     await tester.pump();
   }
+
+  for (final layout in [
+    (size: const Size(1366, 1024), width: 1286.0, columns: 4),
+    (size: const Size(1024, 768), width: 944.0, columns: 3),
+    (size: const Size(1024, 1366), width: 1024.0, columns: 4),
+  ]) {
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'hot wide ${layout.size} $brightness uses matching covers and full ranking rows',
+        (tester) async {
+          await UserManager().setMangaHomeSource('hot');
+          await mount(
+            tester,
+            size: layout.size,
+            contentWidth: layout.width,
+            theme: ThemeData(brightness: brightness),
+            repository: _HotHomeRepository(),
+          );
+
+          final gridFinder = find.byType(GridView);
+          final grid = tester.widget<GridView>(gridFinder);
+          final delegate =
+              grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+          expect(delegate.crossAxisCount, layout.columns);
+          expect(grid.childrenDelegate.estimatedChildCount, layout.columns * 3);
+          expect(find.byType(SliverGrid), findsOneWidget);
+
+          final rankingCover = find.descendant(
+            of: find.byType(ComicCard).first,
+            matching: find.byType(CoverImage),
+          );
+          final recommendationCover = find.descendant(
+            of: find
+                .ancestor(
+                  of: find.text('推荐作品0'),
+                  matching: find.byType(GestureDetector),
+                )
+                .first,
+            matching: find.byType(CoverImage),
+          );
+          final coverWidth = tester.getSize(rankingCover).width;
+          expect(coverWidth, greaterThan(112));
+          expect(coverWidth, lessThanOrEqualTo(150));
+          expect(
+            tester.getSize(recommendationCover).width,
+            closeTo(coverWidth, 0.01),
+          );
+          expect(tester.widget<Text>(find.text('推荐作品0')).maxLines, 1);
+          expect(tester.widget<Text>(find.text('排行作品0')).maxLines, 1);
+          final expectedHeight =
+              3 * coverWidth / delegate.childAspectRatio +
+              2 * delegate.mainAxisSpacing;
+          expect(
+            tester.getSize(gridFinder).height,
+            closeTo(expectedHeight, 0.01),
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
+
+  for (final width in [375.0, 700.0]) {
+    testWidgets(
+      'hot compact branch $width keeps six ranking entries even in a wide window',
+      (tester) async {
+        await UserManager().setMangaHomeSource('hot');
+        await mount(
+          tester,
+          size: const Size(1366, 1024),
+          contentWidth: width,
+          repository: _HotHomeRepository(),
+        );
+
+        expect(find.byType(GridView), findsNothing);
+        final grid = tester.widget<SliverGrid>(find.byType(SliverGrid));
+        expect(grid.delegate.estimatedChildCount, 6);
+        expect(
+          (grid.gridDelegate as SliverGridDelegateWithMaxCrossAxisExtent)
+              .maxCrossAxisExtent,
+          112,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  for (final count in [2, 6]) {
+    testWidgets(
+      'hot wide short ranking $count stays within the shared cover size',
+      (tester) async {
+        await UserManager().setMangaHomeSource('hot');
+        await mount(
+          tester,
+          size: const Size(1366, 1024),
+          contentWidth: 1286,
+          repository: _HotHomeRepository(rankingCount: count),
+        );
+
+        final gridFinder = find.byType(GridView);
+        final grid = tester.widget<GridView>(gridFinder);
+        expect(
+          (grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
+              .crossAxisCount,
+          4,
+        );
+        expect(grid.childrenDelegate.estimatedChildCount, count == 2 ? 2 : 4);
+        final cardWidth = tester.getSize(find.byType(ComicCard).first).width;
+        expect(cardWidth, closeTo(146.25, 0.01));
+        expect(
+          tester.getSize(gridFinder).height,
+          closeTo(cardWidth / 0.55, 0.01),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'hot wide large text fits without changing the single-line titles',
+    (tester) async {
+      await UserManager().setMangaHomeSource('hot');
+      await mount(
+        tester,
+        size: const Size(1366, 1024),
+        contentWidth: 1286,
+        textScale: 2,
+        repository: _HotHomeRepository(),
+      );
+
+      expect(find.byType(GridView), findsOneWidget);
+      expect(tester.widget<Text>(find.text('推荐作品0')).maxLines, 1);
+      expect(tester.widget<Text>(find.text('排行作品0')).maxLines, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'hot resize switches previews without losing fetched ranking data',
+    (tester) async {
+      await UserManager().setMangaHomeSource('hot');
+      final repository = _HotHomeRepository();
+      await mount(tester, size: const Size(1286, 1024), repository: repository);
+      expect(
+        tester
+            .widget<GridView>(find.byType(GridView))
+            .childrenDelegate
+            .estimatedChildCount,
+        12,
+      );
+
+      tester.view.physicalSize = const Size(600, 1024);
+      await tester.pump();
+      expect(find.byType(GridView), findsNothing);
+      expect(
+        tester
+            .widget<SliverGrid>(find.byType(SliverGrid))
+            .delegate
+            .estimatedChildCount,
+        6,
+      );
+
+      tester.view.physicalSize = const Size(1286, 1024);
+      await tester.pump();
+      expect(
+        tester
+            .widget<GridView>(find.byType(GridView))
+            .childrenDelegate
+            .estimatedChildCount,
+        12,
+      );
+      expect(repository.calls, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('empty copy home shows a message and can retry', (tester) async {
     final repository = _ControlledHomeRepository();

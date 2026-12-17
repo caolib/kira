@@ -55,15 +55,22 @@ const _mangaHomeCardSpacing = 12.0;
 double _mangaHomeCardMaxExtent(double availableWidth) =>
     availableWidth >= 720 ? 150.0 : _mangaHomeCardWidth;
 
+int _mangaHomeGridColumns(double crossAxisExtent, {double? maxCardExtent}) =>
+    math.max(
+      1,
+      (crossAxisExtent /
+              ((maxCardExtent ?? _mangaHomeCardWidth) + _mangaHomeCardSpacing))
+          .ceil(),
+    );
+
 double _mangaHomeGridCardWidth(
   double crossAxisExtent, {
   double? maxCardExtent,
 }) {
-  final extent = maxCardExtent ?? _mangaHomeCardWidth;
-  // 列数向上取整后再均分，与 maxCrossAxisExtent 网格的铺排一致。
-  final crossAxisCount = math.max(
-    1,
-    (crossAxisExtent / (extent + _mangaHomeCardSpacing)).ceil(),
+  // 列数与宽度共用同一公式，避免排行容器高度与实际网格不一致。
+  final crossAxisCount = _mangaHomeGridColumns(
+    crossAxisExtent,
+    maxCardExtent: maxCardExtent,
   );
   final usableCrossAxisExtent = math.max(
     0.0,
@@ -246,10 +253,14 @@ class _HomePageState extends ConsumerState<HomePage>
   }
 
   @override
-  Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    // 不再 clamp 到 900：横屏双栏 + 卡片上限 150 自适应铺满，宽屏不留大空白。
-    const hp = 16.0;
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) =>
+        _buildContent(context, constraints.maxWidth),
+  );
+
+  Widget _buildContent(BuildContext context, double availableWidth) {
+    // 使用页面实际宽度，避免侧栏或分屏使宽屏档位误判。
+    const hp = AppSpacing.lg;
     final home = _home;
     final copyHome = _copyHome;
     final isCopy = _isCopySource;
@@ -317,12 +328,13 @@ class _HomePageState extends ConsumerState<HomePage>
               ),
             )
           : null;
-      // 宽屏：推荐（左）与排行榜（右）并排，避免纵向叠加留大片空白。
+      // 宽屏：推荐（左）与排行榜（右）并排，共用整页选定的卡片档位。
       final twoPane =
-          screenWidth >= 720 &&
+          availableWidth >= 720 &&
           home.recommendations.isNotEmpty &&
           _rankingPreview.isNotEmpty;
       if (twoPane) {
+        final cardExtent = _mangaHomeCardMaxExtent(availableWidth);
         slivers.add(
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -358,6 +370,8 @@ class _HomePageState extends ConsumerState<HomePage>
                               child: _MangaHorizontalList(
                                 items: home.recommendations,
                                 onTap: _openComic,
+                                maxCardExtent: cardExtent,
+                                horizontalPadding: 0,
                               ),
                             ),
                           ],
@@ -380,6 +394,7 @@ class _HomePageState extends ConsumerState<HomePage>
                               child: _RankingPaneGrid(
                                 items: _rankingPreview,
                                 onTap: _openComic,
+                                maxCardExtent: cardExtent,
                               ),
                             ),
                           ],
@@ -413,6 +428,7 @@ class _HomePageState extends ConsumerState<HomePage>
         slivers.add(SliverToBoxAdapter(child: bannerCarousel));
       }
       if (!twoPane && _rankingPreview.isNotEmpty) {
+        final rankingPreview = _rankingPreview.take(6).toList(growable: false);
         slivers.add(
           _SectionTitle(
             title: AppLocalizations.of(context)!.comicRanking,
@@ -431,7 +447,7 @@ class _HomePageState extends ConsumerState<HomePage>
                 );
                 return SliverGrid(
                   delegate: SliverChildBuilderDelegate((_, i) {
-                    final comic = _rankingPreview[i];
+                    final comic = rankingPreview[i];
                     final heroTagBase = ComicHeroTags.base(
                       scope: 'home-ranking',
                       pathWord: comic.pathWord,
@@ -442,7 +458,7 @@ class _HomePageState extends ConsumerState<HomePage>
                       heroTagBase: heroTagBase,
                       onTap: () => _openComic(comic, heroTagBase),
                     );
-                  }, childCount: _rankingPreview.length),
+                  }, childCount: rankingPreview.length),
                   gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: cardExtent,
                     childAspectRatio: _mangaHomeCardAspectRatio,

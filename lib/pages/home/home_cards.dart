@@ -3,8 +3,15 @@ part of '../home_page.dart';
 class _MangaHorizontalList extends StatelessWidget {
   final List<Comic> items;
   final void Function(Comic, String) onTap;
+  final double? maxCardExtent;
+  final double horizontalPadding;
 
-  const _MangaHorizontalList({required this.items, required this.onTap});
+  const _MangaHorizontalList({
+    required this.items,
+    required this.onTap,
+    this.maxCardExtent,
+    this.horizontalPadding = AppSpacing.lg,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -12,10 +19,13 @@ class _MangaHorizontalList extends StatelessWidget {
     // 卡片尺寸必须按真实约束算。
     return LayoutBuilder(
       builder: (context, constraints) {
-        final available = math.max(1.0, constraints.maxWidth - 32);
+        final available = math.max(
+          1.0,
+          constraints.maxWidth - horizontalPadding * 2,
+        );
         final cardWidth = _mangaHomeGridCardWidth(
           available,
-          maxCardExtent: _mangaHomeCardMaxExtent(available),
+          maxCardExtent: maxCardExtent ?? _mangaHomeCardMaxExtent(available),
         );
         final cardHeight = cardWidth / _mangaHomeCardAspectRatio;
 
@@ -23,7 +33,7 @@ class _MangaHorizontalList extends StatelessWidget {
           height: cardHeight,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
             itemCount: items.length,
             itemBuilder: (_, i) {
               final comic = items[i];

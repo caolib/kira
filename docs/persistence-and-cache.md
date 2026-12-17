@@ -83,7 +83,7 @@ Future<T> load() async {
 
 | Repository | cacheKey | TTL | skipApiIfCacheFresh | 实际存储键 |
 | ---- | ---------- | ---- | ---- | ---------- |
-| MangaHomeRepository (HOT) | `manga_home_v1` | 1h | 否 | `cache_manga_home_v1` |
+| MangaHomeRepository (HOT) | `manga_home_v2` | 1h | 否 | `cache_manga_home_v2` |
 | MangaHomeRepository (COPY) | `manga_home_copy_v1` | 1h | 否 | `cache_manga_home_copy_v1` |
 | CopyTopicRepository（专题列表） | `copy_topics_v1_<limit>_<offset>` | 1d | 是 | `cache_copy_topics_v1_*` |
 | CopyTopicRepository（专题介绍） | `copy_topic_info_v1_<pathWord>` | 7d | 是 | `cache_copy_topic_info_v1_*` |
@@ -92,6 +92,8 @@ Future<T> load() async {
 | NovelBookshelfRepository | `bookshelf_novel_v2_<scope>_<ordering>` | 30min | 是 | `cache_bookshelf_novel_v2_*` |
 | ComicDetailRepository | `comic_detail_$pathWord` | **无** | 否 | `cache_comic_detail_<pathWord>` |
 | SearchInitRepository | `search_init_v2` | 1h | 否 | `cache_search_init_v2` |
+
+HOT 首页缓存保存列表接口默认的 21 条排行，手机预览仍取 6 条，宽屏最多取三个完整行；`manga_home_v2` 避免沿用旧版仅含 6 条排行的缓存，COPY 缓存不变。
 
 ### cacheKey 命名约定（新增 repository 必须遵守）
 - 业务类 cacheKey **不带 `cache_` 前缀**（`AppPersistentCache.fullKey` 自动加）。

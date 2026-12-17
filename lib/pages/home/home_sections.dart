@@ -29,28 +29,35 @@ class _PaneScope extends StatelessWidget {
   }
 }
 
-/// 双栏里的排行榜网格：按半栏宽自适应列数、卡片尺寸与大屏规则一致。
+/// 双栏里的排行榜网格：共用宽屏卡片档位，最多显示三个完整行。
 class _RankingPaneGrid extends StatelessWidget {
   final List<Comic> items;
   final void Function(Comic, String) onTap;
+  final double maxCardExtent;
 
-  const _RankingPaneGrid({required this.items, required this.onTap});
+  const _RankingPaneGrid({
+    required this.items,
+    required this.onTap,
+    required this.maxCardExtent,
+  });
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final cardExtent = _mangaHomeCardMaxExtent(width);
-        // 与 maxCrossAxisExtent 网格、横滑列表一致用 ceil 取列数，
-        // 卡片宽 ≤ 上限且与同栏其他卡片同尺寸（floor 会少一列、卡片偏大）。
-        final columns = (width / (cardExtent + _mangaHomeCardSpacing))
-            .ceil()
-            .clamp(1, items.length);
-        final rows = (items.length / columns).ceil();
+        final columns = _mangaHomeGridColumns(
+          width,
+          maxCardExtent: maxCardExtent,
+        );
+        // 预览只取完整行；不足一行时保留全部数据，不拉大单张封面。
+        final itemCount = items.length < columns
+            ? items.length
+            : math.min(3, items.length ~/ columns) * columns;
+        final rows = (itemCount / columns).ceil();
         final cardWidth = _mangaHomeGridCardWidth(
           width,
-          maxCardExtent: cardExtent,
+          maxCardExtent: maxCardExtent,
         );
         final cardHeight = cardWidth / _mangaHomeCardAspectRatio;
         return SizedBox(
@@ -65,7 +72,7 @@ class _RankingPaneGrid extends StatelessWidget {
               mainAxisSpacing: _mangaHomeCardSpacing,
               crossAxisSpacing: _mangaHomeCardSpacing,
             ),
-            itemCount: items.length,
+            itemCount: itemCount,
             itemBuilder: (_, i) {
               final comic = items[i];
               final heroTagBase = ComicHeroTags.base(
