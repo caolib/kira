@@ -474,4 +474,74 @@ void main() {
       });
     });
   }
+
+  testWidgets(
+    'zoomed scroll mode pans with primary mouse drag and ignores secondary drag',
+    (tester) async {
+      await _openReader(tester, longPressZoomEnabled: false);
+      await _pinchToZoom(tester);
+      expect(
+        _pinchTransform(tester).transform.getMaxScaleOnAxis(),
+        greaterThan(1.5),
+      );
+
+      final beforeSecondaryDx = _pinchTransform(
+        tester,
+      ).transform.getTranslation().x;
+      final rightMouse = TestPointer(95, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(
+        rightMouse.down(
+          const Offset(400, 300),
+          buttons: kSecondaryMouseButton,
+          timeStamp: const Duration(milliseconds: 1000),
+        ),
+      );
+      await tester.pump();
+      for (var i = 1; i <= 4; i++) {
+        await tester.sendEventToBinding(
+          rightMouse.move(
+            Offset(400 - 20.0 * i, 300),
+            timeStamp: Duration(milliseconds: 1000 + 16 * i),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.sendEventToBinding(
+        rightMouse.up(timeStamp: const Duration(milliseconds: 1080)),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        _pinchTransform(tester).transform.getTranslation().x,
+        equals(beforeSecondaryDx),
+      );
+
+      final leftMouse = TestPointer(96, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(
+        leftMouse.down(
+          const Offset(400, 300),
+          buttons: kPrimaryMouseButton,
+          timeStamp: const Duration(milliseconds: 2000),
+        ),
+      );
+      await tester.pump();
+      for (var i = 1; i <= 5; i++) {
+        await tester.sendEventToBinding(
+          leftMouse.move(
+            Offset(400 - 20.0 * i, 300),
+            timeStamp: Duration(milliseconds: 2000 + 16 * i),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.sendEventToBinding(
+        leftMouse.up(timeStamp: const Duration(milliseconds: 2096)),
+      );
+      await tester.pump();
+      expect(
+        _pinchTransform(tester).transform.getTranslation().x,
+        lessThan(beforeSecondaryDx),
+      );
+      await tester.pumpAndSettle();
+    },
+  );
 }

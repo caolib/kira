@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
@@ -91,11 +90,7 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
     maxScale: _scrollZoomMaxScale,
   );
   bool _zoomed = false;
-  final Set<int> _scrollActivePointers = {};
-  VelocityTracker _panVelocityTracker = VelocityTracker.withKind(
-    PointerDeviceKind.touch,
-  );
-  bool _scrollPanGestureActive = false;
+  late final _scrollPanTracker = PinchZoomPanTracker(_scrollZoomController);
 
   /// Loaded bytes keyed by URL, shared by rows, preloading and the viewer so a
   /// rebuild never refetches an illustration.
@@ -474,57 +469,19 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
     if (!_closed) _systemUi.setToolbarVisible(_toolbarVisible);
   }
 
-  bool _canPanScrollPointer(PointerMoveEvent event) => switch (event.kind) {
-    PointerDeviceKind.touch ||
-    PointerDeviceKind.stylus ||
-    PointerDeviceKind.invertedStylus ||
-    PointerDeviceKind.unknown => true,
-    PointerDeviceKind.mouse => (event.buttons & kPrimaryButton) != 0,
-    PointerDeviceKind.trackpad => false,
-  };
+  Axis get _scrollZoomPanAxis => _vertical ? Axis.horizontal : Axis.vertical;
 
   void _handleScrollPointerPan(PointerMoveEvent event) {
-    if (!_canPanScrollPointer(event)) return;
-    if (_scrollActivePointers.length != 1 ||
-        !_scrollActivePointers.contains(event.pointer) ||
-        !_scrollZoomController.zoomed) {
-      return;
-    }
-    // The pinch recognizer may still own the gesture (one finger lifted);
-    // let it keep driving the pan to avoid applying the same delta twice.
-    if (_scrollZoomController.isScaleGestureActive) return;
-    _scrollPanGestureActive = true;
-    _panVelocityTracker.addPosition(event.timeStamp, event.position);
-    _scrollZoomController.pan(
-      _vertical ? Offset(event.delta.dx, 0) : Offset(0, event.delta.dy),
-    );
+    _scrollPanTracker.onPointerMove(event, panAxis: _scrollZoomPanAxis);
   }
 
   Widget _buildGallery(BuildContext context) {
     return Listener(
-      onPointerDown: (event) {
-        _scrollActivePointers.add(event.pointer);
-        _panVelocityTracker = VelocityTracker.withKind(event.kind);
-        _scrollPanGestureActive = false;
-        _scrollZoomController.stopFling();
-      },
+      onPointerDown: _scrollPanTracker.onPointerDown,
       onPointerMove: _handleScrollPointerPan,
-      onPointerUp: (event) {
-        _scrollActivePointers.remove(event.pointer);
-        if (_scrollActivePointers.isEmpty && _scrollPanGestureActive) {
-          _scrollPanGestureActive = false;
-          final velocity = _panVelocityTracker.getVelocity().pixelsPerSecond;
-          _scrollZoomController.beginFling(
-            _vertical ? Offset(velocity.dx, 0) : Offset(0, velocity.dy),
-          );
-        }
-      },
-      onPointerCancel: (event) {
-        _scrollActivePointers.remove(event.pointer);
-        if (_scrollActivePointers.isEmpty) {
-          _scrollPanGestureActive = false;
-        }
-      },
+      onPointerUp: (event) =>
+          _scrollPanTracker.onPointerUp(event, panAxis: _scrollZoomPanAxis),
+      onPointerCancel: _scrollPanTracker.onPointerCancel,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _toggleToolbar,

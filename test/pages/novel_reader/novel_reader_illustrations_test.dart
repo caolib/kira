@@ -601,7 +601,19 @@ void main() {
       ),
     );
     await tester.pump();
-    for (var i = 1; i <= 5; i++) {
+    // Sub-slop move (< kTouchSlop) directly exercises the outer raw-pointer pan
+    // tracker before PinchZoomable's ScaleGestureRecognizer claims the arena.
+    await tester.sendEventToBinding(
+      stylus.move(
+        const Offset(188, 400),
+        timeStamp: const Duration(milliseconds: 1016),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+    final afterSubSlopDx = pinchTransform().transform.getTranslation().x;
+    expect(afterSubSlopDx, lessThan(beforeDx));
+
+    for (var i = 2; i <= 5; i++) {
       await tester.sendEventToBinding(
         stylus.move(
           Offset(200 - 15.0 * i, 400),
@@ -614,7 +626,10 @@ void main() {
       stylus.up(timeStamp: const Duration(milliseconds: 1096)),
     );
     await tester.pump();
-    expect(pinchTransform().transform.getTranslation().x, lessThan(beforeDx));
+    expect(
+      pinchTransform().transform.getTranslation().x,
+      lessThan(afterSubSlopDx),
+    );
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);

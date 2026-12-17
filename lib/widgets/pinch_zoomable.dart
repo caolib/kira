@@ -56,12 +56,21 @@ class _PinchAwareScaleGestureRecognizer extends ScaleGestureRecognizer {
   VoidCallback? onGestureEnded;
 
   @override
-  void addPointer(PointerDownEvent event) {
+  bool isPointerAllowed(PointerDownEvent event) {
+    if (event.kind == PointerDeviceKind.mouse &&
+        (event.buttons & kPrimaryButton) == 0) {
+      return false;
+    }
+    return super.isPointerAllowed(event);
+  }
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
     // pointerCount 读的是 handleEvent 时才入队的指针队列，此刻本次 down
     // 还未入队：队列非空说明这是第二根（及以上）手指，立即赢下竞技场，
     // 否则非对称捏合会被滚动/翻页拖动手势（18px 阈值）抢先识别成滑动。
     final bool isAdditionalPointer = pointerCount > 0;
-    super.addPointer(event);
+    super.addAllowedPointer(event);
     if (isAdditionalPointer) {
       resolve(GestureDisposition.accepted);
     }
@@ -242,6 +251,95 @@ class PinchZoomController extends ChangeNotifier {
   void dispose() {
     stopFling();
     super.dispose();
+  }
+}
+
+/// 放大后的单指针跨轴平移追踪器（供列表滚动模式等外层 [Listener] 使用）。
+///
+/// 列表拖动手势在手势竞技场中会优先赢下单指针拖动，因此放大后只能通过
+/// 原始指针事件沿垂直于列表滚动的轴平移视野，松手时按追踪速度启动惯性滑行。
+/// 当内部缩放识别器接管手势（[PinchZoomController.isScaleGestureActive]）时
+/// 自动退让并清除残留状态，避免重复平移或松手时触发过时惯性。
+class PinchZoomPanTracker {
+  PinchZoomPanTracker(this.controller);
+
+  final PinchZoomController controller;
+  final Set<int> _activePointers = {};
+  VelocityTracker? _velocityTracker;
+  bool _panActive = false;
+
+  /// 当前是否至少有一个按下的指针。
+  bool get hasActivePointers => _activePointers.isNotEmpty;
+
+  static bool canPanPointer(PointerMoveEvent event) => switch (event.kind) {
+    PointerDeviceKind.touch ||
+    PointerDeviceKind.stylus ||
+    PointerDeviceKind.invertedStylus ||
+    PointerDeviceKind.unknown => true,
+    PointerDeviceKind.mouse => (event.buttons & kPrimaryButton) != 0,
+    PointerDeviceKind.trackpad => false,
+  };
+
+  void onPointerDown(PointerDownEvent event) {
+    _activePointers.add(event.pointer);
+    _panActive = false;
+    _velocityTracker = null;
+    controller.stopFling();
+  }
+
+  void onPointerMove(PointerMoveEvent event, {required Axis panAxis}) {
+    if (!canPanPointer(event)) {
+      if (_activePointers.contains(event.pointer)) {
+        _panActive = false;
+        _velocityTracker = null;
+      }
+      return;
+    }
+    if (_activePointers.length != 1 ||
+        !_activePointers.contains(event.pointer) ||
+        !controller.zoomed) {
+      return;
+    }
+    // 缩放识别器正占用手势（捏合中途抬指过渡态或单指已被识别器接管）：
+    // 跳过并清除先前状态，避免双份移动或松手时以过时速度覆盖真实滑行。
+    if (controller.isScaleGestureActive) {
+      _panActive = false;
+      _velocityTracker = null;
+      return;
+    }
+    if (!_panActive) {
+      _panActive = true;
+      _velocityTracker = VelocityTracker.withKind(event.kind);
+    }
+    _velocityTracker!.addPosition(event.timeStamp, event.position);
+    controller.pan(
+      panAxis == Axis.horizontal
+          ? Offset(event.delta.dx, 0)
+          : Offset(0, event.delta.dy),
+    );
+  }
+
+  void onPointerUp(PointerUpEvent event, {required Axis panAxis}) {
+    _activePointers.remove(event.pointer);
+    if (_activePointers.isEmpty && _panActive) {
+      final velocity =
+          _velocityTracker?.getVelocity().pixelsPerSecond ?? Offset.zero;
+      _panActive = false;
+      _velocityTracker = null;
+      controller.beginFling(
+        panAxis == Axis.horizontal
+            ? Offset(velocity.dx, 0)
+            : Offset(0, velocity.dy),
+      );
+    }
+  }
+
+  void onPointerCancel(PointerCancelEvent event) {
+    _activePointers.remove(event.pointer);
+    if (_activePointers.isEmpty) {
+      _panActive = false;
+      _velocityTracker = null;
+    }
   }
 }
 

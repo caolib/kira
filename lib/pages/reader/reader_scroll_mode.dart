@@ -239,19 +239,13 @@ extension _ReaderScrollMode on _ReaderPageState {
   /// 「刹车」处理，不会误触工具栏。
   void _onScrollZoomControllerChanged() {
     _flingBrakeGuard.recordScroll(
-      isDrag: _scrollActivePointers.isNotEmpty,
+      isDrag: _scrollPanTracker.hasActivePointers,
       at: DateTime.now(),
     );
   }
 
-  bool _canPanScrollPointer(PointerMoveEvent event) => switch (event.kind) {
-    PointerDeviceKind.touch ||
-    PointerDeviceKind.stylus ||
-    PointerDeviceKind.invertedStylus ||
-    PointerDeviceKind.unknown => true,
-    PointerDeviceKind.mouse => (event.buttons & kPrimaryButton) != 0,
-    PointerDeviceKind.trackpad => false,
-  };
+  Axis get _scrollZoomPanAxis =>
+      _isHorizontalScrollMode ? Axis.vertical : Axis.horizontal;
 
   /// 滚动模式放大后：单指拖动时用横向分量（垂直列表）/纵向分量（横向列表）
   /// 平移视野，另一轴仍交给列表滚动。
@@ -260,23 +254,7 @@ extension _ReaderScrollMode on _ReaderPageState {
   /// 赢下所有单指拖动，以横向为主的拖动也会被它抢走。原始指针事件与
   /// 竞技场无关，两个方向的响应可以并行（venera 同款做法）。
   void _handleScrollPointerPan(PointerMoveEvent event) {
-    if (!_canPanScrollPointer(event)) return;
-    if (_scrollActivePointers.length != 1 ||
-        !_scrollActivePointers.contains(event.pointer) ||
-        !_scrollZoomController.zoomed) {
-      return;
-    }
-    // 缩放识别器仍在占用手势（捏合中途抬指后的过渡态，由它继续驱动
-    // 平移）：这里跳过，否则其焦点位移与下面按下的同一位移都会被应用，
-    // 同一帧产生双份移动。
-    if (_scrollZoomController.isScaleGestureActive) return;
-    _scrollPanGestureActive = true;
-    _panVelocityTracker.addPosition(event.timeStamp, event.position);
-    _scrollZoomController.pan(
-      _isHorizontalScrollMode
-          ? Offset(0, event.delta.dy)
-          : Offset(event.delta.dx, 0),
-    );
+    _scrollPanTracker.onPointerMove(event, panAxis: _scrollZoomPanAxis);
   }
 
   Widget _buildScrollMode() {
@@ -306,35 +284,20 @@ extension _ReaderScrollMode on _ReaderPageState {
 
     final scrollViewport = Listener(
       onPointerDown: (event) {
-        _scrollActivePointers.add(event.pointer);
-        _panVelocityTracker = VelocityTracker.withKind(event.kind);
-        _scrollPanGestureActive = false;
-        _scrollZoomController.stopFling();
+        _scrollPanTracker.onPointerDown(event);
         // 按下的瞬间列表若还在惯性滚动，这次触摸只是刹车（见 FlingBrakeTapGuard）。
         _flingBrakeGuard.onPointerDown(DateTime.now());
         _onAutoScrollTouchStart();
       },
       onPointerMove: _handleScrollPointerPan,
       onPointerUp: (event) {
-        _scrollActivePointers.remove(event.pointer);
         _onAutoScrollTouchEnd();
         // 单指拖动结束：按松手速度沿平移轴启动惯性滑行（放大状态与
         // 最小速度由控制器内部校验）。
-        if (_scrollActivePointers.isEmpty && _scrollPanGestureActive) {
-          _scrollPanGestureActive = false;
-          final velocity = _panVelocityTracker.getVelocity().pixelsPerSecond;
-          _scrollZoomController.beginFling(
-            _isHorizontalScrollMode
-                ? Offset(0, velocity.dy)
-                : Offset(velocity.dx, 0),
-          );
-        }
+        _scrollPanTracker.onPointerUp(event, panAxis: _scrollZoomPanAxis);
       },
       onPointerCancel: (event) {
-        _scrollActivePointers.remove(event.pointer);
-        if (_scrollActivePointers.isEmpty) {
-          _scrollPanGestureActive = false;
-        }
+        _scrollPanTracker.onPointerCancel(event);
         _onAutoScrollTouchEnd();
       },
       child: GestureDetector(
