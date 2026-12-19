@@ -12,8 +12,7 @@
   <img alt="GitHub Issues or Pull Requests" src="https://img.shields.io/github/issues/caolib/kira">
   <img src="https://img.shields.io/github/stars/caolib/kira" alt="Stars"/>
   <img src="https://img.shields.io/github/downloads/caolib/kira/latest/total">
-  <a href="https://qm.qq.com/q/rezw7xWuK4"><img src="https://img.shields.io/badge/1群(已满)-white?logo=QQ" alt="QQ Group"/></a>
-  <a href="https://qm.qq.com/q/AHEQsmL4cw"><img src="https://img.shields.io/badge/2群-white?logo=QQ" alt="QQ Group"/></a>
+  <a href="https://deepwiki.com/caolib/kira"><img src="./docs/img/deepwiki.svg" alt="Ask DeepWiki"></a>  
 </p>
 
 
@@ -36,8 +35,14 @@
     <td><img src="https://kira.caolib.qzz.io/screenshots/reading-edition/novels.webp"/></td>
     <td><img src="https://kira.caolib.qzz.io/screenshots/reading-edition/novel-reader.webp"/></td>
   </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="https://kira.caolib.qzz.io/screenshots/reading-edition/desktop.webp"/>
+    </td>
+  </tr>
 </table>
 </details>
+
 
 ## 开发
 
