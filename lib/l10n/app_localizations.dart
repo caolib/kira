@@ -955,6 +955,12 @@ abstract class AppLocalizations {
   /// **'打开文件夹失败：{error}'**
   String openFolderFailed(String error);
 
+  /// No description provided for @openFolderPathCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法直接打开文件夹，已复制路径：{path}'**
+  String openFolderPathCopied(String path);
+
   /// No description provided for @deleteToastPrefix.
   ///
   /// In zh, this message translates to:

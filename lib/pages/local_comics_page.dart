@@ -61,6 +61,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
       emptySubtitle: l10n.noLocalComicsSubtitle,
       downloadFolderName: 'comic_downloads',
       downloadFolderPath: () => _downloads.rootPath,
+      customDownloadFolderPath: () => _downloads.customSaveDirectory,
       deleteDialogTitle: l10n.deleteLocalComicsTitle,
       deleteDialogContent: l10n.deleteLocalComicsContent,
       deleteToastPrefix: l10n.deleteToastPrefix,

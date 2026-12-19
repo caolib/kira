@@ -117,6 +117,12 @@ class _FakeNovelDownloads extends ChangeNotifier
   List<LocalNovelInfo> get localNovels => const [];
 
   @override
+  String? get customSaveDirectory => null;
+
+  @override
+  String? get rootPath => null;
+
+  @override
   Future<void> init() async {}
 
   @override

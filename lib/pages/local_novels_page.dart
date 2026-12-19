@@ -58,6 +58,7 @@ class _LocalNovelsPageState extends ConsumerState<LocalNovelsPage> {
       emptySubtitle: l10n.novelNoLocalSubtitle,
       downloadFolderName: 'novel_downloads',
       downloadFolderPath: () => _downloads.rootPath,
+      customDownloadFolderPath: () => _downloads.customSaveDirectory,
       deleteDialogTitle: l10n.novelDeleteLocalTitle,
       deleteDialogContent: l10n.novelDeleteLocalContent,
       deleteToastPrefix: l10n.deleteToastPrefix,

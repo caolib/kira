@@ -485,6 +485,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String openFolderPathCopied(String path) {
+    return '无法直接打开文件夹，已复制路径：$path';
+  }
+
+  @override
   String get deleteToastPrefix => '已删除 ';
 
   @override
@@ -5149,6 +5154,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String openFolderFailed(String error) {
     return '開啟資料夾失敗：$error';
+  }
+
+  @override
+  String openFolderPathCopied(String path) {
+    return '無法直接開啟資料夾，已複製路徑：$path';
   }
 
   @override

@@ -30,6 +30,7 @@ class MainActivity : FlutterActivity() {
     private var iconChannel: MethodChannel? = null
     private var installChannel: MethodChannel? = null
     private var epubSourceChannel: EpubSourceChannel? = null
+    private var folderOpenerChannel: FolderOpenerChannel? = null
     private var interceptVolume = false
 
     override fun getInitialRoute(): String? =
@@ -47,6 +48,8 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         epubSourceChannel?.close()
         epubSourceChannel = null
+        folderOpenerChannel?.close()
+        folderOpenerChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -89,6 +92,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         BackupCryptoChannel.configure(flutterEngine)
         epubSourceChannel = EpubSourceChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        folderOpenerChannel = FolderOpenerChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         volumeChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "io.github.caolib.kira/volume"

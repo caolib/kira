@@ -1,0 +1,174 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/utils/folder_opener.dart';
+import 'package:kira/widgets/local_content_list_page.dart';
+
+import '../test_helpers.dart';
+
+class _FakeManager extends ChangeNotifier {
+  _FakeManager({this.customPath, this.rootPath});
+
+  String? customPath;
+  String? rootPath;
+
+  void updatePaths({String? customPath, String? rootPath}) {
+    this.customPath = customPath;
+    this.rootPath = rootPath;
+    notifyListeners();
+  }
+}
+
+Widget _buildPage(_FakeManager manager) {
+  return wrapWithApp(
+    Scaffold(
+      body: LocalContentListPage(
+        embedded: true,
+        title: '本地漫画',
+        emptyTitle: '空',
+        emptySubtitle: '无内容',
+        downloadFolderName: 'comic_downloads',
+        downloadFolderPath: () => manager.rootPath,
+        customDownloadFolderPath: () => manager.customPath,
+        deleteDialogTitle: '删除',
+        deleteDialogContent: (n) => '删除 $n 项',
+        deleteToastPrefix: '已删除',
+        deleteToastSuffix: '项',
+        heroTagPrefix: 'test_local',
+        gridAspectRatio: 0.6,
+        unitLabel: '章',
+        downloadManager: manager,
+        initDownloads: () async {},
+        getLocalItems: () => const [],
+        deleteLocalItems: (_) async {},
+        onOpenDetail: (_, _) {},
+        trailingAction: const FloatingActionButton(
+          heroTag: 'test_settings',
+          onPressed: null,
+          child: Icon(Icons.tune),
+        ),
+      ),
+    ),
+  );
+}
+
+void main() {
+  setUp(setupSecureCredentialStoreForTest);
+
+  tearDown(() {
+    FolderOpener.debugDesktopRunner = null;
+    FolderOpener.debugAndroidOpener = null;
+    FolderOpener.debugClipboardWriter = null;
+    FolderOpener.debugDirectoryEnsurer = null;
+    teardownSecureCredentialStoreForTest();
+  });
+
+  testWidgets(
+    'Android 默认目录隐藏打开下载位置按钮，切到外部目录后显示',
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+    (tester) async {
+      final manager = _FakeManager(
+        rootPath:
+            '/data/user/0/io.github.caolib.kira/app_flutter/comic_downloads',
+      );
+
+      await tester.pumpWidget(_buildPage(manager));
+      await tester.pumpAndSettle();
+
+      expect(find.text('打开下载位置'), findsNothing);
+      expect(find.byIcon(Icons.tune), findsOneWidget);
+
+      manager.updatePaths(
+        customPath: '/storage/emulated/0/Download/kira',
+        rootPath: '/storage/emulated/0/Download/kira',
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('打开下载位置'), findsOneWidget);
+
+      // 重置回内部默认目录后按钮消失。
+      manager.updatePaths(
+        rootPath:
+            '/data/user/0/io.github.caolib.kira/app_flutter/comic_downloads',
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('打开下载位置'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Android 外部目录点击打开失败时降级复制路径并提示，不崩溃',
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+    (tester) async {
+      const externalPath = '/storage/emulated/0/Download/kira';
+      String? copied;
+      FolderOpener.debugDirectoryEnsurer = (_) async {};
+      FolderOpener.debugAndroidOpener = (_) async => false;
+      FolderOpener.debugClipboardWriter = (text) async => copied = text;
+
+      final manager = _FakeManager(
+        customPath: externalPath,
+        rootPath: externalPath,
+      );
+
+      await tester.pumpWidget(_buildPage(manager));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('打开下载位置'));
+      await tester.pump();
+
+      expect(copied, externalPath);
+      expect(find.text('无法直接打开文件夹，已复制路径：$externalPath'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      // 推进时钟让 Toast 定时器自然结束。
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Android 自定义目录回退到应用私有目录时不显示打开按钮',
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+    (tester) async {
+      final manager = _FakeManager(
+        customPath: '/storage/emulated/0/Download/kira',
+        rootPath:
+            '/data/user/0/io.github.caolib.kira/app_flutter/comic_downloads',
+      );
+
+      await tester.pumpWidget(_buildPage(manager));
+      await tester.pumpAndSettle();
+
+      expect(find.text('打开下载位置'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Windows 默认目录始终显示打开下载位置按钮',
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    (tester) async {
+      final manager = _FakeManager();
+
+      await tester.pumpWidget(_buildPage(manager));
+      await tester.pumpAndSettle();
+
+      expect(find.text('打开下载位置'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'iOS 不显示打开下载位置按钮',
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    (tester) async {
+      final manager = _FakeManager(
+        customPath: '/storage/emulated/0/Download/kira',
+        rootPath: '/storage/emulated/0/Download/kira',
+      );
+
+      await tester.pumpWidget(_buildPage(manager));
+      await tester.pumpAndSettle();
+
+      expect(find.text('打开下载位置'), findsNothing);
+    },
+  );
+}

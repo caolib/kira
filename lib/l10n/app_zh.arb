@@ -274,6 +274,14 @@
       }
     }
   },
+  "openFolderPathCopied": "无法直接打开文件夹，已复制路径：{path}",
+  "@openFolderPathCopied": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "deleteToastPrefix": "已删除 ",
   "deleteToastSuffixComic": " 部本地漫画",
   "chapterUnit": "章",

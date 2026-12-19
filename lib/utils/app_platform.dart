@@ -11,10 +11,7 @@ abstract final class AppPlatform {
   static bool get isAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-  static bool get supportsReaderVolumeKeys => isAndroid;
-  static bool get supportsReaderCutout => isAndroid;
-
-  static bool get supportsDesktopReaderInput =>
+  static bool get isDesktop =>
       !kIsWeb &&
       switch (defaultTargetPlatform) {
         TargetPlatform.windows ||
@@ -22,6 +19,11 @@ abstract final class AppPlatform {
         TargetPlatform.linux => true,
         _ => false,
       };
+
+  static bool get supportsReaderVolumeKeys => isAndroid;
+  static bool get supportsReaderCutout => isAndroid;
+
+  static bool get supportsDesktopReaderInput => isDesktop;
 
   // iOS external folders need persisted security-scoped bookmarks, not just a
   // path string. Downloads stay in the app's own container until supported.

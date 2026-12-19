@@ -8,8 +8,11 @@ import 'package:path_provider/path_provider.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
+import '../utils/app_logger.dart';
+import '../utils/app_platform.dart';
 import '../utils/cover_brightness_filter.dart';
 import '../utils/download_manager.dart' show LocalComicEntry;
+import '../utils/folder_opener.dart';
 import '../utils/toast.dart';
 import 'cover_selection_badge.dart';
 
@@ -68,6 +71,10 @@ class LocalContentListPage extends StatefulWidget {
   /// 以支持自定义保存目录）；null 时回退到 `downloadFolderName` 拼接。
   final String? Function()? downloadFolderPath;
 
+  /// 可选：返回用户配置的自定义下载目录（null 表示使用应用内部默认目录）。
+  /// 用于在 Android 上判断当前是否保存于应用外部目录。
+  final String? Function()? customDownloadFolderPath;
+
   final String deleteDialogTitle;
   final String Function(int) deleteDialogContent;
   final String deleteToastPrefix;
@@ -93,6 +100,7 @@ class LocalContentListPage extends StatefulWidget {
     required this.emptySubtitle,
     required this.downloadFolderName,
     this.downloadFolderPath,
+    this.customDownloadFolderPath,
     required this.deleteDialogTitle,
     required this.deleteDialogContent,
     required this.deleteToastPrefix,
@@ -116,8 +124,14 @@ class _LocalContentListPageState extends State<LocalContentListPage> {
   bool _selectionMode = false;
   bool _loading = true;
 
-  bool get _isDesktopPlatform =>
-      Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+  bool get _canOpenDownloadFolder => FolderOpener.canOpenDownloadFolder(
+    customPath: AppPlatform.isDesktop
+        ? null
+        : widget.customDownloadFolderPath?.call(),
+    effectivePath: AppPlatform.isDesktop
+        ? null
+        : widget.downloadFolderPath?.call(),
+  );
 
   @override
   void initState() {
@@ -163,23 +177,39 @@ class _LocalContentListPageState extends State<LocalContentListPage> {
 
   Future<void> _openDownloadFolder() async {
     try {
-      final customPath = widget.downloadFolderPath?.call();
-      final folder = Directory(
-        customPath ??
-            '${(await getApplicationDocumentsDirectory()).path}${Platform.pathSeparator}${widget.downloadFolderName}',
+      final configuredPath =
+          widget.downloadFolderPath?.call() ??
+          widget.customDownloadFolderPath?.call();
+      final path = (configuredPath != null && configuredPath.trim().isNotEmpty)
+          ? configuredPath
+          : '${(await getApplicationDocumentsDirectory()).path}${Platform.pathSeparator}${widget.downloadFolderName}';
+      final result = await FolderOpener.open(path);
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context)!;
+      switch (result.status) {
+        case OpenFolderStatus.opened:
+          return;
+        case OpenFolderStatus.copiedPathFallback:
+          showToast(
+            context,
+            l10n.openFolderPathCopied(result.path),
+            duration: const Duration(seconds: 3),
+          );
+        case OpenFolderStatus.failed:
+          showToast(
+            context,
+            l10n.openFolderFailed(result.errorMessage ?? ''),
+            isError: true,
+          );
+      }
+    } catch (e, st) {
+      unawaited(
+        AppLogger.instance.recordWarning(
+          e,
+          stackTrace: st,
+          source: 'local_content_list.open_folder',
+        ),
       );
-      if (!await folder.exists()) {
-        await folder.create(recursive: true);
-      }
-      final path = folder.path;
-      if (Platform.isWindows) {
-        await Process.run('explorer', [path]);
-      } else if (Platform.isMacOS) {
-        await Process.run('open', [path]);
-      } else if (Platform.isLinux) {
-        await Process.run('xdg-open', [path]);
-      }
-    } catch (e) {
       if (!mounted) return;
       showToast(
         context,
@@ -393,9 +423,9 @@ class _LocalContentListPageState extends State<LocalContentListPage> {
           ],
         );
       }
-      // 移动端没有"打开下载位置"按钮，尾部按钮单独悬浮于右下角。
+      // 不支持打开目录时（如移动端未设置应用外部目录），尾部按钮单独悬浮于右下角。
       final trailing = widget.trailingAction;
-      if (!_isDesktopPlatform) {
+      if (!_canOpenDownloadFolder) {
         if (trailing == null) return body;
         return Stack(
           children: [
