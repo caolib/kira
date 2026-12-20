@@ -156,7 +156,7 @@ HOT 首页缓存保存列表接口默认的 21 条排行，手机预览仍取 6 
 `AiSettings`（`lib/api/ai_api.dart`）独立，键名混用 `zhipu_` / `ai_` 前缀；API key 与连接配置仍以明文存在 prefs，未纳入 `SecureCredentialStore`，备份归入需显式选择的敏感「AI 连接」分类。
 
 ### 键名前缀族（缓存管理页 `_looksLikeSettingKey` 用以区分设置 vs 缓存）
-`theme_` `custom_theme_` `dark_mode_` `bottom_nav_` `nav_` `last_nav_` `desktop_font_` `bookshelf_` `reader_` `image_` `comment_` `auto_check_` `skipped_update_` `update_mirror_` `use_update_mirror` `disclaimer_` `api_route` `banner_` `download_` `local_bookshelf_` `backup_`（见 `lib/pages/cache_management/entry_format.dart` 的 `_looksLikeSettingKey`）。
+`theme_` `custom_theme_` `dark_mode_` `bottom_nav_` `nav_` `last_nav_` `desktop_font_` `bookshelf_` `reader_` `image_` `comment_` `auto_check_` `skipped_update_` `update_mirror_` `use_update_mirror` `disclaimer_` `startup_notice_` `api_route` `banner_` `download_` `local_bookshelf_` `backup_`（见 `lib/pages/cache_management/entry_format.dart` 的 `_looksLikeSettingKey`）。
 
 新增用户偏好 key 时，归入上述某一前缀族，否则可能被缓存清理误判或备份遗漏。
 
@@ -180,6 +180,15 @@ HOT 首页缓存保存列表接口默认的 21 条排行，手机预览仍取 6 
 - `lib/models/reader_tap_layout.dart` 的 `ReaderTapNode` 使用矩形切割树；无动作明确消费单击，不回落到默认行为。草稿可暂时缺少工具栏区域，保存及加载时必须保留工具栏入口并通过同一解析校验。点击区域只选中，点击区域中央动作组件才选择动作；删除区域会立即并入未细分的同级邻区并沿用邻区动作，可撤销。取消编辑不写盘，保存失败保留原设置与草稿；恢复默认只清当前模式，随现有设置重载生效。
 
 - 整块画布才显示竖切三等分、横切三等分、九宫格预设：仅中间区域切换工具栏，其余无动作，应用预设只改当前模式草稿。编辑拖动使用 `ReaderTapNode.resizeDividerAt`，保持其他平行分界线的位置，限制相邻区域最小尺寸；保存后仍按普通切割树序列化，不新增持久化类型。
+
+### 本机启动通知
+
+- `GeneralSettings`（`lib/models/general_settings.dart`）持有字符串键 `startup_notice_state_v1`：缺失/未知值表示未读，`read` 表示已确认；已有 `hidden` 记录同样按已读处理，不重新自动显示。该记录仅留本机，不进入设置备份，普通缓存清理不删除。
+- `showStartupNoticeIfNeeded`（`lib/widgets/startup_notice_dialog.dart`）在免责声明之后、启动更新检查之前只自动显示一次公告。从公告首帧开始倒计时 15 秒，后台/失焦暂停，倒计时结束后「我知道了」按钮才可用；确认后下次启动不再自动弹出。弹窗没有「不再显示」勾选框，也不允许遮罩、返回键或 Esc 提前结束。
+- 点击「我知道了」时保存已读状态；写入失败保留公告与原状态，显示实际原因并允许重试。标题与正文在简繁 ARB 的 `startupNoticeTitle` / `startupNoticeBody` 中维护，当前提醒用户不要在公开平台宣传应用，正文使用通知中心共用的 `NoticeCard` / `NoticeHeading` 红色警告样式（`RemoteNoticeType.caution`），粗体重点同样跟随该类型的红色前景色。
+
+- 通知中心（`lib/pages/notice_center_page.dart` 的 `NoticeCenterPage`）有独立「公告」区，已读或隐藏后仍可主动调用 `showStartupNotice` 重开。公告不接入远程通知的未读数量、单条红点或全部已读操作；远程请求加载中、空结果或失败时，公告入口仍可用。
+- 已读公告普通重开可以直接确认，不改写已有记录。通知中心不提供调试按钮；测试仍可用 `preview: true` 强制 15 秒倒计时且不写入已读记录。
 
 ### 远程通知启动检查
 

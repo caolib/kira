@@ -109,6 +109,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({
       'disclaimer_accepted': true,
+      'startup_notice_state_v1': 'hidden',
       'auto_check_update': false,
       'remote_notice_enabled': false,
     });

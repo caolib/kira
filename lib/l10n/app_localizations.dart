@@ -301,6 +301,48 @@ abstract class AppLocalizations {
   /// **'我的'**
   String get profileTabLabel;
 
+  /// No description provided for @noticeAnnouncementsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'公告'**
+  String get noticeAnnouncementsTitle;
+
+  /// No description provided for @noticeRemoteSectionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'通知'**
+  String get noticeRemoteSectionTitle;
+
+  /// No description provided for @startupNoticeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'重要通知'**
+  String get startupNoticeTitle;
+
+  /// No description provided for @startupNoticeBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'此前已发布通知，明确提醒大家：**不要在任何公开平台（抖音、B站等）宣传、推广本应用**，但目前仍有人公开传播。\n\n不允许公开宣传，是为了**避免用户规模扩大、引起官方注意，使应用面临制裁风险**。去年已经发生过一次类似的事情，希望不要重演。\n\n不要为了一些点赞或关注，让kira面临同样的风险。希望大家理解并配合，不在公开平台发布相关宣传内容，否则到头来又是空悲切。'**
+  String get startupNoticeBody;
+
+  /// No description provided for @startupNoticeAcknowledge.
+  ///
+  /// In zh, this message translates to:
+  /// **'我知道了'**
+  String get startupNoticeAcknowledge;
+
+  /// No description provided for @startupNoticeAcknowledgeCountdown.
+  ///
+  /// In zh, this message translates to:
+  /// **'我知道了（{seconds} 秒）'**
+  String startupNoticeAcknowledgeCountdown(int seconds);
+
+  /// No description provided for @startupNoticeSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：{reason}'**
+  String startupNoticeSaveFailed(String reason);
+
   /// No description provided for @disclaimerTitle.
   ///
   /// In zh, this message translates to:

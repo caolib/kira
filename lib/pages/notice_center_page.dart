@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_localizations.dart';
 import '../models/remote_notice.dart';
 import '../models/user_manager.dart';
+import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../utils/app_logger.dart';
@@ -16,8 +17,11 @@ import '../utils/remote_notice_service.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
 import '../widgets/app_sheet.dart';
+import '../widgets/notice_card.dart';
+import '../widgets/section_header.dart';
 import '../widgets/setting_search_target.dart';
 import '../widgets/settings_section.dart';
+import '../widgets/startup_notice_dialog.dart';
 
 class NoticeCenterPage extends StatefulWidget {
   const NoticeCenterPage({super.key, RemoteNoticeService? service})
@@ -42,6 +46,7 @@ class _NoticeCenterPageState extends State<NoticeCenterPage> {
   bool _expiredExpanded = false;
   String? _error;
   bool _searchTargetHandled = false;
+  bool _announcementDialogOpen = false;
 
   @override
   void didChangeDependencies() {
@@ -183,6 +188,16 @@ class _NoticeCenterPageState extends State<NoticeCenterPage> {
     }
   }
 
+  Future<void> _openAnnouncement() async {
+    if (!mounted || _announcementDialogOpen) return;
+    setState(() => _announcementDialogOpen = true);
+    try {
+      await showStartupNotice(context);
+    } finally {
+      if (mounted) setState(() => _announcementDialogOpen = false);
+    }
+  }
+
   Future<void> _openNoticeSettings({String? targetId}) async {
     final searchTarget = targetId ?? SettingSearchScope.targetOf(context);
     await showAppSheet<void>(
@@ -257,27 +272,85 @@ class _NoticeCenterPageState extends State<NoticeCenterPage> {
   }
 
   Widget _buildBody() {
+    final l10n = AppLocalizations.of(context)!;
+    return RefreshIndicator(
+      onRefresh: () => _load(refreshRemote: true),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          AppSpacing.xxl,
+        ),
+        children: [
+          SectionHeader(
+            title: l10n.noticeAnnouncementsTitle,
+            icon: Icons.campaign_outlined,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          NoticeCard(
+            key: const ValueKey('startup-announcement-card'),
+            type: RemoteNoticeType.caution,
+            child: InkWell(
+              onTap: _announcementDialogOpen ? null : _openAnnouncement,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: NoticeHeading(
+                  type: RemoteNoticeType.caution,
+                  title: l10n.startupNoticeTitle,
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    size: AppIconSize.lg,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xxl),
+          SectionHeader(
+            title: l10n.noticeRemoteSectionTitle,
+            icon: Icons.notifications_outlined,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ..._buildRemoteNotices(),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildRemoteNotices() {
     if (_loading && _notices.isEmpty) {
-      return const Center(child: ExpressiveLoadingIndicator());
+      return const [
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: AppSpacing.xxl),
+          child: Center(child: ExpressiveLoadingIndicator()),
+        ),
+      ];
     }
 
     final error = _error;
     if (error != null && _notices.isEmpty) {
-      return _NoticeEmptyState(
-        icon: Icons.error_outline_rounded,
-        title: error,
-        actionLabel: AppLocalizations.of(context)!.retryButton,
-        onAction: () => _load(refreshRemote: true),
-      );
+      return [
+        _NoticeEmptyState(
+          icon: Icons.error_outline_rounded,
+          title: error,
+          actionLabel: AppLocalizations.of(context)!.retryButton,
+          onAction: () => _load(refreshRemote: true),
+        ),
+      ];
     }
 
     if (_notices.isEmpty) {
-      return _NoticeEmptyState(
-        icon: Icons.notifications_none_rounded,
-        title: AppLocalizations.of(context)!.noticeEmptyTitle,
-        actionLabel: AppLocalizations.of(context)!.refreshButton,
-        onAction: () => _load(refreshRemote: true),
-      );
+      return [
+        _NoticeEmptyState(
+          icon: Icons.notifications_none_rounded,
+          title: AppLocalizations.of(context)!.noticeEmptyTitle,
+          actionLabel: AppLocalizations.of(context)!.refreshButton,
+          onAction: () => _load(refreshRemote: true),
+        ),
+      ];
     }
 
     final now = DateTime.now();
@@ -293,28 +366,21 @@ class _NoticeCenterPageState extends State<NoticeCenterPage> {
     active.sort(RemoteNotice.compareForTimeline);
     expired.sort(RemoteNotice.compareForTimeline);
 
-    return RefreshIndicator(
-      onRefresh: () => _load(refreshRemote: true),
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        children: [
-          ..._buildNoticeItems(active),
-          if (expired.isNotEmpty)
-            _NoticeFoldSection(
-              title: AppLocalizations.of(context)!.noticeExpiredTitle,
-              count: expired.length,
-              expanded: _expiredExpanded,
-              onToggle: () {
-                setState(() {
-                  _expiredExpanded = !_expiredExpanded;
-                });
-              },
-              children: _buildNoticeItems(expired),
-            ),
-        ],
-      ),
-    );
+    return [
+      ..._buildNoticeItems(active),
+      if (expired.isNotEmpty)
+        _NoticeFoldSection(
+          title: AppLocalizations.of(context)!.noticeExpiredTitle,
+          count: expired.length,
+          expanded: _expiredExpanded,
+          onToggle: () {
+            setState(() {
+              _expiredExpanded = !_expiredExpanded;
+            });
+          },
+          children: _buildNoticeItems(expired),
+        ),
+    ];
   }
 
   List<Widget> _buildNoticeItems(List<RemoteNotice> notices) {
@@ -503,13 +569,8 @@ class _NoticeTimelineItem extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: Card(
-                color: style.surface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: AppRadius.mdR,
-                  side: BorderSide(color: style.border, width: 2),
-                ),
-                clipBehavior: Clip.antiAlias,
+              child: NoticeCard(
+                type: notice.type,
                 child: InkWell(
                   onTap: onTap,
                   child: Stack(
@@ -611,37 +672,16 @@ class _NoticeContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 28,
-              height: 28,
-              margin: const EdgeInsets.only(right: 10),
-              decoration: BoxDecoration(
-                color: style.iconSurface,
-                borderRadius: AppRadius.smR,
-              ),
-              child: Icon(style.icon, size: 17, color: style.accent),
+        NoticeHeading(
+          type: notice.type,
+          title: notice.title,
+          trailing: Text(
+            TimeFormat.relative(
+              notice.publishedAt,
+              AppLocalizations.of(context)!,
             ),
-            Expanded(
-              child: Text(
-                notice.title,
-                style: tt.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: style.titleColor,
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Text(
-              TimeFormat.relative(
-                notice.publishedAt,
-                AppLocalizations.of(context)!,
-              ),
-              style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-            ),
-          ],
+            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+          ),
         ),
         if (hasBadges) ...[
           const SizedBox(height: AppSpacing.sm),
@@ -851,59 +891,8 @@ List<_NoticeTextSegment> _parseNoticeText(String data) {
   return segments;
 }
 
-class _NoticeVisualStyle {
-  const _NoticeVisualStyle({
-    required this.accent,
-    required this.border,
-    required this.surface,
-    required this.iconSurface,
-    required this.titleColor,
-    required this.icon,
-  });
-
-  final Color accent;
-  final Color border;
-  final Color surface;
-  final Color iconSurface;
-  final Color titleColor;
-  final IconData icon;
-}
-
-_NoticeVisualStyle _noticeVisualStyle(ColorScheme cs, RemoteNotice notice) {
-  final dark = cs.brightness == Brightness.dark;
-  final (accent, icon) = switch (notice.type) {
-    RemoteNoticeType.tip => (
-      dark ? const Color(0xFF81C784) : const Color(0xFF2E7D32),
-      Icons.lightbulb_outline,
-    ),
-    RemoteNoticeType.warning => (
-      dark ? const Color(0xFFFFB74D) : const Color(0xFFEF6C00),
-      Icons.warning_amber_rounded,
-    ),
-    RemoteNoticeType.important => (
-      dark ? const Color(0xFFBA68C8) : const Color(0xFF7B1FA2),
-      Icons.priority_high_rounded,
-    ),
-    RemoteNoticeType.caution => (cs.error, Icons.report_gmailerrorred_rounded),
-    RemoteNoticeType.note => (cs.primary, Icons.info_outline_rounded),
-  };
-  final surfaceAlpha = dark ? 0.10 : 0.045;
-  final iconSurfaceAlpha = dark ? 0.18 : 0.11;
-
-  return _NoticeVisualStyle(
-    accent: accent,
-    border: accent,
-    // Preserve the translucent-tint appearance without letting an elevation
-    // shadow show through the card's interior.
-    surface: Color.alphaBlend(
-      accent.withValues(alpha: surfaceAlpha),
-      cs.surface,
-    ),
-    iconSurface: accent.withValues(alpha: iconSurfaceAlpha),
-    titleColor: cs.onSurface,
-    icon: icon,
-  );
-}
+NoticeVisualStyle _noticeVisualStyle(ColorScheme cs, RemoteNotice notice) =>
+    NoticeVisualStyle.forType(cs, notice.type);
 
 Color _noticeAccentColor(ColorScheme cs, RemoteNotice notice) {
   return _noticeVisualStyle(cs, notice).accent;

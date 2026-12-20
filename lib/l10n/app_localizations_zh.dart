@@ -124,6 +124,32 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileTabLabel => '我的';
 
   @override
+  String get noticeAnnouncementsTitle => '公告';
+
+  @override
+  String get noticeRemoteSectionTitle => '通知';
+
+  @override
+  String get startupNoticeTitle => '重要通知';
+
+  @override
+  String get startupNoticeBody =>
+      '此前已发布通知，明确提醒大家：**不要在任何公开平台（抖音、B站等）宣传、推广本应用**，但目前仍有人公开传播。\n\n不允许公开宣传，是为了**避免用户规模扩大、引起官方注意，使应用面临制裁风险**。去年已经发生过一次类似的事情，希望不要重演。\n\n不要为了一些点赞或关注，让kira面临同样的风险。希望大家理解并配合，不在公开平台发布相关宣传内容，否则到头来又是空悲切。';
+
+  @override
+  String get startupNoticeAcknowledge => '我知道了';
+
+  @override
+  String startupNoticeAcknowledgeCountdown(int seconds) {
+    return '我知道了（$seconds 秒）';
+  }
+
+  @override
+  String startupNoticeSaveFailed(String reason) {
+    return '保存失败：$reason';
+  }
+
+  @override
   String get disclaimerTitle => '免责声明';
 
   @override
@@ -4794,6 +4820,32 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get profileTabLabel => '我的';
+
+  @override
+  String get noticeAnnouncementsTitle => '公告';
+
+  @override
+  String get noticeRemoteSectionTitle => '通知';
+
+  @override
+  String get startupNoticeTitle => '重要通知';
+
+  @override
+  String get startupNoticeBody =>
+      '此前已發布通知，明確提醒大家：**不要在任何公開平台（抖音、B站等）宣傳、推廣本應用**，但目前仍有人公開傳播。\n\n不允許公開宣傳，是為了**避免使用者規模擴大、引起官方注意，使應用面臨制裁風險**。去年已經發生過一次類似的事情，希望不要重演。\n\n不要為了一些按讚或關注，讓kira面臨同樣的風險。希望大家理解並配合，不在公開平台發布相關宣傳內容，否則到頭來又是空悲切。';
+
+  @override
+  String get startupNoticeAcknowledge => '我知道了';
+
+  @override
+  String startupNoticeAcknowledgeCountdown(int seconds) {
+    return '我知道了（$seconds 秒）';
+  }
+
+  @override
+  String startupNoticeSaveFailed(String reason) {
+    return '儲存失敗：$reason';
+  }
 
   @override
   String get disclaimerTitle => '免責聲明';

@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/l10n/app_localizations.dart';
+import 'package:kira/models/general_settings.dart';
 import 'package:kira/models/remote_notice.dart';
 import 'package:kira/pages/notice_center_page.dart';
 import 'package:kira/utils/remote_notice_service.dart';
 import 'package:kira/widgets/app_sheet.dart';
+import 'package:kira/widgets/notice_card.dart';
 import 'package:kira/widgets/settings_section.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -27,9 +31,12 @@ void main() {
 
   tearDown(teardownSecureCredentialStoreForTest);
 
-  setUp(() {
+  setUp(() async {
     setupSecureCredentialStoreForTest();
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'app_logging_enabled': false});
+    await GeneralSettings().initFromPrefs(
+      await SharedPreferences.getInstance(),
+    );
     RemoteNoticeService.unreadActiveCount.value = 0;
   });
 
@@ -59,6 +66,126 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final hidden in [false, true]) {
+    testWidgets('公告始终可重新打开，不显示红点，隐藏=$hidden', (tester) async {
+      final prefs = await SharedPreferences.getInstance();
+      if (hidden) {
+        await prefs.setString(GeneralSettings.startupNoticeStateKey, 'hidden');
+        await GeneralSettings().initFromPrefs(prefs);
+      } else {
+        await GeneralSettings().completeStartupNotice();
+      }
+      final service = _FakeNoticeService(notices: []);
+      await tester.pumpWidget(
+        wrapWithApp(NoticeCenterPage(service: service), wrapInScaffold: false),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('公告'), findsOneWidget);
+      expect(
+        tester
+            .widget<NoticeCard>(
+              find.byKey(const ValueKey('startup-announcement-card')),
+            )
+            .type,
+        RemoteNoticeType.caution,
+      );
+      final announcement = find.byKey(
+        const ValueKey('startup-announcement-card'),
+      );
+      expect(
+        find.descendant(of: announcement, matching: find.text('重要通知')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: announcement, matching: find.byType(Positioned)),
+        findsNothing,
+      );
+      expect(find.byTooltip('全部已读'), findsNothing);
+      expect(RemoteNoticeService.unreadActiveCount.value, 0);
+      await tester.tap(announcement);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.textContaining('不要在任何公开平台（抖音、B站等）宣传、推广本应用'), findsOneWidget);
+      expect(find.text('我知道了（15 秒）'), findsNothing);
+      expect(find.byType(CheckboxListTile), findsNothing);
+      await tester.tap(find.widgetWithText(FilledButton, '我知道了'));
+      await tester.pumpAndSettle();
+      expect(announcement, findsOneWidget);
+      expect(
+        prefs.getString(GeneralSettings.startupNoticeStateKey),
+        hidden ? 'hidden' : 'read',
+      );
+      expect(service.markSeenCalls, 0);
+      expect(service.syncCalls, 1);
+      expect(RemoteNoticeService.unreadActiveCount.value, 0);
+    });
+  }
+
+  testWidgets('公告区没有调试按钮，仍可正常重新打开已读公告', (tester) async {
+    await GeneralSettings().completeStartupNotice();
+    final service = _FakeNoticeService(notices: []);
+    await tester.pumpWidget(
+      wrapWithApp(NoticeCenterPage(service: service), wrapInScaffold: false),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('startup-announcement-preview')),
+      findsNothing,
+    );
+    expect(find.text('调试公告'), findsNothing);
+    expect(find.byIcon(Icons.restart_alt_rounded), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('startup-announcement-card')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('我知道了（15 秒）'), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, '我知道了'));
+    await tester.pumpAndSettle();
+    expect(GeneralSettings().showStartupNotice, isFalse);
+    expect(service.markSeenCalls, 0);
+    expect(RemoteNoticeService.unreadActiveCount.value, 0);
+  });
+
+  testWidgets('远程通知加载期间仍可重新打开公告', (tester) async {
+    await GeneralSettings().completeStartupNotice();
+    final service = _FakeNoticeService(notices: [])
+      ..syncGate = Completer<void>();
+    await tester.pumpWidget(
+      wrapWithApp(NoticeCenterPage(service: service), wrapInScaffold: false),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('startup-announcement-card')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '我知道了'));
+    await tester.pump();
+    service.syncGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(GeneralSettings().showStartupNotice, isFalse);
+  });
+
+  testWidgets('远程通知加载失败不影响公告重新打开', (tester) async {
+    await GeneralSettings().completeStartupNotice();
+    final service = _FakeNoticeService(notices: [])
+      ..syncError = StateError('Injected notice loading failure');
+    await tester.pumpWidget(
+      wrapWithApp(NoticeCenterPage(service: service), wrapInScaffold: false),
+    );
+    await tester.pumpAndSettle();
+    final announcement = find.byKey(
+      const ValueKey('startup-announcement-card'),
+    );
+    expect(announcement, findsOneWidget);
+    await tester.tap(announcement);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '我知道了'));
+    await tester.pumpAndSettle();
+    expect(GeneralSettings().showStartupNotice, isFalse);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('does not mark notices as read when opened', (tester) async {
     final notice = RemoteNotice(
@@ -182,6 +309,10 @@ void main() {
   });
 
   testWidgets('uses notice type colors for 2px card borders', (tester) async {
+    // 公告区新增占用高度，给五种远程卡片足够视口，避免误测 ListView 懒构建。
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final now = DateTime.now();
     final notices = [
       RemoteNotice(
@@ -224,7 +355,18 @@ void main() {
     await tester.pumpWidget(_buildTestApp(NoticeCenterPage(service: service)));
     await tester.pumpAndSettle();
 
-    final cards = tester.widgetList<Card>(find.byType(Card)).toList();
+    final cards = tester
+        .widgetList<Card>(
+          find.descendant(
+            of: find.byWidgetPredicate(
+              (widget) =>
+                  widget is NoticeCard &&
+                  widget.key != const ValueKey('startup-announcement-card'),
+            ),
+            matching: find.byType(Card),
+          ),
+        )
+        .toList();
     final borderSides = cards.map(_cardBorderSide).toList();
     final borderColors = borderSides
         .map((side) => side.color.toARGB32())
@@ -457,10 +599,12 @@ class _FakeNoticeService extends RemoteNoticeService {
   int syncCalls = 0;
   Object? syncError;
   Object? unreadCountError;
+  Completer<void>? syncGate;
 
   @override
   Future<RemoteNoticeSyncResult> sync() async {
     syncCalls++;
+    await syncGate?.future;
     final error = syncError;
     if (error != null) throw error;
     final unseenActive = _unseenActive();

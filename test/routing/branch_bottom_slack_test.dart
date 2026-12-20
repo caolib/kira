@@ -56,6 +56,7 @@ Future<GoRouter> _pumpShell(
 }) async {
   SharedPreferences.setMockInitialValues({
     'disclaimer_accepted': true,
+    'startup_notice_state_v1': 'hidden',
     'auto_check_update': false,
     'remote_notice_enabled': false,
     'app_logging_enabled': false,
@@ -170,6 +171,7 @@ void _profileRegression() {
     RemoteNoticeService.unreadActiveCount.value = 0;
     SharedPreferences.setMockInitialValues({
       'disclaimer_accepted': true,
+      'startup_notice_state_v1': 'hidden',
       'auto_check_update': false,
       'remote_notice_enabled': false,
       'app_logging_enabled': false,

@@ -19,6 +19,7 @@ import '../utils/remote_notice_service.dart';
 import '../utils/settings_rebuild_guard.dart';
 import '../utils/toast.dart';
 import '../widgets/nav_bar_inset.dart';
+import '../widgets/startup_notice_dialog.dart';
 import 'app_router.dart';
 import 'branch_activation.dart';
 
@@ -126,6 +127,8 @@ class _MainShellState extends State<MainShell>
 
   Future<void> _runStartupFlow() async {
     await _ensureDisclaimerAccepted();
+    if (!mounted) return;
+    await showStartupNoticeIfNeeded(context);
     if (!mounted) return;
     _restoreLastBranch();
     _maybeCheckRemoteNotice();

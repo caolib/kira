@@ -28,6 +28,14 @@ class AppStatusColors {
   static Color warning(ColorScheme cs) =>
       _isDark(cs) ? _warningDark : _warningLight;
 
+  /// 通知中心的警告橙，保持既有通知的浅深色配色。
+  static Color noticeWarning(ColorScheme cs) =>
+      _isDark(cs) ? _warningDark : const Color(0xFFEF6C00);
+
+  /// 通知中心的重要通知紫。
+  static Color noticeImportant(ColorScheme cs) =>
+      _isDark(cs) ? const Color(0xFFBA68C8) : const Color(0xFF7B1FA2);
+
   /// Failed / unreachable. Follows the scheme's error role.
   static Color danger(ColorScheme cs) => cs.error;
 

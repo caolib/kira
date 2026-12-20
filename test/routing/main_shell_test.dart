@@ -191,6 +191,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({
       'disclaimer_accepted': true,
+      'startup_notice_state_v1': 'hidden',
       'auto_check_update': false,
       'remote_notice_enabled': false,
     });
@@ -199,6 +200,50 @@ void main() {
   });
 
   tearDown(teardownSecureCredentialStoreForTest);
+
+  testWidgets('先显示免责声明，再显示首次启动通知，切分支和设置重建不重复弹出', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'disclaimer_accepted': false,
+      'auto_check_update': false,
+      'remote_notice_enabled': false,
+      'app_logging_enabled': false,
+    });
+    await UserManager().init();
+    final router = _buildRouter();
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      router.dispose();
+      await tester.pump(const Duration(seconds: 2));
+    });
+    await tester.pumpWidget(
+      wrapWithApp(Router.withConfig(config: router), wrapInScaffold: false),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('免责声明'), findsOneWidget);
+    expect(find.text('重要通知'), findsNothing);
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '确认'));
+    await tester.pumpAndSettle();
+    expect(find.text('免责声明'), findsNothing);
+    expect(find.text('重要通知'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.pump(const Duration(seconds: 15));
+    await tester.tap(find.widgetWithText(FilledButton, '我知道了'));
+    await tester.pumpAndSettle();
+    router.go('/profile');
+    await tester.pumpAndSettle();
+    await UserManager().theme.setBackExitConfirm(false);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('page-profile'), findsOneWidget);
+    expect(
+      (await SharedPreferences.getInstance()).getString(
+        'startup_notice_state_v1',
+      ),
+      'read',
+    );
+  });
 
   for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
     testWidgets(
