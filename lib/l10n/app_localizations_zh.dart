@@ -3532,10 +3532,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupWebDav => 'WebDAV';
 
   @override
-  String get backupSaveLocal => '导出到文件';
+  String get backupSaveLocal => '导出';
 
   @override
-  String get backupImportLocal => '从文件恢复';
+  String get backupImportLocal => '导入';
 
   @override
   String get backupPreview => '备份预览';
@@ -3666,12 +3666,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupWebDavNotConfigured => '未设置服务器';
 
   @override
-  String get backupWebDavDisabledHint => '开启后可配置服务器、定时备份与远端备份列表。';
-
-  @override
-  String get backupWebDavDisabledHintSaved => '已关闭：不会上传备份，已保存的连接信息仍会保留。';
-
-  @override
   String get backupWebDavCleared => '连接设置已清除';
 
   @override
@@ -3721,7 +3715,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupNoRemoteFiles => '暂无备份';
 
   @override
-  String get backupRemoteFilesHint => '刷新以查看备份';
+  String get backupRemoteFilesHint => '下拉刷新以查看备份';
 
   @override
   String get backupDeleteTitle => '删除远端备份？';
@@ -8233,10 +8227,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get backupWebDav => 'WebDAV';
 
   @override
-  String get backupSaveLocal => '匯出至檔案';
+  String get backupSaveLocal => '匯出';
 
   @override
-  String get backupImportLocal => '從檔案還原';
+  String get backupImportLocal => '匯入';
 
   @override
   String get backupPreview => '備份預覽';
@@ -8367,12 +8361,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get backupWebDavNotConfigured => '未設定伺服器';
 
   @override
-  String get backupWebDavDisabledHint => '開啟後可設定伺服器、定時備份與遠端備份清單。';
-
-  @override
-  String get backupWebDavDisabledHintSaved => '已關閉：不會上傳備份，已儲存的連線資訊仍會保留。';
-
-  @override
   String get backupWebDavCleared => '連線設定已清除';
 
   @override
@@ -8423,7 +8411,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get backupNoRemoteFiles => '暫無備份';
 
   @override
-  String get backupRemoteFilesHint => '重新整理以查看備份';
+  String get backupRemoteFilesHint => '下拉重新整理以查看備份';
 
   @override
   String get backupDeleteTitle => '刪除遠端備份？';

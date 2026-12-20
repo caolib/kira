@@ -2255,8 +2255,8 @@
   "backupDecryptPassword": "输入此备份的密码",
   "backupLocal": "本地文件",
   "backupWebDav": "WebDAV",
-  "backupSaveLocal": "导出到文件",
-  "backupImportLocal": "从文件恢复",
+  "backupSaveLocal": "导出",
+  "backupImportLocal": "导入",
   "backupPreview": "备份预览",
   "backupCategorySize": "{count} 项 · {bytes} · {percent}%",
   "@backupCategorySize": {
@@ -2342,8 +2342,6 @@
   "backupWebDavPasswordRequired": "请填写密码",
   "backupSaveConfiguration": "保存",
   "backupWebDavNotConfigured": "未设置服务器",
-  "backupWebDavDisabledHint": "开启后可配置服务器、定时备份与远端备份列表。",
-  "backupWebDavDisabledHintSaved": "已关闭：不会上传备份，已保存的连接信息仍会保留。",
   "backupWebDavCleared": "连接设置已清除",
   "backupSchedule": "定时备份",
   "backupSchedulePasswordRequired": "请先设置备份密码",
@@ -2360,7 +2358,7 @@
   "backupTestSucceeded": "连接正常",
   "backupUpload": "上传",
   "backupNoRemoteFiles": "暂无备份",
-  "backupRemoteFilesHint": "刷新以查看备份",
+  "backupRemoteFilesHint": "下拉刷新以查看备份",
   "backupDeleteTitle": "删除远端备份？",
   "backupDeleteWarning": "确定删除「{name}」？删除后无法找回。",
   "@backupDeleteWarning": {

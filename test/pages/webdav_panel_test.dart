@@ -30,11 +30,13 @@ WebDavPanel _panel({
   List<WebDavBackupEntry> entries = const [],
   BackupSchedule schedule = const BackupSchedule(),
   BackupAutoSyncConfig autoSync = const BackupAutoSyncConfig(),
+  BackupAutoSyncStatus? lastAutoSyncStatus,
+  Widget? encryptionControls,
   String? error,
   bool listed = false,
   ValueChanged<bool>? onToggle,
   VoidCallback? onConfigure,
-  VoidCallback? onRefresh,
+  Future<void> Function()? onRefresh,
   ValueChanged<WebDavBackupEntry>? onRestore,
   ValueChanged<WebDavBackupEntry>? onDelete,
   Future<void> Function(List<WebDavBackupEntry>)? onDeleteSelected,
@@ -51,6 +53,8 @@ WebDavPanel _panel({
   listed: listed,
   schedule: schedule,
   autoSync: autoSync,
+  lastAutoSyncStatus: lastAutoSyncStatus,
+  encryptionControls: encryptionControls,
   autoSyncReady: true,
   scheduleReady: true,
   error: error,
@@ -58,7 +62,7 @@ WebDavPanel _panel({
   onConfigure: onConfigure ?? () {},
   onTest: () {},
   onUpload: () {},
-  onRefresh: onRefresh ?? () {},
+  onRefresh: onRefresh ?? () async {},
   onRestore: onRestore ?? (_) {},
   onDelete: onDelete ?? (_) {},
   onDeleteSelected: onDeleteSelected ?? (_) async {},
@@ -95,9 +99,9 @@ void main() {
     expect(find.text('定时备份'), findsNothing);
     expect(find.text('测试'), findsNothing);
     expect(find.text('kira.kirabak'), findsNothing);
-    // 已有配置时说明设置还在，避免看起来像被清空了。
-    expect(find.text('已关闭：不会上传备份，已保存的连接信息仍会保留。'), findsOneWidget);
-    expect(find.text('开启后可配置服务器、定时备份与远端备份列表。'), findsNothing);
+    // 关闭时不再展示额外提示文案。
+    expect(find.textContaining('已关闭'), findsNothing);
+    expect(find.textContaining('开启后'), findsNothing);
 
     expect(tester.widget<SwitchListTile>(_masterSwitch).value, isFalse);
     await tester.tap(_masterSwitch);
@@ -121,7 +125,34 @@ void main() {
     expect(find.text('定时备份'), findsOneWidget);
     expect(find.text('测试'), findsOneWidget);
     expect(find.text('上传'), findsOneWidget);
+    expect(find.text('刷新'), findsNothing);
     expect(find.text('kira.kirabak'), findsOneWidget);
+  });
+
+  testWidgets('自动同步状态时间显示为相对时间', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        _panel(
+          config: _config,
+          lastAutoSyncStatus: BackupAutoSyncStatus(
+            at: DateTime.now().subtract(const Duration(minutes: 5)),
+            outcome: BackupAutoSyncOutcome.upToDate,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('上次检查：5分钟前（已是最新）'), findsOneWidget);
+  });
+
+  testWidgets('备份文件加密随 WebDAV 设置区一起展示', (tester) async {
+    await tester.pumpWidget(
+      _app(_panel(config: _config, encryptionControls: const Text('加密设置占位'))),
+    );
+
+    final settingsDy = tester.getTopLeft(find.text('WebDAV 设置')).dy;
+    final encryptionDy = tester.getTopLeft(find.text('加密设置占位')).dy;
+    expect(settingsDy, lessThan(encryptionDy));
   });
 
   testWidgets('未配置服务器时连接设置行给出提示', (tester) async {
@@ -234,7 +265,7 @@ void main() {
     expect(find.byType(CheckboxListTile), findsNothing);
   });
 
-  testWidgets('刷新即清除勾选，更换配置后同名文件不会被选中', (tester) async {
+  testWidgets('下拉刷新即清除勾选，更换配置后同名文件不会被选中', (tester) async {
     var refreshes = 0;
     final otherConfig = WebDavConfig(serverUrl: 'https://other.example/dav/');
     Widget app(WebDavConfig config) => _app(
@@ -242,13 +273,16 @@ void main() {
         key: ValueKey(config.root),
         config: config,
         entries: const [_first],
-        onRefresh: () => refreshes++,
+        onRefresh: () async {
+          refreshes++;
+        },
       ),
     );
     await tester.pumpWidget(app(_config));
     await _tap(tester, find.text('多选'));
     await _tap(tester, find.text('全选'));
-    await _tap(tester, find.text('刷新'));
+    await tester.fling(find.text(_first.name), const Offset(0, 300), 1000);
+    await tester.pumpAndSettle();
     expect(refreshes, 1);
     await _tap(tester, find.text('多选'));
     expect(find.text('已选 0 份'), findsOneWidget);
@@ -256,6 +290,25 @@ void main() {
     await tester.pumpWidget(app(otherConfig));
     await _tap(tester, find.text('多选'));
     expect(find.text('已选 0 份'), findsOneWidget);
+  });
+
+  testWidgets('远端列表为空时也能下拉刷新', (tester) async {
+    var refreshes = 0;
+    await tester.pumpWidget(
+      _app(
+        _panel(
+          config: _config,
+          listed: true,
+          onRefresh: () async {
+            refreshes++;
+          },
+        ),
+      ),
+    );
+    expect(find.text('暂无备份'), findsOneWidget);
+    await tester.fling(find.text('暂无备份'), const Offset(0, 300), 1000);
+    await tester.pumpAndSettle();
+    expect(refreshes, 1);
   });
 
   testWidgets('普通模式保留原有单项恢复与删除菜单', (tester) async {

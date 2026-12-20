@@ -14,17 +14,27 @@ Widget _controls({
   Set<BackupCategory> selected = const {},
   Map<BackupCategory, int>? sizes,
   bool enabled = true,
+  Widget? encryption,
   void Function(BackupCategory category, bool selected)? onSelect,
   ValueChanged<bool>? onSelectAll,
 }) => BackupContentControls(
   selected: selected,
   sizes: sizes,
   enabled: enabled,
-  encrypted: true,
-  passwordSet: false,
-  passwordRemembered: false,
   onSelect: onSelect ?? (_, _) {},
   onSelectAll: onSelectAll ?? (_) {},
+  encryption: encryption,
+);
+
+Widget _encryption({
+  bool encrypted = true,
+  bool passwordSet = false,
+  bool passwordRemembered = false,
+}) => BackupEncryptionControls(
+  enabled: true,
+  encrypted: encrypted,
+  passwordSet: passwordSet,
+  passwordRemembered: passwordRemembered,
   onEncryptionChanged: (_) {},
   onPassword: () {},
 );
@@ -82,12 +92,31 @@ void main() {
     expect(find.text('2.00 KiB'), findsOneWidget);
     expect(find.text('10 B'), findsOneWidget);
     expect(find.text('0 B'), findsNWidgets(BackupCategory.values.length - 2));
+    // 「全选」行下方展示所有分类合计大小。
+    expect(find.text('2.01 KiB'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('全选')).dy,
+      lessThan(tester.getTopLeft(find.text('2.01 KiB')).dy),
+    );
+  });
+
+  testWidgets('encryption slot renders below content only when provided', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(_controls()));
+    expect(find.text('备份文件加密'), findsNothing);
+
+    await tester.pumpWidget(_app(_controls(encryption: _encryption())));
+    expect(find.text('备份文件加密'), findsOneWidget);
+    final contentDy = tester.getTopLeft(find.text('全选')).dy;
+    final encryptionDy = tester.getTopLeft(find.text('备份文件加密')).dy;
+    expect(contentDy, lessThan(encryptionDy));
   });
 
   testWidgets('encryption switch is labelled as file encryption', (
     tester,
   ) async {
-    await tester.pumpWidget(_app(_controls()));
+    await tester.pumpWidget(_app(_encryption()));
     expect(find.text('备份文件加密'), findsOneWidget);
     expect(find.text('密码保护'), findsNothing);
   });

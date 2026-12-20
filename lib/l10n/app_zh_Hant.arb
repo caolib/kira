@@ -2231,8 +2231,8 @@
   "backupDecryptPassword": "輸入此備份的密碼",
   "backupLocal": "本機檔案",
   "backupWebDav": "WebDAV",
-  "backupSaveLocal": "匯出至檔案",
-  "backupImportLocal": "從檔案還原",
+  "backupSaveLocal": "匯出",
+  "backupImportLocal": "匯入",
   "backupPreview": "備份預覽",
   "backupCategorySize": "{count} 項 · {bytes} · {percent}%",
   "@backupCategorySize": {
@@ -2311,8 +2311,6 @@
   "backupWebDavPasswordRequired": "請填寫密碼",
   "backupSaveConfiguration": "儲存",
   "backupWebDavNotConfigured": "未設定伺服器",
-  "backupWebDavDisabledHint": "開啟後可設定伺服器、定時備份與遠端備份清單。",
-  "backupWebDavDisabledHintSaved": "已關閉：不會上傳備份，已儲存的連線資訊仍會保留。",
   "backupWebDavCleared": "連線設定已清除",
   "backupSchedule": "定時備份",
   "backupSchedulePasswordRequired": "請先設定備份密碼",
@@ -2329,7 +2327,7 @@
   "backupTestSucceeded": "連線正常",
   "backupUpload": "上傳",
   "backupNoRemoteFiles": "暫無備份",
-  "backupRemoteFilesHint": "重新整理以查看備份",
+  "backupRemoteFilesHint": "下拉重新整理以查看備份",
   "backupDeleteTitle": "刪除遠端備份？",
   "backupDeleteWarning": "確定刪除「{name}」？刪除後無法找回。",
   "@backupDeleteWarning": {

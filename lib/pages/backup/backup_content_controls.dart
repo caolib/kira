@@ -15,26 +15,21 @@ class BackupContentControls extends StatelessWidget {
   /// Entry sizes per category, absent until the first measurement completes.
   final Map<BackupCategory, int>? sizes;
   final bool enabled;
-  final bool encrypted;
-  final bool passwordSet;
-  final bool passwordRemembered;
   final void Function(BackupCategory category, bool selected) onSelect;
   final ValueChanged<bool> onSelectAll;
-  final ValueChanged<bool> onEncryptionChanged;
-  final VoidCallback onPassword;
+
+  /// 本地页签在备份内容下方展示加密设置；WebDAV 页签改用
+  /// [BackupEncryptionControls] 放进 WebDAV 设置区，这里传 null。
+  final Widget? encryption;
 
   const BackupContentControls({
     super.key,
     required this.selected,
     required this.sizes,
     required this.enabled,
-    required this.encrypted,
-    required this.passwordSet,
-    required this.passwordRemembered,
     required this.onSelect,
     required this.onSelectAll,
-    required this.onEncryptionChanged,
-    required this.onPassword,
+    this.encryption,
   });
 
   @override
@@ -59,6 +54,17 @@ class BackupContentControls extends StatelessWidget {
               id: 'backup.selectAll',
               child: CheckboxListTile(
                 title: Text(l10n.selectAll),
+                subtitle: sizes == null
+                    ? null
+                    : Text(
+                        formatBackupBytes(
+                          sizes.values.fold<int>(
+                            0,
+                            (total, size) => total + size,
+                          ),
+                        ),
+                        style: AppTypography.meta(tt),
+                      ),
                 value: selected.length == BackupCategory.values.length,
                 onChanged: enabled
                     ? (value) => onSelectAll(value ?? false)
@@ -84,42 +90,70 @@ class BackupContentControls extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: AppSpacing.xxl),
-        SettingTileGroup(
-          children: [
-            SettingAnchor(
-              id: 'backup.backupEncryption',
-              child: SwitchListTile(
-                title: Text(l10n.backupEncryption),
-                value: encrypted,
-                onChanged: enabled ? onEncryptionChanged : null,
-              ),
-            ),
-            if (encrypted)
-              SettingAnchor(
-                id: 'backup.backupPassword',
-                child: SettingAnchor(
-                  id: 'backup.backupConfirmPassword',
-                  child: SettingAnchor(
-                    id: 'backup.backupRememberPassword',
-                    child: ListTile(
-                      leading: const Icon(Icons.password_rounded),
-                      title: Text(l10n.backupPassword),
-                      subtitle: Text(
-                        passwordSet
-                            ? (passwordRemembered
-                                  ? l10n.backupPasswordRemembered
-                                  : l10n.backupPasswordSessionOnly)
-                            : l10n.backupPasswordNotSet,
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: enabled ? onPassword : null,
-                    ),
+        if (encryption != null) ...[
+          const SizedBox(height: AppSpacing.xxl),
+          encryption!,
+        ],
+      ],
+    );
+  }
+}
+
+/// 备份文件加密开关与密码入口。
+class BackupEncryptionControls extends StatelessWidget {
+  final bool enabled;
+  final bool encrypted;
+  final bool passwordSet;
+  final bool passwordRemembered;
+  final ValueChanged<bool> onEncryptionChanged;
+  final VoidCallback onPassword;
+
+  const BackupEncryptionControls({
+    super.key,
+    required this.enabled,
+    required this.encrypted,
+    required this.passwordSet,
+    required this.passwordRemembered,
+    required this.onEncryptionChanged,
+    required this.onPassword,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return SettingTileGroup(
+      children: [
+        SettingAnchor(
+          id: 'backup.backupEncryption',
+          child: SwitchListTile(
+            title: Text(l10n.backupEncryption),
+            value: encrypted,
+            onChanged: enabled ? onEncryptionChanged : null,
+          ),
+        ),
+        if (encrypted)
+          SettingAnchor(
+            id: 'backup.backupPassword',
+            child: SettingAnchor(
+              id: 'backup.backupConfirmPassword',
+              child: SettingAnchor(
+                id: 'backup.backupRememberPassword',
+                child: ListTile(
+                  leading: const Icon(Icons.password_rounded),
+                  title: Text(l10n.backupPassword),
+                  subtitle: Text(
+                    passwordSet
+                        ? (passwordRemembered
+                              ? l10n.backupPasswordRemembered
+                              : l10n.backupPasswordSessionOnly)
+                        : l10n.backupPasswordNotSet,
                   ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: enabled ? onPassword : null,
                 ),
               ),
-          ],
-        ),
+            ),
+          ),
       ],
     );
   }

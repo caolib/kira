@@ -47,12 +47,15 @@ class WebDavPanel extends StatefulWidget {
 
   /// 未加密定时备份尚未确认明文敏感项时提供点击确认入口；否则为空。
   final VoidCallback? onConfirmUnencryptedSensitive;
+
+  /// 备份文件加密设置，并入 WebDAV 设置区一起展示。
+  final Widget? encryptionControls;
   final String? error;
   final ValueChanged<bool>? onToggle;
   final VoidCallback onConfigure;
   final VoidCallback onTest;
   final VoidCallback onUpload;
-  final VoidCallback onRefresh;
+  final Future<void> Function() onRefresh;
   final ValueChanged<WebDavBackupEntry> onRestore;
   final ValueChanged<WebDavBackupEntry> onDelete;
   final Future<void> Function(List<WebDavBackupEntry>) onDeleteSelected;
@@ -79,6 +82,7 @@ class WebDavPanel extends StatefulWidget {
     required this.error,
     this.scheduleHint,
     this.onConfirmUnencryptedSensitive,
+    this.encryptionControls,
     required this.onToggle,
     required this.onConfigure,
     required this.onTest,
@@ -133,10 +137,10 @@ class _WebDavPanelState extends State<WebDavPanel> {
     _selected.clear();
   }
 
-  void _refresh() {
+  Future<void> _refresh() async {
     if (!_interactive || widget.listing || widget.config == null) return;
     if (_selecting) setState(_clearSelection);
-    widget.onRefresh();
+    await widget.onRefresh();
   }
 
   Future<void> _deleteSelected() async {
@@ -275,16 +279,6 @@ class _WebDavPanelState extends State<WebDavPanel> {
             label: Text(l10n.backupUpload),
           ),
         ),
-        OutlinedButton.icon(
-          onPressed: connected && !widget.listing ? _refresh : null,
-          icon: widget.listing
-              ? const SizedBox.square(
-                  dimension: AppIconSize.sm,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.refresh_rounded),
-          label: Text(l10n.refreshButton),
-        ),
         if (!_selecting &&
             !widget.listing &&
             widget.entries.isNotEmpty &&
@@ -341,34 +335,44 @@ class _WebDavPanelState extends State<WebDavPanel> {
             ),
           )
         else if (widget.entries.isEmpty && connected)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
-            child: Text(
-              widget.listed
-                  ? l10n.backupNoRemoteFiles
-                  : l10n.backupRemoteFilesHint,
-              textAlign: TextAlign.center,
+          RefreshIndicator(
+            onRefresh: _refresh,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                child: Text(
+                  widget.listed
+                      ? l10n.backupNoRemoteFiles
+                      : l10n.backupRemoteFilesHint,
+                  textAlign: TextAlign.center,
+                ),
+              ),
             ),
           )
         else ...[
           if (_selecting) _selectionBar(l10n),
-          ClipRRect(
-            borderRadius: AppRadius.lgR,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxHeight: _remoteListMaxHeight,
-              ),
-              child: Scrollbar(
-                controller: _remoteListScrollController,
-                thumbVisibility: widget.entries.length > 4,
-                child: SingleChildScrollView(
+          RefreshIndicator(
+            onRefresh: _refresh,
+            child: ClipRRect(
+              borderRadius: AppRadius.lgR,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxHeight: _remoteListMaxHeight,
+                ),
+                child: Scrollbar(
                   controller: _remoteListScrollController,
-                  primary: false,
-                  child: SettingTileGroup(
-                    children: [
-                      for (final entry in widget.entries)
-                        _entryTile(entry, l10n),
-                    ],
+                  thumbVisibility: widget.entries.length > 4,
+                  child: SingleChildScrollView(
+                    controller: _remoteListScrollController,
+                    primary: false,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    child: SettingTileGroup(
+                      children: [
+                        for (final entry in widget.entries)
+                          _entryTile(entry, l10n),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -420,7 +424,7 @@ class _WebDavPanelState extends State<WebDavPanel> {
                           subtitle: Text(
                             config?.root.toString() ??
                                 l10n.backupWebDavNotConfigured,
-                            maxLines: 3,
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                           trailing: const Icon(Icons.chevron_right),
@@ -453,6 +457,10 @@ class _WebDavPanelState extends State<WebDavPanel> {
             ),
           ],
         ),
+        if (widget.encryptionControls != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          widget.encryptionControls!,
+        ],
       ],
     );
   }
@@ -496,29 +504,16 @@ class _WebDavPanelState extends State<WebDavPanel> {
     final config = widget.config;
     final connected = widget.enabled && _interactive && config != null;
     if (!widget.enabled) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      // 关闭时整个 WebDAV 页只保留总开关，其余设置与提示都不展示。
+      return SettingTileGroup(
         children: [
-          SettingTileGroup(
-            children: [
-              SettingAnchor(
-                id: 'backup.backupWebDav',
-                child: SwitchListTile(
-                  secondary: const Icon(Icons.cloud_outlined),
-                  title: Text(l10n.backupWebDav),
-                  value: widget.enabled,
-                  onChanged: _interactive ? widget.onToggle : null,
-                ),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.sm),
-            // 已有配置时说明「设置还在」，否则关掉开关看起来像配置被清空了。
-            child: Text(
-              config == null
-                  ? l10n.backupWebDavDisabledHint
-                  : l10n.backupWebDavDisabledHintSaved,
+          SettingAnchor(
+            id: 'backup.backupWebDav',
+            child: SwitchListTile(
+              secondary: const Icon(Icons.cloud_outlined),
+              title: Text(l10n.backupWebDav),
+              value: widget.enabled,
+              onChanged: _interactive ? widget.onToggle : null,
             ),
           ),
         ],

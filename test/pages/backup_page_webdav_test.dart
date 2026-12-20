@@ -81,7 +81,7 @@ void main() {
   setUp(setupSecureCredentialStoreForTest);
   tearDown(teardownSecureCredentialStoreForTest);
 
-  testWidgets('默认打开 WebDAV 且上传置顶；本地页签导出与恢复同样置顶', (tester) async {
+  testWidgets('默认打开 WebDAV 且备份内容置顶；本地页签导出与导入也在内容之上', (tester) async {
     final prefs = MemoryBackupPreferences();
     final settings = BackupSettings(preferences: prefs);
     await settings.saveConnection(
@@ -101,21 +101,79 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 默认在 WebDAV 页签，自动拉取一次列表，上传按钮在最上方。
-    expect(find.byType(WebDavPanel), findsOneWidget);
+    // 默认在 WebDAV 页签：备份内容在上，自动拉取一次列表，上传在远端列表之上。
+    final panelFinder = find.byType(WebDavPanel, skipOffstage: false);
+    expect(panelFinder, findsOneWidget);
     expect(remote.lists, 1);
-    final uploadDy = tester.getTopLeft(find.text('上传')).dy;
-    final listItemDy = tester.getTopLeft(find.text('a.kirabak')).dy;
+    final contentDy = tester.getTopLeft(find.text('备份内容')).dy;
+    final panelDy = tester.getTopLeft(panelFinder).dy;
+    final uploadDy = tester.getTopLeft(find.text('上传', skipOffstage: false)).dy;
+    final listItemDy = tester
+        .getTopLeft(find.text('a.kirabak', skipOffstage: false))
+        .dy;
+    expect(contentDy, lessThan(panelDy));
     expect(uploadDy, lessThan(listItemDy));
+    // 加密设置并入 WebDAV 设置区，不在备份内容下方重复出现。
+    expect(
+      find.descendant(
+        of: panelFinder,
+        matching: find.text('备份文件加密', skipOffstage: false),
+        skipOffstage: false,
+      ),
+      findsOneWidget,
+    );
 
-    // 切到本地文件页签：导出与恢复按钮置顶在备份内容之上。
+    // 切到本地文件页签：导出与导入按钮置顶在备份内容之上。
     await tester.tap(find.text('本地文件'));
     await tester.pumpAndSettle();
-    final exportDy = tester.getTopLeft(find.text('导出到文件')).dy;
-    final importDy = tester.getTopLeft(find.text('从文件恢复')).dy;
-    final contentDy = tester.getTopLeft(find.text('备份内容')).dy;
-    expect(exportDy, lessThan(contentDy));
-    expect(importDy, lessThan(contentDy));
+    final exportDy = tester.getTopLeft(find.text('导出')).dy;
+    final importDy = tester.getTopLeft(find.text('导入')).dy;
+    final localContentDy = tester.getTopLeft(find.text('备份内容')).dy;
+    expect(exportDy, lessThan(localContentDy));
+    expect(importDy, lessThan(localContentDy));
+    expect(find.text('备份文件加密'), findsOneWidget);
+  });
+
+  testWidgets('WebDAV 关闭时 WebDAV 页只保留总开关，其他内容与提示都不显示', (tester) async {
+    final prefs = MemoryBackupPreferences();
+    final settings = BackupSettings(preferences: prefs);
+    await settings.saveConnection(
+      WebDavConfig(serverUrl: 'https://example.invalid'),
+      const WebDavCredentials(username: '', password: ''),
+    );
+    await settings.saveEnabled(false);
+    final remote = _MemoryRemote(prefs);
+    addTearDown(remote.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          backupSettingsProvider.overrideWithValue(settings),
+          backupControllerProvider.overrideWithValue(remote),
+        ],
+        child: wrapWithApp(const BackupPage(), wrapInScaffold: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SwitchListTile), findsOneWidget);
+    expect(
+      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+      isFalse,
+    );
+    expect(find.text('备份内容'), findsNothing);
+    expect(find.text('备份文件加密'), findsNothing);
+    expect(find.text('上传'), findsNothing);
+    expect(find.textContaining('已关闭'), findsNothing);
+    expect(find.textContaining('开启后可配置'), findsNothing);
+    expect(remote.lists, 0);
+
+    // 本地文件页签仍保留本地备份内容与加密设置。
+    await tester.tap(find.text('本地文件'));
+    await tester.pumpAndSettle();
+    expect(find.text('备份内容'), findsOneWidget);
+    expect(find.text('导出'), findsOneWidget);
+    expect(find.text('导入'), findsOneWidget);
+    expect(find.text('备份文件加密'), findsOneWidget);
   });
 
   testWidgets('自动同步最近配置变化开关与预设/自定义时间窗口可持久化', (tester) async {
@@ -181,6 +239,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _scrollTo(tester, find.byType(WebDavPanel));
     WebDavPanel panel() => tester.widget<WebDavPanel>(find.byType(WebDavPanel));
     expect(panel().retentionLimit, 0);
     panel().onRetentionChanged(1);
@@ -212,6 +271,7 @@ void main() {
   testWidgets('取消勾选应用设置后退出重进仍保持取消，写失败时回滚界面', (tester) async {
     final prefs = MemoryBackupPreferences();
     final settings = BackupSettings(preferences: prefs);
+    await settings.saveEnabled(true);
     final remote = _MemoryRemote(prefs);
     final scheduler = BackupScheduler(settings: settings, controller: remote);
     addTearDown(() {
@@ -307,21 +367,21 @@ void main() {
     expect(scheduleSwitch().onChanged, isNull);
 
     // 勾选非敏感项后可开启定时。
-    await _scrollTo(tester, find.text('阅读历史'));
+    await _scrollTo(tester, find.text('阅读历史'), dy: -300);
     await tester.tap(find.text('阅读历史'));
     await tester.pumpAndSettle();
 
-    await _scrollTo(tester, find.text('定时备份'), dy: -300);
+    await _scrollTo(tester, find.text('定时备份'));
     expect(scheduleSwitch().onChanged, isNotNull);
     await tester.tap(find.text('定时备份'));
     await tester.pumpAndSettle();
     expect(scheduleSwitch().value, isTrue);
 
     // 已开启定时时取消最后一个勾选：保留开关开启，并提示跳过。
-    await _scrollTo(tester, find.text('阅读历史'));
+    await _scrollTo(tester, find.text('阅读历史'), dy: -300);
     await tester.tap(find.text('阅读历史'));
     await tester.pumpAndSettle();
-    await _scrollTo(tester, find.text('定时备份'), dy: -300);
+    await _scrollTo(tester, find.text('定时备份'));
     expect(scheduleSwitch().value, isTrue);
     expect(find.text('未选择备份内容，定时备份将跳过直到重新选择'), findsOneWidget);
   });
@@ -487,22 +547,18 @@ void main() {
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isTrue);
 
-    // 顶部 WebDAV 面板直接可见：上传、测试均可点，仅刷新按钮禁用并显示加载提示。
+    // 列表加载期间 WebDAV 面板仍可操作并显示加载提示。
+    await tester.scrollUntilVisible(
+      find.byType(WebDavPanel, skipOffstage: false),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump();
     final panel = tester.widget<WebDavPanel>(find.byType(WebDavPanel));
     expect(panel.interactive, isTrue);
     expect(panel.listing, isTrue);
     expect(find.text('正在读取备份列表…'), findsOneWidget);
-    expect(
-      tester
-          .widget<OutlinedButton>(
-            find.ancestor(
-              of: find.text('刷新'),
-              matching: find.byType(OutlinedButton),
-            ),
-          )
-          .onPressed,
-      isNull,
-    );
+    expect(find.text('刷新'), findsNothing);
     expect(
       tester
           .widget<OutlinedButton>(
@@ -515,10 +571,10 @@ void main() {
       isNotNull,
     );
 
-    // 列表加载期间向下滚动仍可直接操作备份分类勾选。
+    // 列表加载期间备份分类勾选仍可直接操作。
     await tester.scrollUntilVisible(
       find.text('应用设置'),
-      300,
+      -300,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pump();
@@ -533,11 +589,11 @@ void main() {
     await tester.pump();
     expect(settingsTile().value, isFalse);
 
-    // 列表请求完成后滚回顶部确认正常展示远端文件。
+    // 列表请求完成后确认正常展示远端文件。
     remote.pendingList!.complete(remote.entries.toList());
     remote.pendingList = null;
     await tester.pumpAndSettle();
-    await _scrollTo(tester, find.byType(WebDavPanel), dy: -300);
+    await _scrollTo(tester, find.byType(WebDavPanel));
     expect(find.text('正在读取备份列表…'), findsNothing);
     expect(
       tester.widget<WebDavPanel>(find.byType(WebDavPanel)).entries,

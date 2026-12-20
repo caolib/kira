@@ -67,6 +67,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   bool _working = true;
   bool _listed = false;
   bool _searchTargetHandled = false;
+  String? _searchTarget;
   CancelToken? _listingCancel;
   int _listGeneration = 0;
   Object? _loadError;
@@ -99,12 +100,13 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     super.didChangeDependencies();
     if (_searchTargetHandled) return;
     _searchTargetHandled = true;
+    _searchTarget = SettingSearchScope.targetOf(context);
     const localTargets = {
       'backup.backupLocal',
       'backup.backupSaveLocal',
       'backup.backupImportLocal',
     };
-    if (localTargets.contains(SettingSearchScope.targetOf(context))) {
+    if (localTargets.contains(_searchTarget)) {
       _webDav = false;
     }
   }
@@ -208,6 +210,13 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         ..clear()
         ..addAll(data.selectedCategories);
       _autoAllowUnencryptedSensitive = data.autoAllowUnencryptedSensitive;
+      // 加密设置并入 WebDAV 设置区；WebDAV 关闭时该区域不展示，
+      // 从设置搜索进入时落到同样展示加密设置的本地页签。
+      if (!data.webDavEnabled &&
+          (_searchTarget == 'backup.backupEncryption' ||
+              _searchTarget == 'backup.backupPassword')) {
+        _webDav = false;
+      }
       shouldRefresh = _webDav && _webDavEnabled && _config != null && !_listing;
     } catch (error) {
       _loadError = error;
@@ -728,25 +737,11 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   Widget build(BuildContext context) {
     ref.watch(backupControllerProvider);
     final l10n = AppLocalizations.of(context)!;
-    final contentControls = BackupContentControls(
-      selected: _selected,
-      sizes: _sizes,
+    final encryptionControls = BackupEncryptionControls(
       enabled: !_busy,
       encrypted: _encrypted,
       passwordSet: _password.isNotEmpty,
       passwordRemembered: _remember,
-      onSelect: (category, selected) {
-        final next = Set<BackupCategory>.of(_selected);
-        if (selected) {
-          next.add(category);
-        } else {
-          next.remove(category);
-        }
-        unawaited(_updateSelected(next));
-      },
-      onSelectAll: (value) => unawaited(
-        _updateSelected(value ? BackupCategory.values.toSet() : {}),
-      ),
       onEncryptionChanged: (value) => _perform(() async {
         if (!value &&
             _webDavEnabled &&
@@ -768,6 +763,25 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       onPassword: () => _perform(() async {
         await _editPassword();
       }),
+    );
+    final contentControls = BackupContentControls(
+      selected: _selected,
+      sizes: _sizes,
+      enabled: !_busy,
+      onSelect: (category, selected) {
+        final next = Set<BackupCategory>.of(_selected);
+        if (selected) {
+          next.add(category);
+        } else {
+          next.remove(category);
+        }
+        unawaited(_updateSelected(next));
+      },
+      onSelectAll: (value) => unawaited(
+        _updateSelected(value ? BackupCategory.values.toSet() : {}),
+      ),
+      // WebDAV 页签把加密设置并入 WebDAV 设置区；本地页签仍放在内容下方。
+      encryption: _webDav ? null : encryptionControls,
     );
 
     return PopScope(
@@ -869,6 +883,10 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                     padding: const EdgeInsets.all(AppSpacing.lg),
                     children: [
                       if (_webDav) ...[
+                        if (_webDavEnabled) ...[
+                          contentControls,
+                          const SizedBox(height: AppSpacing.xxl),
+                        ],
                         WebDavPanel(
                           key: ValueKey((_config?.root, _credentials.username)),
                           config: _config,
@@ -895,6 +913,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                               _hasUnconfirmedAutoSensitive
                               ? _confirmUnencryptedSensitiveFromBanner
                               : null,
+                          encryptionControls: encryptionControls,
                           error: _listError,
                           onToggle: _toggleWebDav,
                           onConfigure: () => _perform(_configure),
@@ -903,7 +922,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                             _toast(l10n.backupTestSucceeded);
                           }),
                           onUpload: () => _perform(() => _export(remote: true)),
-                          onRefresh: () => unawaited(_refreshRemote()),
+                          onRefresh: _refreshRemote,
                           onRestore: (entry) => _perform(() async {
                             final bytes = await _controller.download(
                               _config!,
@@ -923,8 +942,6 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                           onScheduleChanged: _updateSchedule,
                           onAutoSyncChanged: _updateAutoSync,
                         ),
-                        const SizedBox(height: AppSpacing.xxl),
-                        contentControls,
                       ] else ...[
                         SettingAnchor(
                           id: 'backup.backupLocal',

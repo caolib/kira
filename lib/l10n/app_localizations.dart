@@ -6440,13 +6440,13 @@ abstract class AppLocalizations {
   /// No description provided for @backupSaveLocal.
   ///
   /// In zh, this message translates to:
-  /// **'导出到文件'**
+  /// **'导出'**
   String get backupSaveLocal;
 
   /// No description provided for @backupImportLocal.
   ///
   /// In zh, this message translates to:
-  /// **'从文件恢复'**
+  /// **'导入'**
   String get backupImportLocal;
 
   /// No description provided for @backupPreview.
@@ -6671,18 +6671,6 @@ abstract class AppLocalizations {
   /// **'未设置服务器'**
   String get backupWebDavNotConfigured;
 
-  /// No description provided for @backupWebDavDisabledHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'开启后可配置服务器、定时备份与远端备份列表。'**
-  String get backupWebDavDisabledHint;
-
-  /// No description provided for @backupWebDavDisabledHintSaved.
-  ///
-  /// In zh, this message translates to:
-  /// **'已关闭：不会上传备份，已保存的连接信息仍会保留。'**
-  String get backupWebDavDisabledHintSaved;
-
   /// No description provided for @backupWebDavCleared.
   ///
   /// In zh, this message translates to:
@@ -6782,7 +6770,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupRemoteFilesHint.
   ///
   /// In zh, this message translates to:
-  /// **'刷新以查看备份'**
+  /// **'下拉刷新以查看备份'**
   String get backupRemoteFilesHint;
 
   /// No description provided for @backupDeleteTitle.

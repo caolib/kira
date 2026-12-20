@@ -460,14 +460,14 @@ List<SettingSearchEntry> mainSettingEntries() {
       'backup',
       'backupEncryption',
       (l) => l.backupEncryption,
-      (l) => l.backupContent,
+      (l) => l.backupWebDavSettingsSection,
       aliases: const ['加密', '密码加密', '密碼加密', 'encrypt'],
     ),
     entry(
       'backup',
       'backupPassword',
       (l) => l.backupPassword,
-      (l) => l.backupContent,
+      (l) => l.backupWebDavSettingsSection,
       aliases: const ['备份密码', '備份密碼', '加密密码'],
       prerequisite: () =>
           backupNeeds((data) => data.encrypted, 'backup.backupEncryption'),

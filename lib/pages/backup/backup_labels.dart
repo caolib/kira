@@ -7,6 +7,7 @@ import '../../backup/backup_schedule.dart';
 import '../../backup/webdav_config.dart';
 import '../../l10n/app_localizations.dart';
 import '../../utils/network_error.dart';
+import '../../utils/time_format.dart';
 
 String backupCategoryLabel(BackupCategory category, AppLocalizations l10n) =>
     switch (category) {
@@ -99,7 +100,7 @@ String formatAutoSyncStatus(
   BackupAutoSyncStatus status,
   AppLocalizations l10n,
 ) {
-  final time = formatBackupTime(status.at);
+  final time = TimeFormat.relative(status.at, l10n);
   return switch (status.outcome) {
     BackupAutoSyncOutcome.restored => l10n.backupAutoSyncStatusRestored(time),
     BackupAutoSyncOutcome.upToDate => l10n.backupAutoSyncStatusUpToDate(time),
