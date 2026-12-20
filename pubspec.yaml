@@ -1,7 +1,7 @@
 name: kira
 description: "A comic reader app."
 publish_to: "none"
-version: 1.7.10+727
+version: 1.7.11+728
 environment:
   sdk: ^3.11.0
 
