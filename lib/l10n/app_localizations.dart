@@ -4362,6 +4362,12 @@ abstract class AppLocalizations {
   /// **'触发时长'**
   String get readerLongPressZoomHoldDuration;
 
+  /// No description provided for @readerDoubleTapViewer.
+  ///
+  /// In zh, this message translates to:
+  /// **'双击进入查看器模式'**
+  String get readerDoubleTapViewer;
+
   /// No description provided for @readerStatusOverlay.
   ///
   /// In zh, this message translates to:

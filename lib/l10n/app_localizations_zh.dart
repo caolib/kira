@@ -2376,6 +2376,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get readerLongPressZoomHoldDuration => '触发时长';
 
   @override
+  String get readerDoubleTapViewer => '双击进入查看器模式';
+
+  @override
   String get readerStatusOverlay => '状态显示';
 
   @override
@@ -7072,6 +7075,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get readerLongPressZoomHoldDuration => '觸發時長';
+
+  @override
+  String get readerDoubleTapViewer => '雙擊進入檢視器模式';
 
   @override
   String get readerStatusOverlay => '狀態顯示';

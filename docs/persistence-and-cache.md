@@ -174,6 +174,10 @@ HOT 首页缓存保存列表接口默认的 21 条排行，手机预览仍取 6 
 
 - `ReaderSettings` 的 `reader_long_press_zoom_hold_duration_ms` 以 `int` 保存触发时长，默认沿用 250 毫秒；设置面板范围为 100–1500 毫秒，步进 50 毫秒，拖动结束才落盘并更新阅读器。滚动、翻页与双页模式共用，写入失败保留原值；随「设置」分类备份与恢复，现有子 store 重载后生效。
 
+### 漫画双击查看大图
+
+- `ReaderSettings` 的 `reader_double_tap_viewer_enabled` 以 `bool` 保存是否允许双击图片打开 `ReaderImageViewer`，默认 `true` 保持原行为；归入「设置」备份。关闭后阅读器图片不再注册双击手势，单击翻页/工具栏响应也不再等待双击超时。
+
 ### 漫画自定义点击区域
 
 - `reader_tap_layouts_v1` 由 `lib/models/reader_settings.dart` 的 `ReaderSettings` 持有，实际类型为 `string`（版本化 JSON），归入设置备份。滚动与翻页布局在同一键原子保存，`null` 表示沿用该模式随阅读方向适配的默认布局；自定义布局按视口比例缩放，不随方向重排。

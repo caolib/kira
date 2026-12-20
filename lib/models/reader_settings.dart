@@ -62,6 +62,7 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   static const _keyDoublePage = 'reader_double_page';
   static const _keyDoublePageCoverAlone = 'reader_double_page_cover_alone';
   static const _keyLongPressZoomEnabled = 'reader_long_press_zoom_enabled';
+  static const _keyDoubleTapViewerEnabled = 'reader_double_tap_viewer_enabled';
   static const longPressZoomHoldDurationKey =
       'reader_long_press_zoom_hold_duration_ms';
   static const defaultLongPressZoomHoldDurationMs = 250;
@@ -157,6 +158,7 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   bool _doublePage = false;
   bool _doublePageCoverAlone = true;
   bool _longPressZoomEnabled = true;
+  bool _doubleTapViewerEnabled = true;
   int _longPressZoomHoldDurationMs = defaultLongPressZoomHoldDurationMs;
   double _longPressZoomPanSensitivity = 2.0;
   bool _pageRTL = false;
@@ -233,6 +235,7 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   bool get doublePage => _doublePage;
   bool get doublePageCoverAlone => _doublePageCoverAlone;
   bool get longPressZoomEnabled => _longPressZoomEnabled;
+  bool get doubleTapViewerEnabled => _doubleTapViewerEnabled;
   int get longPressZoomHoldDurationMs => _longPressZoomHoldDurationMs;
   double get longPressZoomPanSensitivity => _longPressZoomPanSensitivity;
   bool get pageRTL => _pageRTL;
@@ -341,6 +344,7 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
     _doublePage = prefs.getBool(_keyDoublePage) ?? false;
     _doublePageCoverAlone = prefs.getBool(_keyDoublePageCoverAlone) ?? true;
     _longPressZoomEnabled = prefs.getBool(_keyLongPressZoomEnabled) ?? true;
+    _doubleTapViewerEnabled = prefs.getBool(_keyDoubleTapViewerEnabled) ?? true;
     final savedHoldDuration = prefs.get(longPressZoomHoldDurationKey);
     _longPressZoomHoldDurationMs = savedHoldDuration is int
         ? savedHoldDuration.clamp(
@@ -547,6 +551,14 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
     _longPressZoomEnabled = value;
     await setBool(_keyLongPressZoomEnabled, value);
   }
+
+  Future<void> setDoubleTapViewerEnabled(bool value) => _writeCheckedPreference(
+    _keyDoubleTapViewerEnabled,
+    value,
+    shouldWrite: () => _doubleTapViewerEnabled != value,
+    checkStoredValue: true,
+    onSaved: () => _doubleTapViewerEnabled = value,
+  );
 
   Future<void> setLongPressZoomHoldDurationMs(int value) {
     final duration = value.clamp(

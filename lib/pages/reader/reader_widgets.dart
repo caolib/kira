@@ -3,12 +3,12 @@ part of '../reader_page.dart';
 class _ReaderImageGesture extends StatelessWidget {
   final Widget child;
   final ValueChanged<Offset>? onSingleTap;
-  final VoidCallback onDoubleTap;
+  final VoidCallback? onDoubleTap;
 
   const _ReaderImageGesture({
     super.key,
     required this.child,
-    required this.onDoubleTap,
+    this.onDoubleTap,
     this.onSingleTap,
   });
 

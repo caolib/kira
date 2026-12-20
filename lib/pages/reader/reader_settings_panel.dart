@@ -665,6 +665,39 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
               ),
               const SizedBox(height: AppSpacing.sm),
               SettingsSection(
+                key: const ValueKey('reader-double-tap-viewer-card'),
+                child: SwitchListTile.adaptive(
+                  key: const ValueKey('reader-double-tap-viewer-switch'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.readerDoubleTapViewer),
+                  value: _user.reader.doubleTapViewerEnabled,
+                  onChanged: (value) async {
+                    try {
+                      await _user.reader.setDoubleTapViewerEnabled(value);
+                    } catch (error, stack) {
+                      unawaited(
+                        AppLogger.instance.recordWarning(
+                          error,
+                          stackTrace: stack,
+                          source: 'reader.double_tap_viewer',
+                        ),
+                      );
+                      if (!context.mounted) return;
+                      showToast(
+                        context,
+                        l10n.readerTapSaveFailed(error.toString()),
+                        isError: true,
+                      );
+                      return;
+                    }
+                    if (!mounted) return;
+                    setState(() {});
+                    widget.onChanged();
+                  },
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              SettingsSection(
                 child: SwitchListTile.adaptive(
                   key: const ValueKey('reader-keep-screen-on'),
                   contentPadding: EdgeInsets.zero,

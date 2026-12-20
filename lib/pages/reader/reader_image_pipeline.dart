@@ -318,7 +318,9 @@ extension _ReaderImagePipeline on _ReaderPageState {
       onSingleTap: _isPageMode
           ? _handlePageModeTapAt
           : _handleReadingSurfaceTap,
-      onDoubleTap: () => _openImageViewer(chapter, localIndex),
+      onDoubleTap: _user.reader.doubleTapViewerEnabled
+          ? () => _openImageViewer(chapter, localIndex)
+          : null,
       child: image,
     );
     if (!enableLongPressZoom ||

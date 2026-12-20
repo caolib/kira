@@ -9,6 +9,7 @@ import 'package:kira/api/api_client.dart';
 import 'package:kira/api/manga/manga_api.dart';
 import 'package:kira/models/chapter.dart';
 import 'package:kira/models/user_manager.dart';
+import 'package:kira/pages/reader/reader_image_viewer.dart';
 import 'package:kira/pages/reader/reader_long_press_zoom.dart';
 import 'package:kira/pages/reader_page.dart';
 import 'package:kira/utils/bookmark_store.dart';
@@ -591,6 +592,46 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('reader_auto_scroll_enabled'), isTrue);
     expect(prefs.getBool('reader_auto_scroll_resume'), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('双击查看大图默认开启，关闭后双击不再打开查看器并持久化', (tester) async {
+    Future<void> doubleTapReader() async {
+      final center = tester.getCenter(find.byType(ScrollablePositionedList));
+      await tester.tapAt(center);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tapAt(center);
+      await tester.pumpAndSettle();
+    }
+
+    await _pumpReader(tester);
+    await _openSettings(tester);
+
+    final tile = find.byKey(const ValueKey('reader-double-tap-viewer-switch'));
+    await _ensureVisible(tester, tile);
+    expect(find.text('双击进入查看器模式'), findsOneWidget);
+    expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+
+    Navigator.of(tester.element(find.byType(AppSheet))).pop();
+    await tester.pumpAndSettle();
+    await doubleTapReader();
+    expect(find.byType(ReaderImageViewer), findsOneWidget);
+    Navigator.of(tester.element(find.byType(ReaderImageViewer))).pop();
+    await tester.pumpAndSettle();
+
+    await _openSettings(tester);
+    await _ensureVisible(tester, tile);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(UserManager().reader.doubleTapViewerEnabled, isFalse);
+    expect(tester.widget<SwitchListTile>(tile).value, isFalse);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('reader_double_tap_viewer_enabled'), isFalse);
+
+    Navigator.of(tester.element(find.byType(AppSheet))).pop();
+    await tester.pumpAndSettle();
+    await doubleTapReader();
+    expect(find.byType(ReaderImageViewer), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
