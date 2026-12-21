@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "win32_window.h"
+#include "windows_installer.h"
 
 // A window that does nothing but host a Flutter view.
 class FlutterWindow : public Win32Window {
@@ -31,6 +32,9 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      windows_install_channel_;
 
   bool window_state_ready_ = false;
   bool sizing_or_moving_ = false;

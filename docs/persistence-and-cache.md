@@ -206,6 +206,12 @@ HOT 首页缓存保存列表接口默认的 21 条排行，手机预览仍取 6 
 - `auto_check_update_last_success_stable` / `auto_check_update_last_success_beta` 为各渠道最近成功检查的毫秒时间戳，仅留本机，不进入备份或更新结果缓存。恢复设置不覆盖这两个记录。
 - `UserManager.isUpdateCheckDue` 按启动时检查或 24 小时 / 7 天 / 30 天固定间隔判断；`AppUpdateService.checkOnStartup` 仅由启动流程调用。手动检查与主动切换渠道不受频率限制，成功后同样计时；失败不推进时间。修改频率沿用原时间，不立即检查。
 
+### 更新安装包缓存
+
+- `lib/utils/update_package_cache.dart` 的 `UpdatePackageCache` 只管理 `getTemporaryDirectory()/kira_updates_v1/`：按名称、原始 URL、大小、摘要和版本生成独立身份目录，下载先写 `.part`，大小 / SHA-256 校验通过后才发布最终文件。摘要计算在独立 isolate 中流式进行。
+- 安装完成后由新版应用下次启动清理已安装版本的包与元信息，不依赖安装器之外的辅助进程；「稍后安装」和安装器启动失败保留已验证的包；重新使用前再次校验，损坏则删除重下。文件名拒绝目录穿越、Windows 保留名称与 ADS。文件不写 prefs、不进备份、不触及漫画/小说下载或凭据。
+- 启动清理与下载串行：只删除专属身份目录中已安装版本或至少七天的遗留包，未来版本保留。清理失败记录原始异常但不阻断启动；系统也可能清理临时目录，缓存缺失时重新下载。
+
 ## 4. 敏感凭据存储
 
 ### 正式后端与兼容命名

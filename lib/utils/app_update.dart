@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -13,8 +14,13 @@ import 'app_dio.dart';
 import 'app_logger.dart';
 import 'app_platform.dart';
 import 'json_helpers.dart';
+import 'reading_history.dart';
+import 'reading_stats.dart';
 import 'time_format.dart';
 import 'toast.dart';
+import 'update_package_cache.dart';
+
+part 'app_update_parts/release_manifest.dart';
 
 enum AssetPlatform {
   android('Android', Icons.android),
@@ -55,6 +61,9 @@ class ReleaseAsset {
   final String mirrorUrl;
   final int size;
   final AssetPlatform platform;
+  final String? arch;
+  final String? sha256;
+  final String? version;
   final DateTime createdAt;
   // Version parts parsed from filename, e.g. 1.1.3+205 -> [1,1,3,205].
   // Empty when parsing fails; sorting falls back to build time.
@@ -67,6 +76,9 @@ class ReleaseAsset {
     required this.size,
     required this.platform,
     required this.createdAt,
+    this.arch,
+    this.sha256,
+    this.version,
     this.versionParts = const [],
   });
 
@@ -160,6 +172,8 @@ class AppUpdateState {
 enum AppUpdateStatus { idle, checking, available, latest, failed }
 
 class AppUpdateService {
+  static const stableManifestUrl =
+      'https://github.com/caolib/kira/releases/latest/download/release.json';
   static const _latestReleaseUrl =
       'https://api.github.com/repos/caolib/kira/releases/latest';
   static const _ciReleaseUrl =
@@ -217,6 +231,37 @@ class AppUpdateService {
     final packageInfo = await PackageInfo.fromPlatform();
     final currentVersion = packageInfo.version;
     final currentPlatform = _currentPlatform();
+    if (!isBeta) {
+      try {
+        final manifest = await _fetchStableManifest(
+          useMirror: user.useUpdateMirror,
+        );
+        return buildStableUpdateInfo(
+          currentVersion: currentVersion,
+          tagName: manifest.tag,
+          releaseName: manifest.name,
+          releaseNotes: manifest.notes,
+          releasePageUrl: manifest.releaseUrl,
+          assets: manifest.assets,
+          currentPlatform: currentPlatform,
+          currentArch: _deviceReleaseArch(currentPlatform),
+          skippedVersion: respectSkippedVersion
+              ? user.skippedUpdateVersion
+              : null,
+        );
+      } catch (error, stack) {
+        // Only a missing/unsupported manifest may downgrade to the old API.
+        if (error is! FormatException &&
+            !(error is DioException && error.response?.statusCode == 404)) {
+          rethrow;
+        }
+        await AppLogger.instance.recordWarning(
+          error,
+          stackTrace: stack,
+          source: 'app_update.manifest_fallback',
+        );
+      }
+    }
     final betaUrl = currentPlatform == AssetPlatform.ios
         ? _iosBetaReleaseUrl
         : _ciReleaseUrl;
@@ -233,7 +278,7 @@ class AppUpdateService {
     final releasePageUrl = jsonString(data, 'html_url');
 
     final releaseAssets = _parseAssets(jsonList(data, 'assets'));
-    if (releaseAssets.isEmpty) return null;
+    if (isBeta && releaseAssets.isEmpty) return null;
     final assets = currentPlatform == AssetPlatform.ios
         ? releaseAssets
               .where((asset) => asset.platform == AssetPlatform.ios)
@@ -261,8 +306,41 @@ class AppUpdateService {
       releasePageUrl: releasePageUrl,
       assets: assets,
       currentPlatform: currentPlatform,
+      currentArch: _deviceReleaseArch(currentPlatform),
       skippedVersion: respectSkippedVersion ? user.skippedUpdateVersion : null,
     );
+  }
+
+  static Future<ReleaseManifest> _fetchStableManifest({
+    required bool useMirror,
+  }) async {
+    final candidates = InAppInstaller.urlCandidates(
+      stableManifestUrl,
+      useMirror: useMirror,
+    );
+    for (var i = 0; i < candidates.length; i++) {
+      try {
+        final response = await _dio.get<Object?>(
+          candidates[i],
+          options: Options(
+            responseType: ResponseType.plain,
+            headers: {
+              'Accept': 'application/json',
+              'Cache-Control': 'no-cache',
+            },
+          ),
+        );
+        return ReleaseManifest.parse(response.data);
+      } catch (error, stack) {
+        await AppLogger.instance.recordWarning(
+          error,
+          stackTrace: stack,
+          source: 'app_update.manifest_source',
+        );
+        if (i == candidates.length - 1) rethrow;
+      }
+    }
+    throw StateError('No release manifest download source');
   }
 
   /// Stable channel: releases are tagged `vX.Y.Z` and compared against the
@@ -279,8 +357,15 @@ class AppUpdateService {
     required String releasePageUrl,
     required List<ReleaseAsset> assets,
     required AssetPlatform currentPlatform,
+    String? currentArch,
     String? skippedVersion,
   }) {
+    final selected = selectDeviceReleaseAsset(
+      assets,
+      currentPlatform,
+      currentArch,
+    );
+    final deviceAssets = selected == null ? <ReleaseAsset>[] : [selected];
     final latestVersion = _normalizeVersion(tagName);
     if (latestVersion.isEmpty) return null;
 
@@ -294,17 +379,14 @@ class AppUpdateService {
         releaseName: releaseName.isNotEmpty ? releaseName : 'Current version',
         releaseNotes: releaseNotes,
         releasePageUrl: releasePageUrl,
-        assets: assets,
+        assets: deviceAssets,
         isCurrentVersion: true,
       );
     }
 
     // Newer release, but nothing installable here (APK-only checked from
     // Windows, etc.) — never prompt an update for another platform's package.
-    final hasPlatformAsset = assets.any(
-      (asset) => asset.platform == currentPlatform,
-    );
-    if (!hasPlatformAsset) {
+    if (selected == null) {
       return _noAssetForPlatformInfo(
         currentVersion: currentVersion,
         latestVersion: latestVersion,
@@ -317,13 +399,6 @@ class AppUpdateService {
 
     if (skippedVersion == latestVersion) return null;
 
-    assets.sort((a, b) {
-      final aMatch = a.platform == currentPlatform ? 0 : 1;
-      final bMatch = b.platform == currentPlatform ? 0 : 1;
-      if (aMatch != bMatch) return aMatch - bMatch;
-      return a.platform.index.compareTo(b.platform.index);
-    });
-
     return AppUpdateInfo(
       currentVersion: currentVersion,
       latestVersion: latestVersion,
@@ -332,7 +407,7 @@ class AppUpdateService {
           : 'New version available',
       releaseNotes: releaseNotes,
       releasePageUrl: releasePageUrl,
-      assets: assets,
+      assets: deviceAssets,
     );
   }
 
@@ -489,12 +564,40 @@ class AppUpdateService {
           mirrorUrl: '${user.updateMirrorPrefix}$url',
           size: jsonInt(asset, 'size'),
           platform: _detectPlatform(name),
+          arch: _archFromAssetName(name),
+          sha256: _apiSha256(asset),
+          version: RegExp(r'\d+\.\d+\.\d+').firstMatch(name)?.group(0),
           versionParts: _parseVersionFromName(name),
           createdAt: createdAt,
         ),
       );
     }
     return assets;
+  }
+
+  static String? _archFromAssetName(String name) {
+    final lower = name.toLowerCase();
+    for (final arch in [
+      'arm64-v8a',
+      'armeabi-v7a',
+      'x86_64',
+      'arm64',
+      'x64',
+      'x86',
+    ]) {
+      if (lower.contains(arch)) return arch;
+    }
+    if (lower.endsWith('.ipa')) return 'arm64';
+    return null;
+  }
+
+  static String? _apiSha256(Map<String, dynamic> asset) {
+    final digest = jsonString(asset, 'digest');
+    if (digest.isEmpty) return null;
+    if (!RegExp(r'^sha256:[0-9a-fA-F]{64}$').hasMatch(digest)) {
+      throw const FormatException('Invalid GitHub asset SHA-256 digest');
+    }
+    return digest.substring(7).toLowerCase();
   }
 
   static Future<void> checkOnStartup(BuildContext context) async {
@@ -696,7 +799,7 @@ class ApkInstaller {
   }
 }
 
-/// State of an in-app APK install, decoupled from any widget lifecycle.
+/// State of an in-app package update, decoupled from widget lifecycle.
 /// Lives in [InAppInstaller.state] so the download survives leaving the
 /// About page; re-entering the page re-binds to the same progress.
 class InstallState {
@@ -732,6 +835,10 @@ class InstallState {
          received: received,
          total: total,
        );
+  const InstallState.verifying(String name)
+    : this._(status: InstallStatus.verifying, assetName: name);
+  const InstallState.ready(String name)
+    : this._(status: InstallStatus.ready, assetName: name);
   const InstallState.installing(String name)
     : this._(status: InstallStatus.installing, assetName: name);
   const InstallState.done() : this._(status: InstallStatus.done);
@@ -749,19 +856,68 @@ class InstallState {
   bool get isBusy =>
       status == InstallStatus.preparing ||
       status == InstallStatus.downloading ||
+      status == InstallStatus.verifying ||
       status == InstallStatus.installing;
 }
 
-enum InstallStatus { idle, preparing, downloading, installing, done, error }
+enum InstallStatus {
+  idle,
+  preparing,
+  downloading,
+  verifying,
+  ready,
+  installing,
+  done,
+  error,
+}
 
 /// App-wide singleton driving the in-app update install flow. Decoupled from
 /// widget lifecycle — download continues if the user leaves the About page,
-/// and the system installer is launched automatically on completion.
+/// and platform-specific installation follows after verification.
 class InAppInstaller with WidgetsBindingObserver {
-  InAppInstaller._() {
+  InAppInstaller._() : _cache = UpdatePackageCache.instance {
     WidgetsBinding.instance.addObserver(this);
   }
+
+  @visibleForTesting
+  InAppInstaller.forTesting({
+    required UpdatePackageCache cache,
+    required AssetPlatform platform,
+    required Future<void> Function(
+      String url,
+      String path,
+      void Function(int, int) onProgress,
+    )
+    download,
+    required Future<void> Function(String path) install,
+  }) : _cache = cache,
+       _platformOverride = platform,
+       _downloadOverride = download,
+       _installOverride = install {
+    WidgetsBinding.instance.addObserver(this);
+  }
+
   static final instance = InAppInstaller._();
+  final UpdatePackageCache _cache;
+  AssetPlatform? _platformOverride;
+  Future<void> Function(String, String, void Function(int, int))?
+  _downloadOverride;
+  Future<void> Function(String)? _installOverride;
+  ReleaseAsset? _readyAsset;
+  File? _readyFile;
+
+  /// App-level coordinator: true in About, otherwise asks before closing Kira.
+  Future<bool> Function()? confirmWindowsInstall;
+
+  bool hasReadyPackage(ReleaseAsset asset) =>
+      _readyFile != null &&
+      _readyAsset?.name == asset.name &&
+      _readyAsset?.downloadUrl == asset.downloadUrl &&
+      _readyAsset?.sha256 == asset.sha256 &&
+      _readyAsset?.size == asset.size;
+
+  AssetPlatform get _platform =>
+      _platformOverride ?? AppUpdateService._currentPlatform();
 
   final ValueNotifier<InstallState> state = ValueNotifier(
     const InstallState.idle(),
@@ -787,7 +943,14 @@ class InAppInstaller with WidgetsBindingObserver {
     ReleaseAsset asset, {
     required bool useMirror,
   }) {
-    if (!useMirror) return [asset.downloadUrl];
+    return urlCandidates(asset.downloadUrl, useMirror: useMirror);
+  }
+
+  static List<String> urlCandidates(
+    String downloadUrl, {
+    required bool useMirror,
+  }) {
+    if (!useMirror) return [downloadUrl];
 
     final urls = <String>[];
     final user = UserManager();
@@ -795,11 +958,12 @@ class InAppInstaller with WidgetsBindingObserver {
       user.updateMirrorPrefix,
       user.customUpdateMirrorPrefixes,
     )) {
-      final url = asset.mirrorUrlFor(prefix);
+      final url =
+          '${UserManager.normalizeUpdateMirrorPrefix(prefix)}$downloadUrl';
       if (!urls.contains(url)) urls.add(url);
     }
     // 镜像全挂时退回 GitHub 直链（走代理，见 NetworkProxy 的直连白名单）。
-    if (!urls.contains(asset.downloadUrl)) urls.add(asset.downloadUrl);
+    if (!urls.contains(downloadUrl)) urls.add(downloadUrl);
     return urls;
   }
 
@@ -832,16 +996,24 @@ class InAppInstaller with WidgetsBindingObserver {
     bool useMirror = false,
   }) async {
     if (_busy) return;
-    if (!Platform.isAndroid) {
-      // Unreachable through the update card (the install button is gated to
-      // Android APKs); log instead of silently swallowing a stray call.
-      await AppLogger.instance.recordWarning(
-        'in-app update install requested on non-Android platform, ignored',
-        source: 'app_update',
+    final isAndroid =
+        _platform == AssetPlatform.android &&
+        asset.platform == AssetPlatform.android &&
+        asset.name.toLowerCase().endsWith('.apk');
+    final isWindows =
+        _platform == AssetPlatform.windows &&
+        asset.platform == AssetPlatform.windows &&
+        asset.name.toLowerCase().endsWith('-setup.exe');
+    if (!isAndroid && !isWindows) {
+      state.value = InstallState.error(
+        asset.name,
+        errorDetail: 'Unsupported update package for this platform',
       );
       return;
     }
-    if (!await ApkInstaller.canRequestInstallPackages()) {
+    if (isAndroid &&
+        _installOverride == null &&
+        !await ApkInstaller.canRequestInstallPackages()) {
       _pendingPermissionAsset = asset;
       _pendingPermissionUseMirror = useMirror;
       await ApkInstaller.ensureInstallPermission();
@@ -867,50 +1039,95 @@ class InAppInstaller with WidgetsBindingObserver {
     mirrorFallbackCount.value = 0;
     state.value = InstallState.preparing(asset.name);
     try {
-      final candidates = downloadCandidates(asset, useMirror: useMirror);
-      for (var i = 0; i < candidates.length; i++) {
-        try {
-          final path = await ApkInstaller.downloadToCache(
-            candidates[i],
-            asset.name,
-            onProgress: (received, total) {
-              state.value = InstallState.downloading(
-                asset.name,
-                received: received,
-                total: total,
-              );
-            },
-          );
-          state.value = InstallState.installing(asset.name);
-          await ApkInstaller.install(path);
-          state.value = const InstallState.done();
-          return;
-        } catch (e, st) {
-          final isLast = i == candidates.length - 1;
-          await AppLogger.instance.recordWarning(
-            'update download source failed (${candidates[i]}): $e',
-            stackTrace: st,
-            source: 'app_update',
-          );
-          if (isLast) rethrow;
-          mirrorFallbackCount.value = i + 1;
-          // 失败的源不会留下可安装文件；下载前会重设状态，这里不必清理。
+      await _cache.initialize();
+      File? file = await _cache.findVerified(asset);
+      if (file == null) {
+        final candidates = downloadCandidates(asset, useMirror: useMirror);
+        for (var i = 0; i < candidates.length; i++) {
+          try {
+            file = await _cache.download(asset, candidates[i], (
+              url,
+              path,
+            ) async {
+              void progress(int received, int total) {
+                state.value = InstallState.downloading(
+                  asset.name,
+                  received: received,
+                  total: total,
+                );
+              }
+
+              if (_downloadOverride case final download?) {
+                await download(url, path, progress);
+              } else {
+                await AppUpdateService._dio.download(
+                  url,
+                  path,
+                  onReceiveProgress: progress,
+                );
+              }
+              state.value = InstallState.verifying(asset.name);
+            });
+            break;
+          } catch (error, stack) {
+            await AppLogger.instance.recordWarning(
+              error,
+              stackTrace: stack,
+              source: 'app_update.download_source',
+            );
+            if (i == candidates.length - 1) rethrow;
+            mirrorFallbackCount.value = i + 1;
+          }
         }
       }
+      if (file == null) throw StateError('No downloaded update package');
+      _readyAsset = asset;
+      _readyFile = file;
+      state.value = InstallState.ready(asset.name);
+      if (_platform == AssetPlatform.windows) {
+        if (await confirmWindowsInstall?.call() != true) return;
+      }
+      await _installReadyNow(asset, file);
     } catch (e, st) {
       await AppLogger.instance.recordWarning(
-        'in-app update install failed: $e',
+        e,
         stackTrace: st,
         source: 'app_update',
       );
-      state.value = InstallState.error(
-        asset.name,
-        needsPermission: e is PlatformException,
-        errorDetail: e.toString(),
-      );
+      state.value = InstallState.error(asset.name, errorDetail: e.toString());
     } finally {
       _busy = false;
     }
+  }
+
+  Future<void> _installReadyNow(ReleaseAsset asset, File file) async {
+    state.value = InstallState.verifying(asset.name);
+    await _cache.verify(file, asset);
+    state.value = InstallState.installing(asset.name);
+    if (_installOverride case final install?) {
+      await install(file.path);
+    } else if (_platform == AssetPlatform.windows) {
+      // The user may have been reading while the package downloaded.
+      await ReadingHistory.flush();
+      await ReadingStats.flush();
+      await const MethodChannel(
+        'io.github.caolib.kira/install_windows',
+      ).invokeMethod<void>('installWindows', {'path': file.path});
+    } else {
+      await ApkInstaller.install(file.path);
+    }
+    _readyFile = null;
+    _readyAsset = null;
+    // The native installer owns completion from here; this means handed off.
+    state.value = const InstallState.done();
+  }
+
+  /// Stop observing when a test-owned installer is disposed.
+  @visibleForTesting
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    state.dispose();
+    mirrorFallbackCount.dispose();
   }
 
   /// 从设置页授权返回：待装任务存在且已授权时自动续跑。

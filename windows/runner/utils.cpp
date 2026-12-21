@@ -41,6 +41,32 @@ std::vector<std::string> GetCommandLineArguments() {
   return command_line_arguments;
 }
 
+std::wstring GetExecutableDirectory(DWORD& error) {
+  for (DWORD size = MAX_PATH;; size = size > 16384 ? 32768 : size * 2) {
+    std::vector<wchar_t> buffer(size);
+    const DWORD length = GetModuleFileNameW(nullptr, buffer.data(), size);
+    if (length == 0) {
+      error = GetLastError();
+      return {};
+    }
+    if (length < size) {
+      const std::wstring executable(buffer.data(), length);
+      const size_t separator = executable.find_last_of(L"\\/");
+      if (separator == std::wstring::npos) {
+        error = ERROR_BAD_PATHNAME;
+        return {};
+      }
+      error = ERROR_SUCCESS;
+      return executable.substr(0, separator == 2 ? 3 : separator);
+    }
+    if (size == 32768) {
+      break;
+    }
+  }
+  error = ERROR_INSUFFICIENT_BUFFER;
+  return {};
+}
+
 std::string Utf8FromUtf16(const wchar_t* utf16_string) {
   if (utf16_string == nullptr) {
     return std::string();

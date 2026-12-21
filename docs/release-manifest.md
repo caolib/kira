@@ -1,6 +1,6 @@
 # 正式版发布清单
 
-`.github/workflows/release.yml` 为 Android、Windows、iOS、Linux 各自提供独立的发布 job（`publish-android` / `publish-windows` / `publish-ios` / `publish-linux`），共用同一 job 级并发组串行读写 Release 与 `release.json`：最先完成构建的平台立即创建公开 Release 并上传初版清单，后续完成的平台追加各自安装包并单调扩展清单。任一平台失败或较慢均不阻塞其他平台发布。应用内更新仍使用现有 GitHub Releases API，不改客户端协议。
+`.github/workflows/release.yml` 为 Android、Windows、iOS、Linux 各自提供独立的发布 job（`publish-android` / `publish-windows` / `publish-ios` / `publish-linux`），共用同一 job 级并发组串行读写 Release 与 `release.json`：最先完成构建的平台立即创建公开 Release 并上传初版清单，后续完成的平台追加各自安装包并单调扩展清单。任一平台失败或较慢均不阻塞其他平台发布。正式版应用内更新通过该清单判断版本及当前设备安装包；Beta 仍使用 GitHub Releases API。
 
 ## 访问入口
 
@@ -8,6 +8,17 @@
 - 指定版本：`https://github.com/caolib/kira/releases/download/<tag>/release.json`
 
 每个正式 Release 保留独立附件，不批量回填历史版本，也不影响 beta、测试、独立 iOS 预发布和 `release-all.yaml` 全平台流程。最新入口跟随 GitHub 的 latest Release；如果 latest 是没有清单的历史版本或其他流程发布的版本，该入口会返回 404。
+
+## 应用内检查与安装
+
+- `lib/utils/app_update.dart` 的 `AppUpdateService.checkForUpdate`：正式版直接读取 latest 清单，不先请求 Releases API；开启更新镜像时依次尝试选中镜像、备用镜像、GitHub 直链，关闭时只请求直链。最终源返回 404、JSON 无法解析或协议不兼容才回退旧 API；连接错误、超时或 5xx 不降级，失败不推进检查频率计时。清单请求使用 `no-cache`，镜像服务仍可能延迟反映远端变化。
+- `lib/utils/app_update_parts/release_manifest.dart` 的 `ReleaseManifest.parse` 校验 schema、版本/标签、时间、大小、SHA-256、文件名及官方仓库对应标签的下载地址；平台与架构直接读取字段，不猜文件名。正式版比较 `version`，忽略 `build_number`；优先精确匹配当前平台与架构，平台仅有一个包时允许回退该包，存在多个但无架构匹配时不任意选择。
+- 正式版卡片只展示当前设备包及「更新 / 手动下载」，不列其他平台包；Release 页面入口保留。平台尚未发布时自动检查静默，手动检查提示暂无安装包。Android Beta 仍检查 `CI`，iOS Beta 检查 `ios-build`。
+- Android APK / Windows Setup 下载后先检查大小及存在的 SHA-256，坏包删除并按已启用的候选源重试。旧 API 没有 digest 时只能检查大小，SHA-256 不能替代发布者签名或保证镜像清单本身可信。
+- Windows 在关于页完成下载时直接启动安装器；已切走或应用不在前台时询问「稍后 / 立即安装」。选择稍后保留就绪包，重新操作前再次校验，不重复下载。安装后由新版应用下次启动清理已安装版本的缓存包。
+- `windows/runner/windows_installer.cpp` 的 `CreateWindowsInstallChannel` 从历史 AppId 的安装登记精确继承当前目录和用户/全局安装模式，通过 `ShellExecuteExW` 的 `open` 启动 Inno Setup（`/SILENT /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS`），把主窗口传给 Shell。Inno 自己处理必要 UAC、关闭应用与安装；`scripts/build_windows.ps1` 的 `[Run]` 使用 `nowait postinstall runasoriginaluser` 重启应用。不依赖 PowerShell、额外 helper 或 PID 等待，客户端不主动退出、不等待安装结束。
+- 无登记或目录不匹配的 ZIP / build 副本拒绝自动安装，保留手动入口。Shell 启动失败显示实际原因，不关闭应用；成功仅表示已交接安装器，不表示安装完成。安装器退出（包括 UAC 取消）后允许重试，不永久锁死安装状态。
+- 不改既有 Release，也不再承诺线上旧版 `1.7.11` 安装包的静默重启或即时清理；验收使用新版脚本本地构建的安装包。Inno 与 Flutter 窗口的关闭、UAC 取消和原始用户重启须实机验证，脚本静态测试不能替代。
 
 ## 协议（schema_version = 1）
 

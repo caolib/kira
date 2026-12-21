@@ -107,6 +107,9 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
+CloseApplications=yes
+RestartApplications=yes
+CloseApplicationsFilter={#MyAppExeName}
 $iconLine
 
 $languagesSection
@@ -124,27 +127,23 @@ Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"; 
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall runasoriginaluser
 
 [Code]
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   DocsDir: string;
   ComicDir: string;
-  AnimeDir: string;
 begin
   if CurUninstallStep = usPostUninstall then begin
-    if MsgBox('是否同时删除用户数据？' + #13#10 + #13#10 +
-              '将删除已下载的漫画与动漫:' + #13#10 +
-              '  - %USERPROFILE%\Documents\comic_downloads' + #13#10 +
-              '  - %USERPROFILE%\Documents\anime_downloads' + #13#10 + #13#10 +
+    if SuppressibleMsgBox('是否同时删除已下载的漫画？' + #13#10 + #13#10 +
+              '将删除:' + #13#10 +
+              '  - %USERPROFILE%\Documents\comic_downloads' + #13#10 + #13#10 +
               '选择"否"可保留这些数据。',
-              mbConfirmation, MB_YESNO or MB_DEFBUTTON1) = IDYES then begin
+              mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then begin
       DocsDir := ExpandConstant('{userdocs}');
       ComicDir := DocsDir + '\comic_downloads';
-      AnimeDir := DocsDir + '\anime_downloads';
       if DirExists(ComicDir) then DelTree(ComicDir, True, True, True);
-      if DirExists(AnimeDir) then DelTree(AnimeDir, True, True, True);
     end;
   end;
 end;

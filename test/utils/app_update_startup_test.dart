@@ -7,6 +7,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test_helpers.dart';
+import 'release_manifest_fixture.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -15,6 +16,7 @@ void main() {
     setupSecureCredentialStoreForTest();
     SharedPreferences.setMockInitialValues({});
     await UserManager().init();
+    await UserManager().setUseUpdateMirror(false);
     PackageInfo.setMockInitialValues(
       appName: 'Kira',
       packageName: 'com.example.kira',
@@ -52,7 +54,7 @@ void main() {
                 Response<Object?>(
                   requestOptions: options,
                   statusCode: 200,
-                  data: {'tag_name': 'v1.0.0', 'assets': <Object>[]},
+                  data: releaseManifestFixture(version: '1.0.0', assets: []),
                 ),
               );
             }

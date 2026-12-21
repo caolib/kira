@@ -68,22 +68,13 @@ extension _UpdateCardActions on _UpdateCardState {
     );
   }
 
-  /// In-app download+install is wired for Android APKs only; every other
-  /// platform falls back to the asset tile's browser download links.
   bool _canInstallInApp(ReleaseAsset asset) =>
-      AppPlatform.supportsAutomaticPackageInstall &&
-      asset.platform == AssetPlatform.android;
-
-  /// 当前设备 ABI 对应的 Android 安装包；读不到 ABI 或没有匹配时为
-  /// null，调用方回退为全量展开展示。
-  ReleaseAsset? _deviceAsset(List<ReleaseAsset> assets) {
-    final abi = deviceAndroidAbi();
-    if (abi == null) return null;
-    for (final a in assets) {
-      if (a.platform == AssetPlatform.android && a.matchesAbi(abi)) return a;
-    }
-    return null;
-  }
+      (AppPlatform.isAndroid &&
+          asset.platform == AssetPlatform.android &&
+          asset.name.toLowerCase().endsWith('.apk')) ||
+      (AppPlatform.isWindows &&
+          asset.platform == AssetPlatform.windows &&
+          asset.name.toLowerCase().endsWith('-setup.exe'));
 
   /// Beta / single-asset releases render their newest (or only) asset inline:
   /// install buttons for an Android APK, the regular asset tile (with
@@ -122,21 +113,6 @@ extension _UpdateCardActions on _UpdateCardState {
     if (_useMirror == value) return;
     _setState(() => _useMirror = value);
     UserManager().setUseUpdateMirror(value);
-  }
-
-  /// 内层安装包列表滚动到顶/到底后，把剩余拖动量转给外层页面滚动，
-  /// 否则内层会"吃掉"拖动，到边缘后无法继续滚动页面。
-  bool _handOffOverscroll(OverscrollNotification n) {
-    final outer = Scrollable.maybeOf(context);
-    if (outer == null) return false;
-    final pos = outer.position;
-    pos.jumpTo(
-      (pos.pixels + n.overscroll).clamp(
-        pos.minScrollExtent,
-        pos.maxScrollExtent,
-      ),
-    );
-    return true;
   }
 
   /// 全屏弹窗查看完整更新说明（不设内层限高，整页滚动）。

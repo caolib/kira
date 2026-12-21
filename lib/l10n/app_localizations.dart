@@ -6017,6 +6017,30 @@ abstract class AppLocalizations {
   /// **'正在安装…'**
   String get updateInstalling;
 
+  /// No description provided for @updateVerifying.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在校验安装包…'**
+  String get updateVerifying;
+
+  /// No description provided for @updateInstallNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'立即安装'**
+  String get updateInstallNow;
+
+  /// No description provided for @updateReadyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新已就绪'**
+  String get updateReadyTitle;
+
+  /// No description provided for @updateReadyBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'是否立即关闭 Kira 并安装更新？安装完成后将自动重启。'**
+  String get updateReadyBody;
+
   /// No description provided for @updateCardChecking.
   ///
   /// In zh, this message translates to:

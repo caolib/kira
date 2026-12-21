@@ -116,9 +116,11 @@ extension _UpdateCardBuilders on _UpdateCardState {
           ? (InAppInstaller.instance.progressLabel().isNotEmpty
                 ? '${InAppInstaller.instance.progressLabel()}  ·  ${l10n.updateDownloading(s.total > 0 ? (s.received * 100 / s.total).round().clamp(0, 100) : 0)}$fallbackSuffix'
                 : l10n.updateDownloadPreparing)
-          : (s.status == InstallStatus.preparing
-                ? l10n.updateDownloadPreparing
-                : l10n.updateInstalling);
+          : switch (s.status) {
+              InstallStatus.preparing => l10n.updateDownloadPreparing,
+              InstallStatus.verifying => l10n.updateVerifying,
+              _ => l10n.updateInstalling,
+            };
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -151,7 +153,11 @@ extension _UpdateCardBuilders on _UpdateCardState {
           child: FilledButton.icon(
             onPressed: disabled ? null : () => _installInApp(asset),
             icon: _sourceIcon(cs, cs.onPrimary),
-            label: Text(l10n.updateButtonUpdate),
+            label: Text(
+              InAppInstaller.instance.hasReadyPackage(asset)
+                  ? l10n.updateInstallNow
+                  : l10n.updateButtonUpdate,
+            ),
             style: FilledButton.styleFrom(
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

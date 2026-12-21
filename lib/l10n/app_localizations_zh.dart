@@ -3310,6 +3310,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateInstalling => '正在安装…';
 
   @override
+  String get updateVerifying => '正在校验安装包…';
+
+  @override
+  String get updateInstallNow => '立即安装';
+
+  @override
+  String get updateReadyTitle => '更新已就绪';
+
+  @override
+  String get updateReadyBody => '是否立即关闭 Kira 并安装更新？安装完成后将自动重启。';
+
+  @override
   String get updateCardChecking => '正在检查更新…';
 
   @override
@@ -8003,6 +8015,18 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get updateInstalling => '正在安裝…';
+
+  @override
+  String get updateVerifying => '正在校驗安裝包…';
+
+  @override
+  String get updateInstallNow => '立即安裝';
+
+  @override
+  String get updateReadyTitle => '更新已就緒';
+
+  @override
+  String get updateReadyBody => '是否立即關閉 Kira 並安裝更新？安裝完成後將自動重新啟動。';
 
   @override
   String get updateCardChecking => '正在檢查更新…';

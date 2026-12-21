@@ -33,5 +33,8 @@ abstract final class AppPlatform {
   static bool get supportsDynamicColor => !kIsWeb && !isIOS;
 
   // Update checks are cross-platform; automatic package installation is not.
-  static bool get supportsAutomaticPackageInstall => isAndroid;
+  static bool get isWindows =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
+  static bool get supportsAutomaticPackageInstall => isAndroid || isWindows;
 }

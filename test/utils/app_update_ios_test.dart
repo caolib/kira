@@ -45,6 +45,7 @@ void main() {
     setupSecureCredentialStoreForTest();
     SharedPreferences.setMockInitialValues({});
     await UserManager().init();
+    await UserManager().setUseUpdateMirror(false);
     _setInstalledBuild('1.7.7', '656');
     AppUpdateService.state.value = const AppUpdateState.idle();
     AppUpdateService.hasUnseenUpdate.value = false;
@@ -52,6 +53,19 @@ void main() {
     response = _release('v1.7.8', ['kira-1.7.8+657-ios-unsigned.ipa']);
     interceptor = InterceptorsWrapper(
       onRequest: (options, handler) {
+        // These legacy fixtures exercise the intentional missing-manifest fallback.
+        if (options.uri.path.endsWith('/release.json')) {
+          handler.reject(
+            DioException(
+              requestOptions: options,
+              response: Response<Object?>(
+                requestOptions: options,
+                statusCode: 404,
+              ),
+            ),
+          );
+          return;
+        }
         requests.add(options);
         handler.resolve(
           Response<Object?>(
@@ -81,30 +95,31 @@ void main() {
     ).timeout(const Duration(seconds: 5)),
   );
 
-  testWidgets('iOS stable uses latest Release and only returns IPA assets', (
-    tester,
-  ) async {
-    response = _release('v1.7.8', [
-      'kira-9.9.9+999-arm64-v8a.apk',
-      'kira-1.7.8+657-ios-unsigned.ipa.sha256',
-      'kira-1.7.8+657-ios-unsigned.ipa',
-      'kira-1.7.8+657-darwin.IPA',
-      'release.json',
-    ]);
-    final info = (await checkUpdate(tester))!;
-    expect(requests.single.uri.path, '/repos/caolib/kira/releases/latest');
-    expect(info.isBetaChannel, isFalse);
-    expect(info.isCurrentVersion, isFalse);
-    expect(info.latestVersion, '1.7.8');
-    expect(info.assets.map((asset) => asset.name), [
-      'kira-1.7.8+657-ios-unsigned.ipa',
-      'kira-1.7.8+657-darwin.IPA',
-    ]);
-    expect(
-      info.assets.every((asset) => asset.platform == AssetPlatform.ios),
-      isTrue,
-    );
-  }, variant: ios);
+  testWidgets(
+    'iOS stable missing-manifest fallback selects only its IPA asset',
+    (tester) async {
+      response = _release('v1.7.8', [
+        'kira-9.9.9+999-arm64-v8a.apk',
+        'kira-1.7.8+657-ios-unsigned.ipa.sha256',
+        'kira-1.7.8+657-ios-unsigned.ipa',
+        'kira-1.7.8+657-darwin.IPA',
+        'release.json',
+      ]);
+      final info = (await checkUpdate(tester))!;
+      expect(requests.single.uri.path, '/repos/caolib/kira/releases/latest');
+      expect(info.isBetaChannel, isFalse);
+      expect(info.isCurrentVersion, isFalse);
+      expect(info.latestVersion, '1.7.8');
+      expect(info.assets.map((asset) => asset.name), [
+        'kira-1.7.8+657-ios-unsigned.ipa',
+      ]);
+      expect(
+        info.assets.every((asset) => asset.platform == AssetPlatform.ios),
+        isTrue,
+      );
+    },
+    variant: ios,
+  );
 
   testWidgets(
     'iOS beta uses ios-build and orders IPA builds including prerelease names',

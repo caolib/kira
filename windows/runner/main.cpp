@@ -18,7 +18,15 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
-  flutter::DartProject project(L"data");
+  DWORD executable_error = ERROR_SUCCESS;
+  const std::wstring executable_directory =
+      GetExecutableDirectory(executable_error);
+  if (executable_directory.empty()) {
+    ::CoUninitialize();
+    return EXIT_FAILURE;
+  }
+  // Shortcuts, shell launch, and installer [Run] can have a different cwd.
+  flutter::DartProject project(executable_directory + L"\\data");
 
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();

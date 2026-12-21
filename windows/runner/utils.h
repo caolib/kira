@@ -1,6 +1,8 @@
 #ifndef RUNNER_UTILS_H_
 #define RUNNER_UTILS_H_
 
+#include <windows.h>
+
 #include <string>
 #include <vector>
 
@@ -15,5 +17,9 @@ std::string Utf8FromUtf16(const wchar_t* utf16_string);
 // Gets the command line arguments passed in as a std::vector<std::string>,
 // encoded in UTF-8. Returns an empty std::vector<std::string> on failure.
 std::vector<std::string> GetCommandLineArguments();
+
+// Returns the running executable's absolute directory, independent of cwd.
+// On failure returns an empty string and the original Windows error.
+std::wstring GetExecutableDirectory(DWORD& error);
 
 #endif  // RUNNER_UTILS_H_
