@@ -155,6 +155,28 @@ extension UserManagerInitPart on UserManager {
         _customCopyLoginHosts = [..._customCopyLoginHosts, _copyLoginHost];
       }
     }
+    _hotWebHost = UserManager.normalizeHotWebHost(
+      prefs.getString(UserManager._keyHotWebHost),
+    );
+    {
+      final custom = <String>[];
+      for (final raw
+          in prefs.getStringList(UserManager._keyCustomHotWebHosts) ??
+              const <String>[]) {
+        final host = raw.trim();
+        if (host.isEmpty ||
+            custom.contains(host) ||
+            hotWebHostOptions.contains(host)) {
+          continue;
+        }
+        custom.add(host);
+      }
+      _customHotWebHosts = custom;
+      if (!hotWebHostOptions.contains(_hotWebHost) &&
+          !_customHotWebHosts.contains(_hotWebHost)) {
+        _customHotWebHosts = [..._customHotWebHosts, _hotWebHost];
+      }
+    }
     _copyAppVersion = UserManager.normalizeCopyAppVersion(
       prefs.getString(UserManager._keyCopyAppVersion),
     );

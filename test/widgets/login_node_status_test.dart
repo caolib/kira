@@ -41,7 +41,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('拷贝登录'), findsNothing);
+    expect(find.text('拷贝网页'), findsNothing);
     expect(find.text('120 ms'), findsOneWidget);
     expect(find.text('超时'), findsNothing);
     expect(find.text('当前延迟较大，建议开启代理'), findsNothing);
@@ -56,7 +56,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('拷贝登录'), findsOneWidget);
+    expect(find.text('拷贝网页'), findsOneWidget);
     expect(find.text('120 ms'), findsOneWidget);
   });
 

@@ -129,6 +129,8 @@ class UserManager extends ChangeNotifier {
   static const _keyCopyApiHost = 'copy_api_host';
   static const _keyCopyLoginHost = 'copy_login_host';
   static const _keyCustomCopyLoginHosts = 'copy_login_custom_hosts';
+  static const _keyHotWebHost = 'hot_web_host';
+  static const _keyCustomHotWebHosts = 'hot_web_custom_hosts';
   static const _keyCopyAppVersion = 'copy_app_version';
   static const _keyCopyVersionCode = 'copy_version_code';
   static const _keyCopyAutoUpdate = 'copy_auto_update';
@@ -179,8 +181,12 @@ class UserManager extends ChangeNotifier {
   String _copyApiHost = defaultCopyApiHost;
   String _copyLoginHost = defaultCopyLoginHost;
 
-  /// 用户自定义的拷贝登录域名（内置 [copyLoginHostOptions] 之外）。
+  /// 用户自定义的拷贝网页域名（内置 [copyLoginHostOptions] 之外）。
   List<String> _customCopyLoginHosts = [];
+  String _hotWebHost = defaultHotWebHost;
+
+  /// 用户自定义的热辣网页域名（内置 [hotWebHostOptions] 之外）。
+  List<String> _customHotWebHosts = [];
   String _copyAppVersion = defaultCopyAppVersion;
   String _copyVersionCode = defaultCopyVersionCode;
   bool _copyAutoUpdate = true;
@@ -303,10 +309,18 @@ class UserManager extends ChangeNotifier {
   List<String> get customCopyLoginHosts =>
       List.unmodifiable(_customCopyLoginHosts);
 
-  /// 高级设置中可选的全部登录域名：内置 + 自定义，去重保序。
+  /// 高级设置中可选的全部拷贝网页域名：内置 + 自定义，去重保序。
   List<String> get copyLoginHostChoices => List.unmodifiable([
     ...copyLoginHostOptions,
     ..._customCopyLoginHosts.where((h) => !copyLoginHostOptions.contains(h)),
+  ]);
+  String get hotWebHost => _hotWebHost;
+  List<String> get customHotWebHosts => List.unmodifiable(_customHotWebHosts);
+
+  /// 高级设置中可选的全部热辣网页域名：内置 + 自定义，去重保序。
+  List<String> get hotWebHostChoices => List.unmodifiable([
+    ...hotWebHostOptions,
+    ..._customHotWebHosts.where((h) => !hotWebHostOptions.contains(h)),
   ]);
   String get copyAppVersion => _copyAppVersion;
   String get copyVersionCode => _copyVersionCode;
@@ -409,6 +423,12 @@ class UserManager extends ChangeNotifier {
   static String normalizeCopyLoginHost(String? value) {
     final trimmed = value?.trim() ?? '';
     return trimmed.isEmpty ? defaultCopyLoginHost : trimmed;
+  }
+
+  /// 热辣网页域名不做合法性校验，仅去两端空白；空值回落内置默认。
+  static String normalizeHotWebHost(String? value) {
+    final trimmed = value?.trim() ?? '';
+    return trimmed.isEmpty ? defaultHotWebHost : trimmed;
   }
 
   static String _normalizeHost(String? value, String fallback) {

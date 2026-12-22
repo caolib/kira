@@ -1786,7 +1786,7 @@ abstract class AppLocalizations {
   /// No description provided for @networkCopyLoginHost.
   ///
   /// In zh, this message translates to:
-  /// **'拷贝登录'**
+  /// **'拷贝网页'**
   String get networkCopyLoginHost;
 
   /// No description provided for @networkCopyApiHost.
@@ -1794,6 +1794,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'拷贝节点'**
   String get networkCopyApiHost;
+
+  /// No description provided for @networkHotWebHost.
+  ///
+  /// In zh, this message translates to:
+  /// **'热辣网页'**
+  String get networkHotWebHost;
 
   /// No description provided for @networkSystemProxyNotDetected.
   ///
@@ -1882,8 +1888,14 @@ abstract class AppLocalizations {
   /// No description provided for @networkCopyLoginDomain.
   ///
   /// In zh, this message translates to:
-  /// **'拷贝登录域名'**
+  /// **'拷贝网页域名'**
   String get networkCopyLoginDomain;
+
+  /// No description provided for @networkHotWebDomain.
+  ///
+  /// In zh, this message translates to:
+  /// **'热辣网页域名'**
+  String get networkHotWebDomain;
 
   /// No description provided for @networkCopyLoginDomainHint.
   ///
@@ -1906,7 +1918,7 @@ abstract class AppLocalizations {
   /// No description provided for @networkCopyLoginDomainEditTitle.
   ///
   /// In zh, this message translates to:
-  /// **'修改登录域名'**
+  /// **'修改网页域名'**
   String get networkCopyLoginDomainEditTitle;
 
   /// No description provided for @networkCopyLoginDomainDuplicate.
@@ -3126,6 +3138,78 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'登录'**
   String get profileLoginButton;
+
+  /// No description provided for @profileRegisterButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'注册'**
+  String get profileRegisterButton;
+
+  /// No description provided for @profileRegisterHotMangaAccountButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'注册热辣漫画账号'**
+  String get profileRegisterHotMangaAccountButton;
+
+  /// No description provided for @profileRegisterSuccessLoginToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'注册成功，请登录'**
+  String get profileRegisterSuccessLoginToast;
+
+  /// No description provided for @profileRegisterInfoRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请填写完整注册信息'**
+  String get profileRegisterInfoRequired;
+
+  /// No description provided for @profilePasswordMismatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'两次输入的密码不一致'**
+  String get profilePasswordMismatch;
+
+  /// No description provided for @profileSecurityQuestionRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择安全问题'**
+  String get profileSecurityQuestionRequired;
+
+  /// No description provided for @profileRegisterFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'注册失败'**
+  String get profileRegisterFailed;
+
+  /// No description provided for @profileConfirmPasswordLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认密码'**
+  String get profileConfirmPasswordLabel;
+
+  /// No description provided for @profileSecurityQuestionLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'账号安全问题'**
+  String get profileSecurityQuestionLabel;
+
+  /// No description provided for @profileSecurityAnswerLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'安全问题答案'**
+  String get profileSecurityAnswerLabel;
+
+  /// No description provided for @profileSecurityAnswerHelper.
+  ///
+  /// In zh, this message translates to:
+  /// **'用于找回密码的密保，随意填写并记住即可'**
+  String get profileSecurityAnswerHelper;
+
+  /// No description provided for @profileReloadSecurityQuestionsButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新加载安全问题'**
+  String get profileReloadSecurityQuestionsButton;
 
   /// No description provided for @profileOpenOfficialRegisterFailed.
   ///

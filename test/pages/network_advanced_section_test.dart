@@ -147,7 +147,8 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('拷贝登录域名'), findsNothing);
+    expect(find.text('拷贝网页域名'), findsNothing);
+    expect(find.text('热辣网页域名'), findsNothing);
     expect(client.network.connectivityCalls, isEmpty);
     await tap(tester, find.text('高级设置'));
   }
@@ -168,15 +169,25 @@ void main() {
         expect(button('添加'), findsNothing);
         expect(find.text('copy4000.com'), findsOneWidget);
         expect(find.text('copy5000.com'), findsOneWidget);
+        expect(find.text('manga2026.online'), findsOneWidget);
         expect(UserManager().copyLoginHost, 'copy4000.com');
-        expect(client.network.connectivityCalls, [copyLoginHostOptions]);
+        expect(UserManager().hotWebHost, defaultHotWebHost);
+        expect(client.network.connectivityCalls, [
+          [...copyLoginHostOptions, ...hotWebHostOptions],
+        ]);
         expect(
           tester.getTopLeft(find.text(l10n.networkCopyLoginDomain)).dy,
+          lessThan(tester.getTopLeft(find.text(l10n.networkHotWebDomain)).dy),
+        );
+        expect(
+          tester.getTopLeft(find.text(l10n.networkHotWebDomain)).dy,
           lessThan(tester.getTopLeft(find.text(l10n.networkCopyAutoUpdate)).dy),
         );
-        final addButton = find.byWidgetPredicate(
-          (widget) => widget is IconButton && widget.tooltip == '添加',
-        );
+        final addButton = find
+            .byWidgetPredicate(
+              (widget) => widget is IconButton && widget.tooltip == '添加',
+            )
+            .first;
         final addBackground = tester.widget<Material>(
           find.descendant(of: addButton, matching: find.byType(Material)),
         );
@@ -263,7 +274,7 @@ void main() {
     (tester) async {
       await pumpPage(tester);
       expect(getAddField(), findsNothing);
-      await tap(tester, find.byTooltip('添加'));
+      await tap(tester, find.byTooltip('添加').first);
       expect(getAddField(), findsOneWidget);
       await tester.enterText(getAddField(), 'copy5000.com');
       await tap(tester, button('添加'));
@@ -271,7 +282,7 @@ void main() {
       expect(UserManager().customCopyLoginHosts, isEmpty);
       await tap(tester, find.byTooltip('取消'));
       expect(getAddField(), findsNothing);
-      await tap(tester, find.byTooltip('添加'));
+      await tap(tester, find.byTooltip('添加').first);
       await tester.enterText(getAddField(), 'new.example.test');
       await tap(tester, button('添加'));
       expect(getAddField(), findsNothing);
@@ -283,12 +294,47 @@ void main() {
     },
   );
 
+  testWidgets('hot web domain supports add, select, edit, and delete', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    final user = UserManager();
+    final l10n = AppLocalizations.of(tester.element(find.byType(NetworkPage)))!;
+
+    await tap(tester, find.byTooltip('添加').last);
+    expect(getAddField(), findsOneWidget);
+    await tester.enterText(getAddField(), 'hot.custom.test');
+    await tap(tester, button('添加'));
+    expect(getAddField(), findsNothing);
+    expect(user.customHotWebHosts, ['hot.custom.test']);
+    expect(client.network.connectivityCalls.last, ['hot.custom.test']);
+
+    await tap(tester, find.text('hot.custom.test'));
+    expect(user.hotWebHost, 'hot.custom.test');
+
+    await tap(tester, find.byTooltip(l10n.aiConfigEdit));
+    await tester.pump(const Duration(milliseconds: 300));
+    final dialog = find.byType(AlertDialog);
+    await tester.enterText(
+      find.descendant(of: dialog, matching: find.byType(TextField)),
+      'hot.renamed.test',
+    );
+    await tap(tester, find.descendant(of: dialog, matching: button('保存')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(user.hotWebHost, 'hot.renamed.test');
+
+    await tap(tester, find.byTooltip(l10n.deleteButton));
+    expect(user.hotWebHost, defaultHotWebHost);
+    expect(user.customHotWebHosts, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('save/reset preserve immediate domain and auto-update behavior', (
     tester,
   ) async {
     await pumpPage(tester);
     final user = UserManager();
-    await tap(tester, find.byTooltip('添加'));
+    await tap(tester, find.byTooltip('添加').first);
     await tester.enterText(getAddField(), 'custom.example.test');
     await tap(tester, button('添加'));
     expect(user.customCopyLoginHosts, ['custom.example.test']);
@@ -315,9 +361,13 @@ void main() {
     expect(user.copyAutoUpdate, isFalse);
 
     await tap(tester, find.text('高级设置'));
-    expect(find.text('拷贝登录域名'), findsNothing);
+    expect(find.text('拷贝网页域名'), findsNothing);
+    expect(find.text('热辣网页域名'), findsNothing);
     await tap(tester, find.text('高级设置'));
-    expect(client.network.connectivityCalls.last, user.copyLoginHostChoices);
+    expect(client.network.connectivityCalls.last, [
+      ...user.copyLoginHostChoices,
+      ...user.hotWebHostChoices,
+    ]);
     expect(tester.takeException(), isNull);
   });
 

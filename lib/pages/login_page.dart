@@ -21,6 +21,7 @@ import '../utils/toast.dart';
 import '../widgets/account_avatar.dart';
 import '../widgets/login_node_status.dart';
 import '../widgets/setting_tile_group.dart';
+import 'register_page.dart' show RegisterPrefill;
 
 /// 拷贝账号的登录通道。声明顺序即选择器里的展示顺序。
 enum CopyLoginChannel {
@@ -49,9 +50,9 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  static final _hotMangaRegisterUri = Uri.parse(
-    'https://m.manga2026.xyz/v2h5/register',
-  );
+  /// 热辣官网注册跳转地址，域名跟着用户配置的 `hotWebHost` 走。
+  static Uri get _hotMangaRegisterUri =>
+      Uri.parse('https://${UserManager().hotWebHost}');
 
   /// 拷贝官网的注册入口就是登录页：桌面站的「賬號註冊」是登录页里的一个
   /// tab（`/web/login/loginByAccount` 的 el-tabs），没有独立的注册路由。
@@ -207,6 +208,21 @@ class _LoginPageState extends State<LoginPage> {
         isError: true,
       );
     }
+  }
+
+  Future<void> _goRegister() async {
+    final result = await context.pushNamed<RegisterPrefill>(AppRoutes.register);
+    if (result == null || !mounted) return;
+    setState(() {
+      _useCopyLogin = false;
+      _usernameCtrl.text = result.username;
+      _passwordCtrl.text = result.password;
+      _clearError();
+    });
+    showToast(
+      context,
+      AppLocalizations.of(context)!.profileRegisterSuccessLoginToast,
+    );
   }
 
   Future<void> _loginHot() async {
@@ -601,9 +617,17 @@ class _LoginPageState extends State<LoginPage> {
             24,
             AppSpacing.sm + viewInsets,
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.sm,
             children: [
+              if (!_useCopyLogin)
+                TextButton(
+                  key: const ValueKey('in-app-register-hotmanga'),
+                  onPressed: _loading ? null : _goRegister,
+                  child: Text(l10n.profileRegisterButton),
+                ),
               TextButton.icon(
                 key: ValueKey(
                   _useCopyLogin

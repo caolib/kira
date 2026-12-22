@@ -23,11 +23,15 @@ class NetworkApi {
   /// 但不推进轮询序号），登录页状态卡展示用。
   String previewRouteHost() => _t.previewNextHost();
 
-  /// 获取线路以外的固定 host（COPY API / 当前拷贝登录域名），去重后用于
+  /// 获取线路以外的固定 host（COPY API / 拷贝网页 / 热辣网页），去重后用于
   /// 延迟测试展示。
   List<String> getExtraApiHosts() {
     final hosts = <String>[];
-    for (final host in <String>[_t.user.copyApiHost, _t.user.copyLoginHost]) {
+    for (final host in <String>[
+      _t.user.copyApiHost,
+      _t.user.copyLoginHost,
+      _t.user.hotWebHost,
+    ]) {
       if (!hosts.contains(host)) hosts.add(host);
     }
     return hosts;
@@ -37,6 +41,9 @@ class NetworkApi {
   String getExtraApiHostLabel(String host, AppLocalizations l10n) {
     if (host == _t.user.copyApiHost || host == defaultCopyApiHost) {
       return l10n.networkCopyApiHost;
+    }
+    if (host == _t.user.hotWebHost || host == defaultHotWebHost) {
+      return l10n.networkHotWebHost;
     }
     return l10n.networkCopyLoginHost;
   }

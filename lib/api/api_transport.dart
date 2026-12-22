@@ -21,6 +21,12 @@ const defaultCopyLoginHost = 'copy4000.com';
 /// 可选的拷贝登录域名列表，用于高级设置中的切换。
 const copyLoginHostOptions = [defaultCopyLoginHost, 'copy5000.com'];
 
+/// 默认热辣网页域名（高级设置中可切换；用于登录页官网注册跳转与网络页测速）。
+const defaultHotWebHost = 'manga2026.online';
+
+/// 可选的热辣网页域名列表，用于高级设置中的切换。
+const hotWebHostOptions = [defaultHotWebHost];
+
 /// 默认 COPY App 版本号，用于 copy 接口请求头（User-Agent / version）。
 const copyAppVersion = defaultCopyAppVersion;
 

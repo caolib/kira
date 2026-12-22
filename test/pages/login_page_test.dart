@@ -70,6 +70,10 @@ void main() {
     expect(find.text('网页接口'), findsOneWidget);
     expect(find.text('网页'), findsOneWidget);
     expect(
+      find.byKey(const ValueKey('in-app-register-hotmanga')),
+      findsNothing,
+    );
+    expect(
       find.byKey(const ValueKey('official-register-hotmanga')),
       findsNothing,
     );
@@ -109,6 +113,10 @@ void main() {
     expectHotCredentials(tester);
     expect(find.text('copy_user'), findsNothing);
     expect(
+      find.byKey(const ValueKey('in-app-register-hotmanga')),
+      findsOneWidget,
+    );
+    expect(
       find.byKey(const ValueKey('official-register-hotmanga')),
       findsOneWidget,
     );
@@ -124,6 +132,10 @@ void main() {
 
     expectHotCredentials(tester);
     expect(find.text('copy_user'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('in-app-register-hotmanga')),
+      findsOneWidget,
+    );
     expect(
       find.byKey(const ValueKey('official-register-hotmanga')),
       findsOneWidget,

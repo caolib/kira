@@ -7,7 +7,9 @@ import 'package:dio/io.dart';
 import '../../models/comic.dart';
 import '../../models/copy_account_store.dart';
 import '../../utils/app_dio.dart';
+import '../../utils/app_storage.dart';
 import '../../utils/copy_app_headers.dart';
+import '../../utils/json_helpers.dart';
 import '../../utils/network_error.dart';
 import '../../utils/network_proxy.dart';
 import '../api_transport.dart';
@@ -71,9 +73,10 @@ String _describeResponseFailure(
 ) {
   final status = response.statusCode;
   final upstream = data is Map
-      ? (data['message'] ?? (data['results'] is Map
-                ? (data['results'] as Map)['detail']
-                : null))
+      ? (data['message'] ??
+                (data['results'] is Map
+                    ? (data['results'] as Map)['detail']
+                    : null))
             ?.toString()
             .trim()
       : null;
@@ -142,6 +145,83 @@ class UserApi {
       ),
     );
     return resp.data['results'];
+  }
+
+  static const securityQuestionsCacheKey = 'hot_security_questions_v1';
+  static const securityQuestionsCacheTtl = Duration(hours: 6);
+
+  /// 获取热辣漫画注册安全问题列表（`GET /api/v3/member/securityquestionall/`）。
+  ///
+  /// 服务端题库长期固定，命中 [AppStorage.cache] 中 6 小时 TTL 缓存时直接返回，
+  /// 避免每次打开注册页都等待网络请求；仅在返回非空列表时写入缓存。
+  Future<List<String>> getSecurityQuestions({bool forceRefresh = false}) async {
+    if (!forceRefresh) {
+      final cached = await AppStorage.cache.get(securityQuestionsCacheKey);
+      if (cached is List) {
+        final list = cached
+            .map((e) => e?.toString() ?? '')
+            .where((e) => e.isNotEmpty)
+            .toList();
+        if (list.isNotEmpty) return list;
+      }
+    }
+    final resp = await _t.dio.get(
+      _t.url('/api/v3/member/securityquestionall/'),
+    );
+    final data = jsonMap({'value': resp.data}, 'value');
+    final results = jsonList(data, 'results');
+    final questions = results
+        .map((e) => jsonString(jsonMap({'value': e}, 'value'), 'code'))
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (questions.isNotEmpty) {
+      await AppStorage.cache.put(
+        securityQuestionsCacheKey,
+        questions,
+        ttl: securityQuestionsCacheTtl,
+      );
+    }
+    return questions;
+  }
+
+  /// 热辣漫画 App 接口注册（`POST /api/v3/register`）。
+  ///
+  /// 直接走热辣线路节点（无需登录态，也无需签名头），密码按明文表单提交；
+  /// 服务端返回 `token: null`，注册完成后需返回登录页走 [login]。
+  /// 业务错误码（如 210 用户名已存在/参数非法）由 [ApiTransport.rejectIfBusinessError]
+  /// 转为 [DioException] 抛出。
+  Future<Map<String, dynamic>> register({
+    required String username,
+    required String password,
+    required String question,
+    required String answer,
+  }) async {
+    final resp = await _t.dio.post(
+      _t.url('/api/v3/register'),
+      data: Uri(
+        queryParameters: {
+          'username': username,
+          'password': password,
+          'mobile': '',
+          'region': '',
+          'code': '',
+          'source': 'Offical',
+          'version': '3.0.5',
+          'platform': '3',
+          'invite_code': '',
+          'question': question,
+          'answer': answer,
+        },
+      ).query,
+      options: Options(
+        contentType: 'application/x-www-form-urlencoded;charset=utf-8',
+      ),
+    );
+    final raw = resp.data is String && (resp.data as String).isNotEmpty
+        ? jsonDecode(resp.data as String)
+        : resp.data;
+    final data = jsonMap({'value': raw}, 'value');
+    return jsonMap(data, 'results') ?? <String, dynamic>{};
   }
 
   /// 拷贝 App 通道账号密码登录（`POST {copyApiHost}/api/v3/login`）。
@@ -345,11 +425,7 @@ class UserApi {
         response: response,
         type: DioExceptionType.badResponse,
         // 带上状态码与上游文案：只写一句固定英文，界面和日志都看不出原因。
-        message: _describeResponseFailure(
-          '账号资料请求失败',
-          response,
-          data,
-        ),
+        message: _describeResponseFailure('账号资料请求失败', response, data),
       );
     } finally {
       dio.close();
@@ -406,11 +482,7 @@ class UserApi {
         response: response,
         type: DioExceptionType.badResponse,
         // 只取结构化字段，不把整段响应体带进提示。
-        message: _describeResponseFailure(
-          'COPY 账号资料请求失败',
-          response,
-          data,
-        ),
+        message: _describeResponseFailure('COPY 账号资料请求失败', response, data),
       );
     } finally {
       dio.close();

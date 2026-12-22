@@ -292,6 +292,73 @@ extension UserManagerAppSettingsPart on UserManager {
     return true;
   }
 
+  Future<void> setHotWebHost(String value) async {
+    final normalized = UserManager.normalizeHotWebHost(value);
+    if (_hotWebHost == normalized) return;
+
+    _hotWebHost = normalized;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(UserManager._keyHotWebHost, normalized);
+    _notifyListeners();
+  }
+
+  Future<void> _persistCustomHotWebHosts(SharedPreferences prefs) => prefs
+      .setStringList(UserManager._keyCustomHotWebHosts, _customHotWebHosts);
+
+  /// 添加自定义热辣网页域名（不做合法性校验，由用户自己负责）。
+  /// 空值或与现有条目重复（含内置）返回 false。
+  Future<bool> addCustomHotWebHost(String value) async {
+    final host = value.trim();
+    if (host.isEmpty || hotWebHostChoices.contains(host)) return false;
+
+    _customHotWebHosts = [..._customHotWebHosts, host];
+    final prefs = await SharedPreferences.getInstance();
+    await _persistCustomHotWebHosts(prefs);
+    _notifyListeners();
+    return true;
+  }
+
+  /// 删除自定义热辣网页域名。若删的是当前启用域名，回落到内置默认。
+  Future<void> removeCustomHotWebHost(String host) async {
+    if (!_customHotWebHosts.contains(host)) return;
+
+    _customHotWebHosts = _customHotWebHosts
+        .where((e) => e != host)
+        .toList(growable: true);
+    final prefs = await SharedPreferences.getInstance();
+    await _persistCustomHotWebHosts(prefs);
+    if (_hotWebHost == host) {
+      _hotWebHost = defaultHotWebHost;
+      await prefs.setString(UserManager._keyHotWebHost, defaultHotWebHost);
+    }
+    _notifyListeners();
+  }
+
+  /// 修改自定义热辣网页域名。新值为空或与现有条目重复（含内置）返回 false；
+  /// 若旧值是当前启用域名，修改后同步切换到新值。
+  Future<bool> updateCustomHotWebHost(String oldHost, String next) async {
+    if (!_customHotWebHosts.contains(oldHost)) return false;
+    final host = next.trim();
+    if (host.isEmpty) return false;
+    if (host == oldHost) return true;
+    if (hotWebHostChoices.where((e) => e != oldHost).contains(host)) {
+      return false;
+    }
+
+    _customHotWebHosts = [
+      for (final h in _customHotWebHosts)
+        if (h == oldHost) host else h,
+    ];
+    final prefs = await SharedPreferences.getInstance();
+    await _persistCustomHotWebHosts(prefs);
+    if (_hotWebHost == oldHost) {
+      _hotWebHost = host;
+      await prefs.setString(UserManager._keyHotWebHost, host);
+    }
+    _notifyListeners();
+    return true;
+  }
+
   Future<void> setCopyAppVersion(String value) async {
     final normalized = UserManager.normalizeCopyAppVersion(value);
     if (_copyAppVersion == normalized) return;

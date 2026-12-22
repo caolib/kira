@@ -946,10 +946,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get networkCopyLoginHost => '拷贝登录';
+  String get networkCopyLoginHost => '拷贝网页';
 
   @override
   String get networkCopyApiHost => '拷贝节点';
+
+  @override
+  String get networkHotWebHost => '热辣网页';
 
   @override
   String get networkSystemProxyNotDetected => '系统代理：未检测到';
@@ -995,7 +998,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get networkAdvancedSettings => '高级设置';
 
   @override
-  String get networkCopyLoginDomain => '拷贝登录域名';
+  String get networkCopyLoginDomain => '拷贝网页域名';
+
+  @override
+  String get networkHotWebDomain => '热辣网页域名';
 
   @override
   String get networkCopyLoginDomainHint => '拷贝账号登录接口使用的域名，登录失败时可切换重试';
@@ -1007,7 +1013,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get networkCopyLoginDomainCustom => '自定义';
 
   @override
-  String get networkCopyLoginDomainEditTitle => '修改登录域名';
+  String get networkCopyLoginDomainEditTitle => '修改网页域名';
 
   @override
   String get networkCopyLoginDomainDuplicate => '该域名已在列表中';
@@ -1684,6 +1690,42 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get profileLoginButton => '登录';
+
+  @override
+  String get profileRegisterButton => '注册';
+
+  @override
+  String get profileRegisterHotMangaAccountButton => '注册热辣漫画账号';
+
+  @override
+  String get profileRegisterSuccessLoginToast => '注册成功，请登录';
+
+  @override
+  String get profileRegisterInfoRequired => '请填写完整注册信息';
+
+  @override
+  String get profilePasswordMismatch => '两次输入的密码不一致';
+
+  @override
+  String get profileSecurityQuestionRequired => '请选择安全问题';
+
+  @override
+  String get profileRegisterFailed => '注册失败';
+
+  @override
+  String get profileConfirmPasswordLabel => '确认密码';
+
+  @override
+  String get profileSecurityQuestionLabel => '账号安全问题';
+
+  @override
+  String get profileSecurityAnswerLabel => '安全问题答案';
+
+  @override
+  String get profileSecurityAnswerHelper => '用于找回密码的密保，随意填写并记住即可';
+
+  @override
+  String get profileReloadSecurityQuestionsButton => '重新加载安全问题';
 
   @override
   String get profileOpenOfficialRegisterFailed => '无法打开官网注册页';
@@ -5653,10 +5695,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get networkCopyLoginHost => '拷貝登入';
+  String get networkCopyLoginHost => '拷貝網頁';
 
   @override
   String get networkCopyApiHost => '拷貝節點';
+
+  @override
+  String get networkHotWebHost => '熱辣網頁';
 
   @override
   String get networkSystemProxyNotDetected => '系統代理：未檢測到';
@@ -5702,7 +5747,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get networkAdvancedSettings => '進階設定';
 
   @override
-  String get networkCopyLoginDomain => '拷貝登入域名';
+  String get networkCopyLoginDomain => '拷貝網頁域名';
+
+  @override
+  String get networkHotWebDomain => '熱辣網頁域名';
 
   @override
   String get networkCopyLoginDomainHint => '拷貝帳號登入介面使用的域名，登入失敗時可切換重試';
@@ -5714,7 +5762,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get networkCopyLoginDomainCustom => '自訂';
 
   @override
-  String get networkCopyLoginDomainEditTitle => '修改登入域名';
+  String get networkCopyLoginDomainEditTitle => '修改網頁域名';
 
   @override
   String get networkCopyLoginDomainDuplicate => '該域名已在列表中';
@@ -6391,6 +6439,42 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get profileLoginButton => '登入';
+
+  @override
+  String get profileRegisterButton => '註冊';
+
+  @override
+  String get profileRegisterHotMangaAccountButton => '註冊熱辣漫畫帳號';
+
+  @override
+  String get profileRegisterSuccessLoginToast => '註冊成功，請登入';
+
+  @override
+  String get profileRegisterInfoRequired => '請填寫完整註冊資訊';
+
+  @override
+  String get profilePasswordMismatch => '兩次輸入的密碼不一致';
+
+  @override
+  String get profileSecurityQuestionRequired => '請選擇安全問題';
+
+  @override
+  String get profileRegisterFailed => '註冊失敗';
+
+  @override
+  String get profileConfirmPasswordLabel => '確認密碼';
+
+  @override
+  String get profileSecurityQuestionLabel => '帳號安全問題';
+
+  @override
+  String get profileSecurityAnswerLabel => '安全問題答案';
+
+  @override
+  String get profileSecurityAnswerHelper => '用於找回密碼的密保，隨意填寫並記住即可';
+
+  @override
+  String get profileReloadSecurityQuestionsButton => '重新載入安全問題';
 
   @override
   String get profileOpenOfficialRegisterFailed => '無法開啟官網註冊頁';

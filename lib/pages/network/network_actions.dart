@@ -110,14 +110,17 @@ extension _NetworkActions on _NetworkPageState {
     if (host == _user.copyLoginHost) return;
     await _user.setCopyLoginHost(host);
     if (!mounted) return;
-    // 延迟结果按 host 记录，切换后清空以反映新的测试目标。
-    _setState(() {
-      _latencyResults = {};
-      _pendingLatencyHosts = {};
-    });
+    _resetLatencyResults();
   }
 
-  // 切换/删除/修改登录域名后，延迟结果里旧 host 的条目已失效，统一清空。
+  Future<void> _setHotWebHost(String host) async {
+    if (host == _user.hotWebHost) return;
+    await _user.setHotWebHost(host);
+    if (!mounted) return;
+    _resetLatencyResults();
+  }
+
+  // 切换/删除/修改网页域名后，延迟结果里旧 host 的条目已失效，统一清空。
   void _resetLatencyResults() {
     _setState(() {
       _latencyResults = {};
@@ -142,6 +145,23 @@ extension _NetworkActions on _NetworkPageState {
     unawaited(_testLoginHostLatency([value]));
   }
 
+  Future<void> _addCustomHotWebHost() async {
+    final value = _customHotWebHostController.text.trim();
+    final ok = await _user.addCustomHotWebHost(value);
+    if (!mounted) return;
+    if (!ok) {
+      _showToast(
+        AppLocalizations.of(context)!.networkCopyLoginDomainDuplicate,
+        isError: true,
+      );
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    _customHotWebHostController.clear();
+    _setState(() => _addingHotWebHost = false);
+    unawaited(_testLoginHostLatency([value]));
+  }
+
   Future<void> _removeCustomLoginHost(String host) async {
     final wasCurrent = _user.copyLoginHost == host;
     await _user.removeCustomCopyLoginHost(host);
@@ -153,10 +173,21 @@ extension _NetworkActions on _NetworkPageState {
     if (wasCurrent) _resetLatencyResults();
   }
 
-  Future<void> _editCustomLoginHost(String host) async {
+  Future<void> _removeCustomHotWebHost(String host) async {
+    final wasCurrent = _user.hotWebHost == host;
+    await _user.removeCustomHotWebHost(host);
+    if (!mounted) return;
+    _setState(() {
+      _loginHostLatency.remove(host);
+      _pendingLoginHosts.remove(host);
+    });
+    if (wasCurrent) _resetLatencyResults();
+  }
+
+  Future<String?> _showEditWebHostDialog(String host) {
     final l10n = AppLocalizations.of(context)!;
     var editedHost = host;
-    final result = await showDialog<String>(
+    return showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.networkCopyLoginDomainEditTitle),
@@ -181,6 +212,10 @@ extension _NetworkActions on _NetworkPageState {
         ],
       ),
     );
+  }
+
+  Future<void> _editCustomLoginHost(String host) async {
+    final result = await _showEditWebHostDialog(host);
     if (result == null || !mounted) return;
 
     final wasCurrent = _user.copyLoginHost == host;
@@ -201,10 +236,37 @@ extension _NetworkActions on _NetworkPageState {
     unawaited(_testLoginHostLatency([result.trim()]));
   }
 
-  /// 测试拷贝登录域名连通性（展开高级设置、新增/修改域名时触发）。
-  /// [hosts] 缺省为当前全部可选域名。
+  Future<void> _editCustomHotWebHost(String host) async {
+    final result = await _showEditWebHostDialog(host);
+    if (result == null || !mounted) return;
+
+    final wasCurrent = _user.hotWebHost == host;
+    final ok = await _user.updateCustomHotWebHost(host, result);
+    if (!mounted) return;
+    if (!ok) {
+      _showToast(
+        AppLocalizations.of(context)!.networkCopyLoginDomainDuplicate,
+        isError: true,
+      );
+      return;
+    }
+    _setState(() {
+      _loginHostLatency.remove(host);
+      _pendingLoginHosts.remove(host);
+    });
+    if (wasCurrent) _resetLatencyResults();
+    unawaited(_testLoginHostLatency([result.trim()]));
+  }
+
+  /// 测试拷贝网页域名与热辣网页域名连通性（展开高级设置、新增/修改域名时触发）。
+  /// [hosts] 缺省为当前全部可选域名（去重）。
   Future<void> _testLoginHostLatency([List<String>? hosts]) async {
-    final targets = hosts ?? _user.copyLoginHostChoices;
+    final targets =
+        hosts ??
+        <String>{
+          ..._user.copyLoginHostChoices,
+          ..._user.hotWebHostChoices,
+        }.toList();
     if (targets.isEmpty) return;
 
     _setState(() => _pendingLoginHosts.addAll(targets));

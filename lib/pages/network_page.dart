@@ -11,7 +11,8 @@ import '../api/api_transport.dart'
         defaultCopyApiHost,
         defaultCopyAppVersion,
         defaultCopyVersionCode,
-        copyLoginHostOptions;
+        copyLoginHostOptions,
+        hotWebHostOptions;
 import '../api/copy_settings_remote.dart';
 import '../l10n/app_localizations.dart';
 import '../models/network_settings.dart';
@@ -66,6 +67,7 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
   final _copyAppVersionController = TextEditingController();
   final _copyVersionCodeController = TextEditingController();
   final _customLoginHostController = TextEditingController();
+  final _customHotWebHostController = TextEditingController();
 
   bool _testingLatency = false;
   bool _manualLatencyTest = false;
@@ -73,6 +75,7 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
   bool _autoFillingCopySettings = false;
   bool _advancedExpanded = false;
   bool _addingLoginHost = false;
+  bool _addingHotWebHost = false;
   bool _searchTargetHandled = false;
   NetworkProxyType _manualProxyType = NetworkProxyType.http;
 
@@ -113,6 +116,8 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
       'network.networkAdvancedSettings',
       'network.networkCopyLoginDomain',
       'network.networkCopyLoginDomainCustom',
+      'network.networkHotWebDomain',
+      'network.networkHotWebDomainCustom',
       'network.networkCopyAutoUpdate',
       'network.networkCopyApiUrl',
       'network.networkCopyAppVersion',
@@ -121,6 +126,7 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
     };
     _advancedExpanded = advancedTargets.contains(target);
     _addingLoginHost = target == 'network.networkCopyLoginDomainCustom';
+    _addingHotWebHost = target == 'network.networkHotWebDomainCustom';
     // 普通访问保留自动择优；搜索定位只展示控件，不改写线路偏好。
     if (target == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -139,6 +145,7 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
     _copyAppVersionController.dispose();
     _copyVersionCodeController.dispose();
     _customLoginHostController.dispose();
+    _customHotWebHostController.dispose();
     super.dispose();
   }
 
