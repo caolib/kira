@@ -32,6 +32,8 @@ import '../utils/app_platform.dart';
 import '../utils/novel_bookmark_store.dart';
 import '../utils/novel_chapter_display.dart';
 import '../utils/novel_reading_store.dart';
+import '../utils/novel_tts/novel_tts_controller.dart';
+import '../utils/novel_tts/novel_tts_settings.dart';
 import '../utils/reader_system_ui.dart';
 import '../utils/reading_stats.dart';
 import '../utils/toast.dart';
@@ -50,11 +52,14 @@ import 'novel_reader/novel_reader_original_epub.dart';
 import 'novel_reader/novel_reader_page_view.dart';
 import 'novel_reader/novel_reader_settings_sheet.dart';
 import 'novel_reader/novel_reader_viewport.dart';
+import 'novel_reader/novel_tts_bar.dart';
+import 'novel_reader/novel_tts_settings_sheet.dart';
 import 'novel_reader/novel_visible_text_range.dart';
 
 part 'novel_reader_page_parts/continuous.dart';
 part 'novel_reader_page_parts/epub_layout.dart';
 part 'novel_reader_page_parts/reading_stats.dart';
+part 'novel_reader_page_parts/tts.dart';
 part 'novel_reader_page_parts/view.dart';
 
 class NovelReaderPage extends ConsumerStatefulWidget {
@@ -192,6 +197,10 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
   static const _highlightDuration = Duration(milliseconds: 2500);
   NovelReaderAnchor? _highlight;
   Timer? _highlightTimer;
+  NovelTtsController? _ttsController;
+  bool _ttsFollowing = true;
+  bool _ttsBarHidden = false;
+  bool _ttsResumeAfterVolumeLoad = false;
 
   /// 高亮卡片的淡入淡出：出现 180ms、消失 400ms；「减少动画」时直接
   /// 跳到目标值。画笔挂在该动画上逐帧重绘，高亮不触发整树 rebuild。
@@ -808,6 +817,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
         }
         _updateEpubWindow();
       });
+      _handleVolumeLoadedForTts(document);
     } catch (error, stack) {
       _warn(error, stack, 'volume.load');
       if (_active(session) && request == _request) {
@@ -1182,6 +1192,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
 
   Future<void> _changeSettings(NovelReaderSettings settings) async {
     if (!mounted || _disposed) return;
+    _ttsController?.updateDialogueQuotes(settings.dialogueQuotes);
     final revision = ++_settingsRevision;
     final session = _session;
     final fontFamily = settings.fontFamily == _settings.fontFamily
@@ -1314,6 +1325,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
               showEpubLayout:
                   _source is EpubNovelReaderSource &&
                   NovelReaderOriginalEpub.supported,
+              onOpenTtsSettings: _showTtsSettings,
               onChanged: _changeSettings,
             );
           },
@@ -1380,6 +1392,8 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
         }
       case _ParagraphAction.toggleBookmark:
         await _toggleParagraphBookmark(anchor);
+      case _ParagraphAction.readFromHere:
+        await _startTtsFromAnchor(anchor);
     }
   }
 
@@ -1417,6 +1431,18 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
             ),
             const SizedBox(width: AppSpacing.md),
             Text(l10n.novelReaderBookmark),
+          ],
+        ),
+      ),
+      PopupMenuItem(
+        value: _ParagraphAction.readFromHere,
+        enabled: hasText,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.headphones_outlined),
+            const SizedBox(width: AppSpacing.md),
+            Text(l10n.novelTtsReadFromHere),
           ],
         ),
       ),
@@ -1579,6 +1605,8 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     _locationRevision.dispose();
     _highlightTimer?.cancel();
     _highlightFade?.dispose();
+    _ttsController?.removeListener(_onTtsStateChanged);
+    _ttsController?.dispose();
     NovelReadingStore.restored.removeListener(_onNovelProgressRestored);
     _bookmarks.removeListener(_onBookmarksChanged);
     _statusSettings.removeListener(_onStatusSettingsChanged);
@@ -1631,6 +1659,12 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
       child: _toolbarVisible ? null : _buildToolbar(),
       builder: (context, revision, child) => child ?? _buildToolbar(),
     );
+    final bottomChrome = _ttsActive && _toolbarVisible
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [_buildTtsBar(useBottomSafeArea: false), toolbar],
+          )
+        : toolbar;
     return Theme(
       data: _themeForPalette(palette),
       child: PopScope(
@@ -1683,18 +1717,28 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
                             icon: const Icon(Icons.reply_outlined),
                           ),
                         ),
+                      if (_ttsActive && !_toolbarVisible && !_ttsBarHidden)
+                        Positioned(
+                          key: const ValueKey('novel-tts-standalone-bar'),
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          child: _buildTtsBar(),
+                        ),
                       // 显隐都留在树里做滑动过渡（与漫画阅读器同一套规则）。
                       Positioned(
+                        key: const ValueKey('novel-reader-header-overlay'),
                         top: 0,
                         left: 0,
                         right: 0,
                         child: _slideOnToolbar(header, fromTop: true),
                       ),
                       Positioned(
+                        key: const ValueKey('novel-reader-toolbar-overlay'),
                         bottom: 0,
                         left: 0,
                         right: 0,
-                        child: _slideOnToolbar(toolbar, fromTop: false),
+                        child: _slideOnToolbar(bottomChrome, fromTop: false),
                       ),
                     ],
                   )
@@ -1705,7 +1749,9 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
                       // chrome 自带 SafeArea，黑色底板必须覆盖系统栏区域。
                       if (_toolbarVisible) header,
                       Expanded(child: SafeArea(child: body)),
-                      if (_toolbarVisible) toolbar,
+                      if (_ttsActive && !_toolbarVisible && !_ttsBarHidden)
+                        _buildTtsBar(),
+                      if (_toolbarVisible) bottomChrome,
                     ],
                   ),
           ),
@@ -1720,4 +1766,4 @@ class _NoCachedVolume {
 }
 
 /// 长按段落菜单的动作。
-enum _ParagraphAction { copy, toggleBookmark }
+enum _ParagraphAction { copy, toggleBookmark, readFromHere }

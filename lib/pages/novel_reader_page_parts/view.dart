@@ -249,9 +249,11 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
             unawaited(_showParagraphMenu(paragraph, position)),
         highlight: _highlight,
         highlightOpacity: _highlightFade,
+        ttsHighlight: _ttsHighlightAnchor,
         onPageTurned: () {
           _releaseLayoutLanding();
           _clearHighlight();
+          _onUserManualBrowseDuringTts();
           _setToolbarVisible(false);
         },
         onBoundary: (forward) {
@@ -303,6 +305,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
           : null,
       highlight: _highlight,
       highlightOpacity: _highlightFade,
+      ttsHighlight: _ttsHighlightAnchor,
       onPosition: onPosition,
       onLink: _followLocalLink,
       onVisibleText: collectStats ? onVisibleText : null,
@@ -313,6 +316,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
       onScroll: () {
         _releaseLayoutLanding();
         _clearHighlight();
+        _onUserManualBrowseDuringTts();
         _setToolbarVisible(false);
       },
     );
@@ -515,11 +519,25 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
                       icon: const Icon(Icons.format_list_bulleted),
                     ),
                     IconButton(
+                      key: const ValueKey('novel-reader-tts'),
+                      tooltip: l10n.novelTtsTitle,
+                      color: _ttsActive
+                          ? ReaderChrome.accentOnSurface(
+                              Theme.of(context).colorScheme,
+                            )
+                          : ReaderChrome.onSurface,
+                      onPressed: _loading
+                          ? null
+                          : () => unawaited(_toggleTts()),
+                      icon: const Icon(Icons.headphones_outlined),
+                    ),
+                    IconButton(
                       key: const ValueKey('novel-reader-focus-mode'),
                       tooltip: l10n.novelReaderFocusMode,
-                      // 激活高亮与书签按钮同一先例：不随正文配色改变。
                       color: _settings.focusModeEnabled
-                          ? Colors.amberAccent
+                          ? ReaderChrome.accentOnSurface(
+                              Theme.of(context).colorScheme,
+                            )
                           : ReaderChrome.onSurface,
                       onPressed: _loading
                           ? null

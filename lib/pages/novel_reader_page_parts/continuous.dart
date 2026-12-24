@@ -212,6 +212,7 @@ extension _NovelReaderContinuousPart on _NovelReaderPageState {
         _stack = NovelReaderStack(List.of(_stackVolumes));
         _document = _stack;
         ++_contentRevision;
+        _syncContinuousDocumentToTts(_stack!);
         if (location != null) {
           // 回收改变了 item 下标：按当前位置重定位，视口不会跳。
           _target = _document!.anchorFor(
@@ -326,6 +327,7 @@ extension _NovelReaderContinuousPart on _NovelReaderPageState {
         _stack = NovelReaderStack(List.of(_stackVolumes));
         _document = _stack;
         ++_contentRevision;
+        _syncContinuousDocumentToTts(_stack!);
         if (location != null) {
           // 卷首插入使所有已有下标后移：按当前位置重定位，视口不会跳。
           _target = _document!.anchorFor(

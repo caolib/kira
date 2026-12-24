@@ -82,6 +82,9 @@ final class SelectTile<T> extends StatefulWidget {
   /// 菜单最多比它宽出左右内边距。
   final int? menuMaxCharacters;
 
+  /// 胶囊内文本区域的最大宽度；默认 168，空间充足时调用方可放宽。
+  final double pillMaxWidth;
+
   const SelectTile({
     super.key,
     required this.value,
@@ -92,6 +95,7 @@ final class SelectTile<T> extends StatefulWidget {
     this.borderSide,
     this.leadingIcon,
     this.menuMaxCharacters,
+    this.pillMaxWidth = 168,
   });
 
   @override
@@ -111,12 +115,20 @@ final class SelectItem<T> {
   /// 菜单项文本/图标颜色；缺省用主题色（选中项 primary、其余 onSurface）。
   final Color? color;
 
+  /// 图标专用颜色（不影响文本颜色）；缺省回退到 [color]。
+  final Color? iconColor;
+
+  /// 是否在该菜单项上方绘制一条分隔线（用于下拉列表分组）。
+  final bool dividerBefore;
+
   const SelectItem(
     this.value,
     this.label, {
     this.compactLabel,
     this.icon,
     this.color,
+    this.iconColor,
+    this.dividerBefore = false,
   });
 
   String get pillLabel => compactLabel ?? label;
@@ -176,9 +188,11 @@ class _SelectTileState<T> extends State<SelectTile<T>> {
   }
 
   ({double width, double horizontalOffset}) _menuGeometry() {
+    final hasItemIcon = widget.items.any((item) => item.icon != null);
+    final menuChrome = AppSpacing.lg * 2 + (hasItemIcon ? 28.0 : 0.0);
     final preferredWidth = _labelWidth == null
         ? _menuWidth ?? 0
-        : math.max(_menuWidth ?? 0, _labelWidth! + AppSpacing.lg * 2);
+        : math.max(_menuWidth ?? 0, _labelWidth! + menuChrome);
     final box = context.findRenderObject() as RenderBox?;
     final overlayBox =
         Overlay.of(context).context.findRenderObject() as RenderBox?;
@@ -290,52 +304,65 @@ class _SelectTileState<T> extends State<SelectTile<T>> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          for (final item in widget.items)
-                            InkWell(
-                              onTap: () {
-                                widget.onChanged(item.value);
-                                _dismissMenu();
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 12,
-                                ),
-                                child: Row(
-                                  children: [
-                                    if (item.icon != null) ...[
-                                      Icon(
-                                        item.icon,
-                                        size: 18,
-                                        color:
-                                            item.color ??
-                                            (item.value == widget.value
-                                                ? cs.primary
-                                                : cs.onSurfaceVariant),
-                                      ),
-                                      const SizedBox(width: 10),
-                                    ],
-                                    Expanded(
-                                      child: Text(
-                                        item.label,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: tt.bodyMedium?.copyWith(
-                                          color:
-                                              item.color ??
-                                              (item.value == widget.value
-                                                  ? cs.primary
-                                                  : cs.onSurface),
-                                          fontWeight: item.value == widget.value
-                                              ? FontWeight.w600
-                                              : null,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                          for (var i = 0; i < widget.items.length; i++) ...[
+                            if (i > 0 && widget.items[i].dividerBefore)
+                              Divider(
+                                height: 1,
+                                color: cs.outlineVariant.withValues(alpha: 0.4),
                               ),
+                            Builder(
+                              builder: (context) {
+                                final item = widget.items[i];
+                                return InkWell(
+                                  onTap: () {
+                                    widget.onChanged(item.value);
+                                    _dismissMenu();
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 12,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        if (item.icon != null) ...[
+                                          Icon(
+                                            item.icon,
+                                            size: 18,
+                                            color:
+                                                item.iconColor ??
+                                                item.color ??
+                                                (item.value == widget.value
+                                                    ? cs.primary
+                                                    : cs.onSurfaceVariant),
+                                          ),
+                                          const SizedBox(width: 10),
+                                        ],
+                                        Expanded(
+                                          child: Text(
+                                            item.label,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: tt.bodyMedium?.copyWith(
+                                              color:
+                                                  item.color ??
+                                                  (item.value == widget.value
+                                                      ? cs.primary
+                                                      : cs.onSurface),
+                                              fontWeight:
+                                                  item.value == widget.value
+                                                  ? FontWeight.w600
+                                                  : null,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
+                          ],
                         ],
                       ),
                     ),
@@ -361,12 +388,11 @@ class _SelectTileState<T> extends State<SelectTile<T>> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final label =
-        widget.items
-            .where((i) => i.value == widget.value)
-            .map((i) => i.pillLabel)
-            .firstOrNull ??
-        '';
+    final selectedItem = widget.items
+        .where((i) => i.value == widget.value)
+        .firstOrNull;
+    final label = selectedItem?.pillLabel ?? '';
+    final pillIcon = widget.leadingIcon ?? selectedItem?.icon;
     // 可选外观覆盖:默认仍是 tonal 叠色胶囊,调用方可换成带图标/描边的徽标样式。
     final background =
         widget.backgroundColor ??
@@ -375,6 +401,9 @@ class _SelectTileState<T> extends State<SelectTile<T>> {
           cs.surfaceContainerHighest,
         );
     final foreground = widget.foregroundColor ?? tt.bodyMedium?.color;
+    final pillIconColor = widget.leadingIcon != null
+        ? foreground
+        : (selectedItem?.iconColor ?? selectedItem?.color ?? foreground);
 
     return CompositedTransformTarget(
       link: _layerLink,
@@ -394,8 +423,8 @@ class _SelectTileState<T> extends State<SelectTile<T>> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (widget.leadingIcon != null) ...[
-                  Icon(widget.leadingIcon, size: 18, color: foreground),
+                if (pillIcon != null) ...[
+                  Icon(pillIcon, size: 18, color: pillIconColor),
                   const SizedBox(width: 6),
                 ],
                 // 通用硬上限 168；设了字符上限时标签跟着收窄，否则超长账号
@@ -406,8 +435,8 @@ class _SelectTileState<T> extends State<SelectTile<T>> {
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
                       maxWidth: _labelWidth == null
-                          ? 168
-                          : math.min(168.0, _labelWidth!),
+                          ? widget.pillMaxWidth
+                          : math.min(widget.pillMaxWidth, _labelWidth!),
                     ),
                     child: Text(
                       label,

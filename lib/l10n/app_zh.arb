@@ -2928,5 +2928,48 @@
   "accountViewPasswordLabel": "密码",
   "accountViewPasswordUnavailable": "未保存密码（该账号未勾选「记住账号」或使用令牌登录）",
   "accountViewTokenLabel": "令牌 (Token)",
-  "accountViewCopiedToast": "已复制"
+  "accountViewCopiedToast": "已复制",
+  "novelTtsTitle": "听书",
+  "novelTtsPlay": "播放",
+  "novelTtsPause": "暂停",
+  "novelTtsPrevious": "上一句",
+  "novelTtsNext": "下一句",
+  "novelTtsClose": "关闭听书",
+  "novelTtsSettings": "听书设置",
+  "novelTtsVoice": "声音",
+  "novelTtsRate": "语速",
+  "novelTtsPitch": "音调",
+  "novelTtsRateAndPitch": "语速与音调",
+  "novelTtsSleepTimer": "定时关闭",
+  "novelTtsSleepOff": "关闭",
+  "novelTtsSleepMinutes": "{minutes} 分钟",
+  "@novelTtsSleepMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "novelTtsSleepEndOfChapter": "播完本章",
+  "novelTtsAutoNextVolume": "卷末自动连播下一卷",
+  "novelTtsReturnToReading": "回到朗读位置",
+  "novelTtsReadFromHere": "从此处朗读",
+  "novelTtsLoading": "正在合成语音…",
+  "novelTtsPaused": "已暂停",
+  "novelTtsOriginalLayoutUnsupported": "原书排版暂不支持听书，请先在阅读设置中关闭原书排版",
+  "novelTtsRetry": "重试",
+  "novelTtsPreview": "声音试听",
+  "novelTtsPreviewHint": "点击声音使用当前语速与音调试听",
+  "novelTtsPreviewStop": "停止试听",
+  "novelTtsVoiceFemale": "女声",
+  "novelTtsVoiceMale": "男声",
+  "novelTtsNarrationVoice": "旁白",
+  "novelTtsSeparateDialogueVoices": "区分旁白与对话",
+  "novelTtsSeparateDialogueVoicesDesc": "仅对单独成行的对话生效，相邻对话在甲/乙间交替",
+  "novelTtsDialogueVoiceA": "甲",
+  "novelTtsDialogueVoiceB": "乙",
+  "novelTtsPreviewDialogueA": "「听到了吗？风好像停了。」",
+  "novelTtsPreviewDialogueB": "「嗯，我们出发吧。」",
+  "novelTtsHideBar": "隐藏听书状态栏",
+  "novelTtsShowBar": "显示听书状态栏"
 }

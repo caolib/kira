@@ -15,6 +15,7 @@ import 'novel_reader_document.dart';
 import 'novel_reader_font.dart';
 import 'novel_reader_paginator.dart';
 import 'novel_reader_rich_text.dart';
+import 'novel_tts_bar.dart';
 import 'novel_visible_text_range.dart';
 
 /// 整页翻页视图：把整卷正文按可用区域切分成页，横向左到右翻页。
@@ -42,6 +43,7 @@ class NovelReaderPageView extends StatefulWidget {
     this.onLink,
     this.highlight,
     this.highlightOpacity,
+    this.ttsHighlight,
     this.onPageTurned,
     this.onBoundary,
     this.fontFamily,
@@ -79,6 +81,9 @@ class NovelReaderPageView extends StatefulWidget {
 
   /// 高亮的淡入淡出动画：画笔挂它逐帧重绘，高亮不触发整树 rebuild。
   final Animation<double>? highlightOpacity;
+
+  /// 听书当前正在朗读的段落。
+  final NovelReaderAnchor? ttsHighlight;
 
   /// 用户翻页（非程序化）：隐藏工具栏、清除高亮。
   final VoidCallback? onPageTurned;
@@ -890,6 +895,21 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
           widget.highlight!.paragraphIndex == paragraph.paragraphIndex &&
           (widget.highlight!.volumeId.isEmpty ||
               widget.highlight!.volumeId == paragraph.volumeId);
+      final ttsHighlighted =
+          widget.ttsHighlight != null &&
+          widget.ttsHighlight!.entryIndex == entry.entryIndex &&
+          widget.ttsHighlight!.paragraphIndex == paragraph.paragraphIndex &&
+          (widget.ttsHighlight!.volumeId.isEmpty ||
+              widget.ttsHighlight!.volumeId == paragraph.volumeId);
+      if (ttsHighlighted) {
+        body = CustomPaint(
+          painter: NovelTtsHighlightPainter(
+            color: Theme.of(context).colorScheme.primary,
+            fontSize: widget.settings.fontSize,
+          ),
+          child: body,
+        );
+      }
       if (highlighted) {
         body = CustomPaint(
           painter: NovelHighlightPainter(

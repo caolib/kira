@@ -40,11 +40,13 @@ class NovelReaderSettingsSheet extends StatefulWidget {
     this.fontFamily,
     this.dragPreview,
     this.showEpubLayout = false,
+    this.onOpenTtsSettings,
   });
 
   final NovelReaderSettings settings;
   final ValueChanged<NovelReaderSettings> onChanged;
   final bool showEpubLayout;
+  final Future<void> Function()? onOpenTtsSettings;
 
   /// 宿主已加载的正文有效字体族；null 跟随应用字体。
   final String? fontFamily;
@@ -193,6 +195,21 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
                 onTap: _openThemeSettings,
               ),
             ),
+            if (widget.onOpenTtsSettings != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              SettingsSection(
+                child: ListTile(
+                  key: const ValueKey('novel-tts-settings-entry'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: _cardIcon(Icons.headphones_outlined),
+                  minLeadingWidth: AppIconSize.lg,
+                  horizontalTitleGap: AppSpacing.sm,
+                  title: Text(l10n.novelTtsSettings),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => unawaited(widget.onOpenTtsSettings!()),
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.sm),
             ReaderSettingsFold(
               key: const ValueKey('novel-typography-card'),

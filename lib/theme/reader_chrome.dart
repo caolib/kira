@@ -43,6 +43,13 @@ class ReaderChrome {
   /// Primary chapter-action fill.
   static Color get actionPrimaryFill => onSurface.withValues(alpha: 0.18);
 
+  /// 适配纯黑工具栏背景的主题强调色：浅色主题下 primary 偏暗时自动提亮以保证对比度。
+  static Color accentOnSurface(ColorScheme colorScheme) {
+    final hsl = HSLColor.fromColor(colorScheme.primary);
+    if (hsl.lightness >= 0.65) return colorScheme.primary;
+    return hsl.withLightness(0.72).toColor();
+  }
+
   /// Dim overlay for night-mode reading.
   static Color dimOverlay(double alpha) =>
       surface.withValues(alpha: alpha.clamp(0.0, 1.0));

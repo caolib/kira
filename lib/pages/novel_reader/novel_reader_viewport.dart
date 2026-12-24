@@ -18,6 +18,7 @@ import 'novel_reader_document.dart';
 import 'novel_reader_font.dart';
 import 'novel_reader_paginator.dart' show novelPageMetricsFor;
 import 'novel_reader_rich_text.dart';
+import 'novel_tts_bar.dart';
 import 'novel_visible_text_range.dart';
 
 /// Owns layout restoration, so neither initial layout nor a font/viewport change
@@ -38,6 +39,7 @@ class NovelReaderViewport extends StatefulWidget {
     this.onLink,
     this.highlight,
     this.highlightOpacity,
+    this.ttsHighlight,
     this.onScroll,
     this.contentPadding = EdgeInsets.zero,
     this.contentRevision = 0,
@@ -77,6 +79,9 @@ class NovelReaderViewport extends StatefulWidget {
 
   /// 高亮的淡入淡出动画：画笔挂它逐帧重绘，高亮不触发整树 rebuild。
   final Animation<double>? highlightOpacity;
+
+  /// 听书当前正在朗读的段落。
+  final NovelReaderAnchor? ttsHighlight;
 
   final VoidCallback? onScroll;
 
@@ -704,6 +709,13 @@ class NovelReaderViewportState extends State<NovelReaderViewport> {
         (widget.highlight!.volumeId.isEmpty ||
             widget.highlight!.volumeId ==
                 widget.document.volumeIdForItem(index));
+    final ttsHighlighted =
+        widget.ttsHighlight != null &&
+        widget.ttsHighlight!.entryIndex == entry.entryIndex &&
+        widget.ttsHighlight!.paragraphIndex == paragraph.paragraphIndex &&
+        (widget.ttsHighlight!.volumeId.isEmpty ||
+            widget.ttsHighlight!.volumeId ==
+                widget.document.volumeIdForItem(index));
     final bodyText = entry.paragraphs.isEmpty
         ? l10n.novelReaderEmptyChapter
         : (paragraph.text.isEmpty ? ' ' : paragraph.text);
@@ -754,6 +766,15 @@ class NovelReaderViewportState extends State<NovelReaderViewport> {
     // 出现/消失时正文一个像素都不动，锚点与进度不受闪光影响。
     // 高亮卡片画在段落矩形之外的留白里（不参与布局），出现/消失正文
     // 零位移；透明度由页面持有的动画驱动，逐帧重绘不重建子树。
+    if (ttsHighlighted) {
+      body = CustomPaint(
+        painter: NovelTtsHighlightPainter(
+          color: Theme.of(context).colorScheme.primary,
+          fontSize: widget.settings.fontSize,
+        ),
+        child: body,
+      );
+    }
     if (highlighted) {
       body = CustomPaint(
         painter: NovelHighlightPainter(

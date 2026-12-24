@@ -20,6 +20,7 @@ void validateBackupRecords(Map<String, BackupPreference> preferences) {
         key.startsWith('reading_history_') ||
         key.startsWith('novel_reading_history_') ||
         key == 'reader_novel_settings_v1' ||
+        key == 'reader_novel_tts_settings_v1' ||
         key == 'reading_stats_v1' ||
         key == 'copy_home_section_collapsed';
     final isList = const {

@@ -8638,6 +8638,222 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已复制'**
   String get accountViewCopiedToast;
+
+  /// No description provided for @novelTtsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'听书'**
+  String get novelTtsTitle;
+
+  /// No description provided for @novelTtsPlay.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放'**
+  String get novelTtsPlay;
+
+  /// No description provided for @novelTtsPause.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂停'**
+  String get novelTtsPause;
+
+  /// No description provided for @novelTtsPrevious.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一句'**
+  String get novelTtsPrevious;
+
+  /// No description provided for @novelTtsNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一句'**
+  String get novelTtsNext;
+
+  /// No description provided for @novelTtsClose.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭听书'**
+  String get novelTtsClose;
+
+  /// No description provided for @novelTtsSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'听书设置'**
+  String get novelTtsSettings;
+
+  /// No description provided for @novelTtsVoice.
+  ///
+  /// In zh, this message translates to:
+  /// **'声音'**
+  String get novelTtsVoice;
+
+  /// No description provided for @novelTtsRate.
+  ///
+  /// In zh, this message translates to:
+  /// **'语速'**
+  String get novelTtsRate;
+
+  /// No description provided for @novelTtsPitch.
+  ///
+  /// In zh, this message translates to:
+  /// **'音调'**
+  String get novelTtsPitch;
+
+  /// No description provided for @novelTtsRateAndPitch.
+  ///
+  /// In zh, this message translates to:
+  /// **'语速与音调'**
+  String get novelTtsRateAndPitch;
+
+  /// No description provided for @novelTtsSleepTimer.
+  ///
+  /// In zh, this message translates to:
+  /// **'定时关闭'**
+  String get novelTtsSleepTimer;
+
+  /// No description provided for @novelTtsSleepOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get novelTtsSleepOff;
+
+  /// No description provided for @novelTtsSleepMinutes.
+  ///
+  /// In zh, this message translates to:
+  /// **'{minutes} 分钟'**
+  String novelTtsSleepMinutes(int minutes);
+
+  /// No description provided for @novelTtsSleepEndOfChapter.
+  ///
+  /// In zh, this message translates to:
+  /// **'播完本章'**
+  String get novelTtsSleepEndOfChapter;
+
+  /// No description provided for @novelTtsAutoNextVolume.
+  ///
+  /// In zh, this message translates to:
+  /// **'卷末自动连播下一卷'**
+  String get novelTtsAutoNextVolume;
+
+  /// No description provided for @novelTtsReturnToReading.
+  ///
+  /// In zh, this message translates to:
+  /// **'回到朗读位置'**
+  String get novelTtsReturnToReading;
+
+  /// No description provided for @novelTtsReadFromHere.
+  ///
+  /// In zh, this message translates to:
+  /// **'从此处朗读'**
+  String get novelTtsReadFromHere;
+
+  /// No description provided for @novelTtsLoading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在合成语音…'**
+  String get novelTtsLoading;
+
+  /// No description provided for @novelTtsPaused.
+  ///
+  /// In zh, this message translates to:
+  /// **'已暂停'**
+  String get novelTtsPaused;
+
+  /// No description provided for @novelTtsOriginalLayoutUnsupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'原书排版暂不支持听书，请先在阅读设置中关闭原书排版'**
+  String get novelTtsOriginalLayoutUnsupported;
+
+  /// No description provided for @novelTtsRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get novelTtsRetry;
+
+  /// No description provided for @novelTtsPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'声音试听'**
+  String get novelTtsPreview;
+
+  /// No description provided for @novelTtsPreviewHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击声音使用当前语速与音调试听'**
+  String get novelTtsPreviewHint;
+
+  /// No description provided for @novelTtsPreviewStop.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止试听'**
+  String get novelTtsPreviewStop;
+
+  /// No description provided for @novelTtsVoiceFemale.
+  ///
+  /// In zh, this message translates to:
+  /// **'女声'**
+  String get novelTtsVoiceFemale;
+
+  /// No description provided for @novelTtsVoiceMale.
+  ///
+  /// In zh, this message translates to:
+  /// **'男声'**
+  String get novelTtsVoiceMale;
+
+  /// No description provided for @novelTtsNarrationVoice.
+  ///
+  /// In zh, this message translates to:
+  /// **'旁白'**
+  String get novelTtsNarrationVoice;
+
+  /// No description provided for @novelTtsSeparateDialogueVoices.
+  ///
+  /// In zh, this message translates to:
+  /// **'区分旁白与对话'**
+  String get novelTtsSeparateDialogueVoices;
+
+  /// No description provided for @novelTtsSeparateDialogueVoicesDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅对单独成行的对话生效，相邻对话在甲/乙间交替'**
+  String get novelTtsSeparateDialogueVoicesDesc;
+
+  /// No description provided for @novelTtsDialogueVoiceA.
+  ///
+  /// In zh, this message translates to:
+  /// **'甲'**
+  String get novelTtsDialogueVoiceA;
+
+  /// No description provided for @novelTtsDialogueVoiceB.
+  ///
+  /// In zh, this message translates to:
+  /// **'乙'**
+  String get novelTtsDialogueVoiceB;
+
+  /// No description provided for @novelTtsPreviewDialogueA.
+  ///
+  /// In zh, this message translates to:
+  /// **'「听到了吗？风好像停了。」'**
+  String get novelTtsPreviewDialogueA;
+
+  /// No description provided for @novelTtsPreviewDialogueB.
+  ///
+  /// In zh, this message translates to:
+  /// **'「嗯，我们出发吧。」'**
+  String get novelTtsPreviewDialogueB;
+
+  /// No description provided for @novelTtsHideBar.
+  ///
+  /// In zh, this message translates to:
+  /// **'隐藏听书状态栏'**
+  String get novelTtsHideBar;
+
+  /// No description provided for @novelTtsShowBar.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示听书状态栏'**
+  String get novelTtsShowBar;
 }
 
 class _AppLocalizationsDelegate

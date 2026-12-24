@@ -4751,6 +4751,116 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountViewCopiedToast => '已复制';
+
+  @override
+  String get novelTtsTitle => '听书';
+
+  @override
+  String get novelTtsPlay => '播放';
+
+  @override
+  String get novelTtsPause => '暂停';
+
+  @override
+  String get novelTtsPrevious => '上一句';
+
+  @override
+  String get novelTtsNext => '下一句';
+
+  @override
+  String get novelTtsClose => '关闭听书';
+
+  @override
+  String get novelTtsSettings => '听书设置';
+
+  @override
+  String get novelTtsVoice => '声音';
+
+  @override
+  String get novelTtsRate => '语速';
+
+  @override
+  String get novelTtsPitch => '音调';
+
+  @override
+  String get novelTtsRateAndPitch => '语速与音调';
+
+  @override
+  String get novelTtsSleepTimer => '定时关闭';
+
+  @override
+  String get novelTtsSleepOff => '关闭';
+
+  @override
+  String novelTtsSleepMinutes(int minutes) {
+    return '$minutes 分钟';
+  }
+
+  @override
+  String get novelTtsSleepEndOfChapter => '播完本章';
+
+  @override
+  String get novelTtsAutoNextVolume => '卷末自动连播下一卷';
+
+  @override
+  String get novelTtsReturnToReading => '回到朗读位置';
+
+  @override
+  String get novelTtsReadFromHere => '从此处朗读';
+
+  @override
+  String get novelTtsLoading => '正在合成语音…';
+
+  @override
+  String get novelTtsPaused => '已暂停';
+
+  @override
+  String get novelTtsOriginalLayoutUnsupported => '原书排版暂不支持听书，请先在阅读设置中关闭原书排版';
+
+  @override
+  String get novelTtsRetry => '重试';
+
+  @override
+  String get novelTtsPreview => '声音试听';
+
+  @override
+  String get novelTtsPreviewHint => '点击声音使用当前语速与音调试听';
+
+  @override
+  String get novelTtsPreviewStop => '停止试听';
+
+  @override
+  String get novelTtsVoiceFemale => '女声';
+
+  @override
+  String get novelTtsVoiceMale => '男声';
+
+  @override
+  String get novelTtsNarrationVoice => '旁白';
+
+  @override
+  String get novelTtsSeparateDialogueVoices => '区分旁白与对话';
+
+  @override
+  String get novelTtsSeparateDialogueVoicesDesc => '仅对单独成行的对话生效，相邻对话在甲/乙间交替';
+
+  @override
+  String get novelTtsDialogueVoiceA => '甲';
+
+  @override
+  String get novelTtsDialogueVoiceB => '乙';
+
+  @override
+  String get novelTtsPreviewDialogueA => '「听到了吗？风好像停了。」';
+
+  @override
+  String get novelTtsPreviewDialogueB => '「嗯，我们出发吧。」';
+
+  @override
+  String get novelTtsHideBar => '隐藏听书状态栏';
+
+  @override
+  String get novelTtsShowBar => '显示听书状态栏';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -9501,4 +9611,114 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get accountViewCopiedToast => '已複製';
+
+  @override
+  String get novelTtsTitle => '聽書';
+
+  @override
+  String get novelTtsPlay => '播放';
+
+  @override
+  String get novelTtsPause => '暫停';
+
+  @override
+  String get novelTtsPrevious => '上一句';
+
+  @override
+  String get novelTtsNext => '下一句';
+
+  @override
+  String get novelTtsClose => '關閉聽書';
+
+  @override
+  String get novelTtsSettings => '聽書設定';
+
+  @override
+  String get novelTtsVoice => '聲音';
+
+  @override
+  String get novelTtsRate => '語速';
+
+  @override
+  String get novelTtsPitch => '音調';
+
+  @override
+  String get novelTtsRateAndPitch => '語速與音調';
+
+  @override
+  String get novelTtsSleepTimer => '定時關閉';
+
+  @override
+  String get novelTtsSleepOff => '關閉';
+
+  @override
+  String novelTtsSleepMinutes(int minutes) {
+    return '$minutes 分鐘';
+  }
+
+  @override
+  String get novelTtsSleepEndOfChapter => '播完本章';
+
+  @override
+  String get novelTtsAutoNextVolume => '卷末自動連播下一卷';
+
+  @override
+  String get novelTtsReturnToReading => '回到朗讀位置';
+
+  @override
+  String get novelTtsReadFromHere => '從此處朗讀';
+
+  @override
+  String get novelTtsLoading => '正在合成語音…';
+
+  @override
+  String get novelTtsPaused => '已暫停';
+
+  @override
+  String get novelTtsOriginalLayoutUnsupported => '原書排版暫不支援聽書，請先在閱讀設定中關閉原書排版';
+
+  @override
+  String get novelTtsRetry => '重試';
+
+  @override
+  String get novelTtsPreview => '聲音試聽';
+
+  @override
+  String get novelTtsPreviewHint => '點擊聲音使用目前語速與音調試聽';
+
+  @override
+  String get novelTtsPreviewStop => '停止試聽';
+
+  @override
+  String get novelTtsVoiceFemale => '女聲';
+
+  @override
+  String get novelTtsVoiceMale => '男聲';
+
+  @override
+  String get novelTtsNarrationVoice => '旁白';
+
+  @override
+  String get novelTtsSeparateDialogueVoices => '區分旁白與對話';
+
+  @override
+  String get novelTtsSeparateDialogueVoicesDesc => '僅對單獨成行的對話生效，相鄰對話在甲/乙間交替';
+
+  @override
+  String get novelTtsDialogueVoiceA => '甲';
+
+  @override
+  String get novelTtsDialogueVoiceB => '乙';
+
+  @override
+  String get novelTtsPreviewDialogueA => '「聽到了嗎？風好像停了。」';
+
+  @override
+  String get novelTtsPreviewDialogueB => '「嗯，我們出發吧。」';
+
+  @override
+  String get novelTtsHideBar => '隱藏聽書狀態列';
+
+  @override
+  String get novelTtsShowBar => '顯示聽書狀態列';
 }
