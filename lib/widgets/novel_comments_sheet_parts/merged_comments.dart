@@ -61,7 +61,7 @@ extension _NovelMergedComments on _NovelCommentsSheetState {
       ..sort((a, b) => b.createAt.compareTo(a.createAt));
     final selected = await showAppSheet<NovelComment>(
       context,
-      maxHeightFactor: 0.5,
+      title: AppLocalizations.of(context)!.chapterCommentsComment,
       child: Builder(
         builder: (sheetContext) {
           final cs = Theme.of(sheetContext).colorScheme;

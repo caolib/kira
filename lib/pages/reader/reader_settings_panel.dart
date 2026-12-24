@@ -7,6 +7,7 @@ class _ReaderSettingsPanel extends StatefulWidget {
   final int? Function(ReaderDesktopImageSize) desktopImageSize;
   final void Function(ReaderDesktopImageSize, int?) onDesktopSizePreview;
   final Future<void> Function(ReaderDesktopImageSize) onDesktopSizeSave;
+  final ValueNotifier<bool> dragPreview;
 
   const _ReaderSettingsPanel({
     required this.onChanged,
@@ -15,6 +16,7 @@ class _ReaderSettingsPanel extends StatefulWidget {
     required this.desktopImageSize,
     required this.onDesktopSizePreview,
     required this.onDesktopSizeSave,
+    required this.dragPreview,
   });
 
   @override
@@ -24,7 +26,6 @@ class _ReaderSettingsPanel extends StatefulWidget {
 class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
   final _user = UserManager();
   final _stats = ImageLoadStats();
-  bool _isDraggingBrightness = false;
   bool _autoScrollExpanded = false;
   bool _zoomExpanded = false;
 
@@ -355,7 +356,6 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final tt = Theme.of(context).textTheme;
     final isPageMode = _user.readerMode == 1;
     final disableTopToBottom = isPageMode && _user.readerDoublePage;
     final selectedDirection =
@@ -365,358 +365,337 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
     final isHorizontalScroll = !isPageMode && _user.readerScrollDirection != 2;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return AnimatedOpacity(
-      duration: adaptiveDuration(context, const Duration(milliseconds: 200)),
-      opacity: _isDraggingBrightness ? 0 : 1.0,
-      child: AppSheet(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                l10n.readerSettingsTitle,
-                style: tt.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              SettingsSection(
-                key: const ValueKey('reader-mode-card'),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SegmentedButton<int>(
-                      showSelectedIcon: false,
-                      segments: [
-                        ButtonSegment(
-                          value: 0,
-                          icon: const Icon(Icons.view_day),
-                          label: Text(l10n.readerScrollMode),
-                        ),
-                        ButtonSegment(
-                          value: 1,
-                          icon: const Icon(Icons.auto_stories),
-                          label: Text(l10n.readerPageMode),
-                        ),
-                      ],
-                      selected: {_user.readerMode},
-                      onSelectionChanged: (v) {
-                        _user.setReaderMode(v.first);
-                        if (v.first == 1 &&
-                            _user.readerDoublePage &&
-                            _user.readerScrollDirection == 2) {
-                          _user.setReaderScrollDirection(0);
-                        }
-                        setState(() {});
-                        widget.onChanged();
-                      },
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SettingsSection(
+            key: const ValueKey('reader-mode-card'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SegmentedButton<int>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: 0,
+                      icon: const Icon(Icons.view_day),
+                      label: Text(l10n.readerScrollMode),
                     ),
-                    const SizedBox(height: AppSpacing.lg),
-                    SegmentedButton<int>(
-                      showSelectedIcon: false,
-                      segments: [
-                        ButtonSegment(
-                          value: 0,
-                          icon: const Icon(Icons.arrow_forward),
-                          label: Text(l10n.readerLeftToRight),
-                        ),
-                        ButtonSegment(
-                          value: 1,
-                          icon: const Icon(Icons.arrow_back),
-                          label: Text(l10n.readerRightToLeft),
-                        ),
-                        ButtonSegment(
-                          value: 2,
-                          enabled: !disableTopToBottom,
-                          icon: const Icon(Icons.arrow_downward),
-                          label: Text(l10n.readerTopToBottom),
-                        ),
-                      ],
-                      selected: {selectedDirection},
-                      onSelectionChanged: (v) {
-                        _user.setReaderScrollDirection(v.first);
-                        setState(() {});
-                        widget.onChanged();
-                      },
-                    ),
-                    if (isPageMode) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(l10n.readerDoublePage),
-                        value: _user.readerDoublePage,
-                        onChanged: (v) {
-                          _user.setReaderDoublePage(v);
-                          if (v && _user.readerScrollDirection == 2) {
-                            _user.setReaderScrollDirection(0);
-                          }
-                          setState(() {});
-                          widget.onChanged();
-                        },
-                      ),
-                      if (_user.readerDoublePage)
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(l10n.readerDoublePageCoverAlone),
-                          value: _user.readerDoublePageCoverAlone,
-                          onChanged: (v) {
-                            _user.setReaderDoublePageCoverAlone(v);
-                            setState(() {});
-                            widget.onChanged();
-                          },
-                        ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              if (isDark) ...[
-                SettingsSection(
-                  child: _slider(
-                    title: l10n.readerDimming,
-                    valueText: '${(_user.readerDimming * 100).round()}%',
-                    value: _user.readerDimming,
-                    max: 0.7,
-                    divisions: 14,
-                    onChangeStart: (_) =>
-                        setState(() => _isDraggingBrightness = true),
-                    onChangeEnd: (_) =>
-                        setState(() => _isDraggingBrightness = false),
-                    onChanged: (v) {
-                      _user.setReaderDimming(v);
-                      setState(() {});
-                      widget.onChanged();
-                    },
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-              ],
-              if (!isPageMode) ...[
-                SettingsSection(
-                  key: const ValueKey('reader-scroll-card'),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _slider(
-                        title: l10n.readerImageGap,
-                        valueText: '${_user.readerImageGap.round()} px',
-                        value: _user.readerImageGap,
-                        max: 20,
-                        divisions: 20,
-                        onChanged: (v) {
-                          _user.setReaderImageGap(v);
-                          setState(() {});
-                          widget.onChanged();
-                        },
-                      ),
-                      if (AppPlatform.supportsDesktopReaderInput &&
-                          !isHorizontalScroll)
-                        _buildDesktopSizeSetting(
-                          l10n,
-                          ReaderDesktopImageSize.scrollWidth,
-                        ),
-                      if (isHorizontalScroll)
-                        _slider(
-                          title: l10n.readerHorizontalImageScale,
-                          valueText:
-                              '${(_user.reader.horizontalImageScale * 100).round()}%',
-                          value: _user.reader.horizontalImageScale,
-                          min: ReaderSettings.horizontalImageScaleMin,
-                          max: ReaderSettings.horizontalImageScaleMax,
-                          divisions: 10,
-                          onChanged: _setHorizontalImageScale,
-                        ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(l10n.readerContinuousReading),
-                        subtitle: Text(l10n.readerContinuousReadingDesc),
-                        value: _user.readerContinuousReading,
-                        onChanged: (v) {
-                          _user.setReaderContinuousReading(v);
-                          setState(() {});
-                          widget.onChanged();
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                SettingsSection(
-                  key: const ValueKey('reader-auto-scroll-card'),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      CollapsibleSwitchTile(
-                        title: l10n.readerAutoScroll,
-                        subtitle: l10n.readerAutoScrollDesc,
-                        switchKey: const ValueKey('reader-auto-scroll-switch'),
-                        expandKey: const ValueKey(
-                          'reader-auto-scroll-details-toggle',
-                        ),
-                        value: _user.readerAutoScrollEnabled,
-                        expanded: _autoScrollExpanded,
-                        onChanged: (v) {
-                          _user.setReaderAutoScrollEnabled(v);
-                          setState(() {});
-                          widget.onAutoScrollVisibilityChanged();
-                        },
-                        onToggleExpanded: () => setState(
-                          () => _autoScrollExpanded = !_autoScrollExpanded,
-                        ),
-                      ),
-                      _details(
-                        expanded: _autoScrollExpanded,
-                        child: _buildAutoScrollSettings(l10n),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              if (isPageMode)
-                SettingsSection(
-                  key: const ValueKey('reader-page-turn-card'),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (AppPlatform.supportsDesktopReaderInput)
-                        _buildDesktopSizeSetting(
-                          l10n,
-                          ReaderDesktopImageSize.pageScale,
-                        ),
-                      if (AppPlatform.supportsReaderVolumeKeys)
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(l10n.readerVolumeKeyPageTurn),
-                          subtitle: Text(l10n.readerVolumeKeyPageTurnDesc),
-                          value: _user.readerVolumeKey,
-                          onChanged: (v) {
-                            _user.setReaderVolumeKey(v);
-                            setState(() {});
-                            widget.onChanged();
-                          },
-                        ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(l10n.readerInstantPageTurn),
-                        value: _user.readerInstantPageTurn,
-                        onChanged: (v) {
-                          _user.setReaderInstantPageTurn(v);
-                          setState(() {});
-                          widget.onChanged();
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: AppSpacing.sm),
-              SettingsSection(
-                key: const ValueKey('reader-long-press-zoom-card'),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    CollapsibleSwitchTile(
-                      title: l10n.readerLongPressZoom,
-                      subtitle: l10n.readerLongPressZoomDesc,
-                      switchKey: const ValueKey(
-                        'reader-long-press-zoom-switch',
-                      ),
-                      expandKey: const ValueKey(
-                        'reader-long-press-zoom-details-toggle',
-                      ),
-                      value: _user.reader.longPressZoomEnabled,
-                      expanded: _zoomExpanded,
-                      onChanged: (value) async {
-                        await _user.reader.setLongPressZoomEnabled(value);
-                        if (!mounted) return;
-                        setState(() {});
-                        widget.onChanged();
-                      },
-                      onToggleExpanded: () =>
-                          setState(() => _zoomExpanded = !_zoomExpanded),
-                    ),
-                    _details(
-                      expanded: _zoomExpanded,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          ReaderLongPressZoomSensitivityControl(
-                            title: l10n.readerLongPressZoomPanSensitivity,
-                            value: _user.reader.longPressZoomPanSensitivity,
-                            onCommitted: (value) async {
-                              await _user.reader.setLongPressZoomPanSensitivity(
-                                value,
-                              );
-                              if (!mounted) return;
-                              widget.onChanged();
-                            },
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          _buildLongPressZoomHoldDuration(l10n),
-                        ],
-                      ),
+                    ButtonSegment(
+                      value: 1,
+                      icon: const Icon(Icons.auto_stories),
+                      label: Text(l10n.readerPageMode),
                     ),
                   ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              SettingsSection(
-                key: const ValueKey('reader-double-tap-viewer-card'),
-                child: SwitchListTile.adaptive(
-                  key: const ValueKey('reader-double-tap-viewer-switch'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.readerDoubleTapViewer),
-                  value: _user.reader.doubleTapViewerEnabled,
-                  onChanged: (value) async {
-                    try {
-                      await _user.reader.setDoubleTapViewerEnabled(value);
-                    } catch (error, stack) {
-                      unawaited(
-                        AppLogger.instance.recordWarning(
-                          error,
-                          stackTrace: stack,
-                          source: 'reader.double_tap_viewer',
-                        ),
-                      );
-                      if (!context.mounted) return;
-                      showToast(
-                        context,
-                        l10n.readerTapSaveFailed(error.toString()),
-                        isError: true,
-                      );
-                      return;
+                  selected: {_user.readerMode},
+                  onSelectionChanged: (v) {
+                    _user.setReaderMode(v.first);
+                    if (v.first == 1 &&
+                        _user.readerDoublePage &&
+                        _user.readerScrollDirection == 2) {
+                      _user.setReaderScrollDirection(0);
                     }
-                    if (!mounted) return;
                     setState(() {});
                     widget.onChanged();
                   },
                 ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              SettingsSection(
-                child: SwitchListTile.adaptive(
-                  key: const ValueKey('reader-keep-screen-on'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.novelReaderKeepScreenOn),
-                  value: _user.reader.keepScreenOn,
-                  onChanged: (value) async {
-                    await _user.reader.setKeepScreenOn(value);
-                    if (!mounted) return;
+                const SizedBox(height: AppSpacing.lg),
+                SegmentedButton<int>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: 0,
+                      icon: const Icon(Icons.arrow_forward),
+                      label: Text(l10n.readerLeftToRight),
+                    ),
+                    ButtonSegment(
+                      value: 1,
+                      icon: const Icon(Icons.arrow_back),
+                      label: Text(l10n.readerRightToLeft),
+                    ),
+                    ButtonSegment(
+                      value: 2,
+                      enabled: !disableTopToBottom,
+                      icon: const Icon(Icons.arrow_downward),
+                      label: Text(l10n.readerTopToBottom),
+                    ),
+                  ],
+                  selected: {selectedDirection},
+                  onSelectionChanged: (v) {
+                    _user.setReaderScrollDirection(v.first);
                     setState(() {});
+                    widget.onChanged();
                   },
                 ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              ReaderStatusSettingsSection(onChanged: widget.onChanged),
-              const SizedBox(height: AppSpacing.sm),
-              _buildImageLoadingSettings(l10n),
-            ],
+                if (isPageMode) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.readerDoublePage),
+                    value: _user.readerDoublePage,
+                    onChanged: (v) {
+                      _user.setReaderDoublePage(v);
+                      if (v && _user.readerScrollDirection == 2) {
+                        _user.setReaderScrollDirection(0);
+                      }
+                      setState(() {});
+                      widget.onChanged();
+                    },
+                  ),
+                  if (_user.readerDoublePage)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.readerDoublePageCoverAlone),
+                      value: _user.readerDoublePageCoverAlone,
+                      onChanged: (v) {
+                        _user.setReaderDoublePageCoverAlone(v);
+                        setState(() {});
+                        widget.onChanged();
+                      },
+                    ),
+                ],
+              ],
+            ),
           ),
-        ),
+          const SizedBox(height: AppSpacing.sm),
+          if (isDark) ...[
+            SettingsSection(
+              child: _slider(
+                title: l10n.readerDimming,
+                valueText: '${(_user.readerDimming * 100).round()}%',
+                value: _user.readerDimming,
+                max: 0.7,
+                divisions: 14,
+                onChangeStart: (_) => widget.dragPreview.value = true,
+                onChangeEnd: (_) => widget.dragPreview.value = false,
+                onChanged: (v) {
+                  _user.setReaderDimming(v);
+                  setState(() {});
+                  widget.onChanged();
+                },
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          if (!isPageMode) ...[
+            SettingsSection(
+              key: const ValueKey('reader-scroll-card'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _slider(
+                    title: l10n.readerImageGap,
+                    valueText: '${_user.readerImageGap.round()} px',
+                    value: _user.readerImageGap,
+                    max: 20,
+                    divisions: 20,
+                    onChanged: (v) {
+                      _user.setReaderImageGap(v);
+                      setState(() {});
+                      widget.onChanged();
+                    },
+                  ),
+                  if (AppPlatform.supportsDesktopReaderInput &&
+                      !isHorizontalScroll)
+                    _buildDesktopSizeSetting(
+                      l10n,
+                      ReaderDesktopImageSize.scrollWidth,
+                    ),
+                  if (isHorizontalScroll)
+                    _slider(
+                      title: l10n.readerHorizontalImageScale,
+                      valueText:
+                          '${(_user.reader.horizontalImageScale * 100).round()}%',
+                      value: _user.reader.horizontalImageScale,
+                      min: ReaderSettings.horizontalImageScaleMin,
+                      max: ReaderSettings.horizontalImageScaleMax,
+                      divisions: 10,
+                      onChanged: _setHorizontalImageScale,
+                    ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.readerContinuousReading),
+                    subtitle: Text(l10n.readerContinuousReadingDesc),
+                    value: _user.readerContinuousReading,
+                    onChanged: (v) {
+                      _user.setReaderContinuousReading(v);
+                      setState(() {});
+                      widget.onChanged();
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            SettingsSection(
+              key: const ValueKey('reader-auto-scroll-card'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CollapsibleSwitchTile(
+                    title: l10n.readerAutoScroll,
+                    subtitle: l10n.readerAutoScrollDesc,
+                    switchKey: const ValueKey('reader-auto-scroll-switch'),
+                    expandKey: const ValueKey(
+                      'reader-auto-scroll-details-toggle',
+                    ),
+                    value: _user.readerAutoScrollEnabled,
+                    expanded: _autoScrollExpanded,
+                    onChanged: (v) {
+                      _user.setReaderAutoScrollEnabled(v);
+                      setState(() {});
+                      widget.onAutoScrollVisibilityChanged();
+                    },
+                    onToggleExpanded: () => setState(
+                      () => _autoScrollExpanded = !_autoScrollExpanded,
+                    ),
+                  ),
+                  _details(
+                    expanded: _autoScrollExpanded,
+                    child: _buildAutoScrollSettings(l10n),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (isPageMode)
+            SettingsSection(
+              key: const ValueKey('reader-page-turn-card'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (AppPlatform.supportsDesktopReaderInput)
+                    _buildDesktopSizeSetting(
+                      l10n,
+                      ReaderDesktopImageSize.pageScale,
+                    ),
+                  if (AppPlatform.supportsReaderVolumeKeys)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.readerVolumeKeyPageTurn),
+                      subtitle: Text(l10n.readerVolumeKeyPageTurnDesc),
+                      value: _user.readerVolumeKey,
+                      onChanged: (v) {
+                        _user.setReaderVolumeKey(v);
+                        setState(() {});
+                        widget.onChanged();
+                      },
+                    ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.readerInstantPageTurn),
+                    value: _user.readerInstantPageTurn,
+                    onChanged: (v) {
+                      _user.setReaderInstantPageTurn(v);
+                      setState(() {});
+                      widget.onChanged();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: AppSpacing.sm),
+          SettingsSection(
+            key: const ValueKey('reader-long-press-zoom-card'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                CollapsibleSwitchTile(
+                  title: l10n.readerLongPressZoom,
+                  subtitle: l10n.readerLongPressZoomDesc,
+                  switchKey: const ValueKey('reader-long-press-zoom-switch'),
+                  expandKey: const ValueKey(
+                    'reader-long-press-zoom-details-toggle',
+                  ),
+                  value: _user.reader.longPressZoomEnabled,
+                  expanded: _zoomExpanded,
+                  onChanged: (value) async {
+                    await _user.reader.setLongPressZoomEnabled(value);
+                    if (!mounted) return;
+                    setState(() {});
+                    widget.onChanged();
+                  },
+                  onToggleExpanded: () =>
+                      setState(() => _zoomExpanded = !_zoomExpanded),
+                ),
+                _details(
+                  expanded: _zoomExpanded,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ReaderLongPressZoomSensitivityControl(
+                        title: l10n.readerLongPressZoomPanSensitivity,
+                        value: _user.reader.longPressZoomPanSensitivity,
+                        onCommitted: (value) async {
+                          await _user.reader.setLongPressZoomPanSensitivity(
+                            value,
+                          );
+                          if (!mounted) return;
+                          widget.onChanged();
+                        },
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      _buildLongPressZoomHoldDuration(l10n),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          SettingsSection(
+            key: const ValueKey('reader-double-tap-viewer-card'),
+            child: SwitchListTile.adaptive(
+              key: const ValueKey('reader-double-tap-viewer-switch'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.readerDoubleTapViewer),
+              value: _user.reader.doubleTapViewerEnabled,
+              onChanged: (value) async {
+                try {
+                  await _user.reader.setDoubleTapViewerEnabled(value);
+                } catch (error, stack) {
+                  unawaited(
+                    AppLogger.instance.recordWarning(
+                      error,
+                      stackTrace: stack,
+                      source: 'reader.double_tap_viewer',
+                    ),
+                  );
+                  if (!context.mounted) return;
+                  showToast(
+                    context,
+                    l10n.readerTapSaveFailed(error.toString()),
+                    isError: true,
+                  );
+                  return;
+                }
+                if (!mounted) return;
+                setState(() {});
+                widget.onChanged();
+              },
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          SettingsSection(
+            child: SwitchListTile.adaptive(
+              key: const ValueKey('reader-keep-screen-on'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.novelReaderKeepScreenOn),
+              value: _user.reader.keepScreenOn,
+              onChanged: (value) async {
+                await _user.reader.setKeepScreenOn(value);
+                if (!mounted) return;
+                setState(() {});
+              },
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ReaderStatusSettingsSection(onChanged: widget.onChanged),
+          const SizedBox(height: AppSpacing.sm),
+          _buildImageLoadingSettings(l10n),
+        ],
       ),
     );
   }

@@ -576,50 +576,27 @@ class _NovelCommentsSheetState extends ConsumerState<NovelCommentsSheet> {
   // ── Settings ───────────────────────────────────────────────────────────
 
   Future<void> _showSettings() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      constraints: BoxConstraints(
-        maxWidth: AppSheet.maxWidth,
-        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+    await showAppSheet<void>(
+      context,
+      title: AppLocalizations.of(context)!.comicCommentSettingsTooltip,
+      avoidKeyboard: true,
+      child: CommentSettingsPanel(
+        isChapterComments: false,
+        useCompactLayout: false,
+        showUserAvatar: _settings.showAvatar,
+        showUserName: _settings.showUserName,
+        showCommentTime: _settings.showTime,
+        commentFontScale: _settings.fontScale,
+        commentPreload: false,
+        commentInitialPages: 2,
+        onLayoutChanged: (_) {},
+        onShowAvatarChanged: _settings.setShowAvatar,
+        onShowUserNameChanged: _settings.setShowUserName,
+        onShowCommentTimeChanged: _settings.setShowTime,
+        onFontScaleChanged: _settings.setFontScale,
+        onPreloadChanged: (_) {},
+        onInitialPagesChanged: (_) {},
       ),
-      builder: (sheetContext) {
-        final sheetSize = MediaQuery.sizeOf(sheetContext);
-        // 键盘弹出时面板顶边保持不动、底边抬到输入法上方，否则输入法
-        // 会盖住面板底部的屏蔽词输入框（与漫画评论区同款处理）。
-        final keyboard = MediaQuery.viewInsetsOf(sheetContext).bottom;
-        final sheetHeight = (sheetSize.height * 0.85 - keyboard)
-            .clamp(0.0, sheetSize.height)
-            .toDouble();
-        return Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: EdgeInsets.only(bottom: keyboard),
-            child: SizedBox(
-              width: double.infinity,
-              height: sheetHeight,
-              child: CommentSettingsPanel(
-                isChapterComments: false,
-                useCompactLayout: false,
-                showUserAvatar: _settings.showAvatar,
-                showUserName: _settings.showUserName,
-                showCommentTime: _settings.showTime,
-                commentFontScale: _settings.fontScale,
-                commentPreload: false,
-                commentInitialPages: 2,
-                onLayoutChanged: (_) {},
-                onShowAvatarChanged: _settings.setShowAvatar,
-                onShowUserNameChanged: _settings.setShowUserName,
-                onShowCommentTimeChanged: _settings.setShowTime,
-                onFontScaleChanged: _settings.setFontScale,
-                onPreloadChanged: (_) {},
-                onInitialPagesChanged: (_) {},
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 
@@ -636,67 +613,52 @@ class _NovelCommentsSheetState extends ConsumerState<NovelCommentsSheet> {
         children: [
           Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 12, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
+              AppSheetHeader(
+                title: widget.replyId == null
+                    ? l10n.chapterCommentsComment
+                    : l10n.novelReplyTitle,
+                trailingActions: [
+                  IconButton(
+                    tooltip: l10n.comicCommentSettingsTooltip,
+                    onPressed: _showSettings,
+                    icon: const Icon(Icons.tune),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
+              ),
+              if (widget.bookName.isNotEmpty || countLabel.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  child: Row(
+                    key: const ValueKey('novel-comments-subtitle'),
+                    children: [
+                      if (widget.bookName.isNotEmpty)
                         Expanded(
                           child: Text(
-                            widget.replyId == null
-                                ? l10n.chapterCommentsComment
-                                : l10n.novelReplyTitle,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
+                            widget.bookName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: cs.onSurfaceVariant,
                             ),
                           ),
+                        )
+                      else
+                        const Spacer(),
+                      if (widget.bookName.isNotEmpty && countLabel.isNotEmpty)
+                        const SizedBox(width: AppSpacing.sm),
+                      if (countLabel.isNotEmpty)
+                        Text(
+                          countLabel,
+                          key: const ValueKey('novel-comments-count'),
+                          maxLines: 1,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
                         ),
-                        IconButton(
-                          tooltip: l10n.comicCommentSettingsTooltip,
-                          onPressed: _showSettings,
-                          icon: const Icon(Icons.tune),
-                        ),
-                      ],
-                    ),
-                    if (widget.bookName.isNotEmpty ||
-                        countLabel.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      Row(
-                        key: const ValueKey('novel-comments-subtitle'),
-                        children: [
-                          if (widget.bookName.isNotEmpty)
-                            Expanded(
-                              child: Text(
-                                widget.bookName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: cs.onSurfaceVariant,
-                                ),
-                              ),
-                            )
-                          else
-                            const Spacer(),
-                          if (widget.bookName.isNotEmpty &&
-                              countLabel.isNotEmpty)
-                            const SizedBox(width: AppSpacing.sm),
-                          if (countLabel.isNotEmpty)
-                            Text(
-                              countLabel,
-                              key: const ValueKey('novel-comments-count'),
-                              maxLines: 1,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
-                        ],
-                      ),
                     ],
-                  ],
+                  ),
                 ),
-              ),
               Divider(height: 1, color: cs.outlineVariant),
               Expanded(
                 child: CommentFontScaler(

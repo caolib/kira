@@ -155,7 +155,7 @@ extension _NovelReaderTtsPart on _NovelReaderPageState {
     if (!mounted) return;
     await showAppSheet<void>(
       context,
-      maxHeightFactor: 0.72,
+      title: AppLocalizations.of(context)!.novelTtsSettings,
       child: NovelTtsSettingsSheet(controller: controller),
     );
   }

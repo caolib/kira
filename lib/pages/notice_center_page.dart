@@ -202,7 +202,7 @@ class _NoticeCenterPageState extends State<NoticeCenterPage> {
     final searchTarget = targetId ?? SettingSearchScope.targetOf(context);
     await showAppSheet<void>(
       context,
-      maxHeightFactor: 0.9,
+      title: AppLocalizations.of(context)!.noticeSettingsTooltip,
       child: SettingSearchScope(
         targetId: searchTarget,
         child: StatefulBuilder(

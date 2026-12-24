@@ -87,7 +87,6 @@ class _ChapterCommentsSheetState extends State<ChapterCommentsSheet>
   final _commentToolbarKey = GlobalKey();
   double _commentToolbarHeight = 0;
   static const _sheetMaxHeightFactor = 0.85;
-  static const _mergedCommentSheetMaxHeightFactor = 0.5;
 
   final _api = ApiClient();
   final _user = UserManager();
@@ -349,67 +348,63 @@ class _ChapterCommentsSheetState extends State<ChapterCommentsSheet>
     final countLabel = _buildCountLabel(l10n);
     _measureCommentToolbar();
 
-    return GestureDetector(
-      onTap: () => Navigator.of(context).pop(),
-      behavior: HitTestBehavior.translucent,
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: GestureDetector(
-          onTap: () {},
-          child: SizedBox(
-            width: sheetWidth,
-            height: MediaQuery.of(context).size.height * _sheetMaxHeightFactor,
-            child: Stack(
-              children: [
-                Material(
-                  color: AppSheet.backgroundColor(cs),
-                  borderRadius: AppSheet.borderRadius,
-                  clipBehavior: Clip.antiAlias,
-                  child: SafeArea(
-                    top: false,
-                    child: Column(
-                      children: [
-                        const AppSheetHandle(),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      l10n.chapterCommentsTitle,
-                                      style: tt.titleMedium?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                  if (_aiSettings.hasApiKey &&
-                                      _aiSettings.summaryEnabled)
-                                    IconButton(
-                                      tooltip: _aiSummary.isEmpty
-                                          ? l10n.chapterCommentsAiSummaryTooltip
-                                          : l10n.chapterCommentsRegenerateAiSummaryTooltip,
-                                      onPressed: _summarizing
-                                          ? null
-                                          : _summarizeComments,
-                                      icon: Icon(
-                                        Icons.smart_toy_outlined,
-                                        color: _summarizing
-                                            ? cs.onSurfaceVariant
-                                            : cs.primary,
-                                      ),
-                                    ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final height = constraints.hasBoundedHeight
+            ? constraints.maxHeight
+            : MediaQuery.sizeOf(context).height * _sheetMaxHeightFactor;
+        return GestureDetector(
+          onTap: () => Navigator.of(context).pop(),
+          behavior: HitTestBehavior.translucent,
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: GestureDetector(
+              onTap: () {},
+              child: SizedBox(
+                width: sheetWidth,
+                height: height,
+                child: Stack(
+                  children: [
+                    Material(
+                      color: AppSheet.backgroundColor(cs),
+                      borderRadius: AppSheet.borderRadius,
+                      clipBehavior: Clip.antiAlias,
+                      child: SafeArea(
+                        top: false,
+                        child: Column(
+                          children: [
+                            const AppSheetHandle(),
+                            AppSheetHeader(
+                              title: l10n.chapterCommentsTitle,
+                              trailingActions: [
+                                if (_aiSettings.hasApiKey &&
+                                    _aiSettings.summaryEnabled)
                                   IconButton(
-                                    tooltip: l10n.commentSettingsTitle,
-                                    onPressed: _showCommentSettings,
-                                    icon: const Icon(Icons.tune),
+                                    tooltip: _aiSummary.isEmpty
+                                        ? l10n.chapterCommentsAiSummaryTooltip
+                                        : l10n.chapterCommentsRegenerateAiSummaryTooltip,
+                                    onPressed: _summarizing
+                                        ? null
+                                        : _summarizeComments,
+                                    icon: Icon(
+                                      Icons.smart_toy_outlined,
+                                      color: _summarizing
+                                          ? cs.onSurfaceVariant
+                                          : cs.primary,
+                                    ),
+                                    visualDensity: VisualDensity.compact,
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: AppSpacing.xs),
-                              Row(
+                                IconButton(
+                                  tooltip: l10n.commentSettingsTitle,
+                                  onPressed: _showCommentSettings,
+                                  icon: const Icon(Icons.tune),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              ],
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                              child: Row(
                                 key: const ValueKey(
                                   'chapter-comments-subtitle',
                                 ),
@@ -439,78 +434,78 @@ class _ChapterCommentsSheetState extends State<ChapterCommentsSheet>
                                   ],
                                 ],
                               ),
-                            ],
-                          ),
-                        ),
-                        Divider(height: 1, color: cs.outlineVariant),
-                        Expanded(
-                          child: ExcludeSemantics(
-                            child: CommentFontScaler(
-                              scale: _commentFontScale,
-                              child: _buildBody(context, cs, tt),
                             ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  right: AppSpacing.lg,
-                  bottom: AppSpacing.lg,
-                  child: ValueListenableBuilder<bool>(
-                    valueListenable: showFloatingButtons,
-                    builder: (context, visible, child) {
-                      final duration = adaptiveDuration(
-                        context,
-                        const Duration(milliseconds: 220),
-                      );
-                      return ExcludeFocus(
-                        excluding: !visible,
-                        child: IgnorePointer(
-                          ignoring: !visible,
-                          child: ExcludeSemantics(
-                            excluding: !visible,
-                            child: AnimatedSlide(
-                              offset: visible
-                                  ? Offset.zero
-                                  : const Offset(0, 1.2),
-                              curve: Curves.easeInOutCubic,
-                              duration: duration,
-                              child: AnimatedOpacity(
-                                opacity: visible ? 1 : 0,
-                                duration: duration,
-                                child: SafeArea(top: false, child: child!),
+                            Divider(height: 1, color: cs.outlineVariant),
+                            Expanded(
+                              child: ExcludeSemantics(
+                                child: CommentFontScaler(
+                                  scale: _commentFontScale,
+                                  child: _buildBody(context, cs, tt),
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                      );
-                    },
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: sheetWidth - AppSpacing.lg * 2,
-                      ),
-                      child: ChapterCommentToolbar(
-                        key: _commentToolbarKey,
-                        onComment: _showPostCommentDialog,
-                        onCatalog: () {
-                          widget.onBackToCatalog?.call();
-                          Navigator.of(context).pop('back_to_catalog');
-                        },
-                        hasNextChapter: widget.hasNextChapter,
-                        onNextChapter: widget.onNextChapter,
-                        onScrollToTop: _scrollToTop,
-                        onClose: () => Navigator.of(context).maybePop(),
                       ),
                     ),
-                  ),
-                ),
-              ],
-            ), // Stack
-          ), // SizedBox
-        ), // GestureDetector (inner)
-      ), // Align
-    ); // GestureDetector (outer)
+                    Positioned(
+                      right: AppSpacing.lg,
+                      bottom: AppSpacing.lg,
+                      child: ValueListenableBuilder<bool>(
+                        valueListenable: showFloatingButtons,
+                        builder: (context, visible, child) {
+                          final duration = adaptiveDuration(
+                            context,
+                            const Duration(milliseconds: 220),
+                          );
+                          return ExcludeFocus(
+                            excluding: !visible,
+                            child: IgnorePointer(
+                              ignoring: !visible,
+                              child: ExcludeSemantics(
+                                excluding: !visible,
+                                child: AnimatedSlide(
+                                  offset: visible
+                                      ? Offset.zero
+                                      : const Offset(0, 1.2),
+                                  curve: Curves.easeInOutCubic,
+                                  duration: duration,
+                                  child: AnimatedOpacity(
+                                    opacity: visible ? 1 : 0,
+                                    duration: duration,
+                                    child: SafeArea(top: false, child: child!),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: sheetWidth - AppSpacing.lg * 2,
+                          ),
+                          child: ChapterCommentToolbar(
+                            key: _commentToolbarKey,
+                            onComment: _showPostCommentDialog,
+                            onCatalog: () {
+                              widget.onBackToCatalog?.call();
+                              Navigator.of(context).pop('back_to_catalog');
+                            },
+                            hasNextChapter: widget.hasNextChapter,
+                            onNextChapter: widget.onNextChapter,
+                            onScrollToTop: _scrollToTop,
+                            onClose: () => Navigator.of(context).maybePop(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ), // Stack
+              ), // SizedBox
+            ), // GestureDetector (inner)
+          ), // Align
+        ); // GestureDetector (outer)
+      },
+    );
   }
 }

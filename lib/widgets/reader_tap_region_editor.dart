@@ -128,18 +128,12 @@ class ReaderTapRegionEditorState extends State<ReaderTapRegionEditor> {
     final l10n = AppLocalizations.of(context)!;
     return showAppSheet<ReaderTapAction>(
       context,
+      title: l10n.readerTapChooseAction,
       maxHeightFactor: 0.8,
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Text(
-                l10n.readerTapChooseAction,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
             for (final action in ReaderTapAction.values)
               ListTile(
                 leading: Icon(_actionIcon(action)),

@@ -11,39 +11,19 @@ extension _ComicActions on _ComicCommentsSheetState {
     final comment = entry.primaryComment;
     final canBlock = !entry.isMerged;
 
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
-      ),
-      builder: (sheetContext) {
-        final cs = Theme.of(sheetContext).colorScheme;
-        final tt = Theme.of(sheetContext).textTheme;
-        return SafeArea(
-          child: SingleChildScrollView(
+    final action = await showAppSheet<String>(
+      context,
+      title: l10n.chapterCommentsActionTitle,
+      child: Builder(
+        builder: (sheetContext) {
+          final cs = Theme.of(sheetContext).colorScheme;
+          final tt = Theme.of(sheetContext).textTheme;
+          return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      l10n.chapterCommentsActionTitle,
-                      style: tt.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      tooltip: l10n.closeButton,
-                      onPressed: () => Navigator.of(sheetContext).pop(),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
@@ -84,9 +64,9 @@ extension _ComicActions on _ComicCommentsSheetState {
                   ),
               ],
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
 
     if (!mounted || action == null) return;
@@ -106,39 +86,19 @@ extension _ComicActions on _ComicCommentsSheetState {
     final content = comment.comment.trim();
     if (content.isEmpty) return;
 
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
-      ),
-      builder: (sheetContext) {
-        final cs = Theme.of(sheetContext).colorScheme;
-        final tt = Theme.of(sheetContext).textTheme;
-        return SafeArea(
-          child: SingleChildScrollView(
+    final action = await showAppSheet<String>(
+      context,
+      title: l10n.chapterCommentsActionTitle,
+      child: Builder(
+        builder: (sheetContext) {
+          final cs = Theme.of(sheetContext).colorScheme;
+          final tt = Theme.of(sheetContext).textTheme;
+          return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      l10n.chapterCommentsActionTitle,
-                      style: tt.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      tooltip: l10n.closeButton,
-                      onPressed: () => Navigator.of(sheetContext).pop(),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
@@ -178,9 +138,9 @@ extension _ComicActions on _ComicCommentsSheetState {
                 ),
               ],
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
 
     if (!mounted || action == null) return;
@@ -268,68 +228,45 @@ extension _ComicActions on _ComicCommentsSheetState {
   }
 
   Future<void> _showCommentSettings() async {
-    await showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      constraints: BoxConstraints(
-        maxWidth: AppSheet.maxWidth,
-        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+    await showAppSheet<void>(
+      context,
+      title: AppLocalizations.of(context)!.comicCommentSettingsTooltip,
+      avoidKeyboard: true,
+      child: ExcludeSemantics(
+        child: CommentSettingsPanel(
+          isChapterComments: false,
+          useCompactLayout: _user.commentCompactLayout,
+          showUserAvatar: _user.commentShowAvatar,
+          showUserName: _user.commentShowUserName,
+          showCommentTime: _user.commentShowTime,
+          commentFontScale: _user.commentFontScale,
+          commentPreload: _user.commentPreload,
+          commentInitialPages: _user.commentInitialPages,
+          onLayoutChanged: (_) {},
+          onShowAvatarChanged: (v) {
+            if (!mounted) return;
+            _setState(() {});
+            _user.setCommentShowAvatar(v);
+          },
+          onShowUserNameChanged: (v) {
+            if (!mounted) return;
+            _setState(() {});
+            _user.setCommentShowUserName(v);
+          },
+          onShowCommentTimeChanged: (v) {
+            if (!mounted) return;
+            _setState(() {});
+            _user.setCommentShowTime(v);
+          },
+          onFontScaleChanged: (v) {
+            if (!mounted) return;
+            _setState(() {});
+            _user.setCommentFontScale(v);
+          },
+          onPreloadChanged: (v) => _user.setCommentPreload(v),
+          onInitialPagesChanged: (v) => _user.setCommentInitialPages(v),
+        ),
       ),
-      builder: (sheetContext) {
-        final sheetSize = MediaQuery.sizeOf(sheetContext);
-        // 键盘弹出时面板顶边保持不动、底边抬到输入法上方，否则输入法
-        // 会盖住面板底部的屏蔽词输入框。
-        final keyboard = MediaQuery.viewInsetsOf(sheetContext).bottom;
-        final sheetHeight = (sheetSize.height * 0.85 - keyboard)
-            .clamp(0.0, sheetSize.height)
-            .toDouble();
-        return Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: EdgeInsets.only(bottom: keyboard),
-            child: SizedBox(
-              width: double.infinity,
-              height: sheetHeight,
-              child: ExcludeSemantics(
-                child: CommentSettingsPanel(
-                  isChapterComments: false,
-                  useCompactLayout: _user.commentCompactLayout,
-                  showUserAvatar: _user.commentShowAvatar,
-                  showUserName: _user.commentShowUserName,
-                  showCommentTime: _user.commentShowTime,
-                  commentFontScale: _user.commentFontScale,
-                  commentPreload: _user.commentPreload,
-                  commentInitialPages: _user.commentInitialPages,
-                  onLayoutChanged: (_) {},
-                  onShowAvatarChanged: (v) {
-                    if (!mounted) return;
-                    _setState(() {});
-                    _user.setCommentShowAvatar(v);
-                  },
-                  onShowUserNameChanged: (v) {
-                    if (!mounted) return;
-                    _setState(() {});
-                    _user.setCommentShowUserName(v);
-                  },
-                  onShowCommentTimeChanged: (v) {
-                    if (!mounted) return;
-                    _setState(() {});
-                    _user.setCommentShowTime(v);
-                  },
-                  onFontScaleChanged: (v) {
-                    if (!mounted) return;
-                    _setState(() {});
-                    _user.setCommentFontScale(v);
-                  },
-                  onPreloadChanged: (v) => _user.setCommentPreload(v),
-                  onInitialPagesChanged: (v) => _user.setCommentInitialPages(v),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
     );
     if (!mounted) return;
     // 编辑屏蔽词/屏蔽用户后，重新过滤已加载的评论。

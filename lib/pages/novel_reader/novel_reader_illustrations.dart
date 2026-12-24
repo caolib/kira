@@ -206,8 +206,13 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
   Future<void> _showSettings() async {
     await showAppSheet<void>(
       context,
-      maxHeightFactor: 0.7,
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      title: AppLocalizations.of(context)!.readerSettingsTitle,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.lg,
+      ),
       child: StatefulBuilder(
         builder: (context, updatePanel) {
           final l10n = AppLocalizations.of(context)!;
@@ -216,11 +221,6 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  l10n.readerSettingsTitle,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppSpacing.lg),
                 SettingsSection(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

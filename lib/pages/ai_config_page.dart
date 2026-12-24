@@ -310,145 +310,130 @@ class _AiConfigPageState extends State<AiConfigPage> {
     final l10n = AppLocalizations.of(context)!;
     await _persistCurrentSession();
     if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(
+    await showAppSheet<void>(
+      context,
+      title: l10n.aiConfigSessionHistory,
+      child: StatefulBuilder(
         builder: (ctx, setLocal) {
           final cs = Theme.of(ctx).colorScheme;
-          return SafeArea(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(ctx).size.height * 0.75,
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton.icon(
+                      onPressed: () {
+                        setState(() {
+                          _activeSessionId = null;
+                          _messages.clear();
+                        });
+                        Navigator.pop(ctx);
+                      },
+                      icon: const Icon(Icons.add, size: 18),
+                      label: Text(l10n.aiConfigNewSession),
+                    ),
+                    TextButton.icon(
+                      onPressed: () async {
+                        setState(() {
+                          _sessions.clear();
+                          _activeSessionId = null;
+                          _messages.clear();
+                        });
+                        setLocal(() {});
+                        await _saveSessions();
+                      },
+                      icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                      label: Text(l10n.aiConfigClearSessions),
+                    ),
+                    IconButton(
+                      tooltip: l10n.closeButton,
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            l10n.aiConfigSessionHistory,
-                            style: Theme.of(ctx).textTheme.titleMedium,
-                          ),
+              const Divider(height: 1),
+              if (_sessions.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Text(
+                    l10n.aiConfigNoSessionHistory,
+                    style: TextStyle(color: cs.onSurfaceVariant),
+                  ),
+                )
+              else
+                Flexible(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: _sessions.length,
+                    itemBuilder: (_, index) {
+                      final session = _sessions[index];
+                      final selected = session.id == _activeSessionId;
+                      final preview = session.messages
+                          .where((message) => message.content.isNotEmpty)
+                          .lastOrNull
+                          ?.content
+                          .replaceAll(RegExp(r'\s+'), ' ')
+                          .trim();
+                      return ListTile(
+                        selected: selected,
+                        leading: Icon(
+                          selected
+                              ? Icons.chat_bubble
+                              : Icons.chat_bubble_outline,
                         ),
-                        TextButton.icon(
-                          onPressed: () {
-                            setState(() {
-                              _activeSessionId = null;
-                              _messages.clear();
-                            });
-                            Navigator.pop(ctx);
-                          },
-                          icon: const Icon(Icons.add, size: 18),
-                          label: Text(l10n.aiConfigNewSession),
+                        title: Text(
+                          session.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        TextButton.icon(
+                        subtitle: Text(
+                          preview == null || preview.isEmpty
+                              ? l10n.aiConfigMessageCount(
+                                  session.messages.length,
+                                )
+                              : preview,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: IconButton(
+                          tooltip: l10n.aiConfigDeleteSession,
+                          icon: Icon(Icons.delete_outline, color: cs.error),
                           onPressed: () async {
+                            final removedActive =
+                                session.id == _activeSessionId;
                             setState(() {
-                              _sessions.clear();
-                              _activeSessionId = null;
-                              _messages.clear();
+                              _sessions.removeWhere(
+                                (item) => item.id == session.id,
+                              );
+                              if (removedActive) {
+                                _activeSessionId = null;
+                                _messages.clear();
+                              }
                             });
                             setLocal(() {});
                             await _saveSessions();
                           },
-                          icon: const Icon(
-                            Icons.delete_sweep_outlined,
-                            size: 18,
-                          ),
-                          label: Text(l10n.aiConfigClearSessions),
                         ),
-                        IconButton(
-                          tooltip: l10n.closeButton,
-                          icon: const Icon(Icons.close),
-                          onPressed: () => Navigator.pop(ctx),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  if (_sessions.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Text(
-                        l10n.aiConfigNoSessionHistory,
-                        style: TextStyle(color: cs.onSurfaceVariant),
-                      ),
-                    )
-                  else
-                    Flexible(
-                      child: ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: _sessions.length,
-                        itemBuilder: (_, index) {
-                          final session = _sessions[index];
-                          final selected = session.id == _activeSessionId;
-                          final preview = session.messages
-                              .where((message) => message.content.isNotEmpty)
-                              .lastOrNull
-                              ?.content
-                              .replaceAll(RegExp(r'\s+'), ' ')
-                              .trim();
-                          return ListTile(
-                            selected: selected,
-                            leading: Icon(
-                              selected
-                                  ? Icons.chat_bubble
-                                  : Icons.chat_bubble_outline,
-                            ),
-                            title: Text(
-                              session.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: Text(
-                              preview == null || preview.isEmpty
-                                  ? l10n.aiConfigMessageCount(
-                                      session.messages.length,
-                                    )
-                                  : preview,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            trailing: IconButton(
-                              tooltip: l10n.aiConfigDeleteSession,
-                              icon: Icon(Icons.delete_outline, color: cs.error),
-                              onPressed: () async {
-                                final removedActive =
-                                    session.id == _activeSessionId;
-                                setState(() {
-                                  _sessions.removeWhere(
-                                    (item) => item.id == session.id,
-                                  );
-                                  if (removedActive) {
-                                    _activeSessionId = null;
-                                    _messages.clear();
-                                  }
-                                });
-                                setLocal(() {});
-                                await _saveSessions();
-                              },
-                            ),
-                            onTap: () {
-                              setState(() {
-                                _activeSessionId = session.id;
-                                _messages
-                                  ..clear()
-                                  ..addAll(session.messages);
-                              });
-                              Navigator.pop(ctx);
-                              _scrollToBottom();
-                            },
-                          );
+                        onTap: () {
+                          setState(() {
+                            _activeSessionId = session.id;
+                            _messages
+                              ..clear()
+                              ..addAll(session.messages);
+                          });
+                          Navigator.pop(ctx);
+                          _scrollToBottom();
                         },
-                      ),
-                    ),
-                ],
-              ),
-            ),
+                      );
+                    },
+                  ),
+                ),
+            ],
           );
         },
       ),
@@ -460,97 +445,74 @@ class _AiConfigPageState extends State<AiConfigPage> {
     final choices = _modelChoices;
     if (choices.isEmpty) return;
 
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) {
-        final cs = Theme.of(ctx).colorScheme;
-        final active = _settings.activeProvider;
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(ctx).size.height * 0.75,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l10n.chapterCommentsSwitchModel,
-                          style: Theme.of(ctx).textTheme.titleMedium,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: l10n.closeButton,
-                        icon: const Icon(Icons.close),
-                        onPressed: () => Navigator.pop(ctx),
-                      ),
-                    ],
-                  ),
-                ),
-                Flexible(
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: choices.length,
-                    itemBuilder: (_, index) {
-                      final choice = choices[index];
-                      final showHeader =
-                          index == 0 ||
-                          choices[index - 1].providerId != choice.providerId;
-                      final selected =
-                          active.id == choice.providerId &&
-                          active.model == choice.model;
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (showHeader) ...[
-                            if (index > 0) const Divider(height: 1),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-                              child: Text(
-                                choice.providerName,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: cs.onSurfaceVariant,
-                                  fontWeight: FontWeight.w600,
-                                ),
+    await showAppSheet<void>(
+      context,
+      title: l10n.chapterCommentsSwitchModel,
+      child: Builder(
+        builder: (ctx) {
+          final cs = Theme.of(ctx).colorScheme;
+          final active = _settings.activeProvider;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: choices.length,
+                  itemBuilder: (_, index) {
+                    final choice = choices[index];
+                    final showHeader =
+                        index == 0 ||
+                        choices[index - 1].providerId != choice.providerId;
+                    final selected =
+                        active.id == choice.providerId &&
+                        active.model == choice.model;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (showHeader) ...[
+                          if (index > 0) const Divider(height: 1),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                            child: Text(
+                              choice.providerName,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: cs.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                          ],
-                          ListTile(
-                            dense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 24,
-                            ),
-                            title: Text(choice.model),
-                            trailing: selected
-                                ? Icon(Icons.check, color: cs.primary)
-                                : null,
-                            selected: selected,
-                            onTap: () async {
-                              await _settings.setActiveModel(
-                                providerId: choice.providerId,
-                                model: choice.model,
-                              );
-                              if (ctx.mounted) Navigator.pop(ctx);
-                            },
                           ),
                         ],
-                      );
-                    },
-                  ),
+                        ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                          ),
+                          title: Text(choice.model),
+                          trailing: selected
+                              ? Icon(Icons.check, color: cs.primary)
+                              : null,
+                          selected: selected,
+                          onTap: () async {
+                            await _settings.setActiveModel(
+                              providerId: choice.providerId,
+                              model: choice.model,
+                            );
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          },
+                        ),
+                      ],
+                    );
+                  },
                 ),
-                const SizedBox(height: AppSpacing.sm),
-              ],
-            ),
-          ),
-        );
-      },
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+          );
+        },
+      ),
     );
   }
 

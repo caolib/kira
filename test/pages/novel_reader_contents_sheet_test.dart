@@ -233,6 +233,8 @@ Future<_SheetResult> _openSheet(
             onPressed: () async {
               result.selection = await showAppSheet<(String, int)>(
                 context,
+                title: AppLocalizations.of(context)!.novelReaderContents,
+                closeButtonKey: const ValueKey('novel-toc-close'),
                 heightFactor: 0.85,
                 child: NovelReaderContentsSheet(
                   repository: repository,
@@ -798,8 +800,8 @@ void main() {
     });
     await _openSheet(tester, repository);
 
-    // 目录本身就是目录，不再重复标题、定位按钮或阅读状态说明。
-    expect(find.text('目录'), findsNothing);
+    // 顶栏统一居中展示「目录」标题与右上角关闭按钮，不再保留冗余定位按钮或阅读状态说明。
+    expect(find.text('目录'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('novel-toc-locate-current')),
       findsNothing,
@@ -876,14 +878,15 @@ void main() {
       expect(title.maxLines, 1);
       expect(title.overflow, TextOverflow.ellipsis);
 
-      // 卷名胶囊有硬上限，长卷名不会把顶部行撑破，也不会挤掉关闭入口。
+      // 卷名胶囊有硬上限，不会撑破弹层宽度；关闭按钮固定在弹层右上角。
+      final appSheet = tester.getRect(find.byType(AppSheet));
       final pill = tester.getRect(find.byType(SelectTile<String>));
       final close = tester.getRect(
         find.byKey(const ValueKey('novel-toc-close')),
       );
-      expect(pill.left, greaterThanOrEqualTo(sheet.left - 0.01));
-      expect(pill.right, lessThanOrEqualTo(close.left + 0.01));
-      expect(close.right, lessThanOrEqualTo(sheet.right + 0.01));
+      expect(pill.left, greaterThanOrEqualTo(appSheet.left - 0.01));
+      expect(pill.right, lessThanOrEqualTo(appSheet.right + 0.01));
+      expect(close.right, lessThanOrEqualTo(appSheet.right + 0.01));
       expect(tester.takeException(), isNull);
     },
   );

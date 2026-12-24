@@ -116,6 +116,7 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
     final initial = draft;
     await showAppSheet<void>(
       context,
+      showCloseButton: false,
       heightFactor: 1,
       maxHeightFactor: 1,
       maxWidth: double.infinity,
@@ -139,16 +140,16 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
     final tt = Theme.of(context).textTheme;
     final original = widget.showEpubLayout && _settings.epubOriginalLayout;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.lg,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            l10n.novelReaderSettings,
-            style: tt.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: AppSpacing.xl),
           if (widget.showEpubLayout) ...[
             SettingsSection(
               child: SwitchListTile.adaptive(

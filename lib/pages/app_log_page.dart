@@ -199,7 +199,7 @@ class _AppLogPageState extends State<AppLogPage> {
     final searchTarget = targetId ?? SettingSearchScope.targetOf(context);
     showAppSheet<void>(
       context,
-      maxHeightFactor: 0.9,
+      title: AppLocalizations.of(context)!.appLogSettingsTitle,
       child: SettingSearchScope(
         targetId: searchTarget,
         child: ValueListenableBuilder<int>(
@@ -375,16 +375,18 @@ class _LogSettingsPanelState extends State<_LogSettingsPanel> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final tt = Theme.of(context).textTheme;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.lg,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(l10n.appLogSettingsTitle, style: tt.titleMedium),
-          const SizedBox(height: AppSpacing.sm),
           SettingsSection(
             key: const ValueKey('log-recording-settings-card'),
             child: Column(

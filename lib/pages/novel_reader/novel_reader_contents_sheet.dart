@@ -193,36 +193,24 @@ class _NovelReaderContentsSheetState extends State<NovelReaderContentsSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Semantics(
-                    label: l10n.novelReaderVolume,
-                    child: SelectTile<String>(
-                      key: ValueKey('novel-volume-$_selected'),
-                      value: _selected,
-                      leadingIcon: Icons.menu_book_outlined,
-                      menuMaxCharacters: 8,
-                      items: [
-                        for (final choice in choices.entries)
-                          SelectItem(choice.key, choice.value),
-                      ],
-                      onChanged: (id) {
-                        if (id != _selected) unawaited(_loadDetail(id));
-                      },
-                    ),
-                  ),
-                ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Semantics(
+              label: l10n.novelReaderVolume,
+              child: SelectTile<String>(
+                key: ValueKey('novel-volume-$_selected'),
+                value: _selected,
+                leadingIcon: Icons.menu_book_outlined,
+                menuMaxCharacters: 8,
+                items: [
+                  for (final choice in choices.entries)
+                    SelectItem(choice.key, choice.value),
+                ],
+                onChanged: (id) {
+                  if (id != _selected) unawaited(_loadDetail(id));
+                },
               ),
-              IconButton(
-                key: const ValueKey('novel-toc-close'),
-                tooltip: l10n.closeButton,
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close),
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           SizedBox(

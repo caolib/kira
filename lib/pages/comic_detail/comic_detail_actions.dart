@@ -43,13 +43,12 @@ extension _ComicDetailActions on _ComicDetailPageState {
       return;
     }
 
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width),
-      backgroundColor: Colors.transparent,
-      builder: (_) =>
-          ComicCommentsSheet(comicId: comicId, comicName: comic.name),
+    await showAppSheet<void>(
+      context,
+      maxWidth: MediaQuery.sizeOf(context).width,
+      showHandle: false,
+      showCloseButton: false,
+      child: ComicCommentsSheet(comicId: comicId, comicName: comic.name),
     );
   }
 

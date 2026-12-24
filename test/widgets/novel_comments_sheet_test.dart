@@ -190,6 +190,7 @@ class _Harness {
           path: '/',
           builder: (_, _) => Scaffold(
             body: AppSheet(
+              showCloseButton: false,
               heightFactor: 0.85,
               child: NovelCommentsSheet(
                 bookUuid: _bookUuid,
@@ -1211,7 +1212,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byTooltip('回到顶部'), findsOneWidget);
-    expect(find.byTooltip('关闭'), findsOneWidget);
+    expect(find.byKey(const ValueKey('app-sheet-close')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(
+          const ValueKey('novel-comment-floating-buttons-opacity'),
+        ),
+        matching: find.byTooltip('关闭'),
+      ),
+      findsOneWidget,
+    );
     await tester.fling(
       find.byType(CustomScrollView),
       const Offset(0, -10000),

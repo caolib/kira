@@ -66,17 +66,13 @@ extension _BookshelfToolbar on _BookshelfPageState {
 
   void _showOrderingSheet(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final tt = Theme.of(context).textTheme;
-    showModalBottomSheet(
-      context: context,
-      builder: (_) => SafeArea(
+    showAppSheet<void>(
+      context,
+      title: l10n.sortMethod,
+      child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(l10n.sortMethod, style: tt.titleMedium),
-            ),
             OrderingTile(
               icon: Icons.update,
               title: l10n.sortByUpdateTime,

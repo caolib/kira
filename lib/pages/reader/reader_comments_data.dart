@@ -220,12 +220,12 @@ extension _ReaderCommentsData on _ReaderPageState {
         ? detail.commentTotal
         : (useCachedComments ? _cachedCommentTotalFor(detail.uuid) : null);
 
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width),
-      backgroundColor: Colors.transparent,
-      builder: (_) => ChapterCommentsSheet(
+    final action = await showAppSheet<String>(
+      context,
+      maxWidth: MediaQuery.sizeOf(context).width,
+      showHandle: false,
+      showCloseButton: false,
+      child: ChapterCommentsSheet(
         chapterUuid: detail.uuid,
         comicName: widget.comicName ?? widget.pathWord,
         chapterName: detail.name,

@@ -184,24 +184,14 @@ class _NovelThemeSettingsSheetState extends State<_NovelThemeSettingsSheet> {
           key: const ValueKey('novel-theme-settings-sheet'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                IconButton(
-                  key: const ValueKey('novel-theme-settings-back'),
-                  tooltip: l10n.novelReaderBack,
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.arrow_back),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    l10n.novelReaderTheme,
-                    style: tt.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
+            AppSheetHeader(
+              title: l10n.novelReaderTheme,
+              leading: IconButton(
+                key: const ValueKey('novel-theme-settings-back'),
+                tooltip: l10n.novelReaderBack,
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.arrow_back),
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
             Container(

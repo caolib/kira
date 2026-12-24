@@ -679,7 +679,7 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
     if (book == null || book.uuid.isEmpty) return;
     await showAppSheet<void>(
       context,
-      heightFactor: 0.85,
+      showCloseButton: false,
       child: NovelCommentsSheet(
         bookUuid: book.uuid,
         bookName: book.name,

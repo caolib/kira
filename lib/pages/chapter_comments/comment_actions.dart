@@ -16,73 +16,71 @@ extension _ChapterCommentActions on _ChapterCommentsSheetState {
         return tb.compareTo(ta); // 从新到旧
       });
 
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      constraints: BoxConstraints(
-        minHeight: MediaQuery.sizeOf(context).height / 3,
-        maxHeight:
-            MediaQuery.sizeOf(context).height *
-            _ChapterCommentsSheetState._mergedCommentSheetMaxHeightFactor,
-      ),
-      builder: (sheetContext) {
-        final cs = Theme.of(sheetContext).colorScheme;
-        final tt = Theme.of(sheetContext).textTheme;
-        final earliest = comments.isEmpty
-            ? null
-            : TimeFormat.relativeOf(comments.last.createAt, l10n);
-        final latest = comments.isEmpty
-            ? null
-            : TimeFormat.relativeOf(comments.first.createAt, l10n);
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (earliest != null && latest != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Text(
-                    '$earliest ~ $latest',
-                    textAlign: TextAlign.center,
-                    style: _buildCommentTimeStyle(tt, cs),
+    await showAppSheet<void>(
+      context,
+      title: l10n.chapterCommentsComment,
+      child: Builder(
+        builder: (sheetContext) {
+          final cs = Theme.of(sheetContext).colorScheme;
+          final tt = Theme.of(sheetContext).textTheme;
+          final earliest = comments.isEmpty
+              ? null
+              : TimeFormat.relativeOf(comments.last.createAt, l10n);
+          final latest = comments.isEmpty
+              ? null
+              : TimeFormat.relativeOf(comments.first.createAt, l10n);
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: MediaQuery.sizeOf(sheetContext).height / 3 - 40,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (earliest != null && latest != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: Text(
+                      '$earliest ~ $latest',
+                      textAlign: TextAlign.center,
+                      style: _buildCommentTimeStyle(tt, cs),
+                    ),
+                  ),
+                Flexible(
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    shrinkWrap: true,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            return Wrap(
+                              spacing:
+                                  _ChapterCommentsSheetState._commentRowSpacing,
+                              runSpacing:
+                                  _ChapterCommentsSheetState._commentRowSpacing,
+                              children: [
+                                for (final c in comments)
+                                  _buildMergedUserCard(
+                                    context,
+                                    c,
+                                    l10n,
+                                    constraints.maxWidth,
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              Flexible(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  shrinkWrap: true,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          return Wrap(
-                            spacing:
-                                _ChapterCommentsSheetState._commentRowSpacing,
-                            runSpacing:
-                                _ChapterCommentsSheetState._commentRowSpacing,
-                            children: [
-                              for (final c in comments)
-                                _buildMergedUserCard(
-                                  context,
-                                  c,
-                                  l10n,
-                                  constraints.maxWidth,
-                                ),
-                            ],
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 

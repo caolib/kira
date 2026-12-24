@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
-import '../../l10n/app_localizations.dart';
 import '../../models/novel_reader_rich.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
@@ -21,7 +20,6 @@ class NovelReaderEpubContents extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final currentItem = document.itemFor(position);
@@ -43,26 +41,6 @@ class NovelReaderEpubContents extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: AppSpacing.md,
-                  ),
-                  child: Text(
-                    l10n.novelReaderContents,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: l10n.closeButton,
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close),
-              ),
-            ],
-          ),
           const Divider(height: 1),
           Expanded(
             child: ScrollablePositionedList.builder(

@@ -40,6 +40,7 @@ Future<void> _mount(
         builder: (context) => TextButton(
           onPressed: () => showAppSheet<void>(
             context,
+            title: AppLocalizations.of(context)!.novelReaderSettings,
             maxHeightFactor: 0.7,
             barrierColor: Colors.transparent,
             fadeOutWhen: dragPreview,

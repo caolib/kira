@@ -1083,7 +1083,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     if (toc != null && document != null) {
       final target = await showAppSheet<NovelReaderTarget>(
         context,
-        heightFactor: 0.85,
+        title: AppLocalizations.of(context)!.novelReaderContents,
         child: NovelReaderEpubContents(
           items: toc,
           document: document,
@@ -1108,7 +1108,8 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     if (_source is EpubNovelReaderSource) return;
     final selection = await showAppSheet<Object?>(
       context,
-      heightFactor: 0.85,
+      title: AppLocalizations.of(context)!.novelReaderContents,
+      closeButtonKey: const ValueKey('novel-toc-close'),
       child: NovelReaderContentsSheet(
         repository: _repository,
         source: _source,
@@ -1311,7 +1312,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     try {
       await showAppSheet<void>(
         context,
-        maxHeightFactor: 0.7,
+        title: AppLocalizations.of(context)!.novelReaderSettings,
         barrierColor: Colors.transparent,
         fadeOutWhen: dragPreview,
         child: Builder(

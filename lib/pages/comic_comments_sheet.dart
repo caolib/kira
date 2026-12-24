@@ -115,50 +115,44 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final width = MediaQuery.sizeOf(context).width;
-    final height = MediaQuery.sizeOf(context).height * 0.85;
     final countLabel = _buildCountLabel(l10n);
 
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: SizedBox(
-        width: width,
-        height: height,
-        child: Stack(
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: AppSheet.backgroundColor(cs),
-                borderRadius: AppSheet.borderRadius,
-              ),
-              child: SafeArea(
-                top: false,
-                child: Column(
-                  children: [
-                    const AppSheetHandle(),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 14, 12, 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  l10n.comicCommentTitle,
-                                  style: tt.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              IconButton(
-                                onPressed: _showCommentSettings,
-                                tooltip: l10n.comicCommentSettingsTooltip,
-                                icon: const Icon(Icons.tune),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final height = constraints.hasBoundedHeight
+            ? constraints.maxHeight
+            : MediaQuery.sizeOf(context).height * 0.85;
+        return Align(
+          alignment: Alignment.bottomCenter,
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: Stack(
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppSheet.backgroundColor(cs),
+                    borderRadius: AppSheet.borderRadius,
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: Column(
+                      children: [
+                        const AppSheetHandle(),
+                        AppSheetHeader(
+                          title: l10n.comicCommentTitle,
+                          trailingActions: [
+                            IconButton(
+                              onPressed: _showCommentSettings,
+                              tooltip: l10n.comicCommentSettingsTooltip,
+                              icon: const Icon(Icons.tune),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ],
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                          child: Row(
                             key: const ValueKey('comic-comments-subtitle'),
                             children: [
                               Expanded(
@@ -184,129 +178,137 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
                               ],
                             ],
                           ),
-                        ],
-                      ),
+                        ),
+                        Divider(height: 1, color: cs.outlineVariant),
+                        Expanded(
+                          child: CommentFontScaler(
+                            scale: _user.commentFontScale,
+                            child: _buildBody(context, cs, tt),
+                          ),
+                        ),
+                      ],
                     ),
-                    Divider(height: 1, color: cs.outlineVariant),
-                    Expanded(
-                      child: CommentFontScaler(
-                        scale: _user.commentFontScale,
-                        child: _buildBody(context, cs, tt),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-            Positioned(
-              right: 16,
-              bottom: 16,
-              child: ValueListenableBuilder<bool>(
-                valueListenable: showFloatingButtons,
-                builder: (context, showFloatingButtons, child) {
-                  final buttonStyle = FilledButton.styleFrom(
-                    backgroundColor: cs.secondaryContainer,
-                    foregroundColor: cs.onSecondaryContainer,
-                    elevation: 6,
-                    shadowColor: AppShadows.floatingTint(0.22),
-                    minimumSize: const Size(0, 52),
-                    maximumSize: const Size.fromHeight(52),
-                    fixedSize: const Size.fromHeight(52),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    shape: RoundedRectangleBorder(borderRadius: AppRadius.smR),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  );
+                Positioned(
+                  right: 16,
+                  bottom: 16,
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: showFloatingButtons,
+                    builder: (context, showFloatingButtons, child) {
+                      final buttonStyle = FilledButton.styleFrom(
+                        backgroundColor: cs.secondaryContainer,
+                        foregroundColor: cs.onSecondaryContainer,
+                        elevation: 6,
+                        shadowColor: AppShadows.floatingTint(0.22),
+                        minimumSize: const Size(0, 52),
+                        maximumSize: const Size.fromHeight(52),
+                        fixedSize: const Size.fromHeight(52),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppRadius.smR,
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      );
 
-                  return AnimatedSlide(
-                    offset: showFloatingButtons
-                        ? Offset.zero
-                        : const Offset(0, 1.2),
-                    curve: Curves.easeInOutCubic,
-                    duration: const Duration(milliseconds: 260),
-                    child: AnimatedOpacity(
-                      opacity: showFloatingButtons ? 1.0 : 0.0,
-                      curve: Curves.easeInOutCubic,
-                      duration: const Duration(milliseconds: 260),
-                      child: SafeArea(
-                        top: false,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            FilledButton.icon(
-                              style: buttonStyle.copyWith(
-                                backgroundColor: WidgetStatePropertyAll(
-                                  cs.primary,
-                                ),
-                                foregroundColor: WidgetStatePropertyAll(
-                                  cs.onPrimary,
-                                ),
-                              ),
-                              onPressed: _showPostCommentDialog,
-                              icon: const Icon(Icons.comment_outlined),
-                              label: Text(l10n.chapterCommentsComment),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Column(
+                      return AnimatedSlide(
+                        offset: showFloatingButtons
+                            ? Offset.zero
+                            : const Offset(0, 1.2),
+                        curve: Curves.easeInOutCubic,
+                        duration: const Duration(milliseconds: 260),
+                        child: AnimatedOpacity(
+                          opacity: showFloatingButtons ? 1.0 : 0.0,
+                          curve: Curves.easeInOutCubic,
+                          duration: const Duration(milliseconds: 260),
+                          child: SafeArea(
+                            top: false,
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
-                                SizedBox.square(
-                                  dimension: 52,
-                                  child: FilledButton(
-                                    style: buttonStyle.copyWith(
-                                      padding: const WidgetStatePropertyAll(
-                                        EdgeInsets.zero,
-                                      ),
-                                      minimumSize: const WidgetStatePropertyAll(
-                                        Size.square(52),
-                                      ),
-                                      maximumSize: const WidgetStatePropertyAll(
-                                        Size.square(52),
-                                      ),
+                                FilledButton.icon(
+                                  style: buttonStyle.copyWith(
+                                    backgroundColor: WidgetStatePropertyAll(
+                                      cs.primary,
                                     ),
-                                    onPressed: _scrollToTop,
-                                    child: const Center(
-                                      child: Icon(Icons.arrow_upward_rounded),
+                                    foregroundColor: WidgetStatePropertyAll(
+                                      cs.onPrimary,
                                     ),
                                   ),
+                                  onPressed: _showPostCommentDialog,
+                                  icon: const Icon(Icons.comment_outlined),
+                                  label: Text(l10n.chapterCommentsComment),
                                 ),
-                                const SizedBox(height: AppSpacing.sm),
-                                SizedBox.square(
-                                  dimension: 52,
-                                  child: FilledButton(
-                                    style: buttonStyle.copyWith(
-                                      padding: const WidgetStatePropertyAll(
-                                        EdgeInsets.zero,
-                                      ),
-                                      minimumSize: const WidgetStatePropertyAll(
-                                        Size.square(52),
-                                      ),
-                                      maximumSize: const WidgetStatePropertyAll(
-                                        Size.square(52),
+                                const SizedBox(width: AppSpacing.sm),
+                                Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SizedBox.square(
+                                      dimension: 52,
+                                      child: FilledButton(
+                                        style: buttonStyle.copyWith(
+                                          padding: const WidgetStatePropertyAll(
+                                            EdgeInsets.zero,
+                                          ),
+                                          minimumSize:
+                                              const WidgetStatePropertyAll(
+                                                Size.square(52),
+                                              ),
+                                          maximumSize:
+                                              const WidgetStatePropertyAll(
+                                                Size.square(52),
+                                              ),
+                                        ),
+                                        onPressed: _scrollToTop,
+                                        child: const Center(
+                                          child: Icon(
+                                            Icons.arrow_upward_rounded,
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                    onPressed: () =>
-                                        Navigator.of(context).maybePop(),
-                                    child: const Center(
-                                      child: Icon(
-                                        Icons.keyboard_arrow_down_rounded,
+                                    const SizedBox(height: AppSpacing.sm),
+                                    SizedBox.square(
+                                      dimension: 52,
+                                      child: FilledButton(
+                                        style: buttonStyle.copyWith(
+                                          padding: const WidgetStatePropertyAll(
+                                            EdgeInsets.zero,
+                                          ),
+                                          minimumSize:
+                                              const WidgetStatePropertyAll(
+                                                Size.square(52),
+                                              ),
+                                          maximumSize:
+                                              const WidgetStatePropertyAll(
+                                                Size.square(52),
+                                              ),
+                                        ),
+                                        onPressed: () =>
+                                            Navigator.of(context).maybePop(),
+                                        child: const Center(
+                                          child: Icon(
+                                            Icons.keyboard_arrow_down_rounded,
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                  ),
+                                  ],
                                 ),
                               ],
                             ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
-                  );
-                },
-              ),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -570,7 +572,6 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
     );
   }
 
-  static const _mergedCommentSheetMaxHeightFactor = 0.5;
   static const _commentRowSpacing = 8.0;
 
   /// 解析评论时间字符串，失败返回 null。

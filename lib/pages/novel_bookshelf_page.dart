@@ -560,6 +560,7 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     final cs = Theme.of(context).colorScheme;
     final confirmed = await showAppSheet<bool>(
       context,
+      title: l10n.novelUncollect,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -605,22 +606,11 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     final l10n = AppLocalizations.of(context)!;
     showAppSheet<void>(
       context,
+      title: l10n.sortMethod,
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.sm,
-              ),
-              child: Text(
-                l10n.sortMethod,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
             OrderingTile(
               icon: Icons.update,
               title: l10n.sortByUpdateTime,

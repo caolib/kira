@@ -30,7 +30,7 @@ Future<void> showDownloadSettingsSheet(
   final searchTarget = targetId ?? SettingSearchScope.targetOf(context);
   return showAppSheet<void>(
     context,
-    maxHeightFactor: 0.9,
+    title: AppLocalizations.of(context)!.downloadSettingsTitle,
     child: SettingSearchScope(
       targetId: searchTarget,
       child: DownloadSettingsSheet(

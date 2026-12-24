@@ -596,27 +596,29 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   void _showSettingsPanel() {
     // 打开设置面板期间暂停自动滚动，避免调整设置时画面继续滚动
     _pauseAutoScrollForOverlay();
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
+    final dragPreview = ValueNotifier<bool>(false);
+    showAppSheet<void>(
+      context,
+      title: AppLocalizations.of(context)!.readerSettingsTitle,
       barrierColor: Colors.transparent,
-      isScrollControlled: true,
-      sheetAnimationStyle: prefersReducedMotion(context)
-          ? AnimationStyle.noAnimation
-          : null,
-      constraints: BoxConstraints(
-        maxWidth: AppSheet.maxWidth,
-        maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+      fadeOutWhen: dragPreview,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.lg,
       ),
-      builder: (_) => _ReaderSettingsPanel(
+      child: _ReaderSettingsPanel(
         onChanged: _onSettingsChanged,
         onAutoScrollVisibilityChanged: _onUserSettingsChanged,
         desktopSizeRevision: _desktopSizeRevision,
         desktopImageSize: _desktopImageSize,
         onDesktopSizePreview: _previewDesktopSize,
         onDesktopSizeSave: _saveDesktopSize,
+        dragPreview: dragPreview,
       ),
     ).whenComplete(() {
+      dragPreview.dispose();
       if (!mounted) return;
       _flushDesktopSizeEdits();
       _resumeAutoScrollAfterOverlay();

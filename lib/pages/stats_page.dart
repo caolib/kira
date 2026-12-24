@@ -146,11 +146,10 @@ class _StatsPageState extends ConsumerState<StatsPage> {
   void _showSettingsSheet({String? targetId}) {
     final searchTarget = targetId ?? SettingSearchScope.targetOf(context);
     final l10n = AppLocalizations.of(context)!;
-    final tt = Theme.of(context).textTheme;
     var isNovel = searchTarget?.startsWith('stats.novel') == true;
     showAppSheet<void>(
       context,
-      maxHeightFactor: 0.7,
+      title: l10n.statsSettings,
       child: SettingSearchScope(
         targetId: searchTarget,
         child: StatefulBuilder(
@@ -158,13 +157,16 @@ class _StatsPageState extends ConsumerState<StatsPage> {
             key: PageStorageKey(
               'stats-${isNovel ? 'novel' : 'comic'}-settings',
             ),
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              0,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(l10n.statsSettings, style: tt.titleMedium),
-                const SizedBox(height: AppSpacing.sm),
                 SettingsSection(
                   child: SettingAnchor(
                     id: 'stats.statsDisableButton',

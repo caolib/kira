@@ -462,105 +462,87 @@ extension _ChapterAiSummary on _ChapterCommentsSheetState {
     final choices = _modelChoices;
     if (_summarizing || choices.isEmpty) return;
 
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        final cs = Theme.of(sheetContext).colorScheme;
-        final tt = Theme.of(sheetContext).textTheme;
-        final active = _aiSettings.activeProvider;
+    await showAppSheet<void>(
+      context,
+      title: l10n.chapterCommentsSwitchModel,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Builder(
+        builder: (sheetContext) {
+          final cs = Theme.of(sheetContext).colorScheme;
+          final tt = Theme.of(sheetContext).textTheme;
+          final active = _aiSettings.activeProvider;
 
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      l10n.chapterCommentsSwitchModel,
-                      style: tt.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      tooltip: l10n.closeButton,
-                      onPressed: () => Navigator.of(sheetContext).pop(),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
-                Text(
-                  l10n.chapterCommentsActiveModel(active.name, active.model),
-                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Flexible(
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: choices.length,
-                    itemBuilder: (context, index) {
-                      final choice = choices[index];
-                      final showHeader =
-                          index == 0 ||
-                          choices[index - 1].providerId != choice.providerId;
-                      final selected =
-                          active.id == choice.providerId &&
-                          active.model == choice.model;
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (showHeader) ...[
-                            if (index > 0) const Divider(height: 1),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
-                              child: Text(
-                                choice.providerName,
-                                style: tt.labelSmall?.copyWith(
-                                  color: cs.onSurfaceVariant,
-                                  fontWeight: FontWeight.w700,
-                                ),
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.chapterCommentsActiveModel(active.name, active.model),
+                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: choices.length,
+                  itemBuilder: (context, index) {
+                    final choice = choices[index];
+                    final showHeader =
+                        index == 0 ||
+                        choices[index - 1].providerId != choice.providerId;
+                    final selected =
+                        active.id == choice.providerId &&
+                        active.model == choice.model;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (showHeader) ...[
+                          if (index > 0) const Divider(height: 1),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
+                            child: Text(
+                              choice.providerName,
+                              style: tt.labelSmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
-                          ],
-                          ListTile(
-                            dense: true,
-                            selected: selected,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: AppRadius.mdR,
-                            ),
-                            title: Text(
-                              choice.model,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            trailing: selected
-                                ? Icon(Icons.check, color: cs.primary)
-                                : null,
-                            onTap: () async {
-                              await _aiSettings.setActiveModel(
-                                providerId: choice.providerId,
-                                model: choice.model,
-                              );
-                              if (sheetContext.mounted) {
-                                Navigator.of(sheetContext).pop();
-                              }
-                            },
                           ),
                         ],
-                      );
-                    },
-                  ),
+                        ListTile(
+                          dense: true,
+                          selected: selected,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppRadius.mdR,
+                          ),
+                          title: Text(
+                            choice.model,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: selected
+                              ? Icon(Icons.check, color: cs.primary)
+                              : null,
+                          onTap: () async {
+                            await _aiSettings.setActiveModel(
+                              providerId: choice.providerId,
+                              model: choice.model,
+                            );
+                            if (sheetContext.mounted) {
+                              Navigator.of(sheetContext).pop();
+                            }
+                          },
+                        ),
+                      ],
+                    );
+                  },
                 ),
-              ],
-            ),
-          ),
-        );
-      },
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 

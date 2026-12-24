@@ -301,87 +301,57 @@ extension _ChapterCommentPosting on _ChapterCommentsSheetState {
   }
 
   Future<void> _showCommentSettings() async {
-    await showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      constraints: BoxConstraints(
-        maxWidth: AppSheet.maxWidth,
-        maxHeight:
-            MediaQuery.sizeOf(context).height *
-            _ChapterCommentsSheetState._sheetMaxHeightFactor,
+    await showAppSheet<void>(
+      context,
+      title: AppLocalizations.of(context)!.commentSettingsTitle,
+      avoidKeyboard: true,
+      child: ExcludeSemantics(
+        child: CommentSettingsPanel(
+          useCompactLayout: _useCompactLayout,
+          showUserAvatar: _showUserAvatar,
+          showUserName: _showUserName,
+          showCommentTime: _showCommentTime,
+          commentFontScale: _commentFontScale,
+          commentPreload: _user.commentPreload,
+          commentInitialPages: _user.commentInitialPages,
+          onLayoutChanged: (compact) {
+            if (!mounted) return;
+            _setState(() => _useCompactLayout = compact);
+            _user.setCommentCompactLayout(compact);
+          },
+          onShowAvatarChanged: (enabled) {
+            if (!mounted) return;
+            _setState(() => _showUserAvatar = enabled);
+            _user.setCommentShowAvatar(enabled);
+          },
+          onShowUserNameChanged: (enabled) {
+            if (!mounted) return;
+            _setState(() => _showUserName = enabled);
+            _user.setCommentShowUserName(enabled);
+          },
+          onShowCommentTimeChanged: (enabled) {
+            if (!mounted) return;
+            _setState(() => _showCommentTime = enabled);
+            _user.setCommentShowTime(enabled);
+          },
+          onFontScaleChanged: (scale) {
+            if (!mounted) return;
+            _setState(() => _commentFontScale = scale);
+            _user.setCommentFontScale(scale);
+          },
+          onPreloadChanged: (enabled) {
+            _user.setCommentPreload(enabled);
+            if (!enabled &&
+                _aiSettings.autoSummaryTiming ==
+                    AiAutoSummaryTiming.afterPreload) {
+              _aiSettings.setAutoSummaryTiming(AiAutoSummaryTiming.onOpen);
+            }
+          },
+          onInitialPagesChanged: (pages) {
+            _user.setCommentInitialPages(pages);
+          },
+        ),
       ),
-      builder: (sheetContext) {
-        final sheetSize = MediaQuery.sizeOf(sheetContext);
-        // 键盘弹出时面板顶边保持不动、底边抬到输入法上方，否则输入法
-        // 会盖住面板底部的屏蔽词输入框。
-        final keyboard = MediaQuery.viewInsetsOf(sheetContext).bottom;
-        final sheetHeight =
-            (sheetSize.height *
-                        _ChapterCommentsSheetState._sheetMaxHeightFactor -
-                    keyboard)
-                .clamp(0.0, sheetSize.height)
-                .toDouble();
-        return Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: EdgeInsets.only(bottom: keyboard),
-            child: SizedBox(
-              width: double.infinity,
-              height: sheetHeight,
-              child: ExcludeSemantics(
-                child: CommentSettingsPanel(
-                  useCompactLayout: _useCompactLayout,
-                  showUserAvatar: _showUserAvatar,
-                  showUserName: _showUserName,
-                  showCommentTime: _showCommentTime,
-                  commentFontScale: _commentFontScale,
-                  commentPreload: _user.commentPreload,
-                  commentInitialPages: _user.commentInitialPages,
-                  onLayoutChanged: (compact) {
-                    if (!mounted) return;
-                    _setState(() => _useCompactLayout = compact);
-                    _user.setCommentCompactLayout(compact);
-                  },
-                  onShowAvatarChanged: (enabled) {
-                    if (!mounted) return;
-                    _setState(() => _showUserAvatar = enabled);
-                    _user.setCommentShowAvatar(enabled);
-                  },
-                  onShowUserNameChanged: (enabled) {
-                    if (!mounted) return;
-                    _setState(() => _showUserName = enabled);
-                    _user.setCommentShowUserName(enabled);
-                  },
-                  onShowCommentTimeChanged: (enabled) {
-                    if (!mounted) return;
-                    _setState(() => _showCommentTime = enabled);
-                    _user.setCommentShowTime(enabled);
-                  },
-                  onFontScaleChanged: (scale) {
-                    if (!mounted) return;
-                    _setState(() => _commentFontScale = scale);
-                    _user.setCommentFontScale(scale);
-                  },
-                  onPreloadChanged: (enabled) {
-                    _user.setCommentPreload(enabled);
-                    if (!enabled &&
-                        _aiSettings.autoSummaryTiming ==
-                            AiAutoSummaryTiming.afterPreload) {
-                      _aiSettings.setAutoSummaryTiming(
-                        AiAutoSummaryTiming.onOpen,
-                      );
-                    }
-                  },
-                  onInitialPagesChanged: (pages) {
-                    _user.setCommentInitialPages(pages);
-                  },
-                ),
-              ),
-            ),
-          ),
-        );
-      },
     );
     if (!mounted) return;
     // 编辑屏蔽词/屏蔽用户后，重新过滤已加载的评论。

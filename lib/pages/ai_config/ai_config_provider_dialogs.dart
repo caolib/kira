@@ -7,7 +7,7 @@ extension _AiConfigProviderDialogs on _AiConfigPageState {
     if (!mounted) return;
     await showAppSheet<void>(
       context,
-      maxHeightFactor: 0.9,
+      title: l10n.aiConfigProvidersTitle,
       child: SettingSearchScope(
         targetId: searchTarget,
         child: ListenableBuilder(
@@ -64,51 +64,44 @@ extension _AiConfigProviderDialogs on _AiConfigPageState {
               );
             }
 
-            return SafeArea(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            l10n.aiConfigProvidersTitle,
-                            style: Theme.of(ctx).textTheme.titleMedium,
-                          ),
-                        ),
-                        SettingAnchor(
-                          id: 'ai.aiConfigAddProvider',
-                          child: TextButton.icon(
-                            onPressed: () => _openProviderEditor(),
-                            icon: const Icon(Icons.add, size: 18),
-                            label: Text(l10n.aiConfigAdd),
-                          ),
-                        ),
-                      ],
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                  ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: SettingAnchor(
+                      id: 'ai.aiConfigAddProvider',
+                      child: TextButton.icon(
+                        onPressed: () => _openProviderEditor(),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: Text(l10n.aiConfigAdd),
+                      ),
                     ),
                   ),
-                  const Divider(height: 24),
-                  Flexible(
-                    child: searchTarget == null
-                        ? ListView.builder(
-                            shrinkWrap: true,
-                            itemCount: providers.length,
-                            itemBuilder: (_, i) => providerTile(i),
-                          )
-                        : SingleChildScrollView(
-                            child: Column(
-                              children: [
-                                for (var i = 0; i < providers.length; i++)
-                                  providerTile(i),
-                              ],
-                            ),
+                ),
+                const Divider(height: 12),
+                Flexible(
+                  child: searchTarget == null
+                      ? ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: providers.length,
+                          itemBuilder: (_, i) => providerTile(i),
+                        )
+                      : SingleChildScrollView(
+                          child: Column(
+                            children: [
+                              for (var i = 0; i < providers.length; i++)
+                                providerTile(i),
+                            ],
                           ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                ],
-              ),
+                        ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
             );
           },
         ),

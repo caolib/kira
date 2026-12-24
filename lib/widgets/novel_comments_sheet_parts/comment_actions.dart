@@ -61,39 +61,19 @@ extension _NovelCommentsActionsPart on _NovelCommentsSheetState {
     final content = (entry?.content ?? comment.comment).trim();
     if (content.isEmpty) return;
 
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
-      ),
-      builder: (sheetContext) {
-        final cs = Theme.of(sheetContext).colorScheme;
-        final tt = Theme.of(sheetContext).textTheme;
-        return SafeArea(
-          child: SingleChildScrollView(
+    final action = await showAppSheet<String>(
+      context,
+      title: l10n.chapterCommentsActionTitle,
+      child: Builder(
+        builder: (sheetContext) {
+          final cs = Theme.of(sheetContext).colorScheme;
+          final tt = Theme.of(sheetContext).textTheme;
+          return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      l10n.chapterCommentsActionTitle,
-                      style: tt.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      tooltip: l10n.closeButton,
-                      onPressed: () => Navigator.of(sheetContext).pop(),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
@@ -134,9 +114,9 @@ extension _NovelCommentsActionsPart on _NovelCommentsSheetState {
                   ),
               ],
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
 
     if (!mounted || action == null) return;
