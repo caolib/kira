@@ -61,6 +61,34 @@ Finder _domain(String type) => find.byKey(ValueKey('stats-$type'));
 Finder _within(String type, Finder finder) =>
     find.descendant(of: _domain(type), matching: finder);
 
+Finder _heatmapPaintFinder(Finder heatmap) => find.descendant(
+  of: heatmap,
+  matching: find.byWidgetPredicate(
+    (widget) => widget is CustomPaint && widget.painter is HeatmapGridPainter,
+  ),
+);
+
+HeatmapGridPainter _heatmapPainter(WidgetTester tester, Finder heatmap) {
+  final paint = tester.widget<CustomPaint>(_heatmapPaintFinder(heatmap));
+  return paint.painter! as HeatmapGridPainter;
+}
+
+Future<void> _tapHeatmapDate(
+  WidgetTester tester,
+  Finder heatmap,
+  String dateKey,
+) async {
+  await tester.ensureVisible(heatmap);
+  await tester.pumpAndSettle();
+  final cell = _heatmapPainter(
+    tester,
+    heatmap,
+  ).cells.firstWhere((cell) => cell.dateKey == dateKey);
+  final paintFinder = _heatmapPaintFinder(heatmap);
+  await tester.tapAt(tester.getTopLeft(paintFinder) + cell.rect.center);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _showPageItem(WidgetTester tester, Finder finder) async {
   await tester.scrollUntilVisible(
     finder,
@@ -324,16 +352,19 @@ void main() {
       }
       expect(_within('novel', find.text('奇幻')), findsOneWidget);
       expect(_within('novel', find.text('开始于 2026-09-04')), findsOneWidget);
-      final heatmap = tester.widget<HeatmapGrid>(
-        _within('novel', find.byType(HeatmapGrid)),
-      );
+      final novelHeatmap = _within('novel', find.byType(HeatmapGrid));
+      final heatmap = tester.widget<HeatmapGrid>(novelHeatmap);
       expect(heatmap.dailyCounts, {_dayKey(DateTime.now()): 6789});
       expect(heatmap.thresholds, [1000, 5000, 10000]);
       expect(heatmap.countLabel!(6789), '6789 字');
-      final tooltip = find.byTooltip('${_dayKey(DateTime.now())} · 6789 字');
-      expect(tooltip, findsOneWidget);
-      await _tapVisible(tester, tooltip);
-      expect(find.text('${_dayKey(DateTime.now())} · 6789 字'), findsOneWidget);
+      final todayKey = _dayKey(DateTime.now());
+      final todayCell = _heatmapPainter(
+        tester,
+        novelHeatmap,
+      ).cells.firstWhere((cell) => cell.dateKey == todayKey);
+      expect(todayCell.message, '$todayKey · 6789 字');
+      await _tapHeatmapDate(tester, novelHeatmap, todayKey);
+      expect(find.text('$todayKey · 6789 字'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -357,7 +388,13 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byTooltip('2026-10-04 · 12 页'), findsNWidgets(2));
+      final heatmap = find.byType(HeatmapGrid);
+      final heatmapCells = _heatmapPainter(tester, heatmap).cells;
+      expect(
+        heatmapCells.firstWhere((c) => c.dateKey == '2026-10-04').message,
+        '2026-10-04 · 12 页',
+      );
+      expect(find.byTooltip('2026-10-04 · 12 页'), findsOneWidget);
       expect(find.byTooltip('2026-09-28 · 0 页'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
@@ -372,8 +409,15 @@ void main() {
     );
     await tester.pumpWidget(_buildTestApp(const StatsPage()));
     await tester.pumpAndSettle();
-    expect(_within('comic', find.byType(HeatmapGrid)), findsOneWidget);
-    expect(find.byTooltip('${_dayKey(DateTime.now())} · 12 页'), findsOneWidget);
+    final comicHeatmap = _within('comic', find.byType(HeatmapGrid));
+    expect(comicHeatmap, findsOneWidget);
+    expect(
+      _heatmapPainter(
+        tester,
+        comicHeatmap,
+      ).cells.firstWhere((c) => c.dateKey == _dayKey(DateTime.now())).message,
+      '${_dayKey(DateTime.now())} · 12 页',
+    );
     await _showPageItem(
       tester,
       find.byKey(const ValueKey('stats-novel-activity')),
