@@ -40,6 +40,7 @@ class NovelReaderOriginalEpub extends StatefulWidget {
       switch (defaultTargetPlatform) {
         TargetPlatform.android ||
         TargetPlatform.iOS ||
+        TargetPlatform.macOS ||
         TargetPlatform.windows => true,
         _ => false,
       };

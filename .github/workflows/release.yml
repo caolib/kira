@@ -7,10 +7,11 @@ name: Build & Release
 # 2. Windows x64 安装包（Inno Setup），复用 scripts/build_windows.ps1
 # 3. 未签名 iOS IPA 复用 build-ios-package.yml，只构建产物，不改 ios-build 预发布
 # 4. Linux 独立构建 tar.gz（build-linux.yml）
-# 5. Android / Windows / iOS / Linux 四个发布 job 彼此独立、互不阻塞，共用 release-assets-<tag> 并发组串行读写：
+# 5. macOS 独立构建通用二进制 DMG（build-macos.yml）
+# 6. Android / Windows / iOS / Linux / macOS 五个发布 job 彼此独立、互不阻塞，共用 release-assets-<tag> 并发组串行读写：
 #    最先完成的平台创建公开 GitHub Release（正文取标签快照内的 docs/CHANGELOG.md）并上传初版 release.json，
 #    后续完成的平台追加各自安装包并单调扩展 release.json；任一平台失败不影响其他平台发布
-# 6. Android 发布完成后立即同步正式版 arm64 APK 和更新说明到固定 CI 预发布，不等待其他平台
+# 7. Android 发布完成后立即同步正式版 arm64 APK 和更新说明到固定 CI 预发布，不等待其他平台
 on:
   push:
     tags:
@@ -40,6 +41,7 @@ jobs:
       source_sha: ${{ steps.capabilities.outputs.source_sha }}
       build_ios: ${{ steps.capabilities.outputs.build_ios }}
       build_linux: ${{ steps.capabilities.outputs.build_linux }}
+      build_macos: ${{ steps.capabilities.outputs.build_macos }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -49,6 +51,7 @@ jobs:
             .github/actions/setup-flutter/action.yml
             .flutter-version
             linux/CMakeLists.txt
+            macos/Podfile
           sparse-checkout-cone-mode: false
 
       - name: Check whether the tagged snapshot includes iOS release support
@@ -61,6 +64,11 @@ jobs:
             printf 'build_linux=true\n' >> "$GITHUB_OUTPUT"
           else
             printf 'build_linux=false\n' >> "$GITHUB_OUTPUT"
+          fi
+          if [ -f macos/Podfile ] && [ -f .flutter-version ] && [ -f .github/actions/setup-flutter/action.yml ]; then
+            printf 'build_macos=true\n' >> "$GITHUB_OUTPUT"
+          else
+            printf 'build_macos=false\n' >> "$GITHUB_OUTPUT"
           fi
           if [ -f .github/workflows/build-ios-package.yml ]; then
             printf 'build_ios=true\n' >> "$GITHUB_OUTPUT"
@@ -89,6 +97,19 @@ jobs:
     needs: release-target
     if: ${{ needs.release-target.outputs.build_linux == 'true' }}
     uses: ./.github/workflows/build-linux.yml
+    permissions:
+      contents: read
+    with:
+      source_ref: ${{ needs.release-target.outputs.source_sha }}
+      tag_name: ${{ github.event.inputs.tag_name || github.ref_name }}
+    secrets:
+      COPY_AUTH_KEY: ${{ secrets.COPY_AUTH_KEY }}
+
+  build-macos:
+    name: Build macOS installer
+    needs: release-target
+    if: ${{ needs.release-target.outputs.build_macos == 'true' }}
+    uses: ./.github/workflows/build-macos.yml
     permissions:
       contents: read
     with:
@@ -505,6 +526,78 @@ jobs:
             --tag "$RELEASE_TAG" \
             --pubspec pubspec.yaml \
             --artifacts linux-artifact/ \
+            --notes docs/CHANGELOG.md
+
+  publish-macos:
+    name: Publish macOS to Release
+    needs: [release-target, build-macos]
+    if: ${{ success() && needs.release-target.outputs.build_macos == 'true' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-assets-${{ github.event.inputs.tag_name || github.ref_name }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+          sparse-checkout: |
+            docs/CHANGELOG.md
+            pubspec.yaml
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout workflow release manifest tools
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .release-manifest-tools
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/generate_release_manifest.py
+            test/scripts/generate_release_manifest_test.py
+            scripts/package_macos.py
+            test/scripts/package_macos_test.py
+          sparse-checkout-cone-mode: false
+
+      - name: Test release manifest generator
+        run: |
+          python3 -I -m unittest discover -s .release-manifest-tools/test/scripts -p 'generate_release_manifest_test.py'
+          python3 -I -m unittest discover -s .release-manifest-tools/test/scripts -p 'package_macos_test.py'
+
+      - name: Require sealed macOS artifact ID
+        shell: bash
+        env:
+          MACOS_ID: ${{ needs.build-macos.outputs.artifact_id }}
+        run: test -n "$MACOS_ID"
+
+      - name: Download sealed macOS DMG and provenance
+        uses: actions/download-artifact@v7
+        with:
+          artifact-ids: ${{ needs.build-macos.outputs.artifact_id }}
+          path: macos-artifact/
+          merge-multiple: true
+
+      - name: Verify macOS DMG before adding it to the release
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.release-target.outputs.source_sha }}
+        run: |
+          python3 -I .release-manifest-tools/scripts/package_macos.py verify-release \
+            --artifact-dir macos-artifact/ --pubspec pubspec.yaml \
+            --tag "$RELEASE_TAG" --source-sha "$SOURCE_SHA"
+
+      - name: Publish verified macOS DMG and update release.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 -I .release-manifest-tools/scripts/generate_release_manifest.py publish \
+            --platform macos \
+            --repo "$GITHUB_REPOSITORY" \
+            --tag "$RELEASE_TAG" \
+            --pubspec pubspec.yaml \
+            --artifacts macos-artifact/ \
             --notes docs/CHANGELOG.md
 
   sync-ci-release:

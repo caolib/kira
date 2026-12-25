@@ -21,6 +21,7 @@ INSTALLERS = (
 )
 IOS_INSTALLER_SUFFIX = "-ios-unsigned.ipa"
 LINUX_INSTALLER_SUFFIX = "-linux-x64.tar.gz"
+MACOS_INSTALLER_SUFFIX = "-macos-universal.dmg"
 RELEASE_TIMEZONE = timezone(timedelta(hours=8))
 
 
@@ -47,7 +48,11 @@ def linux_installer_name(version, build):
     return f"kira-{version}+{build}{LINUX_INSTALLER_SUFFIX}"
 
 
-def expected_installers(version, build, *, include_ios=True, include_linux=False):
+def macos_installer_name(version, build):
+    return f"kira-{version}+{build}{MACOS_INSTALLER_SUFFIX}"
+
+
+def expected_installers(version, build, *, include_ios=True, include_linux=False, include_macos=False):
     expected = {
         f"kira-v{version}-{build}-{suffix}": (platform, arch)
         for platform, arch, suffix in INSTALLERS
@@ -56,11 +61,15 @@ def expected_installers(version, build, *, include_ios=True, include_linux=False
         expected[ios_installer_name(version, build)] = ("ios", "arm64")
     if include_linux:
         expected[linux_installer_name(version, build)] = ("linux", "x64")
+    if include_macos:
+        expected[macos_installer_name(version, build)] = ("macos", "universal")
     return expected
 
 
 def platform_installers(version, build, platform):
-    all_expected = expected_installers(version, build, include_ios=True, include_linux=True)
+    all_expected = expected_installers(
+        version, build, include_ios=True, include_linux=True, include_macos=True,
+    )
     matched = {
         name: meta for name, meta in all_expected.items()
         if meta[0] == platform
@@ -162,17 +171,27 @@ def asset_sha256(repo, tag, asset):
         return checksum.hexdigest()
 
 
-def release_installers(release, repo, tag, version, build, *, include_ios, include_linux=False):
-    expected = expected_installers(version, build, include_ios=include_ios, include_linux=include_linux)
-    optional = (ios_installer_name(version, build), linux_installer_name(version, build))
+def release_installers(release, repo, tag, version, build, *, include_ios, include_linux=False, include_macos=False):
+    expected = expected_installers(
+        version, build, include_ios=include_ios, include_linux=include_linux, include_macos=include_macos,
+    )
+    optional = (
+        ios_installer_name(version, build),
+        linux_installer_name(version, build),
+        macos_installer_name(version, build),
+    )
     return installer_assets(release, repo, tag, expected, optional=optional)
 
 
-def build_manifest(release, repo, tag, version, build, *, include_ios=True, include_linux=False):
+def build_manifest(release, repo, tag, version, build, *, include_ios=True, include_linux=False, include_macos=False):
     # 阶段只规定必需平台；所有已发布的可选平台都必须保留。
-    expected = expected_installers(version, build, include_ios=True, include_linux=True)
-    installers = release_installers(release, repo, tag, version, build,
-                                    include_ios=include_ios, include_linux=include_linux)
+    expected = expected_installers(
+        version, build, include_ios=True, include_linux=True, include_macos=True,
+    )
+    installers = release_installers(
+        release, repo, tag, version, build,
+        include_ios=include_ios, include_linux=include_linux, include_macos=include_macos,
+    )
     name = release.get("name")
     notes = release.get("body")
     published_at = release.get("published_at")
@@ -273,7 +292,7 @@ def attach_linux(repo, tag, pubspec, archive):
     attach_installer(repo, tag, pubspec, archive, platform="linux")
 
 
-def is_manifest_extension(existing, manifest, *, allowed_platforms=("android", "windows", "ios", "linux")):
+def is_manifest_extension(existing, manifest, *, allowed_platforms=("android", "windows", "ios", "linux", "macos")):
     """只允许同元信息、同已发布资产的严格超集，新增平台限于 allowed_platforms。"""
     if not isinstance(existing, dict) or not isinstance(existing.get("assets"), list):
         return False
@@ -300,8 +319,8 @@ def is_manifest_extension(existing, manifest, *, allowed_platforms=("android", "
 
 
 def is_optional_manifest_extension(existing, manifest):
-    """只允许同元信息、同已发布资产的严格超集，新增平台限于 iOS/Linux。"""
-    return is_manifest_extension(existing, manifest, allowed_platforms=("ios", "linux"))
+    """只允许同元信息、同已发布资产的严格超集，新增平台限于 iOS/Linux/macOS。"""
+    return is_manifest_extension(existing, manifest, allowed_platforms=("ios", "linux", "macos"))
 
 
 def _platform_ignored_artifact_names(version, build, platform):
@@ -309,11 +328,15 @@ def _platform_ignored_artifact_names(version, build, platform):
         return {f"{ios_installer_name(version, build)}.sha256"}
     if platform == "linux":
         return {"SHA256SUMS", "source-commit.txt", f"{linux_installer_name(version, build)}.sha256"}
+    if platform == "macos":
+        return {"SHA256SUMS", "source-commit.txt", f"{macos_installer_name(version, build)}.sha256"}
     return set()
 
 
 def _build_manifest_for_present_assets(release, repo, tag, version, build, required_expected):
-    all_expected = expected_installers(version, build, include_ios=True, include_linux=True)
+    all_expected = expected_installers(
+        version, build, include_ios=True, include_linux=True, include_macos=True,
+    )
     optional = tuple(name for name in all_expected if name not in required_expected)
     installers = installer_assets(release, repo, tag, required_expected, optional=optional)
     name = release.get("name")
@@ -354,7 +377,9 @@ def publish_platform(repo, tag, pubspec, platform, artifacts, notes, output):
     """独立发布单一平台安装包：首发创建 Release，后续追加资产并单调更新 release.json。"""
     version, build = read_version(pubspec, tag)
     required = platform_installers(version, build, platform)
-    all_expected = expected_installers(version, build, include_ios=True, include_linux=True)
+    all_expected = expected_installers(
+        version, build, include_ios=True, include_linux=True, include_macos=True,
+    )
     ignored = _platform_ignored_artifact_names(version, build, platform)
     paths = sorted(path for path in Path(artifacts).iterdir() if path.name not in ignored)
     names = {path.name for path in paths}
@@ -487,7 +512,9 @@ def main():
         elif command == "attach-linux":
             subparser.add_argument("--archive", required=True)
         else:
-            subparser.add_argument("--platform", choices=("android", "windows", "ios", "linux"), required=True)
+            subparser.add_argument(
+                "--platform", choices=("android", "windows", "ios", "linux", "macos"), required=True,
+            )
             subparser.add_argument("--artifacts", required=True)
             subparser.add_argument("--notes", required=True)
             subparser.add_argument("--output", default="build/release/release.json")

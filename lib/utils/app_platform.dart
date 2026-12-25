@@ -11,6 +11,9 @@ abstract final class AppPlatform {
   static bool get isAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+  static bool get isMacOS =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+
   static bool get isDesktop =>
       !kIsWeb &&
       switch (defaultTargetPlatform) {
@@ -29,8 +32,9 @@ abstract final class AppPlatform {
   // path string. Downloads stay in the app's own container until supported.
   static bool get supportsCustomDownloadDirectory => !kIsWeb && !isIOS;
 
-  // The current dynamic-color plugin has no iOS palette implementation.
-  static bool get supportsDynamicColor => !kIsWeb && !isIOS;
+  // The dynamic-color plugin only exposes getCorePalette on Android (and
+  // accent-only on macOS); iOS/macOS have no CorePalette implementation.
+  static bool get supportsDynamicColor => !kIsWeb && !isIOS && !isMacOS;
 
   // Update checks are cross-platform; automatic package installation is not.
   static bool get isWindows =>

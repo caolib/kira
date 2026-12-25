@@ -45,4 +45,16 @@ void main() {
     expect(AppPlatform.supportsReaderCutout, isFalse);
     expect(AppPlatform.supportsCustomDownloadDirectory, isTrue);
   });
+
+  test(
+    'macOS disables unsupported Monet palette while keeping desktop features',
+    () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      expect(AppPlatform.isMacOS, isTrue);
+      expect(AppPlatform.isDesktop, isTrue);
+      expect(AppPlatform.supportsDynamicColor, isFalse);
+      expect(AppPlatform.supportsCustomDownloadDirectory, isTrue);
+      expect(AppPlatform.supportsAutomaticPackageInstall, isFalse);
+    },
+  );
 }

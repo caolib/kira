@@ -8,7 +8,7 @@
 PRODUCT_NAME = kira
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.example.kira
+PRODUCT_BUNDLE_IDENTIFIER = io.github.caolib.kira
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.example. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 caolib. All rights reserved.

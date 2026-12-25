@@ -117,4 +117,42 @@ void main() {
     expect(NetworkProxy.findProxy(uri), 'PROXY 127.0.0.1:7890');
     expect(NetworkProxy.directFindProxy(uri), 'DIRECT');
   });
+
+  test('parses macOS scutil --proxy output for HTTPS, HTTP and SOCKS', () {
+    const httpsOutput = '''
+<dictionary> {
+  HTTPEnable : 1
+  HTTPPort : 7890
+  HTTPProxy : 127.0.0.1
+  HTTPSEnable : 1
+  HTTPSPort : 7891
+  HTTPSProxy : 127.0.0.1
+}
+''';
+    final https = NetworkProxy.parseMacOsScutilProxy(httpsOutput);
+    expect(https?.host, '127.0.0.1');
+    expect(https?.port, 7891);
+    expect(https?.type, NetworkProxyType.http);
+
+    const socksOutput = '''
+<dictionary> {
+  HTTPEnable : 0
+  HTTPSEnable : 0
+  SOCKSEnable : 1
+  SOCKSPort : 1080
+  SOCKSProxy : 127.0.0.1
+}
+''';
+    final socks = NetworkProxy.parseMacOsScutilProxy(socksOutput);
+    expect(socks?.host, '127.0.0.1');
+    expect(socks?.port, 1080);
+    expect(socks?.type, NetworkProxyType.socks);
+
+    expect(
+      NetworkProxy.parseMacOsScutilProxy(
+        '<dictionary> {\n  HTTPEnable : 0\n}\n',
+      ),
+      isNull,
+    );
+  });
 }

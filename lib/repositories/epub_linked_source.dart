@@ -38,7 +38,9 @@ class EpubLinkedSourceAccess {
   EpubLinkKind? get _kind {
     if (Platform.isAndroid) return EpubLinkKind.android;
     if (Platform.isIOS) return EpubLinkKind.ios;
-    if (Platform.isWindows || Platform.isLinux) return EpubLinkKind.file;
+    if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+      return EpubLinkKind.file;
+    }
     return null;
   }
 

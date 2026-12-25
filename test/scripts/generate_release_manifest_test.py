@@ -32,6 +32,7 @@ class ReleaseManifestTest(unittest.TestCase):
         self.build = "629"
         self.ipa_name = "kira-1.7.6+629-ios-unsigned.ipa"
         self.linux_name = "kira-1.7.6+629-linux-x64.tar.gz"
+        self.macos_name = "kira-1.7.6+629-macos-universal.dmg"
         self.pubspec = self.root / "pubspec.yaml"
         self.pubspec.write_text("name: kira\nversion: 1.7.6+629\n", encoding="utf-8")
         self.notes = self.root / "notes.md"
@@ -114,6 +115,20 @@ class ReleaseManifestTest(unittest.TestCase):
             "digest": f"sha256:{hashlib.sha256(payload).hexdigest()}",
         })
         return archive
+
+    def add_macos(self):
+        payload = b"validated macOS dmg"
+        self.payloads[self.macos_name] = payload
+        dmg = self.artifacts / self.macos_name
+        dmg.write_bytes(payload)
+        self.release["assets"].append({
+            "name": self.macos_name,
+            "state": "uploaded",
+            "size": len(payload),
+            "browser_download_url": f"https://github.com/{self.repo}/releases/download/{self.tag}/{self.macos_name}",
+            "digest": f"sha256:{hashlib.sha256(payload).hexdigest()}",
+        })
+        return dmg
 
     def mock_manifest_transfer(self, *args):
         if args[1] == "download":
@@ -760,22 +775,23 @@ class ReleaseManifestTest(unittest.TestCase):
 
     def test_publish_platform_allows_any_order_and_produces_identical_manifest(self):
         self.add_linux()
+        self.add_macos()
         final_manifests = []
         for order in (
-            ("linux", "android", "ios", "windows"),
-            ("android", "windows", "linux", "ios"),
+            ("macos", "linux", "android", "ios", "windows"),
+            ("android", "windows", "linux", "ios", "macos"),
         ):
             with self.subTest(order=order):
                 remote = None
                 platform_dirs = {}
-                for platform in ("android", "windows", "ios", "linux"):
+                for platform in ("android", "windows", "ios", "linux", "macos"):
                     pdir = self.root / f"stage_{order[0]}_{platform}"
                     pdir.mkdir()
                     for name in manifest_script.platform_installers(self.version, self.build, platform):
                         (pdir / name).write_bytes(self.payloads[name])
                     if platform == "ios":
                         (pdir / f"{self.ipa_name}.sha256").write_text("checksum", encoding="utf-8")
-                    if platform == "linux":
+                    if platform in ("linux", "macos"):
                         (pdir / "SHA256SUMS").write_text("checksum", encoding="utf-8")
                         (pdir / "source-commit.txt").write_text("sha", encoding="utf-8")
                     platform_dirs[platform] = pdir
@@ -854,7 +870,9 @@ class ReleaseManifestTest(unittest.TestCase):
                 final_manifests.append(json.loads(self.payloads["release.json"]))
         self.assertEqual(final_manifests[0], final_manifests[1])
         self.assertEqual([a["platform"] for a in final_manifests[0]["assets"]],
-                         ["android", "android", "android", "windows", "ios", "linux"])
+                         ["android", "android", "android", "windows", "ios", "linux", "macos"])
+        macos_asset = next(a for a in final_manifests[0]["assets"] if a["platform"] == "macos")
+        self.assertEqual((macos_asset["name"], macos_asset["arch"]), (self.macos_name, "universal"))
 
     def test_attach_linux_rejects_wrong_version_build_name_empty_and_missing_archive(self):
         names = ("kira-1.7.5+629-linux-x64.tar.gz", "kira-1.7.6+630-linux-x64.tar.gz",

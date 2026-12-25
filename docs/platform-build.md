@@ -103,3 +103,12 @@ KIRA_NO_CSD=1 ./kira
 启用后，Linux Runner 不再创建自定义 GTK HeaderBar，并通过 `gtk_window_set_decorated()` 请求关闭窗口装饰。窗口装饰的最终表现取决于 GTK 后端和窗口管理器；使用者需要确保能够通过桌面环境提供的快捷键等方式操作和关闭窗口。
 
 如需恢复默认窗口装饰，取消该环境变量并重新启动应用即可。
+
+## macOS（实验性）
+
+- macOS 通用二进制（arm64 + x86_64）DMG 由 `.github/workflows/build-macos.yml` 在 `macos-15` Runner 构建，Flutter 版本以 `.flutter-version` 为准，依赖严格锁定，可选注入 `COPY_AUTH_KEY`。
+- 正式版由 `.github/workflows/release.yml` 在标签快照包含 `macos/Podfile` 时独立触发 `build-macos` 与 `publish-macos`，将 `kira-<pubspec完整版本>-macos-universal.dmg` 追加到同一 Release 并单调更新 `release.json`（`platform: "macos"`, `arch: "universal"`），不阻塞其他平台发布。
+- 最低系统版本为 **macOS 11.0**（由 `gal` 2.3.3 的 podspec 决定），统一于 `macos/Podfile` 与 `macos/Runner.xcodeproj/project.pbxproj`；Bundle ID 为 `io.github.caolib.kira`。
+- `macos/Runner/Release.entitlements` 与 `DebugProfile.entitlements` 关闭 App Sandbox（非 App Store 直接分发）并声明网络客户端与用户文件读写权限，以支持联网、文件选择、持久化自定义下载目录、系统字体扫描与 Finder 打开下载目录。
+- 产物未经 Apple Developer ID 签名与公证，用户首次打开需在系统「隐私与安全性」中放行或移除隔离属性；应用内更新仅支持检查与手动下载 DMG。
+- 尚未实现的 macOS 原生能力：双击系统 `.epub` 直接拉起导入（仅支持应用内导入/链接）、阅读器亮度/音量键与 Monet 动态取色。

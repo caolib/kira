@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:native_flutter_proxy/native_flutter_proxy.dart';
 
@@ -64,6 +65,7 @@ class NetworkProxy {
     final proxy =
         await _readNativeSystemProxy() ??
         await _readWindowsSystemProxy() ??
+        await _readMacOsSystemProxy() ??
         _readEnvironmentProxy(Uri.parse('https://www.google.com/'));
     _systemProxy = proxy;
     return proxy;
@@ -180,6 +182,80 @@ class NetworkProxy {
     } catch (_) {
       return null;
     }
+  }
+
+  static Future<NetworkProxyEndpoint?> _readMacOsSystemProxy() async {
+    if (!Platform.isMacOS) return null;
+
+    try {
+      final result = await Process.run('scutil', [
+        '--proxy',
+      ]).timeout(const Duration(seconds: 2));
+      if (result.exitCode != 0) return null;
+      return parseMacOsScutilProxy(result.stdout.toString());
+    } on TimeoutException catch (e, stack) {
+      unawaited(
+        AppLogger.instance.recordWarning(
+          e,
+          stackTrace: stack,
+          source: 'network_proxy.read_macos_proxy',
+        ),
+      );
+      return null;
+    } catch (e, stack) {
+      unawaited(
+        AppLogger.instance.recordWarning(
+          e,
+          stackTrace: stack,
+          source: 'network_proxy.read_macos_proxy',
+        ),
+      );
+      return null;
+    }
+  }
+
+  @visibleForTesting
+  static NetworkProxyEndpoint? parseMacOsScutilProxy(String output) {
+    final values = <String, String>{};
+    for (final line in output.split(RegExp(r'\r?\n'))) {
+      final match = RegExp(
+        r'^\s*([A-Za-z0-9_]+)\s*:\s*(.+?)\s*$',
+      ).firstMatch(line);
+      if (match == null) continue;
+      values[match.group(1)!] = match.group(2)!;
+    }
+
+    NetworkProxyEndpoint? endpointFor({
+      required String enableKey,
+      required String hostKey,
+      required String portKey,
+      required NetworkProxyType type,
+    }) {
+      if (values[enableKey] != '1') return null;
+      final host = values[hostKey]?.trim() ?? '';
+      final port = int.tryParse(values[portKey]?.trim() ?? '');
+      if (host.isEmpty || !UserManager.isValidProxyPort(port)) return null;
+      return _parseHostPort(host, type, fallbackPort: port);
+    }
+
+    return endpointFor(
+          enableKey: 'HTTPSEnable',
+          hostKey: 'HTTPSProxy',
+          portKey: 'HTTPSPort',
+          type: NetworkProxyType.http,
+        ) ??
+        endpointFor(
+          enableKey: 'HTTPEnable',
+          hostKey: 'HTTPProxy',
+          portKey: 'HTTPPort',
+          type: NetworkProxyType.http,
+        ) ??
+        endpointFor(
+          enableKey: 'SOCKSEnable',
+          hostKey: 'SOCKSProxy',
+          portKey: 'SOCKSPort',
+          type: NetworkProxyType.socks,
+        );
   }
 
   static NetworkProxyEndpoint? _readEnvironmentProxy(Uri uri) {

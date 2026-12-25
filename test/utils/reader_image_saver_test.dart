@@ -190,4 +190,29 @@ void main() {
     );
     expect(directory.listSync(), isEmpty);
   });
+
+  test(
+    'macOS uses PhotoKit add-only access and converts WebP to PNG',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      expect(await ReaderImageSaver.requestAccess(), isTrue);
+      expect(calls.single.arguments, {'toAlbum': false});
+      calls.clear();
+      final webp = base64Decode(
+        'UklGRh4AAABXRUJQVlA4TBEAAAAvAUAAAAdQ1XpUq/+BiOh/AAA=',
+      );
+      await ReaderImageSaver.save(webp);
+      expect(calls.map((call) => call.method), [
+        'requestAccess',
+        'putImageBytes',
+      ]);
+      final args = calls.last.arguments as Map<Object?, Object?>;
+      expect(args['album'], isNull);
+      expect(args['name'], 'kira.png');
+      expect(
+        ReaderImageSaver.imageExtension(args['bytes']! as Uint8List),
+        '.png',
+      );
+    },
+  );
 }

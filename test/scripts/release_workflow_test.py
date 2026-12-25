@@ -59,8 +59,9 @@ class ReleaseWorkflowTest(unittest.TestCase):
 
     def test_every_application_and_release_checkout_stays_on_the_tag(self):
         self.assertEqual(set(self.jobs), {
-            "release-target", "build-android", "build-windows", "build-ios", "build-linux",
-            "publish-android", "publish-windows", "publish-ios", "publish-linux", "sync-ci-release",
+            "release-target", "build-android", "build-windows", "build-ios", "build-linux", "build-macos",
+            "publish-android", "publish-windows", "publish-ios", "publish-linux", "publish-macos",
+            "sync-ci-release",
         })
         self.assertEqual(self.jobs["build-ios"]["with"], {
             "source_ref": "${{ needs.release-target.outputs.source_sha }}",
@@ -70,7 +71,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertIn('"$(git rev-parse HEAD)"', target["steps"][1]["run"])
         auxiliary = []
         for name, job in self.jobs.items():
-            if name in {"build-ios", "build-linux"}:
+            if name in {"build-ios", "build-linux", "build-macos"}:
                 continue
             checkouts = [step for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@")]
             primary = [step for step in checkouts if not step.get("with", {}).get("path")]
@@ -86,8 +87,9 @@ class ReleaseWorkflowTest(unittest.TestCase):
             "publish-windows": self.step("publish-windows", MANIFEST_TOOLS_STEP),
             "publish-ios": self.step("publish-ios", MANIFEST_TOOLS_STEP),
             "publish-linux": self.step("publish-linux", MANIFEST_TOOLS_STEP),
+            "publish-macos": self.step("publish-macos", MANIFEST_TOOLS_STEP),
         })
-        self.assertEqual(len(auxiliary), 5)
+        self.assertEqual(len(auxiliary), 6)
 
     def test_auxiliary_checkout_is_manual_and_uses_immutable_workflow_sha(self):
         checkout = self.step("build-android", "Checkout workflow build tools for manual recovery")
@@ -158,7 +160,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
                 self.assertNotIn("continue-on-error", job)
                 for step in job.get("steps", []):
                     self.assertNotIn("continue-on-error", step)
-                    if name in {"publish-android", "publish-windows", "publish-ios", "publish-linux", "sync-ci-release"}:
+                    if name in {"publish-android", "publish-windows", "publish-ios", "publish-linux", "publish-macos", "sync-ci-release"}:
                         self.assertNotIn("if", step)
 
     def test_manifest_tools_are_pinned_to_the_workflow_and_tested(self):
@@ -268,7 +270,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertEqual(target["outputs"]["build_linux"], "${{ steps.capabilities.outputs.build_linux }}")
         self.assertEqual(target["steps"][0]["with"]["sparse-checkout"].splitlines(), [
             ".github/workflows/build-ios-package.yml", ".github/actions/setup-flutter/action.yml",
-            ".flutter-version", "linux/CMakeLists.txt",
+            ".flutter-version", "linux/CMakeLists.txt", "macos/Podfile",
         ])
         capability = target["steps"][1]["run"]
         self.assertIn("[ -f linux/CMakeLists.txt ]", capability)
@@ -293,7 +295,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
             "group": "release-assets-${{ github.event.inputs.tag_name || github.ref_name }}",
             "cancel-in-progress": "false",
         }
-        publish_jobs = ("publish-android", "publish-windows", "publish-ios", "publish-linux")
+        publish_jobs = ("publish-android", "publish-windows", "publish-ios", "publish-linux", "publish-macos")
         for name in publish_jobs:
             job = self.jobs[name]
             with self.subTest(job=name):
@@ -305,6 +307,9 @@ class ReleaseWorkflowTest(unittest.TestCase):
         linux = self.jobs["publish-linux"]
         self.assertEqual(linux["needs"], ["release-target", "build-linux"])
         self.assertEqual(linux["if"], "${{ success() && needs.release-target.outputs.build_linux == 'true' }}")
+        macos = self.jobs["publish-macos"]
+        self.assertEqual(macos["needs"], ["release-target", "build-macos"])
+        self.assertEqual(macos["if"], "${{ success() && needs.release-target.outputs.build_macos == 'true' }}")
 
     def test_linux_publish_uses_workflow_tools_and_verifies_the_sealed_artifact(self):
         job = self.jobs["publish-linux"]
@@ -380,6 +385,72 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertEqual(upload["id"], "upload")
         self.assertEqual(upload["with"], {"name": "linux-x64", "path": "dist/",
                                           "if-no-files-found": "error", "retention-days": "30"})
+
+    def test_macos_build_and_publish_are_independent_and_verified(self):
+        target = self.jobs["release-target"]
+        self.assertEqual(target["outputs"]["build_macos"], "${{ steps.capabilities.outputs.build_macos }}")
+        capability = target["steps"][1]["run"]
+        self.assertIn("[ -f macos/Podfile ]", capability)
+        self.assertIn("printf 'build_macos=false", capability)
+        build_job = self.jobs["build-macos"]
+        self.assertEqual(build_job["needs"], "release-target")
+        self.assertEqual(build_job["if"], "${{ needs.release-target.outputs.build_macos == 'true' }}")
+        self.assertEqual(build_job["uses"], "./.github/workflows/build-macos.yml")
+        self.assertEqual(build_job["permissions"], {"contents": "read"})
+        self.assertEqual(build_job["with"], {
+            "source_ref": "${{ needs.release-target.outputs.source_sha }}",
+            "tag_name": "${{ github.event.inputs.tag_name || github.ref_name }}",
+        })
+        for name in ("publish-android", "publish-windows", "build-ios", "publish-ios", "build-linux", "publish-linux", "sync-ci-release"):
+            self.assertNotIn("build-macos", self.jobs[name].get("needs", []))
+            self.assertNotIn("publish-macos", self.jobs[name].get("needs", []))
+
+        job = self.jobs["publish-macos"]
+        self.assertEqual(job["permissions"], {"contents": "write"})
+        checkout = self.step("publish-macos", MANIFEST_TOOLS_STEP)
+        self.assertEqual(checkout["with"], {
+            "ref": "${{ github.workflow_sha }}", "path": MANIFEST_TOOLS_DIRECTORY,
+            "persist-credentials": "false", "sparse-checkout-cone-mode": "false",
+            "sparse-checkout": f"{MANIFEST_SCRIPT}\n{MANIFEST_TEST}\n"
+                               "scripts/package_macos.py\ntest/scripts/package_macos_test.py\n",
+        })
+        gate = self.step("publish-macos", "Require sealed macOS artifact ID")
+        self.assertEqual(gate["run"], 'test -n "$MACOS_ID"')
+        self.assertEqual(gate["env"], {"MACOS_ID": "${{ needs.build-macos.outputs.artifact_id }}"})
+        download = self.step("publish-macos", "Download sealed macOS DMG and provenance")
+        self.assertEqual(download["with"], {
+            "artifact-ids": "${{ needs.build-macos.outputs.artifact_id }}",
+            "path": "macos-artifact/", "merge-multiple": "true",
+        })
+        verify = self.step("publish-macos", "Verify macOS DMG before adding it to the release")
+        self.assertEqual(verify["env"], {"SOURCE_SHA": "${{ needs.release-target.outputs.source_sha }}"})
+        self.assertEqual(shlex.split(verify["run"].replace("\\\n", " ")), [
+            "python3", "-I", ".release-manifest-tools/scripts/package_macos.py", "verify-release",
+            "--artifact-dir", "macos-artifact/", "--pubspec", "pubspec.yaml",
+            "--tag", "$RELEASE_TAG", "--source-sha", "$SOURCE_SHA",
+        ])
+        publish = "Publish verified macOS DMG and update release.json"
+        self.assert_manifest_step(
+            "publish-macos", publish, "publish", ("--platform", "macos"),
+            ("--artifacts", "macos-artifact/", "--notes", "docs/CHANGELOG.md"),
+        )
+
+        workflow = yaml.load((ROOT / ".github/workflows/build-macos.yml").read_text(encoding="utf-8"),
+                             Loader=yaml.BaseLoader)
+        self.assertEqual(set(workflow["on"]), {"workflow_call", "workflow_dispatch"})
+        self.assertEqual(workflow["permissions"], {"contents": "read"})
+        call = workflow["on"]["workflow_call"]
+        self.assertEqual(set(call["inputs"]), {"source_ref", "tag_name"})
+        self.assertEqual(call["outputs"]["artifact_id"]["value"], "${{ jobs.build-macos.outputs.artifact-id }}")
+        macos_job = workflow["jobs"]["build-macos"]
+        self.assertEqual(macos_job["runs-on"], "macos-15")
+        by_name = {step.get("name"): step for step in macos_job["steps"]}
+        self.assertEqual(by_name["Set up Flutter and locked dependencies"]["uses"], "./.github/actions/setup-flutter")
+        self.assertEqual(by_name["Build macOS"]["env"], {"COPY_AUTH_KEY": "${{ secrets.COPY_AUTH_KEY }}"})
+        self.assertEqual(by_name["Upload macOS artifact"]["with"], {
+            "name": "macos-universal", "path": "dist/",
+            "if-no-files-found": "error", "retention-days": "30",
+        })
 
     def test_beta_builds_ios_from_same_commit_independently_of_android(self):
         workflow = yaml.load(

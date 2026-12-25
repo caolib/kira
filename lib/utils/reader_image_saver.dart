@@ -11,7 +11,9 @@ import 'app_platform.dart';
 
 /// Photo-library operations shared by the comic and novel image viewers.
 abstract final class ReaderImageSaver {
-  static String? get _album => AppPlatform.isIOS ? null : 'kira';
+  static bool get _usesPhotoKit => AppPlatform.isIOS || AppPlatform.isMacOS;
+
+  static String? get _album => _usesPhotoKit ? null : 'kira';
 
   static Future<bool> requestAccess() async {
     final toAlbum = _album != null;
@@ -21,7 +23,7 @@ abstract final class ReaderImageSaver {
 
   static Future<void> save(Uint8List bytes) async {
     final extension = imageExtension(bytes);
-    if (AppPlatform.isIOS && extension == '.webp') {
+    if (_usesPhotoKit && extension == '.webp') {
       // Gal's native file path API force-unwraps PhotoKit's asset request.
       // Convert WebP before crossing that boundary instead of risking a native
       // crash on formats PhotoKit cannot import as a file.

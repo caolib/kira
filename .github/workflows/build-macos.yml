@@ -1,0 +1,110 @@
+name: Build macOS Universal
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "要补建的正式标签（如 v1.7.12）。留空则构建选中的提交，仅上传 Artifact。"
+        type: string
+        required: false
+  workflow_call:
+    inputs:
+      source_ref:
+        description: Immutable application source commit SHA
+        type: string
+        required: true
+      tag_name:
+        description: Stable release tag matching the application version
+        type: string
+        required: true
+    secrets:
+      COPY_AUTH_KEY:
+        required: false
+    outputs:
+      artifact_id:
+        value: ${{ jobs.build-macos.outputs.artifact-id }}
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    name: Build macOS (DMG)
+    runs-on: macos-15
+    timeout-minutes: 60
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    env:
+      TARGET_TAG: ${{ inputs.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
+    steps:
+      - name: Validate target tag
+        if: ${{ env.TARGET_TAG != '' }}
+        shell: bash
+        run: |
+          if [[ ! "$TARGET_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo '::error::Expected a stable version tag in the form vX.Y.Z.'
+            exit 1
+          fi
+
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.source_ref || (inputs.tag_name && format('refs/tags/{0}', inputs.tag_name)) || github.sha }}
+          persist-credentials: false
+
+      # 包装工具来自不可变工作流提交；旧标签的应用和锁定依赖不被覆盖。
+      - name: Checkout macOS package tools
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .macos-package-tools
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/package_macos.py
+            test/scripts/package_macos_test.py
+          sparse-checkout-cone-mode: false
+
+      - name: Test macOS package tools
+        run: python3 -I -m unittest discover -s .macos-package-tools/test/scripts -p 'package_macos_test.py'
+
+      - name: Record macOS build sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '## macOS build sources\n\n- Application SHA: `%s`\n- Package tools SHA: `%s`\n' \
+            "$(git rev-parse HEAD)" "$(git -C .macos-package-tools rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Flutter and locked dependencies
+        uses: ./.github/actions/setup-flutter
+
+      - name: Build macOS
+        shell: bash
+        env:
+          COPY_AUTH_KEY: ${{ secrets.COPY_AUTH_KEY }}
+        run: |
+          flutter build macos --release --no-pub \
+            ${COPY_AUTH_KEY:+"--dart-define=COPY_AUTH_KEY=$COPY_AUTH_KEY"}
+
+      - name: Package macOS DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apps=(build/macos/Build/Products/Release/*.app)
+          if [ "${#apps[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one .app bundle in build/macos/Build/Products/Release"
+            exit 1
+          fi
+          rm -rf -- dist
+          python3 -I .macos-package-tools/scripts/package_macos.py package \
+            --app "${apps[0]}" --output-dir dist \
+            --pubspec pubspec.yaml --source-sha "$(git rev-parse HEAD)" \
+            ${TARGET_TAG:+"--tag=$TARGET_TAG"}
+
+      - name: Upload macOS artifact
+        id: upload
+        uses: actions/upload-artifact@v6
+        with:
+          name: macos-universal
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
