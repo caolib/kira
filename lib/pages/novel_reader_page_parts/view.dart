@@ -222,6 +222,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
 
     final collectStats = _canCollectReadingStats;
     final readingDocument = window ?? document;
+    final ttsReady = _ttsActive ? _ttsController?.readyParagraphs : null;
     final chapterStart = source is EpubNovelReaderSource
         ? _epubChapterStart
         : null;
@@ -250,6 +251,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
         highlight: _highlight,
         highlightOpacity: _highlightFade,
         ttsHighlight: _ttsHighlightAnchor,
+        ttsReady: ttsReady,
         onPageTurned: () {
           _releaseLayoutLanding();
           _clearHighlight();
@@ -306,6 +308,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
       highlight: _highlight,
       highlightOpacity: _highlightFade,
       ttsHighlight: _ttsHighlightAnchor,
+      ttsReady: ttsReady,
       onPosition: onPosition,
       onLink: _followLocalLink,
       onVisibleText: collectStats ? onVisibleText : null,

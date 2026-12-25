@@ -148,6 +148,11 @@ void main() {
       );
     });
 
+    test('escapeXml strips invalid XML 1.0 control characters', () {
+      const raw = '你好\x00世界\x08\x0B\x0C\x1F\x7F\t下一行\n结束';
+      expect(EdgeTtsClient.escapeXml(raw), '你好世界\t下一行\n结束');
+    });
+
     test(
       'extractAudioChunk parses Path:audio binary frames and ignores others',
       () {
@@ -237,6 +242,106 @@ void main() {
       );
       expect(attempts, 1);
     });
+
+    test(
+      'retries on policy violation close (1008) and emits retry logs',
+      () async {
+        var attempts = 0;
+        final logs = <(String, Map<String, Object?>)>[];
+        final client = EdgeTtsClient(
+          retryBaseDelay: Duration.zero,
+          onLog: (message, context) => logs.add((message, context)),
+          connect: (uri, headers) async {
+            attempts++;
+            final currentAttempt = attempts;
+            return _FakeWebSocket(
+              onAdd: (socket, data) {
+                if (data is String && data.contains('Path:ssml')) {
+                  if (currentAttempt == 1) {
+                    socket.closeFromServer(code: 1008);
+                  } else {
+                    socket.emit(_audioFrame([9, 8, 7]));
+                    socket.emit('Path:turn.end\r\n');
+                  }
+                }
+              },
+            );
+          },
+        );
+        addTearDown(client.dispose);
+
+        final bytes = await client.synthesize(
+          const NovelTtsRequest(text: '测试'),
+        );
+        expect(attempts, 2);
+        expect(bytes, equals(Uint8List.fromList([9, 8, 7])));
+        expect(logs, hasLength(1));
+        expect(logs.single.$2['statusCode'], 1008);
+        expect(logs.single.$2['attempt'], 1);
+      },
+    );
+
+    test(
+      'includes closeCode in error message when closeReason is absent',
+      () async {
+        final client = EdgeTtsClient(
+          maxRetries: 1,
+          retryBaseDelay: Duration.zero,
+          connect: (uri, headers) async => _FakeWebSocket(
+            onAdd: (socket, data) {
+              if (data is String && data.contains('Path:ssml')) {
+                socket.closeFromServer(code: 1006);
+              }
+            },
+          ),
+        );
+        addTearDown(client.dispose);
+
+        await expectLater(
+          client.synthesize(const NovelTtsRequest(text: '测试')),
+          throwsA(
+            isA<EdgeTtsException>()
+                .having((e) => e.statusCode, 'statusCode', 1006)
+                .having((e) => e.message, 'message', contains('code 1006')),
+          ),
+        );
+      },
+    );
+
+    test(
+      'retries instead of returning partial audio when closed before turn.end',
+      () async {
+        var attempts = 0;
+        final client = EdgeTtsClient(
+          retryBaseDelay: Duration.zero,
+          connect: (uri, headers) async {
+            attempts++;
+            final currentAttempt = attempts;
+            return _FakeWebSocket(
+              onAdd: (socket, data) {
+                if (data is String && data.contains('Path:ssml')) {
+                  if (currentAttempt == 1) {
+                    // 仅收到部分音频帧即断连，未收到 Path:turn.end
+                    socket.emit(_audioFrame([1, 2]));
+                    socket.closeFromServer(code: 1006);
+                  } else {
+                    socket.emit(_audioFrame([1, 2, 3, 4]));
+                    socket.emit('Path:turn.end\r\n');
+                  }
+                }
+              },
+            );
+          },
+        );
+        addTearDown(client.dispose);
+
+        final bytes = await client.synthesize(
+          const NovelTtsRequest(text: '测试'),
+        );
+        expect(attempts, 2);
+        expect(bytes, equals(Uint8List.fromList([1, 2, 3, 4])));
+      },
+    );
 
     test('serializes concurrent requests and reuses pooled socket', () async {
       var connectCalls = 0;

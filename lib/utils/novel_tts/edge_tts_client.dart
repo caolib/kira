@@ -54,6 +54,9 @@ typedef EdgeWebSocketConnector =
 
 typedef EdgeClockProbe = Future<DateTime?> Function();
 
+typedef EdgeTtsLogCallback =
+    void Function(String message, Map<String, Object?> context);
+
 /// 微软 Edge Read Aloud 在线神经语音客户端（纯 Dart WebSocket）。
 class EdgeTtsClient implements NovelTtsSynthesizer {
   EdgeTtsClient({
@@ -62,13 +65,15 @@ class EdgeTtsClient implements NovelTtsSynthesizer {
     DateTime Function()? now,
     Duration timeout = const Duration(seconds: 20),
     int maxRetries = 3,
-    Duration retryBaseDelay = const Duration(milliseconds: 300),
+    Duration retryBaseDelay = const Duration(milliseconds: 500),
+    EdgeTtsLogCallback? onLog,
   }) : _customConnect = connect,
        _probeServerTime = probeServerTime ?? _defaultProbeServerTime,
        _now = now ?? (() => DateTime.now().toUtc()),
        _timeout = timeout,
        _maxRetries = maxRetries,
-       _retryBaseDelay = retryBaseDelay;
+       _retryBaseDelay = retryBaseDelay,
+       _onLog = onLog;
 
   static const trustedClientToken =
       '6A5AA1D4EAFF4E9F'
@@ -89,6 +94,7 @@ class EdgeTtsClient implements NovelTtsSynthesizer {
   final Duration _timeout;
   final int _maxRetries;
   final Duration _retryBaseDelay;
+  final EdgeTtsLogCallback? _onLog;
   final Random _random = Random();
 
   HttpClient? _httpClient;
@@ -161,7 +167,14 @@ class EdgeTtsClient implements NovelTtsSynthesizer {
     return '${clamped >= 0 ? '+' : ''}${clamped}Hz';
   }
 
+  // XML 1.0 不允许的控制字符（保留 \t 0x09、\n 0x0A、\r 0x0D），
+  // 混入原文会导致 Edge TTS 服务端直接以 1007 断开连接。
+  static final RegExp _invalidXmlControlChars = RegExp(
+    r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]',
+  );
+
   static String escapeXml(String text) => text
+      .replaceAll(_invalidXmlControlChars, '')
       .replaceAll('&', '&amp;')
       .replaceAll('<', '&lt;')
       .replaceAll('>', '&gt;')
@@ -302,6 +315,11 @@ class EdgeTtsClient implements NovelTtsSynthesizer {
         // 系统时钟偏差会导致 Sec-MS-GEC 403，校准一次后再切换备用端点重试。
         if (error.statusCode == HttpStatus.forbidden && !calibratedClock) {
           calibratedClock = true;
+          _onLog?.call('Edge TTS 收到 403，校准时钟并切换备用端点重试', {
+            'attempt': attempt + 1,
+            'maxRetries': _maxRetries,
+            'error': error.message,
+          });
           final serverTime = await _probeServerTime();
           if (serverTime != null && !_disposed) {
             _clockSkewSeconds =
@@ -311,10 +329,27 @@ class EdgeTtsClient implements NovelTtsSynthesizer {
           continue;
         }
         if (!error.retryable || attempt >= _maxRetries) {
+          _onLog?.call('Edge TTS 合成失败并停止重试', {
+            'attempt': attempt + 1,
+            'maxRetries': _maxRetries,
+            'retryable': error.retryable,
+            'statusCode': error.statusCode,
+            'useFallback': useFallback,
+            'error': error.message,
+          });
           rethrow;
         }
-        if (_retryBaseDelay > Duration.zero) {
-          await Future<void>.delayed(_retryBaseDelay * (attempt + 1));
+        final delay = _retryBaseDelay * (1 << attempt);
+        _onLog?.call('Edge TTS 合成失败，准备重试', {
+          'attempt': attempt + 1,
+          'maxRetries': _maxRetries,
+          'statusCode': error.statusCode,
+          'useFallback': useFallback,
+          'delayMs': delay.inMilliseconds,
+          'error': error.message,
+        });
+        if (delay > Duration.zero) {
+          await Future<void>.delayed(delay);
         }
       }
     }
@@ -441,7 +476,6 @@ class EdgeTtsClient implements NovelTtsSynthesizer {
 
   void _onSocketDone(WebSocket socket) {
     final completer = _inFlightCompleter;
-    final audio = _inFlightAudio;
     if (identical(_pooledSocket, socket)) {
       _pooledSocket = null;
       _pooledSub = null;
@@ -450,20 +484,29 @@ class EdgeTtsClient implements NovelTtsSynthesizer {
       _idleTimer?.cancel();
       _idleTimer = null;
     }
+    // 只有收到 Path:turn.end 才算整段合成完整；未收到前连接关闭即使已有部分音频帧，
+    // 也是被截断的残缺数据，必须按断连报错并走重试，避免将残缺音频标记为已就绪。
     if (completer != null && !completer.isCompleted) {
-      if (audio != null && audio.isNotEmpty) {
-        completer.complete(audio.takeBytes());
+      final closeCode = socket.closeCode;
+      final closeReason = socket.closeReason;
+      // 1007 表示报文数据本身非法（如非法 SSML/音色），重发无意义；
+      // 1008（Policy Violation）在 Edge 限流或连接复用超时时也可能出现，允许新建连接重试。
+      final isClientProtocolError = closeCode == 1007;
+      final String detail;
+      if (closeReason != null && closeReason.isNotEmpty) {
+        detail = '语音连接意外断开（$closeReason）';
+      } else if (closeCode != null) {
+        detail = '语音连接意外断开（code $closeCode）';
       } else {
-        final closeCode = socket.closeCode;
-        final closeReason = socket.closeReason;
-        final isClientProtocolError = closeCode == 1007 || closeCode == 1008;
-        final detail = closeReason != null && closeReason.isNotEmpty
-            ? '语音连接意外断开（$closeReason）'
-            : '语音连接意外断开';
-        completer.completeError(
-          EdgeTtsException(detail, retryable: !isClientProtocolError),
-        );
+        detail = '语音连接意外断开';
       }
+      completer.completeError(
+        EdgeTtsException(
+          detail,
+          statusCode: closeCode,
+          retryable: !isClientProtocolError,
+        ),
+      );
     }
   }
 

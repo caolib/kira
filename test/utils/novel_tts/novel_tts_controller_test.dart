@@ -33,13 +33,29 @@ class _FakeAudioPlayer implements NovelTtsAudioPlayer {
   int pauseCount = 0;
   int resumeCount = 0;
   int stopCount = 0;
+  Duration position = Duration.zero;
+  Duration? lastStartPosition;
+  Uint8List? lastPlayedBytes;
+  bool stallOnResume = false;
+  bool stallOnPlay = false;
+  bool _advancing = false;
 
   @override
   Stream<void> get onComplete => _completeController.stream;
 
   @override
-  Future<void> playBytes(Uint8List bytes) async {
+  Future<void> playBytes(Uint8List bytes, {Duration? position}) async {
     playCount++;
+    lastPlayedBytes = bytes;
+    lastStartPosition = position;
+    this.position = position ?? Duration.zero;
+    _advancing = !stallOnPlay;
+  }
+
+  @override
+  Future<Duration?> getCurrentPosition() async {
+    if (_advancing) position += const Duration(milliseconds: 100);
+    return position;
   }
 
   @override
@@ -51,16 +67,20 @@ class _FakeAudioPlayer implements NovelTtsAudioPlayer {
   @override
   Future<void> pause() async {
     pauseCount++;
+    _advancing = false;
   }
 
   @override
   Future<void> resume() async {
     resumeCount++;
+    _advancing = !stallOnResume;
   }
 
   @override
   Future<void> stop() async {
     stopCount++;
+    _advancing = false;
+    position = Duration.zero;
   }
 
   void completeCurrent() {
@@ -149,6 +169,11 @@ void main() {
 
       // 让预取微任务落入已就绪缓存，验证切句时不闪烁 loading 状态
       await Future<void>.delayed(Duration.zero);
+      expect(controller.readyParagraphs.value, {
+        ('', 0, 1),
+        ('', 0, 3),
+        ('', 1, 0),
+      });
       final statuses = <NovelTtsStatus>[];
       controller.addListener(() => statuses.add(controller.status));
 
@@ -159,8 +184,149 @@ void main() {
       expect(player.playCount, 2);
       expect(visited, [0, 1]);
       expect(statuses, isNot(contains(NovelTtsStatus.loading)));
+      expect(controller.readyParagraphs.value, {('', 0, 3), ('', 1, 0)});
+      await controller.stop();
+      expect(controller.readyParagraphs.value, isEmpty);
     },
   );
+
+  test('a paragraph is ready only after every chunk is cached', () async {
+    final synth = _DelayedSecondSynthesizer();
+    final controller = NovelTtsController(
+      synthesizer: synth,
+      player: _FakeAudioPlayer(),
+      mediaBridge: NovelTtsMediaBridge(supported: false),
+    );
+    addTearDown(controller.dispose);
+    final document = NovelReaderDocument([
+      NovelReaderEntry(
+        entryIndex: 0,
+        entry: const NovelContentEntry(name: '', contentType: 1),
+        paragraphs: ['开头。', '长段落' * 100],
+      ),
+    ]);
+    await controller.start(document: document, startItemIndex: 0);
+    await controller.pause();
+    expect(controller.readyParagraphs.value, isEmpty);
+    synth._pending.first.complete(Uint8List.fromList([1]));
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.readyParagraphs.value, isEmpty);
+    synth.releasePending();
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.readyParagraphs.value, {('', 0, 1)});
+    await controller.updateSettings(const NovelTtsSettings(rate: 1.2));
+    expect(controller.readyParagraphs.value, isEmpty);
+  });
+
+  group('manual pause and resume', () {
+    late _FakeSynthesizer synth;
+    late _FakeAudioPlayer player;
+    late NovelTtsController controller;
+    const pausedAt = Duration(milliseconds: 1250);
+
+    setUp(() async {
+      synth = _FakeSynthesizer();
+      player = _FakeAudioPlayer();
+      controller = NovelTtsController(
+        synthesizer: synth,
+        player: player,
+        mediaBridge: NovelTtsMediaBridge(supported: false),
+      );
+      addTearDown(controller.dispose);
+      await controller.start(document: _sampleDocument(), startItemIndex: 1);
+      player.position = pausedAt;
+      await controller.togglePlayPause();
+      expect(controller.isPaused, isTrue);
+    });
+
+    test('resumes in place once when playback advances', () async {
+      final first = controller.togglePlayPause();
+      await controller.togglePlayPause();
+      await first;
+      expect(controller.isPlaying, isTrue);
+      expect(player.position, greaterThan(pausedAt));
+      expect(player.resumeCount, 1);
+      expect(player.playCount, 1);
+      expect(player.stopCount, 0);
+    });
+
+    test(
+      'silent resume reloads the same bytes at the paused position',
+      () async {
+        player.stallOnResume = true;
+        final bytes = player.lastPlayedBytes;
+        final requests = synth.requests.length;
+        final pending = controller.togglePlayPause();
+        await Future<void>.delayed(Duration.zero);
+        expect(controller.isPlaying, isFalse);
+        await pending;
+        expect(controller.isPlaying, isTrue);
+        expect(player.playCount, 2);
+        expect(player.lastPlayedBytes, same(bytes));
+        expect(player.lastStartPosition, pausedAt);
+        expect(synth.requests.length, requests);
+        expect(controller.currentItemIndex, 1);
+
+        player.completeCurrent();
+        await Future<void>.delayed(Duration.zero);
+        expect(controller.currentItemIndex, 3);
+      },
+    );
+
+    test('a stalled retry never reports playing', () async {
+      player.stallOnResume = true;
+      player.stallOnPlay = true;
+      final statuses = <NovelTtsStatus>[];
+      controller.addListener(() => statuses.add(controller.status));
+      await controller.togglePlayPause();
+      expect(statuses, [NovelTtsStatus.error]);
+      expect(player.playCount, 2);
+    });
+
+    test('a sentence ending during resume advances exactly once', () async {
+      final pending = controller.resume();
+      player.completeCurrent();
+      await pending;
+      expect(controller.currentItemIndex, 3);
+      expect(controller.isPlaying, isTrue);
+      expect(player.playCount, 2);
+    });
+
+    test(
+      'a second pause and resume supersedes the first progress check',
+      () async {
+        final first = controller.resume();
+        await Future<void>.delayed(Duration.zero);
+        await controller.pause();
+        player.stallOnResume = true;
+        final second = controller.resume();
+        await Future.wait([first, second]);
+        expect(controller.isPlaying, isTrue);
+        expect(player.resumeCount, 2);
+        expect(player.playCount, 2);
+        expect(player.lastStartPosition, pausedAt);
+      },
+    );
+
+    test('stop cancels recovery of a stalled sentence', () async {
+      player.stallOnResume = true;
+      final pending = controller.resume();
+      await controller.stop();
+      await pending;
+      expect(controller.status, NovelTtsStatus.idle);
+      expect(player.playCount, 1);
+    });
+
+    test('changing voice discards the paused audio', () async {
+      await controller.updateSettings(
+        const NovelTtsSettings(voiceId: 'zh-CN-YunxiNeural'),
+      );
+      await controller.resume();
+      expect(player.resumeCount, 0);
+      expect(player.playCount, 2);
+      expect(synth.requests.last.voice, 'zh-CN-YunxiNeural');
+    });
+  });
 
   test(
     'endOfChapter sleep timer pauses when crossing into next chapter',
@@ -184,6 +350,11 @@ void main() {
       expect(controller.status, NovelTtsStatus.paused);
       expect(controller.sleepMode, NovelTtsSleepTimerMode.off);
       expect(controller.currentItemIndex, 4);
+      await controller.resume();
+      expect(controller.isPlaying, isTrue);
+      expect(player.resumeCount, 0);
+      expect(player.playCount, 2);
+      expect(player.lastPlayedBytes, same(player.lastPreparedBytes));
     },
   );
 
@@ -379,6 +550,143 @@ void main() {
   );
 
   test(
+    'in-flight prefetch retryable failure triggers foreground fallback synthesis',
+    () async {
+      final doc = _sampleDocument();
+      final secondText = doc.paragraphAt(1).text;
+      final synth = _InFlightFailingPrefetchSynthesizer(targetText: secondText);
+      final player = _FakeAudioPlayer();
+      final controller = NovelTtsController(
+        synthesizer: synth,
+        player: player,
+        mediaBridge: NovelTtsMediaBridge(supported: false),
+      );
+      addTearDown(controller.dispose);
+
+      await controller.start(document: doc, startItemIndex: 0);
+      expect(controller.status, NovelTtsStatus.playing);
+      expect(synth.targetCalls, 1); // 后台已发起第 1 句预取
+
+      // 第 0 句播完时，第 1 句的预取仍在挂起；切句后预取才失败
+      player.completeCurrent();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.status, NovelTtsStatus.loading);
+      expect(controller.currentItemIndex, 1);
+
+      synth.failPending(const EdgeTtsException('语音连接意外断开', retryable: true));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.status, NovelTtsStatus.playing);
+      expect(controller.currentItemIndex, 1);
+      expect(player.playCount, 2);
+      expect(synth.targetCalls, 2); // 前台自动补发一次合成并成功
+    },
+  );
+
+  test(
+    'in-flight prefetch non-retryable failure surfaces error without fallback',
+    () async {
+      final doc = _sampleDocument();
+      final secondText = doc.paragraphAt(1).text;
+      final synth = _InFlightFailingPrefetchSynthesizer(targetText: secondText);
+      final player = _FakeAudioPlayer();
+      final controller = NovelTtsController(
+        synthesizer: synth,
+        player: player,
+        mediaBridge: NovelTtsMediaBridge(supported: false),
+      );
+      addTearDown(controller.dispose);
+
+      await controller.start(document: doc, startItemIndex: 0);
+      player.completeCurrent();
+      await Future<void>.delayed(Duration.zero);
+
+      synth.failPending(const EdgeTtsException('语音连接意外断开（Unsupported voice）'));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.status, NovelTtsStatus.error);
+      expect(controller.errorMessage, contains('Unsupported voice'));
+      expect(synth.targetCalls, 1); // 不可重试错误不触发前台补发
+    },
+  );
+
+  test(
+    'prefetch window scales dynamically by character count with min/max bounds',
+    () async {
+      // 1) 极短对话连播：未达目标字数时扩展到上限（16 条）
+      final shortSynth = _FakeSynthesizer();
+      final shortController = NovelTtsController(
+        synthesizer: shortSynth,
+        player: _FakeAudioPlayer(),
+        mediaBridge: NovelTtsMediaBridge(supported: false),
+      );
+      addTearDown(shortController.dispose);
+
+      final shortDoc = NovelReaderDocument([
+        NovelReaderEntry(
+          entryIndex: 0,
+          entry: const NovelContentEntry(name: '', contentType: 1),
+          paragraphs: List.generate(25, (i) => '「好$i。」'),
+        ),
+      ]);
+      await shortController.start(document: shortDoc, startItemIndex: 0);
+      // 当前句 1 条 + 预取上限 16 条 = 17 条
+      expect(shortSynth.requests.length, 17);
+
+      // 2) 长段落：达到最小条数（3 条）且累计字数已超过目标（400 字）即停止预取
+      final longSynth = _FakeSynthesizer();
+      final longController = NovelTtsController(
+        synthesizer: longSynth,
+        player: _FakeAudioPlayer(),
+        mediaBridge: NovelTtsMediaBridge(supported: false),
+      );
+      addTearDown(longController.dispose);
+
+      final longParagraph = '这是一段足够长的旁白文本。' * 15; // 195 字（单 chunk 内）
+      final longDoc = NovelReaderDocument([
+        NovelReaderEntry(
+          entryIndex: 0,
+          entry: const NovelContentEntry(name: '', contentType: 1),
+          paragraphs: List.generate(10, (_) => longParagraph),
+        ),
+      ]);
+      await longController.start(document: longDoc, startItemIndex: 0);
+      // 当前句 1 条 + 预取 3 条（585 字 >= 400）= 4 条
+      expect(longSynth.requests.length, 4);
+
+      // 3) 播放倍速影响目标字数：每段 120 字时
+      //    0.5x 目标 300 字 -> 预取 3 条（360 字）
+      //    1.0x 目标 400 字 -> 预取 4 条（480 字）
+      //    2.0x 目标 600 字 -> 预取 5 条（600 字）
+      final mediumParagraph = '中长段落测试文本。' * 12; // 108 字，单 chunk
+      final mediumDoc = NovelReaderDocument([
+        NovelReaderEntry(
+          entryIndex: 0,
+          entry: const NovelContentEntry(name: '', contentType: 1),
+          paragraphs: List.generate(12, (_) => mediumParagraph),
+        ),
+      ]);
+
+      Future<int> countRequestsForRate(double rate) async {
+        final synth = _FakeSynthesizer();
+        final controller = NovelTtsController(
+          synthesizer: synth,
+          player: _FakeAudioPlayer(),
+          mediaBridge: NovelTtsMediaBridge(supported: false),
+          settings: NovelTtsSettings(rate: rate),
+        );
+        addTearDown(controller.dispose);
+        await controller.start(document: mediumDoc, startItemIndex: 0);
+        return synth.requests.length;
+      }
+
+      expect(await countRequestsForRate(0.5), 4); // 当前 1 + 预取 3（324 >= 300）
+      expect(await countRequestsForRate(1.0), 5); // 当前 1 + 预取 4（432 >= 400）
+      expect(await countRequestsForRate(2.0), 7); // 当前 1 + 预取 6（648 >= 600）
+    },
+  );
+
+  test(
     'starting from a new paragraph while playing stops current audio immediately',
     () async {
       final synth = _DelayedSecondSynthesizer();
@@ -493,6 +801,36 @@ class _FlakySecondRequestSynthesizer implements NovelTtsSynthesizer {
       throw const EdgeTtsException('语音连接意外断开', retryable: true);
     }
     return Uint8List.fromList([1, 2, 3, _calls]);
+  }
+
+  @override
+  void dispose() {}
+}
+
+class _InFlightFailingPrefetchSynthesizer implements NovelTtsSynthesizer {
+  _InFlightFailingPrefetchSynthesizer({required this.targetText});
+
+  final String targetText;
+  int targetCalls = 0;
+  Completer<Uint8List>? _targetCompleter;
+
+  @override
+  Future<Uint8List> synthesize(NovelTtsRequest request) {
+    if (request.text == targetText) {
+      targetCalls++;
+      if (targetCalls == 1) {
+        _targetCompleter = Completer<Uint8List>();
+        return _targetCompleter!.future;
+      }
+    }
+    return Future.value(Uint8List.fromList([1, 2, 3, targetCalls]));
+  }
+
+  void failPending(Object error) {
+    final completer = _targetCompleter;
+    if (completer != null && !completer.isCompleted) {
+      completer.completeError(error);
+    }
   }
 
   @override

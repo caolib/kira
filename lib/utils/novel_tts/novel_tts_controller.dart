@@ -13,6 +13,18 @@ import 'novel_tts_text_splitter.dart';
 
 enum NovelTtsStatus { idle, loading, playing, paused, error }
 
+/// 使用正文原始坐标，兼容 EPUB 分节窗口和跨卷阅读。
+typedef NovelTtsParagraphKey = (
+  String volumeId,
+  int entryIndex,
+  int paragraphIndex,
+);
+
+extension NovelTtsParagraphIdentity on NovelReaderParagraph {
+  NovelTtsParagraphKey get ttsKey =>
+      (volumeId, entry.entryIndex, paragraphIndex);
+}
+
 enum NovelTtsSleepTimerMode {
   off,
   minutes15,
@@ -59,7 +71,17 @@ class NovelTtsController extends ChangeNotifier {
     this.onVolumeFinished,
     this.chapterTitleResolver,
     DateTime Function()? now,
-  }) : _synthesizer = synthesizer ?? EdgeTtsClient(),
+  }) : _synthesizer =
+           synthesizer ??
+           EdgeTtsClient(
+             onLog: (message, context) => unawaited(
+               AppLogger.instance.recordWarning(
+                 message,
+                 source: 'novel_tts',
+                 context: context,
+               ),
+             ),
+           ),
        _player = player ?? AudioplayersNovelTtsPlayer(),
        _mediaBridge = mediaBridge ?? NovelTtsMediaBridge(),
        _settings = settings,
@@ -95,6 +117,11 @@ class NovelTtsController extends ChangeNotifier {
   String? _errorMessage;
   bool _disposed = false;
   int _generation = 0;
+  // 仅保留当前正文的音频。切句、换音色或试听后，旧音频不能用于续播。
+  ({int generation, Uint8List bytes})? _currentAudio;
+  Duration? _pausedPosition;
+  int? _resumingGeneration;
+  bool get _resuming => _resumingGeneration == _generation;
   bool _previewLoading = false;
   bool _previewPlaying = false;
   String? _previewVoiceId;
@@ -115,15 +142,25 @@ class NovelTtsController extends ChangeNotifier {
   int? _lastDialogueEntryIndex;
   NovelTtsVoiceRole? _lastDialogueRole;
 
-  /// 预合成窗口大小：提前预加载当前句之后的若干段，避免短对话连播时等待网络。
-  static const int _prefetchAheadCount = 6;
+  /// 预合成窗口策略：按累计字数动态决定预取条数，并随播放倍速小幅缩放目标字数。
+  /// 1.0x 下目标 400 字（0.5x -> 300 字，2.0x -> 600 字），条数限制在 3~16 之间。
+  static const int _prefetchBaseTargetChars = 400;
+  static const int _prefetchMinTargetChars = 300;
+  static const int _prefetchMaxTargetChars = 600;
+  static const int _prefetchMinCount = 3;
+  static const int _prefetchMaxCount = 16;
 
-  /// 预合成音频任务缓冲（保留当前句之后的 [_prefetchAheadCount] 段）。
+  /// 预合成音频任务缓冲（保留当前句之后的动态预取窗口）。
   final Map<_TtsCursor, Future<Uint8List>> _prefetchCache =
       <_TtsCursor, Future<Uint8List>>{};
 
   /// 已完成合成的音频字节缓存，命中时无需切到 loading 状态即可立即播放。
   final Map<_TtsCursor, Uint8List> _readyAudioCache = <_TtsCursor, Uint8List>{};
+
+  // 预取完成只刷新段首标记，避免每合成一句都重建整个阅读页。
+  final _readyParagraphs = ValueNotifier<Set<NovelTtsParagraphKey>>(const {});
+  ValueListenable<Set<NovelTtsParagraphKey>> get readyParagraphs =>
+      _readyParagraphs;
 
   NovelTtsSettings get settings => _settings;
   NovelTtsStatus get status => _status;
@@ -226,9 +263,14 @@ class NovelTtsController extends ChangeNotifier {
   }
 
   Future<void> pause() async {
-    if (_disposed || _status != NovelTtsStatus.playing) return;
+    if (_disposed || (!isPlaying && !_resuming)) return;
+    final gen = _generation;
+    _resumingGeneration = null;
+    Duration? position;
     try {
       await _player.pause();
+      if (_disposed || gen != _generation) return;
+      position = await _player.getCurrentPosition();
     } catch (error, stackTrace) {
       unawaited(
         AppLogger.instance.recordWarning(
@@ -238,20 +280,38 @@ class NovelTtsController extends ChangeNotifier {
         ),
       );
     }
+    if (_disposed || gen != _generation) return;
+    _pausedPosition = position;
     _status = NovelTtsStatus.paused;
     notifyListeners();
     _syncMediaNotification();
   }
 
   Future<void> resume() async {
-    if (_disposed) return;
-    if (_status == NovelTtsStatus.paused) {
+    if (_disposed ||
+        _resuming ||
+        (!isPaused && _status != NovelTtsStatus.error)) {
+      return;
+    }
+    final cursor = _cursor;
+    if (cursor == null || _document == null) return;
+    final audio = _currentAudio;
+    if (!isPaused || audio == null || audio.generation != _generation) {
+      if (isPreviewing) await stopPreview();
+      await _playCursor(cursor);
+      return;
+    }
+
+    // 每次恢复独立编号，避免上一次进度检查覆盖快速暂停后发起的新请求。
+    final gen = ++_generation;
+    _currentAudio = (generation: gen, bytes: audio.bytes);
+    _resumingGeneration = gen;
+    final position = _pausedPosition;
+    try {
+      var advanced = false;
       try {
         await _player.resume();
-        _status = NovelTtsStatus.playing;
-        notifyListeners();
-        _syncMediaNotification();
-        return;
+        advanced = await _waitForProgress(gen, position);
       } catch (error, stackTrace) {
         unawaited(
           AppLogger.instance.recordWarning(
@@ -261,11 +321,59 @@ class NovelTtsController extends ChangeNotifier {
           ),
         );
       }
+      if (!_resuming || gen != _generation) return;
+      if (!advanced) {
+        // 原生 resume 可能正常返回但播放头不动。用同一份音频从暂停点重试一次。
+        await _player.stop();
+        if (!_resuming || gen != _generation) return;
+        await _player.playBytes(
+          audio.bytes,
+          position: position != null && position > Duration.zero
+              ? position
+              : null,
+        );
+        // 解码器可能将 seek 对齐到相邻帧，按实际落点确认进度。
+        advanced = await _waitForProgress(gen, null);
+        if (!_resuming || gen != _generation) return;
+      }
+      if (!advanced) {
+        await _player.stop();
+        if (!_resuming || gen != _generation) return;
+        _status = NovelTtsStatus.error;
+      } else {
+        _status = NovelTtsStatus.playing;
+        _prepareNextAudio(_cursor!);
+      }
+    } catch (error, stackTrace) {
+      if (!_resuming || gen != _generation) return;
+      unawaited(
+        AppLogger.instance.recordWarning(
+          error,
+          stackTrace: stackTrace,
+          source: 'novel_tts',
+        ),
+      );
+      _status = NovelTtsStatus.error;
+      _errorMessage = error.toString();
+    } finally {
+      if (_resumingGeneration == gen) _resumingGeneration = null;
     }
-    final cursor = _cursor;
-    if (cursor != null && _document != null) {
-      await _playCursor(cursor);
+    notifyListeners();
+    _syncMediaNotification();
+  }
+
+  Future<bool> _waitForProgress(int gen, Duration? position) async {
+    if (!_resuming || gen != _generation) return false;
+    var baseline = position ?? await _player.getCurrentPosition();
+    for (var i = 0; i < 5; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      if (!_resuming || gen != _generation) return false;
+      final current = await _player.getCurrentPosition();
+      if (current == null) continue;
+      baseline ??= current;
+      if (current > baseline) return true;
     }
+    return false;
   }
 
   Future<void> togglePlayPause() async {
@@ -312,6 +420,7 @@ class NovelTtsController extends ChangeNotifier {
     _chunkCache.clear();
     _clearVoiceRoles();
     _document = null;
+    _currentAudio = null;
     _cursor = null;
     _currentAnchor = null;
     _errorMessage = null;
@@ -333,6 +442,26 @@ class NovelTtsController extends ChangeNotifier {
   void _clearPrefetchCaches() {
     _prefetchCache.clear();
     _readyAudioCache.clear();
+    _readyParagraphs.value = const {};
+  }
+
+  void _syncReadyParagraphs() {
+    final document = _document;
+    if (document == null) return;
+    final counts = <int, int>{};
+    for (final cursor in _readyAudioCache.keys) {
+      final item = cursor.itemIndex;
+      counts[item] = (counts[item] ?? 0) + 1;
+    }
+    // 长段落拆成多句时，只有全部就绪才标记。
+    final ready = <NovelTtsParagraphKey>{
+      for (final entry in counts.entries)
+        if (entry.value == _chunksFor(entry.key).length)
+          document.paragraphAt(entry.key).ttsKey,
+    };
+    if (!setEquals(ready, _readyParagraphs.value)) {
+      _readyParagraphs.value = Set.unmodifiable(ready);
+    }
   }
 
   void _clearVoiceRoles() {
@@ -436,6 +565,7 @@ class NovelTtsController extends ChangeNotifier {
     }
 
     final cachedBytes = _readyAudioCache.remove(cursor);
+    if (cachedBytes != null) _syncReadyParagraphs();
     final pendingFuture = _prefetchCache.remove(cursor);
     if (cachedBytes == null) {
       _status = NovelTtsStatus.loading;
@@ -447,16 +577,26 @@ class NovelTtsController extends ChangeNotifier {
     }
 
     try {
-      final Uint8List bytes;
+      Uint8List bytes;
       if (cachedBytes != null) {
         bytes = cachedBytes;
+      } else if (pendingFuture != null) {
+        try {
+          bytes = await pendingFuture;
+        } catch (error) {
+          if (_disposed || gen != _generation) return;
+          // 后台预取在切句前可能已消耗完重试次数；若是可重试错误，前台补发一次完整合成。
+          if (error is EdgeTtsException && !error.retryable) rethrow;
+          bytes = await _synthesizeForItem(
+            cursor.itemIndex,
+            chunks[cursor.chunkIndex],
+          );
+        }
       } else {
-        bytes =
-            await (pendingFuture ??
-                _synthesizeForItem(
-                  cursor.itemIndex,
-                  chunks[cursor.chunkIndex],
-                ));
+        bytes = await _synthesizeForItem(
+          cursor.itemIndex,
+          chunks[cursor.chunkIndex],
+        );
       }
       if (_disposed || gen != _generation) return;
 
@@ -464,6 +604,7 @@ class NovelTtsController extends ChangeNotifier {
       await _player.playBytes(bytes);
       if (_disposed || gen != _generation) return;
 
+      _currentAudio = (generation: gen, bytes: bytes);
       _status = NovelTtsStatus.playing;
       if (cachedBytes != null &&
           previousItem != cursor.itemIndex &&
@@ -490,18 +631,45 @@ class NovelTtsController extends ChangeNotifier {
     }
   }
 
+  int _prefetchTargetChars() {
+    var effectiveRate = _settings.rate;
+    if (_settings.separateDialogueVoices) {
+      if (_settings.dialogueRateA > effectiveRate) {
+        effectiveRate = _settings.dialogueRateA;
+      }
+      if (_settings.dialogueRateB > effectiveRate) {
+        effectiveRate = _settings.dialogueRateB;
+      }
+    }
+    final factor = 1.0 + (effectiveRate - NovelTtsSettings.defaultRate) * 0.5;
+    return (_prefetchBaseTargetChars * factor).round().clamp(
+      _prefetchMinTargetChars,
+      _prefetchMaxTargetChars,
+    );
+  }
+
   void _prefetchAhead(_TtsCursor current) {
+    final targetChars = _prefetchTargetChars();
     final desired = <_TtsCursor>{};
     var probe = current;
-    for (var i = 0; i < _prefetchAheadCount; i++) {
+    var queuedChars = 0;
+    while (desired.length < _prefetchMaxCount) {
+      if (desired.length >= _prefetchMinCount && queuedChars >= targetChars) {
+        break;
+      }
       final next = _cursorAfter(probe);
       if (next == null) break;
       desired.add(next);
+      final chunks = _chunksFor(next.itemIndex);
+      if (next.chunkIndex < chunks.length) {
+        queuedChars += chunks[next.chunkIndex].length;
+      }
       _enqueuePrefetch(next);
       probe = next;
     }
     _prefetchCache.removeWhere((key, _) => !desired.contains(key));
     _readyAudioCache.removeWhere((key, _) => !desired.contains(key));
+    _syncReadyParagraphs();
   }
 
   void _enqueuePrefetch(_TtsCursor cursor) {
@@ -524,6 +692,7 @@ class NovelTtsController extends ChangeNotifier {
           if (_disposed || !identical(_prefetchCache[cursor], future)) return;
           _prefetchCache.remove(cursor);
           _readyAudioCache[cursor] = bytes;
+          _syncReadyParagraphs();
           if (_status == NovelTtsStatus.playing &&
               _cursor != null &&
               _cursorAfter(_cursor!) == cursor) {
@@ -775,9 +944,12 @@ class NovelTtsController extends ChangeNotifier {
       }
       return;
     }
-    if (_status != NovelTtsStatus.playing || _cursor == null) {
+    if ((!isPlaying && !_resuming) || _cursor == null) {
       return;
     }
+    // 短句可能在恢复进度检查前已播完，完成事件优先推进游标。
+    _generation++;
+    _currentAudio = null;
     final document = _document;
     if (document == null) return;
 
@@ -924,6 +1096,7 @@ class NovelTtsController extends ChangeNotifier {
     _generation++;
     _cancelSleepTimer(resetMode: true);
     _completeSub.cancel();
+    _readyParagraphs.dispose();
     _mediaBridge.detach();
     unawaited(_mediaBridge.stop());
     _synthesizer.dispose();

@@ -1,13 +1,16 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../models/novel_reader_settings.dart';
 import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/reader_chrome.dart';
 import '../../utils/novel_tts/novel_tts_controller.dart';
+import 'novel_reader_document.dart';
 
 /// 阅读器底部的紧凑听书控制条。
 class NovelTtsBar extends StatelessWidget {
@@ -315,6 +318,43 @@ class NovelTtsBar extends StatelessWidget {
       ],
     );
   }
+}
+
+typedef NovelTtsReadyParagraphs = ValueListenable<Set<NovelTtsParagraphKey>>;
+
+/// 在首行左侧的阅读边距里画一个小点，预取状态变化只触发重绘。
+class NovelTtsReadyPainter extends CustomPainter {
+  NovelTtsReadyPainter({
+    required this.ready,
+    required NovelReaderParagraph paragraph,
+    required this.color,
+    required NovelReaderSettings settings,
+    required TextScaler textScaler,
+  }) : paragraphKey = paragraph.ttsKey,
+       lineHeight = textScaler.scale(settings.fontSize) * settings.lineHeight,
+       super(repaint: ready);
+
+  final NovelTtsReadyParagraphs ready;
+  final NovelTtsParagraphKey paragraphKey;
+  final Color color;
+  final double lineHeight;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!ready.value.contains(paragraphKey)) return;
+    canvas.drawCircle(
+      Offset(-AppSpacing.sm, math.min(lineHeight, size.height) / 2),
+      2,
+      Paint()..color = color.withValues(alpha: 0.4),
+    );
+  }
+
+  @override
+  bool shouldRepaint(NovelTtsReadyPainter oldDelegate) =>
+      oldDelegate.ready != ready ||
+      oldDelegate.paragraphKey != paragraphKey ||
+      oldDelegate.color != color ||
+      oldDelegate.lineHeight != lineHeight;
 }
 
 /// 正文朗读段落高亮画笔：与书签闪光高亮一致，向外扩绘在留白内，不参与布局、零位移。

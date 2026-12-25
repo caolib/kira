@@ -6,7 +6,8 @@ import 'package:audioplayers/audioplayers.dart';
 /// 音频播放抽象，便于控制器单元测试注入假播放器。
 abstract interface class NovelTtsAudioPlayer {
   Stream<void> get onComplete;
-  Future<void> playBytes(Uint8List bytes);
+  Future<void> playBytes(Uint8List bytes, {Duration? position});
+  Future<Duration?> getCurrentPosition();
 
   /// 提前预加载下一段音频，减少段间切换的解码与缓冲停顿。
   Future<void> prepareNext(Uint8List bytes);
@@ -107,19 +108,17 @@ class AudioplayersNovelTtsPlayer implements NovelTtsAudioPlayer {
   }
 
   @override
-  Future<void> playBytes(Uint8List bytes) async {
+  Future<void> playBytes(Uint8List bytes, {Duration? position}) async {
     if (_disposed) return;
 
-    if (identical(bytes, _preparedBytes)) {
+    if (position == null && identical(bytes, _preparedBytes)) {
       final token = _prepareToken;
       final pending = _prepareFuture;
       if (!_preparedReady && pending != null) {
         await pending;
       }
-      if (!_disposed &&
-          token == _prepareToken &&
-          identical(bytes, _preparedBytes) &&
-          _preparedReady) {
+      if (_disposed || token != _prepareToken) return;
+      if (identical(bytes, _preparedBytes) && _preparedReady) {
         final previous = _activePlayer;
         _activeIndex = _standbyIndex;
         _invalidatePrepared();
@@ -133,8 +132,14 @@ class AudioplayersNovelTtsPlayer implements NovelTtsAudioPlayer {
     }
 
     _invalidatePrepared();
-    await _activePlayer.play(BytesSource(bytes, mimeType: 'audio/mpeg'));
+    await _activePlayer.play(
+      BytesSource(bytes, mimeType: 'audio/mpeg'),
+      position: position,
+    );
   }
+
+  @override
+  Future<Duration?> getCurrentPosition() => _activePlayer.getCurrentPosition();
 
   @override
   Future<void> pause() => _activePlayer.pause();

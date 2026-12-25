@@ -40,6 +40,7 @@ class NovelReaderViewport extends StatefulWidget {
     this.highlight,
     this.highlightOpacity,
     this.ttsHighlight,
+    this.ttsReady,
     this.onScroll,
     this.contentPadding = EdgeInsets.zero,
     this.contentRevision = 0,
@@ -82,6 +83,7 @@ class NovelReaderViewport extends StatefulWidget {
 
   /// 听书当前正在朗读的段落。
   final NovelReaderAnchor? ttsHighlight;
+  final NovelTtsReadyParagraphs? ttsReady;
 
   final VoidCallback? onScroll;
 
@@ -771,6 +773,17 @@ class NovelReaderViewportState extends State<NovelReaderViewport> {
         painter: NovelTtsHighlightPainter(
           color: Theme.of(context).colorScheme.primary,
           fontSize: widget.settings.fontSize,
+        ),
+        child: body,
+      );
+    } else if (widget.ttsReady != null && !paragraph.hasImage) {
+      body = CustomPaint(
+        painter: NovelTtsReadyPainter(
+          ready: widget.ttsReady!,
+          paragraph: paragraph,
+          color: widget.palette.foreground,
+          settings: widget.settings,
+          textScaler: MediaQuery.textScalerOf(context),
         ),
         child: body,
       );

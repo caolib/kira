@@ -44,6 +44,7 @@ class NovelReaderPageView extends StatefulWidget {
     this.highlight,
     this.highlightOpacity,
     this.ttsHighlight,
+    this.ttsReady,
     this.onPageTurned,
     this.onBoundary,
     this.fontFamily,
@@ -84,6 +85,7 @@ class NovelReaderPageView extends StatefulWidget {
 
   /// 听书当前正在朗读的段落。
   final NovelReaderAnchor? ttsHighlight;
+  final NovelTtsReadyParagraphs? ttsReady;
 
   /// 用户翻页（非程序化）：隐藏工具栏、清除高亮。
   final VoidCallback? onPageTurned;
@@ -906,6 +908,19 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
           painter: NovelTtsHighlightPainter(
             color: Theme.of(context).colorScheme.primary,
             fontSize: widget.settings.fontSize,
+          ),
+          child: body,
+        );
+      } else if (widget.ttsReady != null &&
+          slice.startLine == 0 &&
+          !paragraph.hasImage) {
+        body = CustomPaint(
+          painter: NovelTtsReadyPainter(
+            ready: widget.ttsReady!,
+            paragraph: paragraph,
+            color: widget.palette.foreground,
+            settings: widget.settings,
+            textScaler: _textScaler ?? TextScaler.noScaling,
           ),
           child: body,
         );
