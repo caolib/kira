@@ -87,7 +87,7 @@ Do **not** "fix" this by giving `MainActivity` a LAUNCHER intent-filter: that ad
 - 标签须与 `pubspec.yaml` 版本一致，比较时忽略 `+构建号`。历史标签须已有 Linux 工程、`.flutter-version` 与 Flutter 构建配置；缺少这些配置时正式续发跳过 Linux。应用代码与依赖保持标签快照，包装/校验工具取不可变的工作流提交，两份源码 SHA 记录在任务摘要中。
 - 产物名为 `kira-<pubspec完整版本>-linux-x64.tar.gz`，包含完整 Flutter Linux bundle。Actions Artifact（`linux-x64`，保留 30 天）另附 `SHA256SUMS` 和 `source-commit.txt`；正式 Release 仅上传 tar.gz，校验值进入 `release.json`。
 - `scripts/package_linux.py` 的 `package` / `verify_release` 检查版本、SHA-256、源码 SHA、可执行入口、必要动态库与 Flutter 资源；追加前按构件 ID 下载并重新验证，不解压或执行下载包。续发不覆盖已发布的 Linux 安装包。
-- 解压后运行 `./kira`，无需安装 Flutter SDK；须保留完整的 `lib/` 和 `data/` 目录。仍需发行版提供兼容的 GTK、glibc 等运行时依赖，不保证所有发行版、显示后端及平台插件的兼容性。
+- 解压后运行 `./kira`，无需安装 Flutter SDK；须保留完整的 `lib/` 和 `data/` 目录。仍需发行版提供兼容的 GTK、glibc 等运行时依赖，不保证所有发行版、显示后端及平台插件的兼容性；在线听书依赖 GStreamer 运行时及插件（如 `gstreamer1.0-plugins-base`、`gstreamer1.0-plugins-good`）。构建机需安装 `libgstreamer1.0-dev` 与 `libgstreamer-plugins-base1.0-dev` 供 audioplayers Linux 插件编译。
 - PR #41 贡献者报告已在 Arch Linux / Niri / Wayland 环境验证启动、缩放、登录、漫画及轻小说等核心功能；Niri 1.5 倍缩放下 XWayland 内容偏小，原生 Wayland 正常。该报告不代替后续版本的构建与运行验收。
 
 ### 可选无窗口装饰模式

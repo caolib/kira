@@ -375,6 +375,9 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertEqual(tools["with"]["sparse-checkout"].splitlines(),
                          ["scripts/package_linux.py", "test/scripts/package_linux_test.py"])
         self.assertEqual(by_name["Set up Flutter and locked dependencies"]["uses"], "./.github/actions/setup-flutter")
+        deps = by_name["Install Linux build dependencies"]["run"]
+        for package in ("libgstreamer1.0-dev", "libgstreamer-plugins-base1.0-dev"):
+            self.assertIn(package, deps)
         build = by_name["Build Linux"]
         self.assertEqual(build["env"], {"COPY_AUTH_KEY": "${{ secrets.COPY_AUTH_KEY }}"})
         self.assertIn('${COPY_AUTH_KEY:+"--dart-define=COPY_AUTH_KEY=$COPY_AUTH_KEY"}', build["run"])
