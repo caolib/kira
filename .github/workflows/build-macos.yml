@@ -66,6 +66,32 @@ jobs:
       - name: Test macOS package tools
         run: python3 -I -m unittest discover -s .macos-package-tools/test/scripts -p 'package_macos_test.py'
 
+      - name: Select Xcode 26+ SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          # connectivity_plus 7.3.1 uses macOS 26 SDK APIs (NWPath.isUltraConstrained).
+          XCODE_APP=""
+          if [ -d "/Applications/Xcode_26.3.app/Contents/Developer" ]; then
+            XCODE_APP="/Applications/Xcode_26.3.app"
+          else
+            shopt -s nullglob
+            candidates=(/Applications/Xcode_26*.app)
+            if [ "${#candidates[@]}" -gt 0 ]; then
+              XCODE_APP="$(printf '%s\n' "${candidates[@]}" | sort -V | tail -n 1)"
+            fi
+          fi
+          if [ -z "$XCODE_APP" ]; then
+            echo '::error::Xcode 26+ is required on macos-15 for macOS 26 SDK APIs.'
+            ls -d /Applications/Xcode*.app || true
+            exit 1
+          fi
+          DEVELOPER_DIR="$XCODE_APP/Contents/Developer"
+          printf 'DEVELOPER_DIR=%s\n' "$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          export DEVELOPER_DIR
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-version
+
       - name: Record macOS build sources
         shell: bash
         run: |
