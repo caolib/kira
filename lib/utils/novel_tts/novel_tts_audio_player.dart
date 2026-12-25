@@ -46,6 +46,7 @@ class AudioplayersNovelTtsPlayer implements NovelTtsAudioPlayer {
   }
 
   final List<AudioPlayer> _players;
+  final List<Future<void>?> _pendingStops = [null, null];
   final List<StreamSubscription<void>> _completeSubs = [];
   final List<StreamSubscription<Duration>> _positionSubs = [];
   final StreamController<void> _completeController =
@@ -63,7 +64,6 @@ class AudioplayersNovelTtsPlayer implements NovelTtsAudioPlayer {
 
   AudioPlayer get _activePlayer => _players[_activeIndex];
   int get _standbyIndex => 1 - _activeIndex;
-  AudioPlayer get _standbyPlayer => _players[_standbyIndex];
 
   void _configureAudioContext(AudioPlayer player) {
     unawaited(
@@ -102,22 +102,29 @@ class AudioplayersNovelTtsPlayer implements NovelTtsAudioPlayer {
     final token = ++_prepareToken;
     _preparedBytes = bytes;
     _preparedReady = false;
-    final standby = _standbyPlayer;
+    final standbyIndex = _standbyIndex;
+    final standby = _players[standbyIndex];
 
-    final future = standby
-        .setSource(BytesSource(bytes, mimeType: 'audio/mpeg'))
-        .then((_) {
-          if (!_disposed && token == _prepareToken) {
-            _preparedReady = true;
-          }
-        })
-        .catchError((Object _) {
-          if (!_disposed && token == _prepareToken) {
-            _preparedBytes = null;
-            _preparedReady = false;
-            _prepareFuture = null;
-          }
-        });
+    Future<void> runPrepare() async {
+      // 等待该备用实例可能尚未结束的 stop()，避免 stop() 晚到清空刚设置的音频源。
+      final pendingStop = _pendingStops[standbyIndex];
+      if (pendingStop != null) {
+        await pendingStop;
+      }
+      if (_disposed || token != _prepareToken) return;
+      await standby.setSource(BytesSource(bytes, mimeType: 'audio/mpeg'));
+      if (!_disposed && token == _prepareToken) {
+        _preparedReady = true;
+      }
+    }
+
+    final future = runPrepare().catchError((Object _) {
+      if (!_disposed && token == _prepareToken) {
+        _preparedBytes = null;
+        _preparedReady = false;
+        _prepareFuture = null;
+      }
+    });
     _prepareFuture = future;
     await future;
   }
@@ -134,19 +141,34 @@ class AudioplayersNovelTtsPlayer implements NovelTtsAudioPlayer {
       }
       if (_disposed || token != _prepareToken) return;
       if (identical(bytes, _preparedBytes) && _preparedReady) {
+        final previousIndex = _activeIndex;
         final previous = _activePlayer;
         _activeIndex = _standbyIndex;
         _invalidatePrepared();
         await _activePlayer.resume();
         if (previous.state == PlayerState.playing ||
             previous.state == PlayerState.paused) {
-          unawaited(previous.stop().catchError((_) {}));
+          final stopFuture = previous.stop().catchError((_) {});
+          _pendingStops[previousIndex] = stopFuture;
+          unawaited(
+            stopFuture.whenComplete(() {
+              if (identical(_pendingStops[previousIndex], stopFuture)) {
+                _pendingStops[previousIndex] = null;
+              }
+            }),
+          );
         }
         return;
       }
     }
 
     _invalidatePrepared();
+    final activeIndex = _activeIndex;
+    final pendingStop = _pendingStops[activeIndex];
+    if (pendingStop != null) {
+      await pendingStop;
+      if (_disposed) return;
+    }
     await _activePlayer.play(
       BytesSource(bytes, mimeType: 'audio/mpeg'),
       position: position,

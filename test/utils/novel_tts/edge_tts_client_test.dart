@@ -377,6 +377,113 @@ void main() {
       expect(maxActive, 1);
       expect(connectCalls, 1);
     });
+
+    test(
+      'prioritizes foreground requests ahead of queued prefetch and honors cancelToken',
+      () async {
+        final order = <String>[];
+        final firstGate = Completer<void>();
+        final client = EdgeTtsClient(
+          retryBaseDelay: Duration.zero,
+          connect: (uri, headers) async => _FakeWebSocket(
+            onAdd: (socket, data) {
+              if (data is String && data.contains('Path:ssml')) {
+                final match = RegExp(r'>([^<]+)</prosody>').firstMatch(data);
+                final text = match?.group(1) ?? '';
+                order.add(text);
+                if (text == '进行中') {
+                  unawaited(
+                    firstGate.future.then((_) {
+                      socket.emit(_audioFrame([1]));
+                      socket.emit('Path:turn.end\r\n');
+                    }),
+                  );
+                } else {
+                  socket.emit(_audioFrame([2]));
+                  socket.emit('Path:turn.end\r\n');
+                }
+              }
+            },
+          ),
+        );
+        addTearDown(client.dispose);
+
+        final cancelToken = NovelTtsCancelToken();
+        final inFlight = client.synthesize(
+          const NovelTtsRequest(
+            text: '进行中',
+            priority: NovelTtsRequestPriority.prefetch,
+          ),
+        );
+        final cancelledPrefetch = client.synthesize(
+          NovelTtsRequest(
+            text: '被取消预取',
+            priority: NovelTtsRequestPriority.prefetch,
+            cancelToken: cancelToken,
+          ),
+        );
+        final keptPrefetch = client.synthesize(
+          const NovelTtsRequest(
+            text: '保留预取',
+            priority: NovelTtsRequestPriority.prefetch,
+          ),
+        );
+        final foreground = client.synthesize(
+          const NovelTtsRequest(text: '前台插队'),
+        );
+
+        cancelToken.cancel();
+        await expectLater(
+          cancelledPrefetch,
+          throwsA(
+            isA<EdgeTtsException>().having(
+              (e) => e.cancelled,
+              'cancelled',
+              true,
+            ),
+          ),
+        );
+
+        firstGate.complete();
+        await Future.wait([inFlight, keptPrefetch, foreground]);
+        expect(order, ['进行中', '前台插队', '保留预取']);
+      },
+    );
+
+    test(
+      'switches to fallback endpoint after repeated 1006 disconnects and uses separate prefetch retry budget',
+      () async {
+        final hosts = <String>[];
+        final client = EdgeTtsClient(
+          retryBaseDelay: Duration.zero,
+          connect: (uri, headers) async {
+            hosts.add(uri.host);
+            return _FakeWebSocket(
+              onAdd: (socket, data) {
+                if (data is String && data.contains('Path:ssml')) {
+                  socket.closeFromServer(code: 1006);
+                }
+              },
+            );
+          },
+        );
+        addTearDown(client.dispose);
+
+        await expectLater(
+          client.synthesize(
+            const NovelTtsRequest(
+              text: '后台预取',
+              priority: NovelTtsRequestPriority.prefetch,
+            ),
+          ),
+          throwsA(isA<EdgeTtsException>()),
+        );
+        // 后台默认 1 次首次 + 3 次重试 = 4 次，且从第 3 次尝试起切到备用端点
+        expect(hosts.length, 4);
+        expect(hosts, contains('speech.platform.bing.com'));
+        expect(hosts, contains('api.msedgeservices.com'));
+      },
+    );
   });
 
   group('NovelTtsTextSplitter', () {

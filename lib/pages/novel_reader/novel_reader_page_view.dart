@@ -7,6 +7,7 @@ import 'package:material3_expressive_loading_indicator/material3_expressive_load
 import '../../models/novel_reader_rich.dart';
 import '../../models/novel_reader_settings.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_status_colors.dart';
 import '../../theme/novel_reader_theme.dart';
 import '../../widgets/novel_page_curl.dart';
 import 'novel_reader_chapter_divider.dart';
@@ -45,6 +46,8 @@ class NovelReaderPageView extends StatefulWidget {
     this.highlightOpacity,
     this.ttsHighlight,
     this.ttsReady,
+    this.ttsLoading,
+    this.ttsFailed,
     this.onPageTurned,
     this.onBoundary,
     this.fontFamily,
@@ -86,6 +89,8 @@ class NovelReaderPageView extends StatefulWidget {
   /// 听书当前正在朗读的段落。
   final NovelReaderAnchor? ttsHighlight;
   final NovelTtsReadyParagraphs? ttsReady;
+  final NovelTtsReadyParagraphs? ttsLoading;
+  final NovelTtsReadyParagraphs? ttsFailed;
 
   /// 用户翻页（非程序化）：隐藏工具栏、清除高亮。
   final VoidCallback? onPageTurned;
@@ -977,14 +982,15 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
       } else if (widget.ttsReady != null &&
           slice.startLine == 0 &&
           !paragraph.hasImage) {
-        body = CustomPaint(
-          painter: NovelTtsReadyPainter(
-            ready: widget.ttsReady!,
-            paragraph: paragraph,
-            color: widget.palette.foreground,
-            settings: widget.settings,
-            textScaler: _textScaler ?? TextScaler.noScaling,
-          ),
+        body = NovelTtsReadyIndicator(
+          ready: widget.ttsReady!,
+          loading: widget.ttsLoading,
+          failed: widget.ttsFailed,
+          paragraph: paragraph,
+          color: widget.palette.foreground,
+          failedColor: AppStatusColors.warning(Theme.of(context).colorScheme),
+          settings: widget.settings,
+          textScaler: _textScaler ?? TextScaler.noScaling,
           child: body,
         );
       }

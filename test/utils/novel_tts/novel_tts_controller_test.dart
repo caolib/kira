@@ -174,15 +174,15 @@ void main() {
         bookTitle: '测试小说',
       );
 
-      // item 0 是空行但带章标题，所以 item 0 会朗读章标题，随后预合成后续可读段（item 1、3、4，跳过 item 2 纯标点）
+      // item 0 是空行但带章标题，所以 item 0 会朗读章标题，随后严格按序预合成后续可读段（item 1、3、4，跳过 item 2 纯标点）
       expect(controller.status, NovelTtsStatus.playing);
       expect(controller.currentItemIndex, 0);
       expect(player.playCount, 1);
       expect(visited, [0]);
-      expect(synth.requests.length, 4);
 
-      // 让预取微任务落入已就绪缓存，验证切句时不闪烁 loading 状态
+      // 让严格按序预取微任务依次落入已就绪缓存，验证切句时不闪烁 loading 状态
       await Future<void>.delayed(Duration.zero);
+      expect(synth.requests.length, 4);
       expect(controller.readyParagraphs.value, {
         ('', 0, 1),
         ('', 0, 3),
@@ -222,14 +222,18 @@ void main() {
     await controller.start(document: document, startItemIndex: 0);
     await controller.pause();
     expect(controller.readyParagraphs.value, isEmpty);
+    expect(controller.loadingParagraphs.value, {('', 0, 1)});
     synth._pending.first.complete(Uint8List.fromList([1]));
     await Future<void>.delayed(Duration.zero);
     expect(controller.readyParagraphs.value, isEmpty);
+    expect(controller.loadingParagraphs.value, {('', 0, 1)});
     synth.releasePending();
     await Future<void>.delayed(Duration.zero);
     expect(controller.readyParagraphs.value, {('', 0, 1)});
+    expect(controller.loadingParagraphs.value, isEmpty);
     await controller.updateSettings(const NovelTtsSettings(rate: 1.2));
     expect(controller.readyParagraphs.value, isEmpty);
+    expect(controller.loadingParagraphs.value, isEmpty);
   });
 
   group('manual pause and resume', () {
@@ -644,6 +648,7 @@ void main() {
         ),
       ]);
       await shortController.start(document: shortDoc, startItemIndex: 0);
+      await Future<void>.delayed(Duration.zero);
       // 当前句 1 条 + 预取上限 16 条 = 17 条
       expect(shortSynth.requests.length, 17);
 
@@ -665,6 +670,7 @@ void main() {
         ),
       ]);
       await longController.start(document: longDoc, startItemIndex: 0);
+      await Future<void>.delayed(Duration.zero);
       // 当前句 1 条 + 预取 3 条（585 字 >= 400）= 4 条
       expect(longSynth.requests.length, 4);
 
@@ -691,6 +697,7 @@ void main() {
         );
         addTearDown(controller.dispose);
         await controller.start(document: mediumDoc, startItemIndex: 0);
+        await Future<void>.delayed(Duration.zero);
         return synth.requests.length;
       }
 
@@ -873,6 +880,214 @@ void main() {
       expect(controller.currentTextOffset, lessThan(paragraph.length));
     },
   );
+
+  test(
+    'sequential prefetch pauses on retryable failure, marks failedParagraphs, and retries on advance',
+    () async {
+      final doc = NovelReaderDocument([
+        const NovelReaderEntry(
+          entryIndex: 0,
+          entry: NovelContentEntry(name: '', contentType: 1),
+          paragraphs: ['第零段。', '第一段。', '第二段。', '第三段。'],
+        ),
+      ]);
+      var failSecondOnce = true;
+      final synth = _ScriptedSynthesizer((req) async {
+        if (req.text == '第二段。' && failSecondOnce) {
+          failSecondOnce = false;
+          throw const EdgeTtsException('语音连接意外断开（code 1006）', retryable: true);
+        }
+        return Uint8List.fromList([1, 2, 3]);
+      });
+      final player = _FakeAudioPlayer();
+      final controller = NovelTtsController(
+        synthesizer: synth,
+        player: player,
+        mediaBridge: NovelTtsMediaBridge(supported: false),
+      );
+      addTearDown(controller.dispose);
+
+      await controller.start(document: doc, startItemIndex: 0);
+      await Future<void>.delayed(Duration.zero);
+
+      // 第零段起播 -> 第一段预取成功 -> 第二段预取失败并暂停 -> 不应预取第三段
+      expect(synth.requestedTexts, ['第零段。', '第一段。', '第二段。']);
+      expect(controller.readyParagraphs.value, {('', 0, 1)});
+      expect(controller.failedParagraphs.value, {('', 0, 2)});
+
+      // 播完第零段切到第一段：自动清除暂停并优先补拉第二段，成功后继续预取第三段
+      player.completeCurrent();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.currentItemIndex, 1);
+      expect(controller.failedParagraphs.value, isEmpty);
+      expect(controller.readyParagraphs.value, {('', 0, 2), ('', 0, 3)});
+      expect(synth.requestedTexts, ['第零段。', '第一段。', '第二段。', '第二段。', '第三段。']);
+    },
+  );
+
+  test(
+    'non-retryable prefetch error skips failing paragraph without blocking later paragraphs',
+    () async {
+      final doc = NovelReaderDocument([
+        const NovelReaderEntry(
+          entryIndex: 0,
+          entry: NovelContentEntry(name: '', contentType: 1),
+          paragraphs: ['第零段。', '非法段。', '第二段。'],
+        ),
+      ]);
+      final synth = _ScriptedSynthesizer((req) async {
+        if (req.text == '非法段。') {
+          throw const EdgeTtsException(
+            '语音连接意外断开（Unsupported text）',
+            statusCode: 1007,
+          );
+        }
+        return Uint8List.fromList([1, 2, 3]);
+      });
+      final controller = NovelTtsController(
+        synthesizer: synth,
+        player: _FakeAudioPlayer(),
+        mediaBridge: NovelTtsMediaBridge(supported: false),
+      );
+      addTearDown(controller.dispose);
+
+      await controller.start(document: doc, startItemIndex: 0);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.failedParagraphs.value, isEmpty);
+      expect(controller.readyParagraphs.value, {('', 0, 2)});
+      expect(synth.requestedTexts, ['第零段。', '非法段。', '第二段。']);
+    },
+  );
+
+  test(
+    'syncDocument preserves ready audio cache across prepended volume and continues prefetch',
+    () async {
+      final vol2Doc = NovelReaderDocument([
+        const NovelReaderEntry(
+          entryIndex: 0,
+          entry: NovelContentEntry(name: '', contentType: 1),
+          paragraphs: ['卷二段一。', '卷二段二。', '卷二段三。'],
+        ),
+      ]);
+      final vol2 = NovelReaderVolumeDocument(
+        volumeId: 'v2',
+        volumeName: '卷二',
+        document: vol2Doc,
+      );
+      final initialStack = NovelReaderStack([vol2]);
+      final synth = _FakeSynthesizer();
+      final player = _FakeAudioPlayer();
+      final controller = NovelTtsController(
+        synthesizer: synth,
+        player: player,
+        mediaBridge: NovelTtsMediaBridge(supported: false),
+      );
+      addTearDown(controller.dispose);
+
+      await controller.start(document: initialStack, startItemIndex: 0);
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.readyParagraphs.value, {('v2', 0, 1), ('v2', 0, 2)});
+      final requestsBeforeSync = synth.requests.length;
+
+      // 在前面拼接卷一，导致卷二所有段落的 itemIndex 后移 2 位
+      final vol1 = NovelReaderVolumeDocument(
+        volumeId: 'v1',
+        volumeName: '卷一',
+        document: NovelReaderDocument([
+          const NovelReaderEntry(
+            entryIndex: 0,
+            entry: NovelContentEntry(name: '', contentType: 1),
+            paragraphs: ['卷一段一。', '卷一段二。'],
+          ),
+        ]),
+      );
+      final combined = NovelReaderStack([vol1, vol2]);
+      controller.syncDocument(combined);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.currentItemIndex, 2);
+      expect(controller.readyParagraphs.value, {('v2', 0, 1), ('v2', 0, 2)});
+      expect(synth.requests.length, requestsBeforeSync);
+
+      // 切到卷二段二时应直接命中保留下来的缓存，不再触发重新合成
+      player.completeCurrent();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.currentItemIndex, 3);
+      expect(synth.requests.length, requestsBeforeSync);
+    },
+  );
+
+  test(
+    'togglePlayPause while loading cancels playback, keeps prefetching while paused, and resumes from cache',
+    () async {
+      final firstCompleter = Completer<Uint8List>();
+      var calls = 0;
+      NovelTtsCancelToken? capturedToken;
+      final synth = _ScriptedSynthesizer((req) {
+        calls++;
+        if (calls == 1) {
+          capturedToken = req.cancelToken;
+          return firstCompleter.future;
+        }
+        return Future.value(Uint8List.fromList([7, 8, 9]));
+      });
+      final player = _FakeAudioPlayer();
+      final controller = NovelTtsController(
+        synthesizer: synth,
+        player: player,
+        mediaBridge: NovelTtsMediaBridge(supported: false),
+      );
+      addTearDown(controller.dispose);
+
+      final startFuture = controller.start(
+        document: _sampleDocument(),
+        startItemIndex: 1,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.isLoading, isTrue);
+
+      await controller.togglePlayPause();
+      expect(controller.isPaused, isTrue);
+      expect(capturedToken?.isCancelled, isTrue);
+
+      // 即使旧前台合成随后完成也不应自动起播，但后台预加载会继续缓存当前句和后续段
+      firstCompleter.complete(Uint8List.fromList([1, 2, 3]));
+      await startFuture;
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.isPaused, isTrue);
+      expect(player.playCount, 0);
+      expect(controller.readyParagraphs.value, {
+        ('', 0, 1),
+        ('', 0, 3),
+        ('', 1, 0),
+      });
+
+      // 再次点击恢复时直接命中预加载缓存瞬间起播，无需再次合成
+      final callsBeforeResume = calls;
+      await controller.togglePlayPause();
+      expect(controller.isPlaying, isTrue);
+      expect(player.playCount, 1);
+      expect(calls, callsBeforeResume);
+    },
+  );
+}
+
+class _ScriptedSynthesizer implements NovelTtsSynthesizer {
+  _ScriptedSynthesizer(this._handler);
+
+  final Future<Uint8List> Function(NovelTtsRequest request) _handler;
+  final List<String> requestedTexts = [];
+
+  @override
+  Future<Uint8List> synthesize(NovelTtsRequest request) {
+    requestedTexts.add(request.text);
+    return _handler(request);
+  }
+
+  @override
+  void dispose() {}
 }
 
 class _DelayedSecondSynthesizer implements NovelTtsSynthesizer {

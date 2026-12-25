@@ -54,15 +54,24 @@ extension _NovelReaderTtsPart on _NovelReaderPageState {
 
   void _onTtsParagraphChanged(NovelReaderAnchor anchor, int itemIndex) {
     if (!mounted || !_ttsFollowing || _paged) return;
-    _jumpTo(
-      NovelReaderAnchor(
-        entryIndex: anchor.entryIndex,
-        paragraphIndex: anchor.paragraphIndex,
-        alignment: _ttsScrollAlignment,
-        volumeId: anchor.volumeId,
-      ),
-      flushBeforeJump: false,
+    _followTtsInScrollMode(anchor, itemIndex);
+  }
+
+  void _followTtsInScrollMode(NovelReaderAnchor anchor, int itemIndex) {
+    final target = NovelReaderAnchor(
+      entryIndex: anchor.entryIndex,
+      paragraphIndex: anchor.paragraphIndex,
+      alignment: _ttsScrollAlignment,
+      volumeId: anchor.volumeId,
     );
+    final window = _epubWindow;
+    final outsideWindow =
+        window != null && (itemIndex < window.start || itemIndex >= window.end);
+    final viewport = _viewportKey.currentState;
+    if (!outsideWindow && viewport != null && viewport.scrollToAnchor(target)) {
+      return;
+    }
+    _jumpTo(target, flushBeforeJump: false);
   }
 
   void _onTtsCursorChanged(
@@ -174,21 +183,13 @@ extension _NovelReaderTtsPart on _NovelReaderPageState {
     final anchor = controller?.currentAnchor;
     if (controller == null || anchor == null) return;
     _refresh(() => _ttsFollowing = true);
+    final itemIndex =
+        controller.currentItemIndex ?? _document?.itemFor(anchor) ?? 0;
     if (_paged) {
-      final itemIndex =
-          controller.currentItemIndex ?? _document?.itemFor(anchor) ?? 0;
       _followTtsInPagedMode(anchor, itemIndex, controller.currentTextOffset);
       return;
     }
-    _jumpTo(
-      NovelReaderAnchor(
-        entryIndex: anchor.entryIndex,
-        paragraphIndex: anchor.paragraphIndex,
-        alignment: _ttsScrollAlignment,
-        volumeId: anchor.volumeId,
-      ),
-      flushBeforeJump: false,
-    );
+    _followTtsInScrollMode(anchor, itemIndex);
   }
 
   Future<void> _showTtsSettings() async {

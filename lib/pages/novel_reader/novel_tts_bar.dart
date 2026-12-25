@@ -221,13 +221,16 @@ class NovelTtsBar extends StatelessWidget {
                                   ),
                                   IconButton(
                                     key: const ValueKey('novel-tts-toggle'),
-                                    tooltip: controller.isPlaying
+                                    tooltip:
+                                        (controller.isPlaying ||
+                                            controller.isLoading)
                                         ? l10n.novelTtsPause
                                         : l10n.novelTtsPlay,
                                     style: toggleButtonStyle,
                                     onPressed: controller.togglePlayPause,
                                     icon: Icon(
-                                      controller.isPlaying
+                                      (controller.isPlaying ||
+                                              controller.isLoading)
                                           ? Icons.pause_circle_filled
                                           : Icons.play_circle_filled,
                                       size: AppIconSize.xl + 4,
@@ -350,38 +353,181 @@ class NovelTtsBar extends StatelessWidget {
 
 typedef NovelTtsReadyParagraphs = ValueListenable<Set<NovelTtsParagraphKey>>;
 
+/// 仅在当前段处于预加载中时才驱动呼吸闪烁动画，避免为整章段落常驻 ticker。
+class NovelTtsReadyIndicator extends StatefulWidget {
+  const NovelTtsReadyIndicator({
+    super.key,
+    required this.ready,
+    this.loading,
+    this.failed,
+    required this.paragraph,
+    required this.color,
+    this.failedColor,
+    required this.settings,
+    required this.textScaler,
+    required this.child,
+  });
+
+  final NovelTtsReadyParagraphs ready;
+  final NovelTtsReadyParagraphs? loading;
+  final NovelTtsReadyParagraphs? failed;
+  final NovelReaderParagraph paragraph;
+  final Color color;
+  final Color? failedColor;
+  final NovelReaderSettings settings;
+  final TextScaler textScaler;
+  final Widget child;
+
+  @override
+  State<NovelTtsReadyIndicator> createState() => _NovelTtsReadyIndicatorState();
+}
+
+class _NovelTtsReadyIndicatorState extends State<NovelTtsReadyIndicator>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _pulseController;
+
+  bool get _isLoadingParagraph {
+    final loading = widget.loading;
+    if (loading == null) return false;
+    final key = widget.paragraph.ttsKey;
+    return !widget.ready.value.contains(key) && loading.value.contains(key);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.ready.addListener(_syncPulse);
+    widget.loading?.addListener(_syncPulse);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncPulse();
+  }
+
+  @override
+  void didUpdateWidget(covariant NovelTtsReadyIndicator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.ready != widget.ready) {
+      oldWidget.ready.removeListener(_syncPulse);
+      widget.ready.addListener(_syncPulse);
+    }
+    if (oldWidget.loading != widget.loading) {
+      oldWidget.loading?.removeListener(_syncPulse);
+      widget.loading?.addListener(_syncPulse);
+    }
+    _syncPulse();
+  }
+
+  void _syncPulse() {
+    if (!mounted) return;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final shouldPulse = _isLoadingParagraph && !disableAnimations;
+    if (shouldPulse) {
+      if (_pulseController == null) {
+        _pulseController = AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 650),
+        )..repeat(reverse: true);
+        setState(() {});
+      } else if (!_pulseController!.isAnimating) {
+        _pulseController!.repeat(reverse: true);
+      }
+    } else if (_pulseController != null) {
+      _pulseController!.dispose();
+      _pulseController = null;
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.ready.removeListener(_syncPulse);
+    widget.loading?.removeListener(_syncPulse);
+    _pulseController?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: NovelTtsReadyPainter(
+      ready: widget.ready,
+      loading: widget.loading,
+      failed: widget.failed,
+      loadingPulse: _pulseController,
+      paragraph: widget.paragraph,
+      color: widget.color,
+      failedColor: widget.failedColor,
+      settings: widget.settings,
+      textScaler: widget.textScaler,
+    ),
+    child: widget.child,
+  );
+}
+
 /// 在首行左侧的阅读边距里画一个小点，预取状态变化只触发重绘。
 class NovelTtsReadyPainter extends CustomPainter {
   NovelTtsReadyPainter({
     required this.ready,
+    this.loading,
+    this.failed,
+    this.loadingPulse,
     required NovelReaderParagraph paragraph,
     required this.color,
+    this.failedColor,
     required NovelReaderSettings settings,
     required TextScaler textScaler,
   }) : paragraphKey = paragraph.ttsKey,
        lineHeight = textScaler.scale(settings.fontSize) * settings.lineHeight,
-       super(repaint: ready);
+       super(
+         repaint: Listenable.merge([ready, ?loading, ?failed, ?loadingPulse]),
+       );
 
   final NovelTtsReadyParagraphs ready;
+  final NovelTtsReadyParagraphs? loading;
+  final NovelTtsReadyParagraphs? failed;
+  final Animation<double>? loadingPulse;
   final NovelTtsParagraphKey paragraphKey;
   final Color color;
+  final Color? failedColor;
   final double lineHeight;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (!ready.value.contains(paragraphKey)) return;
+    final isReady = ready.value.contains(paragraphKey);
+    final isLoading =
+        !isReady && (loading?.value.contains(paragraphKey) ?? false);
+    final isFailed =
+        !isReady &&
+        !isLoading &&
+        (failed?.value.contains(paragraphKey) ?? false);
+    if (!isReady && !isLoading && !isFailed) return;
+    final Color dotColor;
+    if (isReady) {
+      dotColor = color.withValues(alpha: 0.4);
+    } else if (isLoading) {
+      final pulse = loadingPulse?.value ?? 0.5;
+      dotColor = color.withValues(alpha: 0.12 + 0.48 * pulse);
+    } else {
+      dotColor = (failedColor ?? color).withValues(alpha: 0.65);
+    }
     canvas.drawCircle(
       Offset(-AppSpacing.sm, math.min(lineHeight, size.height) / 2),
       2,
-      Paint()..color = color.withValues(alpha: 0.4),
+      Paint()..color = dotColor,
     );
   }
 
   @override
   bool shouldRepaint(NovelTtsReadyPainter oldDelegate) =>
       oldDelegate.ready != ready ||
+      oldDelegate.loading != loading ||
+      oldDelegate.failed != failed ||
+      oldDelegate.loadingPulse != loadingPulse ||
       oldDelegate.paragraphKey != paragraphKey ||
       oldDelegate.color != color ||
+      oldDelegate.failedColor != failedColor ||
       oldDelegate.lineHeight != lineHeight;
 }
 

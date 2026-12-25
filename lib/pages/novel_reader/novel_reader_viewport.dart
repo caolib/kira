@@ -9,6 +9,7 @@ import '../../l10n/app_localizations.dart';
 import '../../models/novel_reader_rich.dart';
 import '../../models/novel_reader_settings.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_status_colors.dart';
 import '../../theme/novel_reader_theme.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/fling_brake_tap_guard.dart';
@@ -41,6 +42,8 @@ class NovelReaderViewport extends StatefulWidget {
     this.highlightOpacity,
     this.ttsHighlight,
     this.ttsReady,
+    this.ttsLoading,
+    this.ttsFailed,
     this.onScroll,
     this.contentPadding = EdgeInsets.zero,
     this.contentRevision = 0,
@@ -84,6 +87,8 @@ class NovelReaderViewport extends StatefulWidget {
   /// 听书当前正在朗读的段落。
   final NovelReaderAnchor? ttsHighlight;
   final NovelTtsReadyParagraphs? ttsReady;
+  final NovelTtsReadyParagraphs? ttsLoading;
+  final NovelTtsReadyParagraphs? ttsFailed;
 
   final VoidCallback? onScroll;
 
@@ -228,6 +233,8 @@ class NovelReaderViewportState extends State<NovelReaderViewport> {
   /// ends. Only these notifications hide the toolbar, so programmatic anchor
   /// restoration never does.
   bool _userScrolling = false;
+  int _programmaticScrollToken = 0;
+  bool _programmaticScrolling = false;
 
   /// 猛滑后点一下只是给惯性刹车，这种点击不切换工具栏（与漫画阅读器一致）。
   final _flingBrakeGuard = FlingBrakeTapGuard();
@@ -583,9 +590,65 @@ class NovelReaderViewportState extends State<NovelReaderViewport> {
   /// 读者继续滑动即可重试，而不会永久丢掉这次触发机会。
   void rearmSeams() => _rearmSeam();
 
+  /// 平滑滚动到指定锚点（用于听书自动跟随与「回到朗读位置」）。
+  ///
+  /// 仅当列表已附着且不在恢复态时生效；系统开启减少动画时退化为瞬时跳转。
+  /// 返回 false 表示调用方应回退到 [_jumpTo] 走整页重定位。
+  bool scrollToAnchor(
+    NovelReaderAnchor anchor, {
+    Duration duration = const Duration(milliseconds: 380),
+    Curve curve = Curves.easeOutCubic,
+  }) {
+    if (!mounted ||
+        _restoring ||
+        !_scroll.isAttached ||
+        widget.document.itemCount == 0) {
+      return false;
+    }
+    final index = widget.document.itemFor(anchor);
+    final alignment = (anchor.alignment.isFinite ? anchor.alignment : 0.0)
+        .clamp(0.0, 0.99);
+    _desired = anchor;
+
+    if (MediaQuery.disableAnimationsOf(context) || duration <= Duration.zero) {
+      _scroll.jumpTo(index: index, alignment: alignment);
+      return true;
+    }
+
+    // 目标段已经在对齐位置附近时跳过多余微抖。
+    for (final item in _positions.itemPositions.value) {
+      if (item.index == index &&
+          (item.itemLeadingEdge - alignment).abs() < 0.015) {
+        return true;
+      }
+    }
+
+    final token = ++_programmaticScrollToken;
+    _programmaticScrolling = true;
+    _userScrolling = false;
+    unawaited(
+      _scroll
+          .scrollTo(
+            index: index,
+            alignment: alignment,
+            duration: duration,
+            curve: curve,
+          )
+          .catchError((Object _) {})
+          .whenComplete(() {
+            if (mounted && token == _programmaticScrollToken) {
+              _programmaticScrolling = false;
+              _sampleTextAfterLayout();
+            }
+          }),
+    );
+    return true;
+  }
+
   @override
   void dispose() {
     ++_restoration;
+    ++_programmaticScrollToken;
     _visibleTextTimer?.cancel();
     _positions.itemPositions.removeListener(_onPositions);
     super.dispose();
@@ -596,6 +659,20 @@ class NovelReaderViewportState extends State<NovelReaderViewport> {
     if (_restoring) {
       _userScrolling = false;
       return false;
+    }
+    // 用户在程序化平滑滚动途中主动触摸拖拽时，立即让出控制权并按手动滑动处理。
+    final isUserDrag =
+        (notification is ScrollStartNotification &&
+            notification.dragDetails != null) ||
+        (notification is ScrollUpdateNotification &&
+            notification.dragDetails != null);
+    if (_programmaticScrolling) {
+      if (isUserDrag) {
+        _programmaticScrolling = false;
+        ++_programmaticScrollToken;
+      } else {
+        return false;
+      }
     }
     // 喂给刹车守卫：区分「手指仍按着拖」与「抬手后的惯性」，供点击刹车判定
     // 使用。程序化 restore 已在上面提前返回，不会污染记录。
@@ -777,14 +854,15 @@ class NovelReaderViewportState extends State<NovelReaderViewport> {
         child: body,
       );
     } else if (widget.ttsReady != null && !paragraph.hasImage) {
-      body = CustomPaint(
-        painter: NovelTtsReadyPainter(
-          ready: widget.ttsReady!,
-          paragraph: paragraph,
-          color: widget.palette.foreground,
-          settings: widget.settings,
-          textScaler: MediaQuery.textScalerOf(context),
-        ),
+      body = NovelTtsReadyIndicator(
+        ready: widget.ttsReady!,
+        loading: widget.ttsLoading,
+        failed: widget.ttsFailed,
+        paragraph: paragraph,
+        color: widget.palette.foreground,
+        failedColor: AppStatusColors.warning(Theme.of(context).colorScheme),
+        settings: widget.settings,
+        textScaler: MediaQuery.textScalerOf(context),
         child: body,
       );
     }

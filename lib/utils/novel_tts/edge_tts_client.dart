@@ -7,6 +7,39 @@ import 'dart:typed_data';
 import 'edge_tts_drm.dart';
 import 'novel_tts_voice.dart';
 
+/// 语音合成请求优先级：前台当前句/试听优先于后台预取。
+enum NovelTtsRequestPriority { foreground, prefetch }
+
+/// 用于取消尚未发送或正在退避等待中的语音合成请求。
+class NovelTtsCancelToken {
+  bool _cancelled = false;
+  final List<void Function()> _listeners = <void Function()>[];
+
+  bool get isCancelled => _cancelled;
+
+  void cancel() {
+    if (_cancelled) return;
+    _cancelled = true;
+    final snapshot = List<void Function()>.of(_listeners);
+    _listeners.clear();
+    for (final listener in snapshot) {
+      listener();
+    }
+  }
+
+  void addListener(void Function() listener) {
+    if (_cancelled) {
+      listener();
+      return;
+    }
+    _listeners.add(listener);
+  }
+
+  void removeListener(void Function() listener) {
+    _listeners.remove(listener);
+  }
+}
+
 /// 语音合成请求参数。
 class NovelTtsRequest {
   const NovelTtsRequest({
@@ -14,6 +47,8 @@ class NovelTtsRequest {
     this.voice = NovelTtsVoice.defaultId,
     this.rate = 1.0,
     this.pitchHz = 0,
+    this.priority = NovelTtsRequestPriority.foreground,
+    this.cancelToken,
   });
 
   final String text;
@@ -24,6 +59,12 @@ class NovelTtsRequest {
 
   /// 音调偏移（-50 ~ +50 Hz，默认 0）。
   final int pitchHz;
+
+  /// 调度优先级。
+  final NovelTtsRequestPriority priority;
+
+  /// 可选取消令牌，用于丢弃过期预取任务。
+  final NovelTtsCancelToken? cancelToken;
 }
 
 /// 统一的 TTS 合成抽象，便于后续扩展离线/自定义 HTTP 引擎。
@@ -38,12 +79,14 @@ class EdgeTtsException implements Exception {
     this.statusCode,
     this.cause,
     this.retryable = false,
+    this.cancelled = false,
   });
 
   final String message;
   final int? statusCode;
   final Object? cause;
   final bool retryable;
+  final bool cancelled;
 
   @override
   String toString() => message;
@@ -57,23 +100,45 @@ typedef EdgeClockProbe = Future<DateTime?> Function();
 typedef EdgeTtsLogCallback =
     void Function(String message, Map<String, Object?> context);
 
+class _QueuedSynthesis {
+  _QueuedSynthesis(this.request, this.completer);
+
+  final NovelTtsRequest request;
+  final Completer<Uint8List> completer;
+  void Function()? cancelListener;
+}
+
 /// 微软 Edge Read Aloud 在线神经语音客户端（纯 Dart WebSocket）。
 class EdgeTtsClient implements NovelTtsSynthesizer {
   EdgeTtsClient({
     EdgeWebSocketConnector? connect,
     EdgeClockProbe? probeServerTime,
     DateTime Function()? now,
-    Duration timeout = const Duration(seconds: 20),
-    int maxRetries = 3,
-    Duration retryBaseDelay = const Duration(milliseconds: 500),
+    Duration timeout = const Duration(seconds: 10),
+    int maxRetries = 4,
+    int prefetchMaxRetries = 3,
+    Duration? retryBaseDelay,
     EdgeTtsLogCallback? onLog,
   }) : _customConnect = connect,
        _probeServerTime = probeServerTime ?? _defaultProbeServerTime,
        _now = now ?? (() => DateTime.now().toUtc()),
        _timeout = timeout,
        _maxRetries = maxRetries,
+       _prefetchMaxRetries = prefetchMaxRetries,
        _retryBaseDelay = retryBaseDelay,
        _onLog = onLog;
+
+  static const _foregroundBackoffSchedule = <Duration>[
+    Duration(milliseconds: 300),
+    Duration(milliseconds: 600),
+    Duration(milliseconds: 1200),
+    Duration(milliseconds: 2000),
+  ];
+  static const _prefetchBackoffSchedule = <Duration>[
+    Duration(milliseconds: 500),
+    Duration(milliseconds: 1000),
+    Duration(milliseconds: 2000),
+  ];
 
   static const trustedClientToken =
       '6A5AA1D4EAFF4E9F'
@@ -93,7 +158,8 @@ class EdgeTtsClient implements NovelTtsSynthesizer {
   final DateTime Function() _now;
   final Duration _timeout;
   final int _maxRetries;
-  final Duration _retryBaseDelay;
+  final int _prefetchMaxRetries;
+  final Duration? _retryBaseDelay;
   final EdgeTtsLogCallback? _onLog;
   final Random _random = Random();
 
@@ -108,7 +174,9 @@ class EdgeTtsClient implements NovelTtsSynthesizer {
   BytesBuilder? _inFlightAudio;
   Completer<Uint8List>? _inFlightCompleter;
 
-  Future<void> _serialTail = Future<void>.value();
+  final List<_QueuedSynthesis> _foregroundQueue = <_QueuedSynthesis>[];
+  final List<_QueuedSynthesis> _prefetchQueue = <_QueuedSynthesis>[];
+  bool _processingQueue = false;
   double _clockSkewSeconds = 0;
   bool _disposed = false;
 
@@ -278,46 +346,165 @@ class EdgeTtsClient implements NovelTtsSynthesizer {
     if (_disposed) {
       return Future<Uint8List>.error(const EdgeTtsException('TTS 客户端已关闭'));
     }
+    if (request.cancelToken?.isCancelled ?? false) {
+      return Future<Uint8List>.error(
+        const EdgeTtsException('语音合成已取消', cancelled: true),
+      );
+    }
     if (request.text.trim().isEmpty) {
       return Future<Uint8List>.value(Uint8List(0));
     }
     // Edge Read Aloud 对并发 WebSocket 极易以 1006 强断连接，
-    // 串行化请求可避免预取与当前句同时建连触发限流断连。
-    return _enqueueSerialized(() => _synthesizeWithRetry(request));
-  }
+    // 按优先级串行化请求：前台播放始终插队到后台预取之前，且过期预取可直接移出队列。
+    final completer = Completer<Uint8List>();
+    final entry = _QueuedSynthesis(request, completer);
+    final queue = request.priority == NovelTtsRequestPriority.foreground
+        ? _foregroundQueue
+        : _prefetchQueue;
+    queue.add(entry);
 
-  Future<T> _enqueueSerialized<T>(Future<T> Function() action) {
-    final previous = _serialTail;
-    final completer = Completer<T>();
-    _serialTail = previous.catchError((_) {}).then((_) async {
-      try {
-        completer.complete(await action());
-      } catch (error, stackTrace) {
-        completer.completeError(error, stackTrace);
+    final token = request.cancelToken;
+    if (token != null) {
+      void onCancel() {
+        if (queue.remove(entry) && !completer.isCompleted) {
+          completer.completeError(
+            const EdgeTtsException('语音合成已取消', cancelled: true),
+          );
+        }
       }
-    });
+
+      entry.cancelListener = onCancel;
+      token.addListener(onCancel);
+    }
+
+    if (!_processingQueue) {
+      _processingQueue = true;
+      unawaited(_drainQueue());
+    }
     return completer.future;
   }
 
+  Future<void> _drainQueue() async {
+    try {
+      while (!_disposed) {
+        final _QueuedSynthesis? entry;
+        if (_foregroundQueue.isNotEmpty) {
+          entry = _foregroundQueue.removeAt(0);
+        } else if (_prefetchQueue.isNotEmpty) {
+          entry = _prefetchQueue.removeAt(0);
+        } else {
+          break;
+        }
+
+        final listener = entry.cancelListener;
+        if (listener != null) {
+          entry.request.cancelToken?.removeListener(listener);
+          entry.cancelListener = null;
+        }
+        if (entry.completer.isCompleted) continue;
+        if (entry.request.cancelToken?.isCancelled ?? false) {
+          entry.completer.completeError(
+            const EdgeTtsException('语音合成已取消', cancelled: true),
+          );
+          continue;
+        }
+
+        try {
+          final bytes = await _synthesizeWithRetry(entry.request);
+          if (!entry.completer.isCompleted) {
+            entry.completer.complete(bytes);
+          }
+        } catch (error, stackTrace) {
+          if (!entry.completer.isCompleted) {
+            entry.completer.completeError(error, stackTrace);
+          }
+        }
+      }
+    } finally {
+      _processingQueue = false;
+      if (!_disposed &&
+          (_foregroundQueue.isNotEmpty || _prefetchQueue.isNotEmpty)) {
+        _processingQueue = true;
+        unawaited(_drainQueue());
+      }
+    }
+  }
+
+  Duration _retryDelayFor(NovelTtsRequestPriority priority, int attempt) {
+    final customBase = _retryBaseDelay;
+    if (customBase != null) {
+      return customBase * (1 << attempt);
+    }
+    final schedule = priority == NovelTtsRequestPriority.foreground
+        ? _foregroundBackoffSchedule
+        : _prefetchBackoffSchedule;
+    final index = attempt.clamp(0, schedule.length - 1);
+    return schedule[index];
+  }
+
+  Future<void> _delayWithCancel(
+    Duration delay,
+    NovelTtsCancelToken? token,
+  ) async {
+    if (delay <= Duration.zero) return;
+    if (token == null) {
+      await Future<void>.delayed(delay);
+      return;
+    }
+    if (token.isCancelled) {
+      throw const EdgeTtsException('语音合成已取消', cancelled: true);
+    }
+    final completer = Completer<void>();
+    Timer? timer;
+    void onCancel() {
+      timer?.cancel();
+      if (!completer.isCompleted) {
+        completer.completeError(
+          const EdgeTtsException('语音合成已取消', cancelled: true),
+        );
+      }
+    }
+
+    token.addListener(onCancel);
+    timer = Timer(delay, () {
+      token.removeListener(onCancel);
+      if (!completer.isCompleted) {
+        completer.complete();
+      }
+    });
+    await completer.future;
+  }
+
   Future<Uint8List> _synthesizeWithRetry(NovelTtsRequest request) async {
+    final maxRetries = request.priority == NovelTtsRequestPriority.foreground
+        ? _maxRetries
+        : _prefetchMaxRetries;
+    final token = request.cancelToken;
     var useFallback = false;
     var calibratedClock = false;
 
-    for (var attempt = 0; attempt <= _maxRetries; attempt++) {
+    for (var attempt = 0; attempt <= maxRetries; attempt++) {
       if (_disposed) {
         throw const EdgeTtsException('TTS 客户端已关闭');
+      }
+      if (token?.isCancelled ?? false) {
+        throw const EdgeTtsException('语音合成已取消', cancelled: true);
       }
       try {
         return await _synthesizeOnce(request, useFallback: useFallback);
       } on EdgeTtsException catch (error) {
         if (_disposed) rethrow;
+        if (token?.isCancelled ?? false) {
+          throw const EdgeTtsException('语音合成已取消', cancelled: true);
+        }
         // dart:io WebSocket 拒绝升级时固定报 "was not upgraded to websocket"，
         // 系统时钟偏差会导致 Sec-MS-GEC 403，校准一次后再切换备用端点重试。
         if (error.statusCode == HttpStatus.forbidden && !calibratedClock) {
           calibratedClock = true;
           _onLog?.call('Edge TTS 收到 403，校准时钟并切换备用端点重试', {
             'attempt': attempt + 1,
-            'maxRetries': _maxRetries,
+            'maxRetries': maxRetries,
+            'priority': request.priority.name,
             'error': error.message,
           });
           final serverTime = await _probeServerTime();
@@ -328,10 +515,11 @@ class EdgeTtsClient implements NovelTtsSynthesizer {
           useFallback = true;
           continue;
         }
-        if (!error.retryable || attempt >= _maxRetries) {
+        if (!error.retryable || attempt >= maxRetries) {
           _onLog?.call('Edge TTS 合成失败并停止重试', {
             'attempt': attempt + 1,
-            'maxRetries': _maxRetries,
+            'maxRetries': maxRetries,
+            'priority': request.priority.name,
             'retryable': error.retryable,
             'statusCode': error.statusCode,
             'useFallback': useFallback,
@@ -339,18 +527,21 @@ class EdgeTtsClient implements NovelTtsSynthesizer {
           });
           rethrow;
         }
-        final delay = _retryBaseDelay * (1 << attempt);
+        // 主端点连续断连/超时时交替尝试备用端点，降低单端点限流导致的反复 1006。
+        if (attempt >= 1) {
+          useFallback = !useFallback;
+        }
+        final delay = _retryDelayFor(request.priority, attempt);
         _onLog?.call('Edge TTS 合成失败，准备重试', {
           'attempt': attempt + 1,
-          'maxRetries': _maxRetries,
+          'maxRetries': maxRetries,
+          'priority': request.priority.name,
           'statusCode': error.statusCode,
           'useFallback': useFallback,
           'delayMs': delay.inMilliseconds,
           'error': error.message,
         });
-        if (delay > Duration.zero) {
-          await Future<void>.delayed(delay);
-        }
+        await _delayWithCancel(delay, token);
       }
     }
     throw const EdgeTtsException('语音连接意外断开');
@@ -584,6 +775,19 @@ class EdgeTtsClient implements NovelTtsSynthesizer {
   @override
   void dispose() {
     _disposed = true;
+    for (final queue in [_foregroundQueue, _prefetchQueue]) {
+      for (final entry in queue) {
+        final listener = entry.cancelListener;
+        if (listener != null) {
+          entry.request.cancelToken?.removeListener(listener);
+          entry.cancelListener = null;
+        }
+        if (!entry.completer.isCompleted) {
+          entry.completer.completeError(const EdgeTtsException('TTS 客户端已关闭'));
+        }
+      }
+      queue.clear();
+    }
     final completer = _inFlightCompleter;
     if (completer != null && !completer.isCompleted) {
       completer.completeError(const EdgeTtsException('TTS 客户端已关闭'));

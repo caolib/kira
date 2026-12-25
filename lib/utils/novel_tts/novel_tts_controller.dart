@@ -112,8 +112,8 @@ class NovelTtsController extends ChangeNotifier {
   final String Function(int itemIndex)? chapterTitleResolver;
   final DateTime Function() _now;
 
-  late final StreamSubscription<void> _completeSub;
-  late final StreamSubscription<Duration> _positionSub;
+  StreamSubscription<void>? _completeSub;
+  StreamSubscription<Duration>? _positionSub;
 
   NovelTtsSettings _settings;
   NovelDialogueQuotes _dialogueQuotes;
@@ -161,17 +161,35 @@ class NovelTtsController extends ChangeNotifier {
   static const int _prefetchMinCount = 3;
   static const int _prefetchMaxCount = 16;
 
-  /// 预合成音频任务缓冲（保留当前句之后的动态预取窗口）。
-  final Map<_TtsCursor, Future<Uint8List>> _prefetchCache =
-      <_TtsCursor, Future<Uint8List>>{};
+  /// 严格顺序预取状态：同一时间最多只有一条后台预取在执行，避免中间失败后
+  /// 继续预取后续段落造成空洞，也避免旧预取堆积阻塞前台请求。
+  int _prefetchEpoch = 0;
+  NovelTtsCancelToken? _foregroundCancelToken;
+  _TtsCursor? _inFlightPrefetchCursor;
+  Future<Uint8List>? _inFlightPrefetchFuture;
+  NovelTtsCancelToken? _inFlightPrefetchToken;
+
+  /// 因可重试错误暂停预取的分句；UI 在其所在段显示淡警告色标记，切句时自动补拉。
+  _TtsCursor? _pausedPrefetchCursor;
+
+  /// 因不可重试错误（如 1007 非法文本）跳过的预取分句，不阻断后续段落预取。
+  final Set<_TtsCursor> _skippedPrefetchCursors = <_TtsCursor>{};
 
   /// 已完成合成的音频字节缓存，命中时无需切到 loading 状态即可立即播放。
   final Map<_TtsCursor, Uint8List> _readyAudioCache = <_TtsCursor, Uint8List>{};
 
-  // 预取完成只刷新段首标记，避免每合成一句都重建整个阅读页。
+  // 预取完成/进行中/失败只刷新段首标记，避免每合成一句都重建整个阅读页。
   final _readyParagraphs = ValueNotifier<Set<NovelTtsParagraphKey>>(const {});
   ValueListenable<Set<NovelTtsParagraphKey>> get readyParagraphs =>
       _readyParagraphs;
+
+  final _loadingParagraphs = ValueNotifier<Set<NovelTtsParagraphKey>>(const {});
+  ValueListenable<Set<NovelTtsParagraphKey>> get loadingParagraphs =>
+      _loadingParagraphs;
+
+  final _failedParagraphs = ValueNotifier<Set<NovelTtsParagraphKey>>(const {});
+  ValueListenable<Set<NovelTtsParagraphKey>> get failedParagraphs =>
+      _failedParagraphs;
 
   NovelTtsSettings get settings => _settings;
   NovelTtsStatus get status => _status;
@@ -259,14 +277,82 @@ class NovelTtsController extends ChangeNotifier {
     );
   }
 
-  /// 当底层文档因连续滚动拼接上一卷/下一卷而更新时，同步文档引用并重映射位置。
+  /// 当底层文档因连续滚动拼接上一卷/下一卷而更新时，同步文档引用并重映射位置与缓存。
   void syncDocument(NovelTextDocument document, {String? bookTitle}) {
     if (_disposed || !isActive) return;
+    final previousDocument = _document;
+    final savedAudio = <(NovelTtsParagraphKey, int), Uint8List>{};
+    (NovelTtsParagraphKey, int)? savedPaused;
+    final savedSkipped = <(NovelTtsParagraphKey, int)>{};
+    final neededKeys = <NovelTtsParagraphKey>{};
+
+    if (previousDocument != null) {
+      for (final entry in _readyAudioCache.entries) {
+        final item = entry.key.itemIndex;
+        if (item >= 0 && item < previousDocument.itemCount) {
+          final key = previousDocument.paragraphAt(item).ttsKey;
+          savedAudio[(key, entry.key.chunkIndex)] = entry.value;
+          neededKeys.add(key);
+        }
+      }
+      final paused = _pausedPrefetchCursor;
+      if (paused != null &&
+          paused.itemIndex >= 0 &&
+          paused.itemIndex < previousDocument.itemCount) {
+        final key = previousDocument.paragraphAt(paused.itemIndex).ttsKey;
+        savedPaused = (key, paused.chunkIndex);
+        neededKeys.add(key);
+      }
+      for (final skipped in _skippedPrefetchCursors) {
+        if (skipped.itemIndex >= 0 &&
+            skipped.itemIndex < previousDocument.itemCount) {
+          final key = previousDocument.paragraphAt(skipped.itemIndex).ttsKey;
+          savedSkipped.add((key, skipped.chunkIndex));
+          neededKeys.add(key);
+        }
+      }
+    }
+
     _document = document;
     if (bookTitle != null) _bookTitle = bookTitle;
+    _cancelInFlightPrefetch();
+    _readyAudioCache.clear();
+    _pausedPrefetchCursor = null;
+    _skippedPrefetchCursors.clear();
     _chunkCache.clear();
-    _clearPrefetchCaches();
     _clearVoiceRoles();
+
+    if (neededKeys.isNotEmpty) {
+      final keyToItem = <NovelTtsParagraphKey, int>{};
+      for (var i = 0; i < document.itemCount; i++) {
+        final key = document.paragraphAt(i).ttsKey;
+        if (neededKeys.contains(key)) {
+          keyToItem[key] = i;
+          if (keyToItem.length == neededKeys.length) break;
+        }
+      }
+      for (final entry in savedAudio.entries) {
+        final newItem = keyToItem[entry.key.$1];
+        if (newItem == null) continue;
+        final chunkIndex = entry.key.$2;
+        if (chunkIndex < _chunksFor(newItem).length) {
+          _readyAudioCache[_TtsCursor(newItem, chunkIndex)] = entry.value;
+        }
+      }
+      if (savedPaused != null) {
+        final newItem = keyToItem[savedPaused.$1];
+        if (newItem != null && savedPaused.$2 < _chunksFor(newItem).length) {
+          _pausedPrefetchCursor = _TtsCursor(newItem, savedPaused.$2);
+        }
+      }
+      for (final skipped in savedSkipped) {
+        final newItem = keyToItem[skipped.$1];
+        if (newItem != null && skipped.$2 < _chunksFor(newItem).length) {
+          _skippedPrefetchCursors.add(_TtsCursor(newItem, skipped.$2));
+        }
+      }
+    }
+
     final anchor = _currentAnchor;
     if (anchor != null && document.itemCount > 0) {
       final mappedItem = document.itemFor(anchor);
@@ -277,10 +363,33 @@ class NovelTtsController extends ChangeNotifier {
           : currentChunk.clamp(0, chunks.length - 1);
       _cursor = _TtsCursor(mappedItem, safeChunk);
     }
+
+    _syncParagraphIndicators();
+    if (_status == NovelTtsStatus.playing && _cursor != null) {
+      _prefetchAhead(_cursor!);
+      _prepareNextAudio(_cursor!);
+    }
   }
 
   Future<void> pause() async {
-    if (_disposed || (!isPlaying && !_resuming)) return;
+    if (_disposed) return;
+    if (isLoading) {
+      _generation++;
+      _resumingGeneration = null;
+      _foregroundCancelToken?.cancel();
+      _foregroundCancelToken = null;
+      _currentAudio = null;
+      _pausedPosition = null;
+      _status = NovelTtsStatus.paused;
+      notifyListeners();
+      _syncMediaNotification();
+      // 暂停但不退出时，在后台继续预加载当前句及后续窗口，恢复播放时可瞬间出声。
+      if (_cursor != null) {
+        _prefetchAhead(_cursor!, includeCurrent: true);
+      }
+      return;
+    }
+    if (!isPlaying && !_resuming) return;
     final gen = _generation;
     _resumingGeneration = null;
     Duration? position;
@@ -302,6 +411,9 @@ class NovelTtsController extends ChangeNotifier {
     _status = NovelTtsStatus.paused;
     notifyListeners();
     _syncMediaNotification();
+    if (_cursor != null) {
+      _prefetchAhead(_cursor!);
+    }
   }
 
   Future<void> resume() async {
@@ -394,7 +506,8 @@ class NovelTtsController extends ChangeNotifier {
   }
 
   Future<void> togglePlayPause() async {
-    if (_status == NovelTtsStatus.playing) {
+    if (_status == NovelTtsStatus.playing ||
+        _status == NovelTtsStatus.loading) {
       await pause();
     } else if (_status == NovelTtsStatus.paused ||
         _status == NovelTtsStatus.error) {
@@ -431,6 +544,8 @@ class NovelTtsController extends ChangeNotifier {
   Future<void> stop() async {
     if (_disposed) return;
     _generation++;
+    _foregroundCancelToken?.cancel();
+    _foregroundCancelToken = null;
     _clearPreviewState();
     _cancelSleepTimer(resetMode: true);
     _clearPrefetchCaches();
@@ -458,13 +573,25 @@ class NovelTtsController extends ChangeNotifier {
     _clearPrefetchCaches();
   }
 
-  void _clearPrefetchCaches() {
-    _prefetchCache.clear();
-    _readyAudioCache.clear();
-    _readyParagraphs.value = const {};
+  void _cancelInFlightPrefetch() {
+    _prefetchEpoch++;
+    _inFlightPrefetchToken?.cancel();
+    _inFlightPrefetchToken = null;
+    _inFlightPrefetchCursor = null;
+    _inFlightPrefetchFuture = null;
   }
 
-  void _syncReadyParagraphs() {
+  void _clearPrefetchCaches() {
+    _cancelInFlightPrefetch();
+    _readyAudioCache.clear();
+    _pausedPrefetchCursor = null;
+    _skippedPrefetchCursors.clear();
+    _readyParagraphs.value = const {};
+    _loadingParagraphs.value = const {};
+    _failedParagraphs.value = const {};
+  }
+
+  void _syncParagraphIndicators() {
     final document = _document;
     if (document == null) return;
     final counts = <int, int>{};
@@ -480,6 +607,28 @@ class NovelTtsController extends ChangeNotifier {
     };
     if (!setEquals(ready, _readyParagraphs.value)) {
       _readyParagraphs.value = Set.unmodifiable(ready);
+    }
+
+    final inFlight = _inFlightPrefetchCursor;
+    final loading = <NovelTtsParagraphKey>{
+      if (inFlight != null &&
+          inFlight.itemIndex >= 0 &&
+          inFlight.itemIndex < document.itemCount)
+        document.paragraphAt(inFlight.itemIndex).ttsKey,
+    }..removeAll(ready);
+    if (!setEquals(loading, _loadingParagraphs.value)) {
+      _loadingParagraphs.value = Set.unmodifiable(loading);
+    }
+
+    final paused = _pausedPrefetchCursor;
+    final failed = <NovelTtsParagraphKey>{
+      if (paused != null &&
+          paused.itemIndex >= 0 &&
+          paused.itemIndex < document.itemCount)
+        document.paragraphAt(paused.itemIndex).ttsKey,
+    }..removeAll(ready);
+    if (!setEquals(failed, _failedParagraphs.value)) {
+      _failedParagraphs.value = Set.unmodifiable(failed);
     }
   }
 
@@ -571,6 +720,8 @@ class NovelTtsController extends ChangeNotifier {
     if (chunks.isEmpty || cursor.chunkIndex >= chunks.length) return;
 
     final gen = ++_generation;
+    _foregroundCancelToken?.cancel();
+    _foregroundCancelToken = null;
     final previousCursor = _cursor;
     final previousItem = previousCursor?.itemIndex;
     _cursor = cursor;
@@ -588,8 +739,22 @@ class NovelTtsController extends ChangeNotifier {
     }
 
     final cachedBytes = _readyAudioCache.remove(cursor);
-    if (cachedBytes != null) _syncReadyParagraphs();
-    final pendingFuture = _prefetchCache.remove(cursor);
+    Future<Uint8List>? pendingFuture;
+    if (_inFlightPrefetchCursor == cursor) {
+      pendingFuture = _inFlightPrefetchFuture;
+      _inFlightPrefetchCursor = null;
+      _inFlightPrefetchFuture = null;
+      _inFlightPrefetchToken = null;
+    } else if (cachedBytes == null && _inFlightPrefetchCursor != null) {
+      // 前台需要现拉时，立即取消排队/退避中的其他后台预取，避免抢占连接。
+      _cancelInFlightPrefetch();
+    }
+    if (_pausedPrefetchCursor == cursor) {
+      _pausedPrefetchCursor = null;
+    }
+    _skippedPrefetchCursors.remove(cursor);
+    _syncParagraphIndicators();
+
     if (cachedBytes == null) {
       _status = NovelTtsStatus.loading;
       notifyListeners();
@@ -617,14 +782,31 @@ class NovelTtsController extends ChangeNotifier {
           bytes = await pendingFuture;
         } catch (error) {
           if (_disposed || gen != _generation) return;
-          // 后台预取在切句前可能已消耗完重试次数；若是可重试错误，前台补发一次完整合成。
-          if (error is EdgeTtsException && !error.retryable) rethrow;
-          bytes = await _synthesizeForItem(cursor.itemIndex, chunk.text);
+          // 后台预取在切句前可能已消耗完重试次数；若是可重试错误，前台高优补发一次完整合成。
+          if (error is EdgeTtsException &&
+              !error.retryable &&
+              !error.cancelled) {
+            rethrow;
+          }
+          final token = NovelTtsCancelToken();
+          _foregroundCancelToken = token;
+          bytes = await _synthesizeForItem(
+            cursor.itemIndex,
+            chunk.text,
+            cancelToken: token,
+          );
         }
       } else {
-        bytes = await _synthesizeForItem(cursor.itemIndex, chunk.text);
+        final token = NovelTtsCancelToken();
+        _foregroundCancelToken = token;
+        bytes = await _synthesizeForItem(
+          cursor.itemIndex,
+          chunk.text,
+          cancelToken: token,
+        );
       }
       if (_disposed || gen != _generation) return;
+      _foregroundCancelToken = null;
 
       // 命中缓存时先立刻起播（双播放器热切换），再推进 UI 高亮与预取，避免滚动布局拖慢出声。
       await _player.playBytes(bytes);
@@ -648,7 +830,7 @@ class NovelTtsController extends ChangeNotifier {
       }
       notifyListeners();
       _syncMediaNotification();
-      _prefetchAhead(cursor);
+      _prefetchAhead(cursor, retryPaused: true);
       _prepareNextAudio(cursor);
     } catch (error, stackTrace) {
       if (_disposed || gen != _generation) return;
@@ -683,61 +865,147 @@ class NovelTtsController extends ChangeNotifier {
     );
   }
 
-  void _prefetchAhead(_TtsCursor current) {
+  void _prefetchAhead(
+    _TtsCursor current, {
+    bool retryPaused = false,
+    bool includeCurrent = false,
+  }) {
     final targetChars = _prefetchTargetChars();
-    final desired = <_TtsCursor>{};
-    var probe = current;
+    final desiredList = <_TtsCursor>[];
+    final desiredSet = <_TtsCursor>{};
     var queuedChars = 0;
-    while (desired.length < _prefetchMaxCount) {
-      if (desired.length >= _prefetchMinCount && queuedChars >= targetChars) {
+    if (includeCurrent) {
+      desiredList.add(current);
+      desiredSet.add(current);
+      final chunks = _chunksFor(current.itemIndex);
+      if (current.chunkIndex < chunks.length) {
+        queuedChars += chunks[current.chunkIndex].text.length;
+      }
+    }
+    var probe = current;
+    while (desiredList.length < _prefetchMaxCount) {
+      if (desiredList.length >= _prefetchMinCount &&
+          queuedChars >= targetChars) {
         break;
       }
       final next = _cursorAfter(probe);
       if (next == null) break;
-      desired.add(next);
+      desiredList.add(next);
+      desiredSet.add(next);
       final chunks = _chunksFor(next.itemIndex);
       if (next.chunkIndex < chunks.length) {
         queuedChars += chunks[next.chunkIndex].text.length;
       }
-      _enqueuePrefetch(next);
       probe = next;
     }
-    _prefetchCache.removeWhere((key, _) => !desired.contains(key));
-    _readyAudioCache.removeWhere((key, _) => !desired.contains(key));
-    _syncReadyParagraphs();
+
+    _readyAudioCache.removeWhere((key, _) => !desiredSet.contains(key));
+    _skippedPrefetchCursors.removeWhere((key) => !desiredSet.contains(key));
+    if (_pausedPrefetchCursor != null &&
+        (retryPaused || !desiredSet.contains(_pausedPrefetchCursor))) {
+      _pausedPrefetchCursor = null;
+    }
+    if (_inFlightPrefetchCursor != null &&
+        !desiredSet.contains(_inFlightPrefetchCursor)) {
+      _cancelInFlightPrefetch();
+    }
+    _syncParagraphIndicators();
+    _pumpNextPrefetch(desiredList);
   }
 
-  void _enqueuePrefetch(_TtsCursor cursor) {
-    if (_readyAudioCache.containsKey(cursor) ||
-        _prefetchCache.containsKey(cursor)) {
+  void _pumpNextPrefetch(List<_TtsCursor> desiredList) {
+    if (_disposed ||
+        _inFlightPrefetchCursor != null ||
+        _pausedPrefetchCursor != null) {
       return;
     }
-    final chunks = _chunksFor(cursor.itemIndex);
-    if (cursor.chunkIndex >= chunks.length) return;
+    _TtsCursor? next;
+    for (final candidate in desiredList) {
+      if (_readyAudioCache.containsKey(candidate) ||
+          _skippedPrefetchCursors.contains(candidate)) {
+        continue;
+      }
+      next = candidate;
+      break;
+    }
+    if (next == null) return;
+
+    final chunks = _chunksFor(next.itemIndex);
+    if (next.chunkIndex >= chunks.length) return;
+
+    final epoch = _prefetchEpoch;
+    final token = NovelTtsCancelToken();
     final future = _synthesizeForItem(
-      cursor.itemIndex,
-      chunks[cursor.chunkIndex].text,
+      next.itemIndex,
+      chunks[next.chunkIndex].text,
+      priority: NovelTtsRequestPriority.prefetch,
+      cancelToken: token,
     );
-    _prefetchCache[cursor] = future;
-    // 合成完成后写入已就绪字节缓存；若恰好是下一句则立即预加载到备用播放器。
-    // 失败时立即淘汰，避免播到该句时复用过期错误。
+    _inFlightPrefetchCursor = next;
+    _inFlightPrefetchFuture = future;
+    _inFlightPrefetchToken = token;
+    _syncParagraphIndicators();
+
+    final target = next;
     unawaited(
       future.then<void>(
         (bytes) {
-          if (_disposed || !identical(_prefetchCache[cursor], future)) return;
-          _prefetchCache.remove(cursor);
-          _readyAudioCache[cursor] = bytes;
-          _syncReadyParagraphs();
+          if (_disposed ||
+              epoch != _prefetchEpoch ||
+              !identical(_inFlightPrefetchFuture, future)) {
+            return;
+          }
+          _inFlightPrefetchCursor = null;
+          _inFlightPrefetchFuture = null;
+          _inFlightPrefetchToken = null;
+          _readyAudioCache[target] = bytes;
+          _syncParagraphIndicators();
           if (_status == NovelTtsStatus.playing &&
               _cursor != null &&
-              _cursorAfter(_cursor!) == cursor) {
+              _cursorAfter(_cursor!) == target) {
             unawaited(_player.prepareNext(bytes));
           }
-        },
-        onError: (Object _, StackTrace _) {
-          if (identical(_prefetchCache[cursor], future)) {
-            _prefetchCache.remove(cursor);
+          if (_cursor != null && isActive && _status != NovelTtsStatus.error) {
+            _prefetchAhead(
+              _cursor!,
+              includeCurrent: isPaused && _currentAudio == null,
+            );
           }
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (_disposed ||
+              epoch != _prefetchEpoch ||
+              !identical(_inFlightPrefetchFuture, future)) {
+            return;
+          }
+          _inFlightPrefetchCursor = null;
+          _inFlightPrefetchFuture = null;
+          _inFlightPrefetchToken = null;
+          if (error is EdgeTtsException && error.cancelled) {
+            return;
+          }
+          unawaited(
+            AppLogger.instance.recordWarning(
+              error,
+              stackTrace: stackTrace,
+              source: 'novel_tts',
+            ),
+          );
+          if (error is EdgeTtsException && !error.retryable) {
+            _skippedPrefetchCursors.add(target);
+            _syncParagraphIndicators();
+            if (_cursor != null &&
+                isActive &&
+                _status != NovelTtsStatus.error) {
+              _prefetchAhead(
+                _cursor!,
+                includeCurrent: isPaused && _currentAudio == null,
+              );
+            }
+            return;
+          }
+          _pausedPrefetchCursor = target;
+          _syncParagraphIndicators();
         },
       ),
     );
@@ -786,13 +1054,20 @@ class NovelTtsController extends ChangeNotifier {
     return assigned;
   }
 
-  Future<Uint8List> _synthesizeForItem(int itemIndex, String text) {
+  Future<Uint8List> _synthesizeForItem(
+    int itemIndex,
+    String text, {
+    NovelTtsRequestPriority priority = NovelTtsRequestPriority.foreground,
+    NovelTtsCancelToken? cancelToken,
+  }) {
     final role = _roleForItem(itemIndex);
     return _synthesizeText(
       text,
       voiceId: _settings.voiceIdFor(role),
       rate: _settings.rateFor(role),
       pitchHz: _settings.pitchHzFor(role),
+      priority: priority,
+      cancelToken: cancelToken,
     );
   }
 
@@ -801,12 +1076,16 @@ class NovelTtsController extends ChangeNotifier {
     String? voiceId,
     double? rate,
     int? pitchHz,
+    NovelTtsRequestPriority priority = NovelTtsRequestPriority.foreground,
+    NovelTtsCancelToken? cancelToken,
   }) => _synthesizer.synthesize(
     NovelTtsRequest(
       text: text,
       voice: voiceId ?? _settings.voiceId,
       rate: rate ?? _settings.rate,
       pitchHz: pitchHz ?? _settings.pitchHz,
+      priority: priority,
+      cancelToken: cancelToken,
     ),
   );
 
@@ -1212,10 +1491,15 @@ class NovelTtsController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _generation++;
+    _foregroundCancelToken?.cancel();
+    _foregroundCancelToken = null;
+    _cancelInFlightPrefetch();
     _cancelSleepTimer(resetMode: true);
-    _completeSub.cancel();
-    _positionSub.cancel();
+    _completeSub?.cancel();
+    _positionSub?.cancel();
     _readyParagraphs.dispose();
+    _loadingParagraphs.dispose();
+    _failedParagraphs.dispose();
     _mediaBridge.detach();
     unawaited(_mediaBridge.stop());
     _synthesizer.dispose();
