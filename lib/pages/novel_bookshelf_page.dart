@@ -560,7 +560,6 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     final cs = Theme.of(context).colorScheme;
     final confirmed = await showAppSheet<bool>(
       context,
-      title: l10n.novelUncollect,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
