@@ -7,7 +7,7 @@
 - 最新版：`https://github.com/caolib/kira/releases/latest/download/release.json`
 - 指定版本：`https://github.com/caolib/kira/releases/download/<tag>/release.json`
 
-每个正式 Release 保留独立附件，不批量回填历史版本，也不影响 beta、测试、独立 iOS 预发布和 `release-all.yaml` 全平台流程。最新入口跟随 GitHub 的 latest Release；如果 latest 是没有清单的历史版本或其他流程发布的版本，该入口会返回 404。
+每个正式 Release 保留独立附件，不批量回填历史版本，也不影响 beta、测试和独立 iOS 预发布流程。最新入口跟随 GitHub 的 latest Release；如果 latest 是没有清单的历史版本或其他流程发布的版本，该入口会返回 404。
 
 ## 应用内检查与安装
 
