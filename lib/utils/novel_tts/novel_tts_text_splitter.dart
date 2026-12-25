@@ -1,4 +1,25 @@
+import 'package:flutter/foundation.dart' show immutable;
+
 import '../../models/novel_reader_settings.dart';
+
+/// 切分后的朗读分句及其在原始段落文本中的字符区间 [startOffset, endOffset)。
+@immutable
+class NovelTtsChunk {
+  const NovelTtsChunk({
+    required this.text,
+    required this.startOffset,
+    required this.endOffset,
+    this.prefixLength = 0,
+  });
+
+  final String text;
+  final int startOffset;
+  final int endOffset;
+
+  /// 当分句开头包含非正文前缀（如章节标题）时的字符数，
+  /// 用于按播放进度估算段内字符偏移时扣除前缀时长。
+  final int prefixLength;
+}
 
 /// 轻小说段落清洗与超长段切句。
 ///
@@ -96,30 +117,103 @@ abstract final class NovelTtsTextSplitter {
   static List<String> split(
     String raw, {
     int maxLength = defaultMaxChunkLength,
-  }) {
-    final text = sanitize(raw);
-    if (text.isEmpty) return const [];
-    if (text.length <= maxLength) return [text];
+  }) => [
+    for (final chunk in splitWithOffsets(raw, maxLength: maxLength)) chunk.text,
+  ];
 
-    final result = <String>[];
+  /// 与 [split] 相同的切分规则，同时返回每个分句在 [raw] 中的起始字符偏移，
+  /// 便于翻页模式在长段落跨页时精准定位当前朗读分句所在的页。
+  static List<NovelTtsChunk> splitWithOffsets(
+    String raw, {
+    int maxLength = defaultMaxChunkLength,
+  }) {
+    final normalized = _sanitizeWithOffsets(raw);
+    if (normalized == null) return const [];
+    final text = normalized.text;
+    final rawOffsets = normalized.rawOffsets;
+    if (text.length <= maxLength) {
+      return [
+        NovelTtsChunk(
+          text: text,
+          startOffset: rawOffsets.first,
+          endOffset: rawOffsets.last + 1,
+        ),
+      ];
+    }
+
+    final result = <NovelTtsChunk>[];
     var start = 0;
     while (start < text.length) {
       final remaining = text.length - start;
       if (remaining <= maxLength) {
-        final tail = sanitize(text.substring(start));
-        if (tail.isNotEmpty) result.add(tail);
+        final piece = _sliceChunk(text, rawOffsets, start, text.length);
+        if (piece != null) result.add(piece);
         break;
       }
       final windowEnd = start + maxLength;
       final splitAt = _findSplitPoint(text, start, windowEnd);
-      final piece = sanitize(text.substring(start, splitAt));
-      if (piece.isNotEmpty) result.add(piece);
+      final piece = _sliceChunk(text, rawOffsets, start, splitAt);
+      if (piece != null) result.add(piece);
       start = splitAt;
       while (start < text.length && text[start] == ' ') {
         start++;
       }
     }
     return result;
+  }
+
+  static NovelTtsChunk? _sliceChunk(
+    String text,
+    List<int> rawOffsets,
+    int start,
+    int end,
+  ) {
+    var trimmedStart = start;
+    while (trimmedStart < end && text[trimmedStart] == ' ') {
+      trimmedStart++;
+    }
+    var trimmedEnd = end;
+    while (trimmedEnd > trimmedStart && text[trimmedEnd - 1] == ' ') {
+      trimmedEnd--;
+    }
+    if (trimmedStart >= trimmedEnd) return null;
+    final piece = text.substring(trimmedStart, trimmedEnd);
+    if (!_speakablePattern.hasMatch(piece)) return null;
+    return NovelTtsChunk(
+      text: piece,
+      startOffset: rawOffsets[trimmedStart],
+      endOffset: rawOffsets[trimmedEnd - 1] + 1,
+    );
+  }
+
+  static ({String text, List<int> rawOffsets})? _sanitizeWithOffsets(
+    String raw,
+  ) {
+    final buffer = StringBuffer();
+    final offsets = <int>[];
+    var pendingSpaceOffset = -1;
+    for (var i = 0; i < raw.length; i++) {
+      final ch = raw[i];
+      if (_controlChars.hasMatch(ch)) continue;
+      if (_whitespace.hasMatch(ch)) {
+        if (buffer.isNotEmpty && pendingSpaceOffset < 0) {
+          pendingSpaceOffset = i;
+        }
+        continue;
+      }
+      if (pendingSpaceOffset >= 0) {
+        buffer.write(' ');
+        offsets.add(pendingSpaceOffset);
+        pendingSpaceOffset = -1;
+      }
+      buffer.write(ch);
+      offsets.add(i);
+    }
+    final cleaned = buffer.toString();
+    if (cleaned.isEmpty || !_speakablePattern.hasMatch(cleaned)) {
+      return null;
+    }
+    return (text: cleaned, rawOffsets: offsets);
   }
 
   static int _findSplitPoint(String text, int start, int windowEnd) {

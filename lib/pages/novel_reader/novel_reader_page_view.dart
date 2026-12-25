@@ -187,6 +187,8 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
   int? _turnTarget;
   bool _turnForward = true;
   bool _turnWillCommit = false;
+  bool _turnProgrammatic = false;
+  ({NovelReaderAnchor anchor, int charOffset})? _pendingFollow;
   int _turnSerial = 0;
   int? _dragTurnSerial;
   double _turnOriginY = 0.75;
@@ -282,6 +284,7 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
         oldWidget.settings.realisticPageTurn !=
             widget.settings.realisticPageTurn) {
       final pending = _turnWillCommit ? _turnTarget : null;
+      final notifyUserTurn = !_turnProgrammatic;
       _cancelTurn();
       if (pending != null) {
         _currentPage = pending;
@@ -291,7 +294,7 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || _restoring || serial != _turnSerial) return;
           _emitPosition();
-          widget.onPageTurned?.call();
+          if (notifyUserTurn) widget.onPageTurned?.call();
         });
       }
     }
@@ -373,6 +376,11 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
       _emitPosition();
       sampleVisibleText();
       _scheduleBackgroundBuild(generation);
+      final follow = _pendingFollow;
+      if (follow != null) {
+        _pendingFollow = null;
+        followAnchor(follow.anchor, charOffset: follow.charOffset);
+      }
     });
   }
 
@@ -468,6 +476,57 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
   /// 一次翻页动画（含拖动）尚未落定。
   bool get _turning => _turnTarget != null;
 
+  /// 听书跟随定位：按段落与段内字符偏移切到目标页。
+  ///
+  /// - 目标就在当前页时不重分页也不闪屏；
+  /// - 相邻页使用程序化翻页过渡（不触发 [widget.onPageTurned]）；
+  /// - 跨多页直接落页，避免显示加载指示器。
+  void followAnchor(NovelReaderAnchor anchor, {int charOffset = 0}) {
+    final paginator = _paginator;
+    if (_restoring || paginator == null || _size == null) {
+      _pendingFollow = (anchor: anchor, charOffset: charOffset);
+      return;
+    }
+    _pendingFollow = null;
+    final itemIndex = widget.document.itemFor(anchor);
+    var targetPage = paginator.pageForItemOffset(itemIndex, charOffset);
+    if (targetPage == null) {
+      while (paginator.pageForItemOffset(itemIndex, charOffset) == null &&
+          paginator.buildMore()) {}
+      targetPage = paginator.pageForItemOffset(itemIndex, charOffset);
+      if (targetPage != null) {
+        // 将目标尾页封页后再展示，避免后台续建时内容抖动。
+        while (!paginator.complete &&
+            targetPage == paginator.pages.length - 1) {
+          paginator.buildMore(maxItems: 1);
+        }
+      }
+      setState(() {});
+    }
+    if (targetPage == null) return;
+    if (_turnTarget != null) {
+      if (_turnTarget == targetPage && _turnWillCommit) return;
+      if (_turnWillCommit) {
+        _commitTurn(_turnTarget!, notifyUserTurn: !_turnProgrammatic);
+      } else {
+        _resetTurn();
+      }
+    }
+    if (targetPage == _currentPage) return;
+    if ((targetPage - _currentPage).abs() == 1 &&
+        !widget.settings.instantPageTurn) {
+      _beginTurn(
+        targetPage,
+        forward: targetPage > _currentPage,
+        originY: _turnOriginY,
+        programmatic: true,
+      );
+      unawaited(_finishTurn(commit: true));
+      return;
+    }
+    _commitTurn(targetPage, notifyUserTurn: false);
+  }
+
   void _turn({required bool forward, double? originY}) {
     final paginator = _paginator;
     if (_restoring || paginator == null) return;
@@ -475,7 +534,7 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
     if (pending != null) {
       // 连点加速已确认的翻页；未确认的拖动/取消回弹不能额外提交一页。
       if (_turnWillCommit) {
-        _commitTurn(pending);
+        _commitTurn(pending, notifyUserTurn: !_turnProgrammatic);
       } else {
         _resetTurn();
       }
@@ -510,26 +569,29 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
     _turnController.value = 0;
     _turnTarget = null;
     _turnWillCommit = false;
+    _turnProgrammatic = false;
     _dragTurnSerial = null;
   }
 
-  void _commitTurn(int target) {
+  void _commitTurn(int target, {bool notifyUserTurn = true}) {
     _resetTurn();
     _currentPage = target;
     setState(() {});
     _emitPosition();
-    widget.onPageTurned?.call();
+    if (notifyUserTurn) widget.onPageTurned?.call();
   }
 
   void _beginTurn(
     int target, {
     required bool forward,
     required double originY,
+    bool programmatic = false,
   }) {
     _resetTurn();
     _turnTarget = target;
     _turnForward = forward;
     _turnOriginY = originY.clamp(0.0, 1.0);
+    _turnProgrammatic = programmatic;
     setState(() {});
   }
 
@@ -538,6 +600,7 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
     final target = _turnTarget;
     if (target == null) return;
     final serial = _turnSerial;
+    final notifyUserTurn = !_turnProgrammatic;
     _turnWillCommit = commit;
     try {
       if (widget.settings.instantPageTurn) {
@@ -555,7 +618,7 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
     }
     if (!mounted || serial != _turnSerial || _turnTarget != target) return;
     if (commit) {
-      _commitTurn(target);
+      _commitTurn(target, notifyUserTurn: notifyUserTurn);
     } else {
       _resetTurn();
       setState(() {});

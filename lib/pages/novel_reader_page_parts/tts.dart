@@ -16,6 +16,7 @@ extension _NovelReaderTtsPart on _NovelReaderPageState {
       settings: settings,
       dialogueQuotes: _settings.dialogueQuotes,
       onParagraphChanged: _onTtsParagraphChanged,
+      onCursorChanged: _onTtsCursorChanged,
       onVolumeFinished: _onTtsVolumeFinished,
       chapterTitleResolver: _resolveTtsChapterTitle,
     )..addListener(_onTtsStateChanged);
@@ -52,7 +53,40 @@ extension _NovelReaderTtsPart on _NovelReaderPageState {
   }
 
   void _onTtsParagraphChanged(NovelReaderAnchor anchor, int itemIndex) {
-    if (!mounted || !_ttsFollowing) return;
+    if (!mounted || !_ttsFollowing || _paged) return;
+    _jumpTo(
+      NovelReaderAnchor(
+        entryIndex: anchor.entryIndex,
+        paragraphIndex: anchor.paragraphIndex,
+        alignment: _ttsScrollAlignment,
+        volumeId: anchor.volumeId,
+      ),
+      flushBeforeJump: false,
+    );
+  }
+
+  void _onTtsCursorChanged(
+    NovelReaderAnchor anchor,
+    int itemIndex,
+    int textOffset,
+  ) {
+    if (!mounted || !_ttsFollowing || !_paged) return;
+    _followTtsInPagedMode(anchor, itemIndex, textOffset);
+  }
+
+  void _followTtsInPagedMode(
+    NovelReaderAnchor anchor,
+    int itemIndex,
+    int textOffset,
+  ) {
+    final window = _epubWindow;
+    final outsideWindow =
+        window != null && (itemIndex < window.start || itemIndex >= window.end);
+    final pageView = _pageViewKey.currentState;
+    if (!outsideWindow && pageView != null) {
+      pageView.followAnchor(anchor, charOffset: textOffset);
+      return;
+    }
     _jumpTo(
       NovelReaderAnchor(
         entryIndex: anchor.entryIndex,
@@ -136,9 +170,16 @@ extension _NovelReaderTtsPart on _NovelReaderPageState {
   }
 
   void _returnToTtsPosition() {
-    final anchor = _ttsController?.currentAnchor;
-    if (anchor == null) return;
+    final controller = _ttsController;
+    final anchor = controller?.currentAnchor;
+    if (controller == null || anchor == null) return;
     _refresh(() => _ttsFollowing = true);
+    if (_paged) {
+      final itemIndex =
+          controller.currentItemIndex ?? _document?.itemFor(anchor) ?? 0;
+      _followTtsInPagedMode(anchor, itemIndex, controller.currentTextOffset);
+      return;
+    }
     _jumpTo(
       NovelReaderAnchor(
         entryIndex: anchor.entryIndex,

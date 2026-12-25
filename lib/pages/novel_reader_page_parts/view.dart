@@ -1,6 +1,40 @@
 part of '../novel_reader_page.dart';
 
 extension _NovelReaderViewPart on _NovelReaderPageState {
+  /// 听书栏独立显示（未隐藏）时的底部总占位高度（含系统底部安全区）。
+  double _ttsBarReservedBottom() {
+    if (!_ttsActive || _ttsBarHidden) return 0;
+    return (_systemPadding?.bottom ?? 0) +
+        NovelTtsBar.reservedHeightFor(context);
+  }
+
+  /// 翻页模式正文内边距：在系统安全区基础上避开状态组件与听书状态栏。
+  /// 不随工具栏显隐变化，避免呼出/收起工具栏时触发重分页。
+  EdgeInsets _pagedContentPadding() {
+    final base = _systemPadding ?? EdgeInsets.zero;
+    final statusEnabled = _statusSettings.statusOverlay;
+    final statusTop =
+        statusEnabled && _statusSettings.statusOverlayPosition < 3;
+    final statusBottom =
+        statusEnabled && _statusSettings.statusOverlayPosition >= 3;
+    final statusHeight = statusEnabled
+        ? ReaderStatusOverlay.reservedHeightFor(context)
+        : 0.0;
+    final ttsBottom = _ttsBarReservedBottom();
+    final top = statusTop
+        ? math.max(base.top, statusHeight + AppSpacing.xs)
+        : base.top;
+    final double bottom;
+    if (ttsBottom > 0) {
+      bottom = ttsBottom + (statusBottom ? statusHeight : 0.0) + AppSpacing.xs;
+    } else if (statusBottom) {
+      bottom = math.max(base.bottom, statusHeight + AppSpacing.xs);
+    } else {
+      bottom = base.bottom;
+    }
+    return EdgeInsets.fromLTRB(base.left, top, base.right, bottom);
+  }
+
   /// 状态组件：与漫画阅读器同一套摆放规则（六位 + 中间对齐），
   /// 工具栏隐藏时显示；点按唤出工具栏。
   Widget _buildStatusOverlay() {
@@ -9,10 +43,11 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
     final isTop = position < 3;
     final isLeft = {0: true, 5: true}[position] ?? false;
     final isCenter = position == 1 || position == 4;
+    final bottomOffset = !isTop ? _ttsBarReservedBottom() : 0.0;
     return Positioned(
       key: const ValueKey('novel-status-overlay'),
       top: isTop ? 0 : null,
-      bottom: isTop ? null : 0,
+      bottom: isTop ? null : bottomOffset,
       left: isCenter || isLeft ? 0 : null,
       right: isCenter || !isLeft ? 0 : null,
       child: Visibility(
@@ -239,7 +274,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
         target: _target,
         jumpRevision: _jumpRevision,
         emptyChapterText: l10n.novelReaderEmptyChapter,
-        contentPadding: _systemPadding ?? EdgeInsets.zero,
+        contentPadding: _pagedContentPadding(),
         onPosition: onPosition,
         onLink: _followLocalLink,
         onVisibleText: collectStats ? onVisibleText : null,

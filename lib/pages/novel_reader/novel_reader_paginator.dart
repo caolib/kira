@@ -433,6 +433,31 @@ class NovelReaderPaginator {
     return start;
   }
 
+  /// 段落内指定字符偏移所在的页；分页尚未覆盖该段落时返回 null。
+  int? pageForItemOffset(int itemIndex, int charOffset) {
+    if (itemIndex < 0 || itemIndex >= _nextItem) return null;
+    final start = _itemStartPage[itemIndex];
+    if (start == null) return null;
+    final offset = charOffset < 0 ? 0 : charOffset;
+    int? matched;
+    for (var page = start; page < pages.length; page++) {
+      for (final slice in pages[page].slices) {
+        if (slice.itemIndex != itemIndex) continue;
+        if (offset >= slice.startOffset && offset < slice.endOffset) {
+          return page;
+        }
+        if (slice.startOffset <= offset) {
+          matched = page;
+        }
+      }
+      if (pages[page].slices.isNotEmpty &&
+          pages[page].slices.first.itemIndex > itemIndex) {
+        break;
+      }
+    }
+    return matched ?? start;
+  }
+
   /// 页首片段相对「段落 widget 顶（含标题块）」的像素深度。
   double _depthOf(NovelPageSlice slice) {
     final paragraph = document.paragraphAt(slice.itemIndex);

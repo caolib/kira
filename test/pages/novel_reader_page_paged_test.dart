@@ -1948,4 +1948,102 @@ void main() {
     expect(tester.takeException(), isNull);
     await _remove(tester);
   });
+
+  for (final position in [0, 4]) {
+    testWidgets(
+      'paged mode reserves inset for status overlay (position $position)',
+      (tester) async {
+        await tester.runAsync(() async {
+          final status = NovelReaderStatusSettings();
+          await status.initFromPrefs(await SharedPreferences.getInstance());
+          await status.setStatusOverlay(true);
+          await status.setStatusOverlayPosition(position);
+        });
+        await _mount(tester, repository: repository, store: store);
+        final overlayRect = tester.getRect(find.byType(ReaderStatusOverlay));
+        final pageView = tester.widget<NovelReaderPageView>(
+          find.byType(NovelReaderPageView),
+        );
+        if (position < 3) {
+          expect(
+            pageView.contentPadding.top,
+            greaterThanOrEqualTo(overlayRect.height),
+          );
+          final firstParagraph = find.text('v1 entry 0 paragraph 0');
+          expect(
+            tester.getRect(firstParagraph).top,
+            greaterThanOrEqualTo(overlayRect.bottom),
+          );
+        } else {
+          expect(
+            pageView.contentPadding.bottom,
+            greaterThanOrEqualTo(overlayRect.height),
+          );
+        }
+        expect(tester.takeException(), isNull);
+        await _remove(tester);
+      },
+    );
+  }
+
+  testWidgets(
+    'followAnchor auto-turns to next page without triggering user turn callback',
+    (tester) async {
+      final longParagraph = List.filled(180, '翻页自动跟随测试文字').join();
+      final document = NovelReaderDocument([
+        NovelReaderEntry(
+          entryIndex: 0,
+          entry: const NovelContentEntry(name: '', contentType: 1),
+          paragraphs: [longParagraph, '第二段正文'],
+        ),
+      ]);
+      final key = GlobalKey<NovelReaderPageViewState>();
+      var userTurns = 0;
+      await tester.pumpWidget(
+        wrapWithApp(
+          NovelReaderPageView(
+            key: key,
+            document: document,
+            settings: const NovelReaderSettings(
+              mode: NovelReaderMode.paged,
+              instantPageTurn: true,
+            ),
+            palette: const NovelReaderPalette(Colors.white, Colors.black),
+            target: const NovelReaderAnchor(entryIndex: 0),
+            jumpRevision: 0,
+            emptyChapterText: '',
+            contentPadding: EdgeInsets.zero,
+            toolbarVisible: false,
+            onPosition: (_) {},
+            onTap: () {},
+            onPageTurned: () => userTurns++,
+          ),
+          wrapInScaffold: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final initialProgress = key.currentState!.currentLocation!.progress;
+      expect(initialProgress, 0);
+
+      // 同一长段落翻到后半段所在页：应自动翻页且不触发 onPageTurned。
+      key.currentState!.followAnchor(
+        const NovelReaderAnchor(entryIndex: 0),
+        charOffset: longParagraph.length - 10,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        key.currentState!.currentLocation!.progress,
+        greaterThan(initialProgress),
+      );
+      expect(userTurns, 0);
+
+      // 跟随到第二段：应停在包含第二段的页且仍不触发 onPageTurned。
+      key.currentState!.followAnchor(
+        const NovelReaderAnchor(entryIndex: 0, paragraphIndex: 1),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('第二段正文'), findsOneWidget);
+      expect(userTurns, 0);
+    },
+  );
 }

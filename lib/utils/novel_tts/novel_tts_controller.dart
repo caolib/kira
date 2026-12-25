@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
@@ -68,6 +69,7 @@ class NovelTtsController extends ChangeNotifier {
     NovelTtsSettings settings = const NovelTtsSettings(),
     NovelDialogueQuotes dialogueQuotes = NovelDialogueQuotes.defaults,
     this.onParagraphChanged,
+    this.onCursorChanged,
     this.onVolumeFinished,
     this.chapterTitleResolver,
     DateTime Function()? now,
@@ -88,6 +90,7 @@ class NovelTtsController extends ChangeNotifier {
        _dialogueQuotes = dialogueQuotes,
        _now = now ?? DateTime.now {
     _completeSub = _player.onComplete.listen((_) => _onAudioComplete());
+    _positionSub = _player.onPositionChanged.listen(_onPositionChanged);
     _mediaBridge.attach(_handleMediaAction);
   }
 
@@ -96,6 +99,10 @@ class NovelTtsController extends ChangeNotifier {
   final NovelTtsMediaBridge _mediaBridge;
   final void Function(NovelReaderAnchor anchor, int itemIndex)?
   onParagraphChanged;
+
+  /// 朗读位置推进到新分句（含同一长段跨页切句）时的回调，携带段内字符偏移。
+  final void Function(NovelReaderAnchor anchor, int itemIndex, int textOffset)?
+  onCursorChanged;
 
   /// 卷末播放完毕时的回调；返回 true 表示外部已开始加载下一卷并稍后调用
   /// [continueWithDocument]，控制器保持 loading 状态等待续播。
@@ -106,6 +113,7 @@ class NovelTtsController extends ChangeNotifier {
   final DateTime Function() _now;
 
   late final StreamSubscription<void> _completeSub;
+  late final StreamSubscription<Duration> _positionSub;
 
   NovelTtsSettings _settings;
   NovelDialogueQuotes _dialogueQuotes;
@@ -119,6 +127,8 @@ class NovelTtsController extends ChangeNotifier {
   int _generation = 0;
   // 仅保留当前正文的音频。切句、换音色或试听后，旧音频不能用于续播。
   ({int generation, Uint8List bytes})? _currentAudio;
+  Duration? _currentDuration;
+  int _currentTextOffset = 0;
   Duration? _pausedPosition;
   int? _resumingGeneration;
   bool get _resuming => _resumingGeneration == _generation;
@@ -134,7 +144,8 @@ class NovelTtsController extends ChangeNotifier {
   int? _sleepStopEntryIndex;
 
   /// 段落切分缓存（仅按需计算当前卷附近的段落，切文档时清空）。
-  final Map<int, List<String>> _chunkCache = <int, List<String>>{};
+  final Map<int, List<NovelTtsChunk>> _chunkCache =
+      <int, List<NovelTtsChunk>>{};
 
   /// 独立对话行的说话人分配缓存（同段子句共用，相邻独立对话行在 A/B 间交替）。
   final Map<int, NovelTtsVoiceRole> _itemVoiceRoles =
@@ -168,8 +179,14 @@ class NovelTtsController extends ChangeNotifier {
   bool get isPlaying => _status == NovelTtsStatus.playing;
   bool get isPaused => _status == NovelTtsStatus.paused;
   bool get isLoading => _status == NovelTtsStatus.loading;
+
+  /// Edge TTS 输出固定为 48kbps MP3（6000 字节/秒），当播放器尚未返回时长时作兜底。
+  static const int _fallbackMp3BytesPerSecond = 6000;
+
   NovelReaderAnchor? get currentAnchor => _currentAnchor;
   int? get currentItemIndex => _cursor?.itemIndex;
+  int get currentTextOffset => _cursor == null ? 0 : _currentTextOffset;
+
   String? get errorMessage => _errorMessage;
   NovelTtsSleepTimerMode get sleepMode => _sleepMode;
   bool get isPreviewLoading => _previewLoading;
@@ -421,6 +438,8 @@ class NovelTtsController extends ChangeNotifier {
     _clearVoiceRoles();
     _document = null;
     _currentAudio = null;
+    _currentDuration = null;
+    _currentTextOffset = 0;
     _cursor = null;
     _currentAnchor = null;
     _errorMessage = null;
@@ -552,9 +571,13 @@ class NovelTtsController extends ChangeNotifier {
     if (chunks.isEmpty || cursor.chunkIndex >= chunks.length) return;
 
     final gen = ++_generation;
-    final previousItem = _cursor?.itemIndex;
+    final previousCursor = _cursor;
+    final previousItem = previousCursor?.itemIndex;
     _cursor = cursor;
     _currentAnchor = document.anchorFor(cursor.itemIndex);
+    final chunk = chunks[cursor.chunkIndex];
+    _currentDuration = null;
+    _currentTextOffset = chunk.startOffset;
     _errorMessage = null;
 
     if (stopCurrent) {
@@ -570,8 +593,17 @@ class NovelTtsController extends ChangeNotifier {
     if (cachedBytes == null) {
       _status = NovelTtsStatus.loading;
       notifyListeners();
-      if (previousItem != cursor.itemIndex && _currentAnchor != null) {
-        onParagraphChanged?.call(_currentAnchor!, cursor.itemIndex);
+      if (_currentAnchor != null) {
+        if (previousItem != cursor.itemIndex) {
+          onParagraphChanged?.call(_currentAnchor!, cursor.itemIndex);
+        }
+        if (previousCursor != cursor) {
+          onCursorChanged?.call(
+            _currentAnchor!,
+            cursor.itemIndex,
+            chunk.startOffset,
+          );
+        }
       }
       _syncMediaNotification();
     }
@@ -587,16 +619,10 @@ class NovelTtsController extends ChangeNotifier {
           if (_disposed || gen != _generation) return;
           // 后台预取在切句前可能已消耗完重试次数；若是可重试错误，前台补发一次完整合成。
           if (error is EdgeTtsException && !error.retryable) rethrow;
-          bytes = await _synthesizeForItem(
-            cursor.itemIndex,
-            chunks[cursor.chunkIndex],
-          );
+          bytes = await _synthesizeForItem(cursor.itemIndex, chunk.text);
         }
       } else {
-        bytes = await _synthesizeForItem(
-          cursor.itemIndex,
-          chunks[cursor.chunkIndex],
-        );
+        bytes = await _synthesizeForItem(cursor.itemIndex, chunk.text);
       }
       if (_disposed || gen != _generation) return;
 
@@ -605,11 +631,20 @@ class NovelTtsController extends ChangeNotifier {
       if (_disposed || gen != _generation) return;
 
       _currentAudio = (generation: gen, bytes: bytes);
+      _currentDuration = _estimateDurationFromBytes(bytes);
+      unawaited(_refreshCurrentDuration(gen));
       _status = NovelTtsStatus.playing;
-      if (cachedBytes != null &&
-          previousItem != cursor.itemIndex &&
-          _currentAnchor != null) {
-        onParagraphChanged?.call(_currentAnchor!, cursor.itemIndex);
+      if (cachedBytes != null && _currentAnchor != null) {
+        if (previousItem != cursor.itemIndex) {
+          onParagraphChanged?.call(_currentAnchor!, cursor.itemIndex);
+        }
+        if (previousCursor != cursor) {
+          onCursorChanged?.call(
+            _currentAnchor!,
+            cursor.itemIndex,
+            chunk.startOffset,
+          );
+        }
       }
       notifyListeners();
       _syncMediaNotification();
@@ -662,7 +697,7 @@ class NovelTtsController extends ChangeNotifier {
       desired.add(next);
       final chunks = _chunksFor(next.itemIndex);
       if (next.chunkIndex < chunks.length) {
-        queuedChars += chunks[next.chunkIndex].length;
+        queuedChars += chunks[next.chunkIndex].text.length;
       }
       _enqueuePrefetch(next);
       probe = next;
@@ -681,7 +716,7 @@ class NovelTtsController extends ChangeNotifier {
     if (cursor.chunkIndex >= chunks.length) return;
     final future = _synthesizeForItem(
       cursor.itemIndex,
-      chunks[cursor.chunkIndex],
+      chunks[cursor.chunkIndex].text,
     );
     _prefetchCache[cursor] = future;
     // 合成完成后写入已就绪字节缓存；若恰好是下一句则立即预加载到备用播放器。
@@ -950,6 +985,7 @@ class NovelTtsController extends ChangeNotifier {
     // 短句可能在恢复进度检查前已播完，完成事件优先推进游标。
     _generation++;
     _currentAudio = null;
+    _currentDuration = null;
     final document = _document;
     if (document == null) return;
 
@@ -961,7 +997,9 @@ class NovelTtsController extends ChangeNotifier {
         if (nextEntry != _sleepStopEntryIndex) {
           _cursor = next;
           _currentAnchor = document.anchorFor(next.itemIndex);
+          _currentTextOffset = 0;
           onParagraphChanged?.call(_currentAnchor!, next.itemIndex);
+          onCursorChanged?.call(_currentAnchor!, next.itemIndex, 0);
           _cancelSleepTimer(resetMode: true);
           _status = NovelTtsStatus.paused;
           notifyListeners();
@@ -996,7 +1034,7 @@ class NovelTtsController extends ChangeNotifier {
     _syncMediaNotification();
   }
 
-  List<String> _chunksFor(int itemIndex) {
+  List<NovelTtsChunk> _chunksFor(int itemIndex) {
     final document = _document;
     if (document == null || itemIndex < 0 || itemIndex >= document.itemCount) {
       return const [];
@@ -1004,13 +1042,93 @@ class NovelTtsController extends ChangeNotifier {
     return _chunkCache.putIfAbsent(itemIndex, () {
       final paragraph = document.paragraphAt(itemIndex);
       if (paragraph.hasImage) return const [];
-      final raw = paragraph.hasTitle && paragraph.text.isNotEmpty
-          ? '${paragraph.entry.name}。${paragraph.text}'
-          : paragraph.hasTitle
-          ? paragraph.entry.name
-          : paragraph.text;
-      return NovelTtsTextSplitter.split(raw);
+      if (paragraph.hasTitle && paragraph.text.isNotEmpty) {
+        final prefixLen = paragraph.entry.name.length + 1;
+        final raw = '${paragraph.entry.name}。${paragraph.text}';
+        return [
+          for (final chunk in NovelTtsTextSplitter.splitWithOffsets(raw))
+            NovelTtsChunk(
+              text: chunk.text,
+              startOffset: chunk.startOffset <= prefixLen
+                  ? 0
+                  : chunk.startOffset - prefixLen,
+              endOffset: chunk.endOffset <= prefixLen
+                  ? 0
+                  : chunk.endOffset - prefixLen,
+              prefixLength: chunk.startOffset < prefixLen
+                  ? math.min(chunk.text.length, prefixLen - chunk.startOffset)
+                  : 0,
+            ),
+        ];
+      }
+      if (paragraph.hasTitle) {
+        return [
+          for (final chunk in NovelTtsTextSplitter.splitWithOffsets(
+            paragraph.entry.name,
+          ))
+            NovelTtsChunk(text: chunk.text, startOffset: 0, endOffset: 0),
+        ];
+      }
+      return NovelTtsTextSplitter.splitWithOffsets(paragraph.text);
     });
+  }
+
+  Duration _estimateDurationFromBytes(Uint8List bytes) {
+    if (bytes.isEmpty) return Duration.zero;
+    final ms = math.max(1, bytes.length * 1000 ~/ _fallbackMp3BytesPerSecond);
+    return Duration(milliseconds: ms);
+  }
+
+  Future<void> _refreshCurrentDuration(int gen) async {
+    try {
+      final duration = await _player.getDuration();
+      if (_disposed || gen != _generation) return;
+      if (duration != null && duration > Duration.zero) {
+        _currentDuration = duration;
+      }
+    } catch (_) {}
+  }
+
+  void _onPositionChanged(Duration position) {
+    if (_disposed ||
+        !isPlaying ||
+        _previewPlaying ||
+        _cursor == null ||
+        _currentAnchor == null) {
+      return;
+    }
+    final cursor = _cursor!;
+    final chunks = _chunksFor(cursor.itemIndex);
+    if (cursor.chunkIndex < 0 || cursor.chunkIndex >= chunks.length) return;
+    final chunk = chunks[cursor.chunkIndex];
+    if (chunk.endOffset <= chunk.startOffset) return;
+    final duration = _currentDuration;
+    if (duration == null || duration <= Duration.zero) return;
+
+    final ratio = (position.inMicroseconds / duration.inMicroseconds).clamp(
+      0.0,
+      1.0,
+    );
+    final totalChars = chunk.text.length;
+    if (totalChars <= 0) return;
+    final spokenChars = totalChars * ratio;
+    if (spokenChars <= chunk.prefixLength) return;
+
+    final bodyChars = totalChars - chunk.prefixLength;
+    if (bodyChars <= 0) return;
+    final bodyRatio = ((spokenChars - chunk.prefixLength) / bodyChars).clamp(
+      0.0,
+      1.0,
+    );
+    final span = chunk.endOffset - chunk.startOffset;
+    final estimated = (chunk.startOffset + (span * bodyRatio).floor()).clamp(
+      chunk.startOffset,
+      chunk.endOffset - 1,
+    );
+    if (estimated > _currentTextOffset) {
+      _currentTextOffset = estimated;
+      onCursorChanged?.call(_currentAnchor!, cursor.itemIndex, estimated);
+    }
   }
 
   _TtsCursor? _findNextSpeakable(int fromItem, {required bool inclusive}) {
@@ -1096,6 +1214,7 @@ class NovelTtsController extends ChangeNotifier {
     _generation++;
     _cancelSleepTimer(resetMode: true);
     _completeSub.cancel();
+    _positionSub.cancel();
     _readyParagraphs.dispose();
     _mediaBridge.detach();
     unawaited(_mediaBridge.stop());

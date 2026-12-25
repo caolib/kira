@@ -596,4 +596,29 @@ void main() {
       expect(incremental.pageForAnchor(incremental.anchorForPage(page)), page);
     }
   });
+
+  test(
+    'pageForItemOffset maps character offsets across a multi-page paragraph',
+    () {
+      final longParagraph = List.filled(400, '长段落文字').join();
+      final document = _document([
+        _entry(entryIndex: 0, name: '', paragraphs: [longParagraph]),
+      ]);
+      final paginator = NovelReaderPaginator(document: document, spec: _spec());
+      while (paginator.buildMore()) {}
+
+      expect(paginator.pages.length, greaterThan(2));
+      for (var page = 0; page < paginator.pages.length; page++) {
+        final slice = paginator.pages[page].slices.first;
+        expect(paginator.pageForItemOffset(0, slice.startOffset), page);
+        if (slice.endOffset > slice.startOffset) {
+          expect(paginator.pageForItemOffset(0, slice.endOffset - 1), page);
+        }
+      }
+      expect(
+        paginator.pageForItemOffset(0, longParagraph.length),
+        paginator.pages.length - 1,
+      );
+    },
+  );
 }

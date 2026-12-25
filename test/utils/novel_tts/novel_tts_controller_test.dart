@@ -27,6 +27,7 @@ class _FakeSynthesizer implements NovelTtsSynthesizer {
 
 class _FakeAudioPlayer implements NovelTtsAudioPlayer {
   final _completeController = StreamController<void>.broadcast();
+  final _positionController = StreamController<Duration>.broadcast();
   int playCount = 0;
   int prepareCount = 0;
   Uint8List? lastPreparedBytes;
@@ -34,6 +35,7 @@ class _FakeAudioPlayer implements NovelTtsAudioPlayer {
   int resumeCount = 0;
   int stopCount = 0;
   Duration position = Duration.zero;
+  Duration? duration;
   Duration? lastStartPosition;
   Uint8List? lastPlayedBytes;
   bool stallOnResume = false;
@@ -42,6 +44,9 @@ class _FakeAudioPlayer implements NovelTtsAudioPlayer {
 
   @override
   Stream<void> get onComplete => _completeController.stream;
+
+  @override
+  Stream<Duration> get onPositionChanged => _positionController.stream;
 
   @override
   Future<void> playBytes(Uint8List bytes, {Duration? position}) async {
@@ -56,6 +61,14 @@ class _FakeAudioPlayer implements NovelTtsAudioPlayer {
   Future<Duration?> getCurrentPosition() async {
     if (_advancing) position += const Duration(milliseconds: 100);
     return position;
+  }
+
+  @override
+  Future<Duration?> getDuration() async => duration;
+
+  void emitPosition(Duration next) {
+    position = next;
+    _positionController.add(next);
   }
 
   @override
@@ -90,6 +103,7 @@ class _FakeAudioPlayer implements NovelTtsAudioPlayer {
   @override
   Future<void> dispose() async {
     await _completeController.close();
+    await _positionController.close();
   }
 }
 
@@ -759,6 +773,104 @@ void main() {
       await controller.previewVoice('zh-CN-XiaoyiNeural', '切换声音试听。');
       expect(controller.isPreviewing, isFalse);
       expect(controller.previewVoiceId, isNull);
+    },
+  );
+
+  test(
+    'onCursorChanged reports increasing text offsets across chunks of one paragraph',
+    () async {
+      final synth = _FakeSynthesizer();
+      final player = _FakeAudioPlayer();
+      final cursors = <(int itemIndex, int textOffset)>[];
+      final controller = NovelTtsController(
+        synthesizer: synth,
+        player: player,
+        mediaBridge: NovelTtsMediaBridge(supported: false),
+        onCursorChanged: (anchor, itemIndex, textOffset) =>
+            cursors.add((itemIndex, textOffset)),
+      );
+      addTearDown(controller.dispose);
+
+      final longParagraph = List.filled(20, '这是一句足够长用于测试跨页自动翻页的轻小说正文。').join();
+      final document = NovelReaderDocument([
+        NovelReaderEntry(
+          entryIndex: 0,
+          entry: const NovelContentEntry(name: '', contentType: 1),
+          paragraphs: [longParagraph, '下一段正文。'],
+        ),
+      ]);
+
+      await controller.start(document: document, startItemIndex: 0);
+      await Future<void>.delayed(Duration.zero);
+      expect(cursors, hasLength(1));
+      expect(cursors.first.$1, 0);
+      expect(cursors.first.$2, 0);
+      expect(controller.currentTextOffset, 0);
+
+      player.completeCurrent();
+      await Future<void>.delayed(Duration.zero);
+      expect(cursors, hasLength(2));
+      expect(cursors[1].$1, 0);
+      expect(cursors[1].$2, greaterThan(0));
+      expect(controller.currentTextOffset, cursors[1].$2);
+
+      // 播完该段所有分句后进入下一段，偏移重置为 0
+      while (controller.currentItemIndex == 0) {
+        player.completeCurrent();
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(controller.currentItemIndex, 1);
+      expect(cursors.last, (1, 0));
+      expect(controller.currentTextOffset, 0);
+    },
+  );
+
+  test(
+    'onPositionChanged advances textOffset within a single-chunk paragraph for page-boundary turns',
+    () async {
+      final synth = _FakeSynthesizer();
+      final player = _FakeAudioPlayer()..duration = const Duration(seconds: 10);
+      final cursors = <(int itemIndex, int textOffset)>[];
+      final controller = NovelTtsController(
+        synthesizer: synth,
+        player: player,
+        mediaBridge: NovelTtsMediaBridge(supported: false),
+        onCursorChanged: (anchor, itemIndex, textOffset) =>
+            cursors.add((itemIndex, textOffset)),
+      );
+      addTearDown(controller.dispose);
+
+      // 不足 240 字的单 chunk 旁白段落（例如跨在当前页底部与下一页顶部）
+      final paragraph = List.filled(10, '跨页交界处的旁白内容').join();
+      final document = NovelReaderDocument([
+        NovelReaderEntry(
+          entryIndex: 0,
+          entry: const NovelContentEntry(name: '', contentType: 1),
+          paragraphs: [paragraph],
+        ),
+      ]);
+
+      await controller.start(document: document, startItemIndex: 0);
+      await Future<void>.delayed(Duration.zero);
+      expect(cursors, [(0, 0)]);
+
+      // 播到 50% 时，偏移应推进到段落中段附近，无需等整段播完
+      player.emitPosition(const Duration(seconds: 5));
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.currentTextOffset, closeTo(paragraph.length ~/ 2, 2));
+      expect(cursors.last, (0, controller.currentTextOffset));
+
+      // 播放器位置轻微回跳时不应把偏移往回推
+      final peak = controller.currentTextOffset;
+      player.emitPosition(const Duration(seconds: 4));
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.currentTextOffset, peak);
+
+      // 播到 90% 时继续向前推进且不超过段落末字符
+      player.emitPosition(const Duration(seconds: 9));
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.currentTextOffset, greaterThan(peak));
+      expect(controller.currentTextOffset, lessThan(paragraph.length));
     },
   );
 }

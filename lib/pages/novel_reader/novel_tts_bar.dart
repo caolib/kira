@@ -14,6 +14,34 @@ import 'novel_reader_document.dart';
 
 /// 阅读器底部的紧凑听书控制条。
 class NovelTtsBar extends StatelessWidget {
+  static const double _barControlHeight = 40;
+
+  /// 听书状态栏自身高度（不含底部系统安全区），供翻页模式计算正文避让。
+  static double reservedHeightFor(BuildContext context) {
+    final textScaler = MediaQuery.textScalerOf(context);
+    var style =
+        Theme.of(context).textTheme.bodySmall ??
+        DefaultTextStyle.of(context).style;
+    if (MediaQuery.boldTextOf(context)) {
+      style = style.copyWith(fontWeight: FontWeight.bold);
+    }
+    if (MediaQuery.maybeLineHeightScaleFactorOverrideOf(context)
+        case final height?) {
+      style = style.copyWith(height: height);
+    }
+    final painter = TextPainter(
+      text: TextSpan(text: '1.00x', style: style),
+      textDirection: Directionality.of(context),
+      textScaler: textScaler,
+      locale: Localizations.maybeLocaleOf(context),
+      maxLines: 1,
+      textHeightBehavior: DefaultTextHeightBehavior.maybeOf(context),
+    )..layout();
+    final textHeight = painter.height;
+    painter.dispose();
+    return math.max(_barControlHeight, textHeight) + AppSpacing.xs * 2;
+  }
+
   const NovelTtsBar({
     super.key,
     required this.controller,

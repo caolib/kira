@@ -6,8 +6,10 @@ import 'package:audioplayers/audioplayers.dart';
 /// 音频播放抽象，便于控制器单元测试注入假播放器。
 abstract interface class NovelTtsAudioPlayer {
   Stream<void> get onComplete;
+  Stream<Duration> get onPositionChanged;
   Future<void> playBytes(Uint8List bytes, {Duration? position});
   Future<Duration?> getCurrentPosition();
+  Future<Duration?> getDuration();
 
   /// 提前预加载下一段音频，减少段间切换的解码与缓冲停顿。
   Future<void> prepareNext(Uint8List bytes);
@@ -33,13 +35,23 @@ class AudioplayersNovelTtsPlayer implements NovelTtsAudioPlayer {
           }
         }),
       );
+      _positionSubs.add(
+        _players[i].onPositionChanged.listen((position) {
+          if (!_disposed && _activeIndex == index) {
+            _positionController.add(position);
+          }
+        }),
+      );
     }
   }
 
   final List<AudioPlayer> _players;
   final List<StreamSubscription<void>> _completeSubs = [];
+  final List<StreamSubscription<Duration>> _positionSubs = [];
   final StreamController<void> _completeController =
       StreamController<void>.broadcast();
+  final StreamController<Duration> _positionController =
+      StreamController<Duration>.broadcast();
 
   int _activeIndex = 0;
   bool _disposed = false;
@@ -78,6 +90,9 @@ class AudioplayersNovelTtsPlayer implements NovelTtsAudioPlayer {
 
   @override
   Stream<void> get onComplete => _completeController.stream;
+
+  @override
+  Stream<Duration> get onPositionChanged => _positionController.stream;
 
   @override
   Future<void> prepareNext(Uint8List bytes) async {
@@ -142,6 +157,9 @@ class AudioplayersNovelTtsPlayer implements NovelTtsAudioPlayer {
   Future<Duration?> getCurrentPosition() => _activePlayer.getCurrentPosition();
 
   @override
+  Future<Duration?> getDuration() => _activePlayer.getDuration();
+
+  @override
   Future<void> pause() => _activePlayer.pause();
 
   @override
@@ -164,7 +182,12 @@ class AudioplayersNovelTtsPlayer implements NovelTtsAudioPlayer {
       await sub.cancel();
     }
     _completeSubs.clear();
+    for (final sub in _positionSubs) {
+      await sub.cancel();
+    }
+    _positionSubs.clear();
     await _completeController.close();
+    await _positionController.close();
     await Future.wait([
       for (final player in _players) player.dispose().catchError((_) {}),
     ]);
