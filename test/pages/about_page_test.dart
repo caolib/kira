@@ -38,6 +38,55 @@ Map<String, Object> _release({bool beta = false}) => {
   ],
 };
 
+Map<String, Object> _manifestAsset(Map<String, Object> asset, String tag) {
+  final name = asset['name']! as String;
+  final (String platform, String arch) = switch (name) {
+    _ when name.endsWith('.exe') => ('windows', 'x64'),
+    _ when name.endsWith('.apk') => (
+      'android',
+      name.contains('armeabi-v7a')
+          ? 'armeabi-v7a'
+          : name.contains('x86_64')
+          ? 'x86_64'
+          : 'arm64-v8a',
+    ),
+    _ when name.endsWith('.dmg') => ('macos', 'universal'),
+    _ when name.endsWith('.AppImage') => ('linux', 'x64'),
+    _ when name.endsWith('.ipa') => ('ios', 'arm64'),
+    _ => throw ArgumentError('Unknown fixture asset: $name'),
+  };
+  return {
+    'name': name,
+    'platform': platform,
+    'arch': arch,
+    'size': asset['size'] ?? 1024,
+    'download_url':
+        'https://github.com/caolib/kira/releases/download/$tag/$name',
+    'sha256': List.filled(64, 'a').join(),
+  };
+}
+
+/// Stable checks now read `release.json`; adapt legacy API-style fixtures.
+Map<String, Object> _manifestFromRelease(Map<String, Object> release) {
+  final tag = release['tag_name']! as String;
+  final version = tag.replaceFirst(RegExp(r'^v'), '');
+  final assets = (release['assets'] as List<Object?>? ?? const [])
+      .cast<Map<String, Object>>()
+      .where((asset) => !(asset['name']! as String).endsWith('.sha256'))
+      .toList();
+  return {
+    'schema_version': 1,
+    'version': version,
+    'build_number': 2,
+    'tag': tag,
+    'name': release['name'] ?? 'Stable release',
+    'published_at': '2026-12-20T10:00:00+08:00',
+    'release_url': 'https://github.com/caolib/kira/releases/tag/$tag',
+    'release_notes': release['body'] ?? '',
+    'assets': [for (final asset in assets) _manifestAsset(asset, tag)],
+  };
+}
+
 void _setInstalledBuild(String build) {
   PackageInfo.setMockInitialValues(
     appName: 'Kira',
@@ -78,11 +127,14 @@ void main() {
 
   void respond(int index, {bool beta = false, Map<String, Object>? release}) {
     final (options, handler) = requests[index];
+    final payload = release ?? _release(beta: beta);
     handler.resolve(
       Response<Object?>(
         requestOptions: options,
         statusCode: 200,
-        data: release ?? _release(beta: beta),
+        data: options.uri.path.endsWith('/download/release.json')
+            ? _manifestFromRelease(payload)
+            : payload,
       ),
     );
   }
@@ -230,7 +282,9 @@ void main() {
               requests.single.$1.uri.path,
               channel == 'beta'
                   ? '/repos/caolib/kira/releases/tags/ios-build'
-                  : '/repos/caolib/kira/releases/latest',
+                  : endsWith(
+                      '/caolib/kira/releases/latest/download/release.json',
+                    ),
             );
             respond(
               0,
@@ -266,11 +320,14 @@ void main() {
 
             expect(calls, hasLength(1));
             expect(calls.single.method, 'launch');
+            final downloadUrl = channel == 'beta'
+                ? 'https://example.com/kira-1.1.0+2-ios-unsigned.ipa'
+                : 'https://github.com/caolib/kira/releases/download/v1.1.0/kira-1.1.0+2-ios-unsigned.ipa';
             expect(
               calls.single.arguments,
               containsPair(
                 'url',
-                '${useMirror ? 'https://mirror.example.com/' : ''}https://example.com/kira-1.1.0+2-ios-unsigned.ipa',
+                '${useMirror ? 'https://mirror.example.com/' : ''}$downloadUrl',
               ),
             );
             expect(calls.single.arguments, containsPair('useSafariVC', false));
@@ -568,7 +625,10 @@ void main() {
         await pumpAbout(tester, width: 375);
         await tester.tap(find.text('检查更新'));
         await waitForRequest(tester, 0);
-        expect(requests.single.$1.uri.path, endsWith('/releases/latest'));
+        expect(
+          requests.single.$1.uri.path,
+          endsWith('/releases/latest/download/release.json'),
+        );
         await tester.tap(find.text('稳定版'));
         await tester.pump(const Duration(milliseconds: 300));
         await tester.tap(find.text('beta'));
@@ -615,7 +675,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         await tester.tap(find.text('稳定版'));
         await waitForRequest(tester, 2);
-        expect(requests.last.$1.uri.path, endsWith('/releases/latest'));
+        expect(
+          requests.last.$1.uri.path,
+          endsWith('/releases/latest/download/release.json'),
+        );
         respond(2);
         await tester.pumpAndSettle();
         expect(AppUpdateService.state.value.info!.isBetaChannel, isFalse);
@@ -708,7 +771,10 @@ void main() {
     expect(AppUpdateService.state.value.status, AppUpdateStatus.idle);
     await tester.tap(find.text('检查更新'));
     await waitForRequest(tester, 0);
-    expect(requests.single.$1.path, endsWith('/releases/latest'));
+    expect(
+      requests.single.$1.path,
+      endsWith('/releases/latest/download/release.json'),
+    );
     respond(0);
     await tester.pumpAndSettle();
 
@@ -760,7 +826,10 @@ void main() {
       await pumpAbout(tester);
       await tester.tap(find.text('检查更新'));
       await waitForRequest(tester, 0);
-      expect(requests.single.$1.path, endsWith('/releases/latest'));
+      expect(
+        requests.single.$1.path,
+        endsWith('/releases/latest/download/release.json'),
+      );
 
       await tester.tap(find.text('稳定版'));
       await tester.pump(const Duration(milliseconds: 300));
