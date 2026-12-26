@@ -1020,6 +1020,7 @@
   "aboutRepositoryLabel": "原始碼",
   "aboutOpenLinkFailed": "無法開啟連結，請稍後重試",
   "aboutFeedbackLabel": "回饋",
+  "aboutQqChannelLabel": "頻道",
   "aboutCheckUpdateTitle": "檢查更新",
   "aboutAutoCheckUpdateTitle": "自動檢查更新",
   "updateCheckNever": "從不檢查",

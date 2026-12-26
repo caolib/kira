@@ -3367,6 +3367,12 @@ abstract class AppLocalizations {
   /// **'反馈'**
   String get aboutFeedbackLabel;
 
+  /// No description provided for @aboutQqChannelLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'频道'**
+  String get aboutQqChannelLabel;
+
   /// No description provided for @aboutCheckUpdateTitle.
   ///
   /// In zh, this message translates to:

@@ -1810,6 +1810,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutFeedbackLabel => '反馈';
 
   @override
+  String get aboutQqChannelLabel => '频道';
+
+  @override
   String get aboutCheckUpdateTitle => '检查更新';
 
   @override
@@ -6693,6 +6696,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get aboutFeedbackLabel => '回饋';
+
+  @override
+  String get aboutQqChannelLabel => '頻道';
 
   @override
   String get aboutCheckUpdateTitle => '檢查更新';

@@ -1047,6 +1047,7 @@
   "aboutRepositoryLabel": "源代码",
   "aboutOpenLinkFailed": "无法打开链接，请稍后重试",
   "aboutFeedbackLabel": "反馈",
+  "aboutQqChannelLabel": "频道",
   "aboutCheckUpdateTitle": "检查更新",
   "aboutAutoCheckUpdateTitle": "自动检查更新",
   "updateCheckNever": "从不检查",

@@ -46,6 +46,8 @@ class _AboutPageState extends State<AboutPage> {
 
   static const _repoUrl = 'https://github.com/caolib/kira';
 
+  static const _qqChannelUrl = 'https://pd.qq.com/s/63qy59nir2';
+
   @override
   void initState() {
     super.initState();
@@ -182,11 +184,17 @@ class _AboutPageState extends State<AboutPage> {
                               _openExternalLink('https://${KiraLinks.webHost}'),
                         ),
                         SettingActionTile(
-                          icon: const Icon(Icons.feedback_outlined),
-                          label: l10n.aboutFeedbackLabel,
-                          onTap: () => _openExternalLink(
-                            'https://github.com/caolib/kira/issues/new/choose',
+                          icon: SvgPicture.asset(
+                            'assets/qq.svg',
+                            width: AppIconSize.xl,
+                            height: AppIconSize.xl,
+                            colorFilter: const ColorFilter.mode(
+                              Color(0xFF1EBAFC),
+                              BlendMode.srcIn,
+                            ),
                           ),
+                          label: l10n.aboutQqChannelLabel,
+                          onTap: () => _openExternalLink(_qqChannelUrl),
                         ),
                         SettingAnchor(
                           id: 'about.aboutLogTitle',

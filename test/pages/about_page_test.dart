@@ -190,7 +190,7 @@ void main() {
     });
 
     for (final width in [320.0, 375.0, 800.0, 1200.0]) {
-      testWidgets('官网保持三项快捷入口，源代码在许可下方：$width', (tester) async {
+      testWidgets('官网与频道为快捷入口，反馈在源代码下方：$width', (tester) async {
         await pumpAbout(tester, width: width);
         await tester.pumpAndSettle();
 
@@ -198,7 +198,7 @@ void main() {
           tester
               .widgetList<SettingActionTile>(find.byType(SettingActionTile))
               .map((tile) => tile.label),
-          ['官网', '反馈', '日志'],
+          ['官网', '频道', '日志'],
         );
         expect(find.text('仓库'), findsNothing);
         expect(find.byIcon(Icons.language), findsOneWidget);
@@ -220,6 +220,14 @@ void main() {
             tester.getTopLeft(find.widgetWithText(ListTile, '开源许可')).dy,
           ),
         );
+        final feedback = find.widgetWithText(ListTile, '反馈');
+        await tester.ensureVisible(feedback);
+        await tester.pumpAndSettle();
+        expect(feedback, findsOneWidget);
+        expect(
+          tester.getTopLeft(feedback).dy,
+          greaterThan(tester.getTopLeft(source).dy),
+        );
         expect(tester.takeException(), isNull);
       });
     }
@@ -228,6 +236,7 @@ void main() {
       ('官网', 'https://kira.caolib.qzz.io'),
       ('源代码', 'https://github.com/caolib/kira'),
       ('反馈', 'https://github.com/caolib/kira/issues/new/choose'),
+      ('频道', 'https://pd.qq.com/s/63qy59nir2'),
     ]) {
       testWidgets('$label直接通过外部浏览器打开正确地址', (tester) async {
         await pumpAbout(tester, width: 375);

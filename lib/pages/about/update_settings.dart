@@ -377,6 +377,14 @@ extension _AboutPageUpdateSettings on _AboutPageState {
           trailing: const Icon(Icons.open_in_new),
           onTap: () => _openExternalLink(_AboutPageState._repoUrl),
         ),
+        ListTile(
+          leading: const Icon(Icons.feedback_outlined),
+          title: Text(l10n.aboutFeedbackLabel),
+          trailing: const Icon(Icons.open_in_new),
+          onTap: () => _openExternalLink(
+            'https://github.com/caolib/kira/issues/new/choose',
+          ),
+        ),
       ],
     );
   }
