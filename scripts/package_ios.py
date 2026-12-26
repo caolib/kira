@@ -22,6 +22,7 @@ VERSION_PATTERN = r"(?P<name>[0-9]+\.[0-9]+\.[0-9]+)(?:-[0-9A-Za-z.-]+)?\+(?P<bu
 IPA_PATTERN = re.compile(rf"kira-(?P<version>{VERSION_PATTERN})-ios-unsigned\.ipa")
 CPU_TYPE_ARM64 = 0x0100000C
 LC_BUILD_VERSION = 0x32
+LC_VERSION_MIN_IPHONEOS = 0x25
 LC_CODE_SIGNATURE = 0x1D
 CSMAGIC_CODEDIRECTORY = 0xFADE0C02
 CSMAGIC_EMBEDDED_SIGNATURE = 0xFADE0CC0
@@ -202,6 +203,13 @@ def macho_slices(data, label):
             require(24 + tools * 8 <= size, f"Invalid LC_BUILD_VERSION tools: {label}")
             platforms.append(platform)
             min_versions.append(packed_version(minimum))
+        elif command == LC_VERSION_MIN_IPHONEOS:
+            # Back-deployed toolchain libraries such as libswift_Concurrency.dylib
+            # still use the legacy device-iOS-only command instead of LC_BUILD_VERSION.
+            require(size == 16, f"Invalid LC_VERSION_MIN_IPHONEOS size: {label}")
+            minimum = struct.unpack_from(endian + "I", data, position + 8)[0]
+            platforms.append(2)
+            min_versions.append(packed_version(minimum))
         if command == LC_CODE_SIGNATURE:
             require(size == 16, f"Malformed LC_CODE_SIGNATURE: {label}")
             offset, signature_size = struct.unpack_from(endian + "II", data, position + 8)
@@ -221,7 +229,8 @@ def device_macho(data, label, filetype, minimum, unsigned_main=False):
         require(item["cpu"] == CPU_TYPE_ARM64, f"Expected device arm64, not another architecture: {label}")
         require(item["filetype"] == filetype, f"Unexpected Mach-O file type: {label}")
         # An arm64 simulator binary also passes lipo; platform 2 is actual iOS, 7 is simulator.
-        require(item["platforms"] == [2], f"Expected LC_BUILD_VERSION device iOS platform (2): {label}")
+        require(item["platforms"] == [2],
+                f"Expected LC_BUILD_VERSION device iOS platform (2), found {item['platforms']}: {label}")
         require(all(value <= minimum for value in item["minimums"]),
                 f"Binary requires an OS newer than the app minimum: {label}")
         if unsigned_main and item["signatures"]:

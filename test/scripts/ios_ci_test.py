@@ -327,7 +327,7 @@ class IosWorkflowTest(unittest.TestCase):
     def test_only_beta_can_publish_and_no_entry_can_skip_tests(self):
         self.assertEqual(set(self.workflow["on"]), {"workflow_call"})
         inputs = self.workflow["on"]["workflow_call"]["inputs"]
-        self.assertEqual(set(inputs), {"source_ref"})
+        self.assertEqual(set(inputs), {"source_ref", "tools_ref"})
         self.assertEqual(self.workflow["permissions"], {"contents": "read"})
         self.assertEqual(set(self.jobs), {"verify", "build-ios"})
         self.assertTrue(all("permissions" not in job for job in self.jobs.values()))

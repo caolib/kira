@@ -58,6 +58,12 @@ def signed_macho(adhoc=True, cms=False, malformed=False, version=0x20001, team=F
     return image + signature
 
 
+def legacy_macho(command=0x25, cpu=0x0100000C, filetype=6, minimum=0x000E0000, size=16):
+    commands = struct.pack("<4I", command, size, minimum, 0x001A0000) + b"\0" * (size - 16)
+    header = struct.pack("<8I", 0xFEEDFACF, cpu, 0, filetype, 1, len(commands), 0, 0)
+    return header + commands + b"synthetic executable data"
+
+
 def fat_macho(slices):
     offset = 8 + len(slices) * 20
     table, data = [], []

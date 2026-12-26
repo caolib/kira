@@ -89,6 +89,7 @@ jobs:
       contents: read
     with:
       source_ref: ${{ needs.release-target.outputs.source_sha }}
+      tools_ref: ${{ github.workflow_sha }}
     secrets:
       COPY_AUTH_KEY: ${{ secrets.COPY_AUTH_KEY }}
 
@@ -408,7 +409,6 @@ jobs:
           sparse-checkout: |
             docs/CHANGELOG.md
             pubspec.yaml
-            scripts/package_ios.py
           sparse-checkout-cone-mode: false
 
       - name: Checkout workflow release manifest tools
@@ -420,10 +420,15 @@ jobs:
           sparse-checkout: |
             scripts/generate_release_manifest.py
             test/scripts/generate_release_manifest_test.py
+            scripts/package_ios.py
+            test/scripts/ios_test_support.py
+            test/scripts/package_ios_test.py
           sparse-checkout-cone-mode: false
 
       - name: Test release manifest generator
-        run: python3 -I -m unittest discover -s .release-manifest-tools/test/scripts -p 'generate_release_manifest_test.py'
+        run: |
+          python3 -I -m unittest discover -s .release-manifest-tools/test/scripts -p 'generate_release_manifest_test.py'
+          python3 -I -m unittest discover -s .release-manifest-tools/test/scripts -p 'package_ios_test.py'
 
       - name: Require passing iOS verification and sealed artifact ID
         shell: bash
@@ -442,7 +447,7 @@ jobs:
 
       - name: Verify the iOS IPA before adding it to the release
         shell: bash
-        run: python3 -I scripts/package_ios.py verify-release --artifact-dir ios-artifact/ --pubspec pubspec.yaml
+        run: python3 -I .release-manifest-tools/scripts/package_ios.py verify-release --artifact-dir ios-artifact/ --pubspec pubspec.yaml
 
       - name: Publish verified IPA and update release.json
         env:

@@ -65,6 +65,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
         })
         self.assertEqual(self.jobs["build-ios"]["with"], {
             "source_ref": "${{ needs.release-target.outputs.source_sha }}",
+            "tools_ref": "${{ github.workflow_sha }}",
         })
         target = self.jobs["release-target"]
         self.assertEqual(target["outputs"]["source_sha"], "${{ steps.capabilities.outputs.source_sha }}")
@@ -167,7 +168,11 @@ class ReleaseWorkflowTest(unittest.TestCase):
         tag_files = {
             "publish-android": ["docs/CHANGELOG.md", "pubspec.yaml"],
             "publish-windows": ["docs/CHANGELOG.md", "pubspec.yaml"],
-            "publish-ios": ["docs/CHANGELOG.md", "pubspec.yaml", "scripts/package_ios.py"],
+            "publish-ios": ["docs/CHANGELOG.md", "pubspec.yaml"],
+        }
+        extra_tools = {
+            "publish-ios": "scripts/package_ios.py\ntest/scripts/ios_test_support.py\n"
+                           "test/scripts/package_ios_test.py\n",
         }
         for name, files in tag_files.items():
             with self.subTest(job=name):
@@ -180,15 +185,19 @@ class ReleaseWorkflowTest(unittest.TestCase):
                     "ref": "${{ github.workflow_sha }}",
                     "path": MANIFEST_TOOLS_DIRECTORY,
                     "persist-credentials": "false",
-                    "sparse-checkout": f"{MANIFEST_SCRIPT}\n{MANIFEST_TEST}\n",
+                    "sparse-checkout": f"{MANIFEST_SCRIPT}\n{MANIFEST_TEST}\n" + extra_tools.get(name, ""),
                     "sparse-checkout-cone-mode": "false",
                 })
                 self.assertIs(job["steps"][1], checkout)
                 tests = self.step(name, "Test release manifest generator")
                 self.assertIs(job["steps"][2], tests)
-                self.assertEqual(shlex.split(tests["run"]), [
-                    "python3", "-I", "-m", "unittest", "discover",
-                    "-s", f"{MANIFEST_TOOLS_DIRECTORY}/test/scripts", "-p", Path(MANIFEST_TEST).name,
+                patterns = [Path(MANIFEST_TEST).name]
+                if name == "publish-ios":
+                    patterns.append("package_ios_test.py")
+                self.assertEqual([shlex.split(line) for line in tests["run"].splitlines()], [
+                    ["python3", "-I", "-m", "unittest", "discover",
+                     "-s", f"{MANIFEST_TOOLS_DIRECTORY}/test/scripts", "-p", pattern]
+                    for pattern in patterns
                 ])
                 self.assertEqual(job["permissions"], {"contents": "write"})
 
@@ -257,7 +266,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
             "path": "ios-artifact/", "merge-multiple": "true",
         })
         self.assertEqual(shlex.split(self.step("publish-ios", verify)["run"]), [
-            "python3", "-I", "scripts/package_ios.py", "verify-release",
+            "python3", "-I", f"{MANIFEST_TOOLS_DIRECTORY}/scripts/package_ios.py", "verify-release",
             "--artifact-dir", "ios-artifact/", "--pubspec", "pubspec.yaml",
         ])
         self.assert_manifest_step(

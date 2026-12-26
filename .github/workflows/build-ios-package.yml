@@ -7,6 +7,11 @@ on:
         description: Immutable application source commit SHA
         type: string
         required: true
+      tools_ref:
+        description: Immutable workflow commit providing manual recovery iOS package tools
+        type: string
+        required: false
+        default: ""
     secrets:
       COPY_AUTH_KEY:
         required: false
@@ -43,6 +48,27 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: ${{ inputs.source_ref }}
+
+      - name: Checkout workflow iOS package tools for manual recovery
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.tools_ref != '' }}
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tools_ref }}
+          path: .release-build-tools
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/package_ios.py
+            test/scripts/ios_test_support.py
+            test/scripts/package_ios_test.py
+          sparse-checkout-cone-mode: false
+
+      - name: Apply manual recovery iOS package tools
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.tools_ref != '' }}
+        run: |
+          set -euo pipefail
+          cp -- .release-build-tools/scripts/package_ios.py scripts/package_ios.py
+          cp -- .release-build-tools/test/scripts/ios_test_support.py test/scripts/ios_test_support.py
+          cp -- .release-build-tools/test/scripts/package_ios_test.py test/scripts/package_ios_test.py
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -114,6 +140,27 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: ${{ inputs.source_ref }}
+
+      - name: Checkout workflow iOS package tools for manual recovery
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.tools_ref != '' }}
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tools_ref }}
+          path: .release-build-tools
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/package_ios.py
+            test/scripts/ios_test_support.py
+            test/scripts/package_ios_test.py
+          sparse-checkout-cone-mode: false
+
+      - name: Apply manual recovery iOS package tools
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.tools_ref != '' }}
+        run: |
+          set -euo pipefail
+          cp -- .release-build-tools/scripts/package_ios.py scripts/package_ios.py
+          cp -- .release-build-tools/test/scripts/ios_test_support.py test/scripts/ios_test_support.py
+          cp -- .release-build-tools/test/scripts/package_ios_test.py test/scripts/package_ios_test.py
 
       - name: Set up Python
         uses: actions/setup-python@v6

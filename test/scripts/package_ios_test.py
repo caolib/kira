@@ -76,6 +76,20 @@ class PackageIosTest(unittest.TestCase):
         support.write_ipa(ipa, entries, version=version)
         self.assertEqual(package.validate_release(self.directory, version)["version"], version)
 
+    def test_legacy_version_min_iphoneos_backdeploy_library_is_accepted(self):
+        name = "Frameworks/libswift_Concurrency.dylib"
+        self.entries[name] = stat.S_IFREG | 0o644, support.legacy_macho()
+        self.write()
+        self.assertEqual(package.validate_release(self.directory)["macho_binaries"], 5)
+        for content, message in ((support.legacy_macho(minimum=0x000F0000), "newer than"),
+                                 (support.legacy_macho(command=0x24), r"found \[\]"),
+                                 (support.legacy_macho(cpu=0x01000007), "device arm64"),
+                                 (support.legacy_macho(size=20), "LC_VERSION_MIN_IPHONEOS size")):
+            with self.subTest(message=message):
+                self.entries[name] = stat.S_IFREG | 0o644, content
+                self.write()
+                self.expect_invalid(message)
+
     def test_arm64_simulator_is_rejected_by_platform_not_cpu(self):
         for name in ("Runner", "Frameworks/Flutter.framework/Flutter", "Frameworks/App.framework/App",
                      "Frameworks/ExamplePlugin.framework/ExamplePlugin"):
