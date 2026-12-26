@@ -54,7 +54,8 @@ CI 从 `secrets.COPY_AUTH_KEY` 注入（四个 workflow 均已接好）。
 
 ## 书架更新与未读标记
 
-- 漫画与轻小说共用 `lib/utils/bookshelf_read_state.dart` 的 `resolveBookshelfReadState` 判定三态互斥状态（仅在 `lastChapterId` 非空时生效）：云端 `last_browse` 与本机累计已读均为空时为「未读」（`UnreadBadge`）；任一侧有阅读记录且云端与本机均未覆盖最新章/卷时为「有更新」（`UpdateBadge`）；其余为已追平。顶栏「有更新」「未读」两个 `FilterChip` 支持多选求并集并独立持久化（旧版已开 `show_update_only` 时首次升级自动迁移为双勾），不把续读断点改成最新章/卷，也不将派生判断写入书架缓存。
+- 漫画与轻小说共用 `lib/utils/bookshelf_read_state.dart` 的 `resolveBookshelfReadState` 判定三态互斥状态（仅在 `lastChapterId` 非空时生效）：云端 `last_browse` 与本机累计已读均为空时为「未读」（`UnreadBadge`）；任一侧有阅读记录且云端与本机均未覆盖最新章/卷时为「有更新」（`UpdateBadge`）；其余为已追平。顶栏用 `BookshelfFilterButton` 的图标菜单收纳「有更新」「未读」与刷新设置入口（刷新设置以 `showAppSheet` 底部弹层打开），勾选即时生效且菜单保持打开，两项多选求并集并独立持久化（旧版已开 `show_update_only` 时首次升级自动迁移为双勾），不把续读断点改成最新章/卷，也不将派生判断写入书架缓存。
+- 两个书架的刷新设置由 `UserManager` 保存并共用：`bookshelf_manual_refresh`（仅手动刷新，开启后应用恢复、切回标签、详情返回与轻小说收藏失效通知都不联网，只同步本地已读；首次进入缓存为空时仍加载）、`bookshelf_refresh_pages`（单次完整刷新预取 1–3 页）、`bookshelf_cache_ttl_minutes`（缓存有效期，最小 15 分钟，默认 30）。完整刷新按页大小（漫画 `MangaApi.bookshelfPageSize` 12、轻小说 `NovelApi.bookshelfPageSize` 18）逐页串行请求，页间固定等待 `bookshelfPageRequestInterval`，总数或返回条目不足时提前停止；`_refreshLoaded`（漫画详情返回）按已加载数量轻量刷新且更新缓存时间。刷新设置与筛选键均纳入设置备份。
 - 漫画通过 `lib/utils/reading_history.dart` 的 `ReadingHistory.readChapterUuidsForComics` 跨分组合并累计已读；小说通过 `lib/utils/novel_reading_store.dart` 的 `NovelReadingStore.readVolumeIdsForBooks` 查询累计已读卷。沿用保存过进度即已读、本机跨账号共用的语义，旧记录的当前章/卷同样计入。
 - 首次加载、缓存命中、分页与刷新均重新读取本地状态；阅读历史变更通知只刷新本地判定，不增加网络请求。删除本地记录后失去纠正依据，重新由远端兜底。
 

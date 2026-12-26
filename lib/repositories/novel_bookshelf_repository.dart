@@ -61,9 +61,14 @@ class NovelShelfCache {
 /// Owns independent TTL-gated repositories for each account/host + ordering.
 /// Invalidations also retire in-flight reads before notifying resident pages.
 class NovelBookshelfRepository extends ChangeNotifier {
-  NovelBookshelfRepository({required NovelApi api}) : _api = api;
+  NovelBookshelfRepository({
+    required NovelApi api,
+    Duration Function()? cacheTtl,
+  }) : _api = api,
+       _cacheTtl = cacheTtl ?? (() => defaultCacheTtl);
 
-  static const cacheTtl = Duration(minutes: 30);
+  static const defaultCacheTtl = Duration(minutes: 30);
+  static const pageSize = NovelApi.bookshelfPageSize;
   static const orderings = [
     ApiOrdering.datetimeUpdated,
     ApiOrdering.datetimeModifier,
@@ -71,6 +76,7 @@ class NovelBookshelfRepository extends ChangeNotifier {
   ];
 
   final NovelApi _api;
+  final Duration Function() _cacheTtl;
   final _partitions = <(String, String), _ShelfPartition>{};
   final _revisions = <String, int>{};
   final _pages =
@@ -100,6 +106,7 @@ class NovelBookshelfRepository extends ChangeNotifier {
         scope: scope,
         ordering: selected,
         cacheKey: '${_prefix(scope)}$selected',
+        cacheTtl: _cacheTtl,
         isCurrent: () =>
             !_disposed &&
             (_revisions[scope] ?? 0) == revision &&
@@ -146,7 +153,7 @@ class NovelBookshelfRepository extends ChangeNotifier {
 
   Future<NovelPage<NovelShelfEntry>> loadPage({
     required int offset,
-    int limit = 18,
+    int limit = pageSize,
     String? ordering,
   }) {
     final partition = _partition(ordering);
@@ -205,11 +212,11 @@ class _ShelfPartition extends CachedRepository<NovelShelfCache> {
     required this.scope,
     required this.ordering,
     required super.cacheKey,
+    required this.cacheTtl,
     required this.isCurrent,
     required this.write,
   }) : _api = api,
        super(
-         ttl: NovelBookshelfRepository.cacheTtl,
          skipApiIfCacheFresh: true,
          deserialize: NovelShelfCache.fromJson,
          serialize: (data) => data.toJson(),
@@ -218,6 +225,7 @@ class _ShelfPartition extends CachedRepository<NovelShelfCache> {
   final NovelApi _api;
   final String scope;
   final String ordering;
+  final Duration Function() cacheTtl;
   final bool Function() isCurrent;
   final Future<void> Function(Future<void> Function()) write;
 
@@ -245,8 +253,7 @@ class _ShelfPartition extends CachedRepository<NovelShelfCache> {
         cached.scope != scope ||
         cached.ordering != ordering ||
         cached.cacheTime == null ||
-        DateTime.now().difference(cached.cacheTime!) >=
-            NovelBookshelfRepository.cacheTtl) {
+        DateTime.now().difference(cached.cacheTime!) >= cacheTtl()) {
       return null;
     }
     return cached;
@@ -254,7 +261,7 @@ class _ShelfPartition extends CachedRepository<NovelShelfCache> {
 
   Future<NovelPage<NovelShelfEntry>> fetchPage({
     int offset = 0,
-    int limit = 18,
+    int limit = NovelBookshelfRepository.pageSize,
   }) async {
     _checkCurrent();
     final page = await _api.getBookshelf(

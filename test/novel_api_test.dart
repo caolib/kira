@@ -76,6 +76,36 @@ class NovelTestUser extends ChangeNotifier implements UserManager {
   String? token;
 
   @override
+  bool bookshelfManualRefresh = false;
+
+  @override
+  int bookshelfRefreshPages = 1;
+
+  @override
+  int bookshelfCacheTtlMinutes = 30;
+
+  @override
+  Duration get bookshelfCacheTtl => Duration(minutes: bookshelfCacheTtlMinutes);
+
+  @override
+  Future<void> setBookshelfManualRefresh(bool enabled) async {
+    bookshelfManualRefresh = enabled;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> setBookshelfRefreshPages(int pages) async {
+    bookshelfRefreshPages = pages.clamp(1, 3);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> setBookshelfCacheTtlMinutes(int minutes) async {
+    bookshelfCacheTtlMinutes = minutes < 15 ? 15 : minutes;
+    notifyListeners();
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

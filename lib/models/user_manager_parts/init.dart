@@ -33,6 +33,22 @@ extension UserManagerInitPart on UserManager {
     _bookshelfOrdering =
         prefs.getString(UserManager._keyBookshelfOrdering) ??
         ApiOrdering.datetimeUpdated;
+    _bookshelfManualRefresh =
+        prefs.getBool(UserManager._keyBookshelfManualRefresh) ?? false;
+    _bookshelfRefreshPages =
+        (prefs.getInt(UserManager._keyBookshelfRefreshPages) ??
+                UserManager.defaultBookshelfRefreshPages)
+            .clamp(
+              UserManager.minBookshelfRefreshPages,
+              UserManager.maxBookshelfRefreshPages,
+            );
+    final ttlMinutes =
+        prefs.getInt(UserManager._keyBookshelfCacheTtlMinutes) ??
+        UserManager.defaultBookshelfCacheTtlMinutes;
+    _bookshelfCacheTtlMinutes =
+        ttlMinutes < UserManager.minBookshelfCacheTtlMinutes
+        ? UserManager.minBookshelfCacheTtlMinutes
+        : ttlMinutes;
     _updateCheckFrequency = UpdateCheckFrequency.fromPreference(
       prefs.get(UserManager._keyUpdateCheckFrequency),
       legacyEnabled: prefs.get(UserManager._keyAutoCheckUpdate) != false,

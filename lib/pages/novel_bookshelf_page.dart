@@ -21,6 +21,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_status_colors.dart';
 import '../utils/app_logger.dart';
 import '../utils/bookshelf_read_state.dart';
+import '../utils/bookshelf_refresh.dart';
 import '../utils/network_error.dart';
 import '../utils/novel_reading_store.dart';
 import '../utils/screen_layout.dart';
@@ -28,6 +29,8 @@ import '../utils/time_format.dart';
 import '../utils/toast.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/back_to_top_button.dart';
+import '../widgets/bookshelf_filter_button.dart';
+import '../widgets/bookshelf_refresh_sheet.dart';
 import '../widgets/comic_card_skeleton.dart';
 import '../widgets/error_retry_view.dart';
 import '../widgets/filter_chip_row.dart';
@@ -79,6 +82,7 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
   bool _moreFailed = false;
   String? _moreError;
   bool _unauthorized = false;
+  bool _cacheInvalidated = false;
   bool _showingLoginPrompt = false;
   bool _showBackToTop = false;
   bool _showUpdateOnly = false;
@@ -200,10 +204,14 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     if (!_user.isCopyLoggedIn || _unauthorized || _refreshing || _loading) {
       return;
     }
+    if (_user.bookshelfManualRefresh) {
+      unawaited(_reloadLocalVolumes());
+      return;
+    }
     final cacheTime = _cacheTime;
-    if (cacheTime != null &&
-        DateTime.now().difference(cacheTime) <
-            NovelBookshelfRepository.cacheTtl) {
+    if (!_cacheInvalidated &&
+        cacheTime != null &&
+        DateTime.now().difference(cacheTime) < _user.bookshelfCacheTtl) {
       unawaited(_reloadLocalVolumes());
       return;
     }
@@ -265,6 +273,7 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     ++_historyGeneration;
     _offset = _total = 0;
     _cacheTime = null;
+    _cacheInvalidated = false;
     _loading = _user.isCopyLoggedIn && !_unauthorized;
     _loadingMore = _refreshing = _forceLoading = false;
     _failed = _moreFailed = _showBackToTop = false;
@@ -290,6 +299,11 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
 
   void _onShelfInvalidated() {
     if (!mounted || _repo.invalidatedScope != _scope || _unauthorized) {
+      return;
+    }
+    if (_user.bookshelfManualRefresh) {
+      setState(() => _cacheInvalidated = true);
+      unawaited(_reloadLocalVolumes());
       return;
     }
     setState(_clearList);
@@ -334,16 +348,36 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
       if (!_isCurrent(generation, scope)) {
         return;
       }
-      final items = _unique(data.items);
+      var items = _unique(data.items);
+      var total = data.total;
+      var offset = data.nextOffset;
+      final pages = _user.bookshelfRefreshPages;
+      for (var page = 1; page < pages && offset < total; page++) {
+        await Future<void>.delayed(bookshelfPageRequestInterval);
+        if (!_isCurrent(generation, scope)) return;
+        try {
+          final next = await _repo.loadPage(offset: offset, ordering: ordering);
+          if (!_isCurrent(generation, scope)) return;
+          if (next.list.isEmpty) break;
+          items = _unique([...items, ...next.list]);
+          total = next.total;
+          final nextOffset = next.offset + next.list.length;
+          offset = nextOffset > offset ? nextOffset : total;
+        } catch (error, stack) {
+          _log(error, stack, 'prefetch');
+          break;
+        }
+      }
       final volumes = await _readLocalVolumes(items);
       if (!_isCurrent(generation, scope)) return;
       setState(() {
         _items = items;
         _readVolumes = volumes;
         ++_historyGeneration;
-        _total = data.total;
-        _offset = data.nextOffset;
+        _total = total;
+        _offset = offset;
         _cacheTime = data.cacheTime;
+        _cacheInvalidated = false;
         _loadError = null;
       });
       _notifyTotalChanged();
@@ -515,7 +549,12 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     );
     // Also update browse ordering / update badges after returning from reading.
     // Collection notifications already started their own refresh, even empty.
-    if (mounted && generation == _generation) await _load(force: true);
+    if (!mounted || generation != _generation) return;
+    if (_user.bookshelfManualRefresh) {
+      await _reloadLocalVolumes();
+      return;
+    }
+    await _load(force: true);
   }
 
   Future<void> _uncollect(NovelBook book) async {
@@ -658,18 +697,13 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  FilterChip(
-                    label: Text(l10n.hasUpdate),
-                    selected: _showUpdateOnly,
-                    showCheckmark: false,
-                    onSelected: _setShowUpdateOnly,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  FilterChip(
-                    label: Text(l10n.unread),
-                    selected: _showUnread,
-                    showCheckmark: false,
-                    onSelected: _setShowUnread,
+                  BookshelfFilterButton(
+                    showUpdateOnly: _showUpdateOnly,
+                    showUnread: _showUnread,
+                    onUpdateOnlyChanged: _setShowUpdateOnly,
+                    onUnreadChanged: _setShowUnread,
+                    onOpenRefreshSettings: () =>
+                        showBookshelfRefreshSheet(context, _user),
                   ),
                   if (cacheLabel.isNotEmpty) ...[
                     const SizedBox(width: AppSpacing.sm),

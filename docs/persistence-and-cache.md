@@ -88,12 +88,14 @@ Future<T> load() async {
 | CopyTopicRepository（专题列表） | `copy_topics_v1_<limit>_<offset>` | 1d | 是 | `cache_copy_topics_v1_*` |
 | CopyTopicRepository（专题介绍） | `copy_topic_info_v1_<pathWord>` | 7d | 是 | `cache_copy_topic_info_v1_*` |
 | CopyTopicRepository（专题漫画） | `copy_topic_comics_v1_<pathWord>_<limit>_<offset>` | 3d | 是 | `cache_copy_topic_comics_v1_*` |
-| ComicBookshelfRepository | `bookshelf_comic` | 30min | 是 | `cache_bookshelf_comic` |
-| NovelBookshelfRepository | `bookshelf_novel_v2_<scope>_<ordering>` | 30min | 是 | `cache_bookshelf_novel_v2_*` |
+| ComicBookshelfRepository | `bookshelf_comic` | 动态（书架缓存有效期） | 是 | `cache_bookshelf_comic` |
+| NovelBookshelfRepository | `bookshelf_novel_v2_<scope>_<ordering>` | 动态（书架缓存有效期） | 是 | `cache_bookshelf_novel_v2_*` |
 | ComicDetailRepository | `comic_detail_$pathWord` | **无** | 否 | `cache_comic_detail_<pathWord>` |
 | SearchInitRepository | `search_init_v2` | 1h | 否 | `cache_search_init_v2` |
 
 HOT 首页缓存保存列表接口默认的 21 条排行，手机预览仍取 6 条，宽屏最多取三个完整行；`manga_home_v2` 避免沿用旧版仅含 6 条排行的缓存，COPY 缓存不变。
+
+两个书架缓存不写入 `AppStorage` 的 TTL 包装，而由页面/仓库按 `bookshelf_cache_ttl_minutes`（默认 30 分钟、最小 15 分钟）比较数据内的 `cache_time`；`bookshelf_manual_refresh`（bool）、`bookshelf_refresh_pages`（int 1–3）、`bookshelf_cache_ttl_minutes`（int ≥15）以及筛选键 `local_bookshelf_show_update_only` / `local_bookshelf_show_unread` / `local_novel_bookshelf_show_update_only` / `local_novel_bookshelf_show_unread`（bool）均登记进 `BackupSchema` 的设置分类。
 
 ### cacheKey 命名约定（新增 repository 必须遵守）
 - 业务类 cacheKey **不带 `cache_` 前缀**（`AppPersistentCache.fullKey` 自动加）。

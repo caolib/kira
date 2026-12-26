@@ -46,6 +46,7 @@ abstract final class BackupSchema {
     'auto_login',
     'back_exit_confirm',
     'banner_visible',
+    'bookshelf_manual_refresh',
     'bottom_nav_show_labels',
     'comment_block_group_spam',
     'comment_block_no_remind',
@@ -57,6 +58,10 @@ abstract final class BackupSchema {
     'copy_auto_update',
     'download_chapter_comments',
     'image_viewer_auto_rotate_landscape',
+    'local_bookshelf_show_unread',
+    'local_bookshelf_show_update_only',
+    'local_novel_bookshelf_show_unread',
+    'local_novel_bookshelf_show_update_only',
     'nav_browse_history_local',
     'nav_floating_enabled',
     'nav_swipe_enabled',
@@ -112,6 +117,8 @@ abstract final class BackupSchema {
 
   static const _intKeys = {
     'api_route',
+    'bookshelf_cache_ttl_minutes',
+    'bookshelf_refresh_pages',
     'comment_initial_pages',
     'custom_theme_color',
     'download_image_concurrency',

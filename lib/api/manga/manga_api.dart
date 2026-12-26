@@ -768,8 +768,10 @@ class MangaApi {
   }
 
   // 10. 个人书架
+  static const bookshelfPageSize = 12;
+
   Future<({List<BookshelfItem> list, int total})> getBookshelf({
-    int limit = 12,
+    int limit = bookshelfPageSize,
     int offset = 0,
     String ordering = ApiOrdering.datetimeModifier,
   }) async {

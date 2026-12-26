@@ -120,6 +120,10 @@ extension _BookshelfGrids on _BookshelfPageState {
       ),
     );
     if (!mounted) return;
+    if (_user.bookshelfManualRefresh) {
+      await _reloadLocalChapters();
+      return;
+    }
 
     await _refreshLoaded();
     if (!mounted) return;

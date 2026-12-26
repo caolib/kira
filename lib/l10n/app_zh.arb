@@ -175,6 +175,21 @@
   "hasUpdate": "有更新",
   "updateBadge": "更新",
   "unread": "未读",
+  "filterLabel": "筛选",
+  "bookshelfRefreshSettings": "刷新设置",
+  "manualRefreshOnly": "仅手动刷新",
+  "refreshPages": "刷新页数",
+  "cacheTtl": "缓存有效期",
+  "minutesUnit": "分钟",
+  "hoursUnit": "小时",
+  "pageCountLabel": "{count} 页",
+  "@pageCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "refreshedAt": "刷新于 {time}",
   "@refreshedAt": {
     "placeholders": {

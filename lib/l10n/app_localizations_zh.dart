@@ -366,6 +366,32 @@ class AppLocalizationsZh extends AppLocalizations {
   String get unread => '未读';
 
   @override
+  String get filterLabel => '筛选';
+
+  @override
+  String get bookshelfRefreshSettings => '刷新设置';
+
+  @override
+  String get manualRefreshOnly => '仅手动刷新';
+
+  @override
+  String get refreshPages => '刷新页数';
+
+  @override
+  String get cacheTtl => '缓存有效期';
+
+  @override
+  String get minutesUnit => '分钟';
+
+  @override
+  String get hoursUnit => '小时';
+
+  @override
+  String pageCountLabel(int count) {
+    return '$count 页';
+  }
+
+  @override
   String refreshedAt(String time) {
     return '刷新于 $time';
   }
@@ -5223,6 +5249,32 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get unread => '未讀';
+
+  @override
+  String get filterLabel => '篩選';
+
+  @override
+  String get bookshelfRefreshSettings => '重新整理設定';
+
+  @override
+  String get manualRefreshOnly => '僅手動重新整理';
+
+  @override
+  String get refreshPages => '重新整理頁數';
+
+  @override
+  String get cacheTtl => '快取有效期限';
+
+  @override
+  String get minutesUnit => '分鐘';
+
+  @override
+  String get hoursUnit => '小時';
+
+  @override
+  String pageCountLabel(int count) {
+    return '$count 頁';
+  }
 
   @override
   String refreshedAt(String time) {

@@ -739,6 +739,54 @@ abstract class AppLocalizations {
   /// **'未读'**
   String get unread;
 
+  /// No description provided for @filterLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'筛选'**
+  String get filterLabel;
+
+  /// No description provided for @bookshelfRefreshSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新设置'**
+  String get bookshelfRefreshSettings;
+
+  /// No description provided for @manualRefreshOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅手动刷新'**
+  String get manualRefreshOnly;
+
+  /// No description provided for @refreshPages.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新页数'**
+  String get refreshPages;
+
+  /// No description provided for @cacheTtl.
+  ///
+  /// In zh, this message translates to:
+  /// **'缓存有效期'**
+  String get cacheTtl;
+
+  /// No description provided for @minutesUnit.
+  ///
+  /// In zh, this message translates to:
+  /// **'分钟'**
+  String get minutesUnit;
+
+  /// No description provided for @hoursUnit.
+  ///
+  /// In zh, this message translates to:
+  /// **'小时'**
+  String get hoursUnit;
+
+  /// No description provided for @pageCountLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 页'**
+  String pageCountLabel(int count);
+
   /// No description provided for @refreshedAt.
   ///
   /// In zh, this message translates to:

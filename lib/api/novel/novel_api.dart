@@ -455,8 +455,10 @@ class NovelApi {
     }
   });
 
+  static const bookshelfPageSize = 18;
+
   Future<NovelPage<NovelShelfEntry>> getBookshelf({
-    int limit = 18,
+    int limit = bookshelfPageSize,
     int offset = 0,
     int freeType = 1,
     String ordering = '-datetime_modifier',

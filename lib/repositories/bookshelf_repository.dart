@@ -37,13 +37,13 @@ class ComicBookshelfData {
   };
 }
 
-/// Cached repository for the comic bookshelf with 30-min TTL and
-/// skip-api-if-cache-fresh behaviour.
+/// Cached repository for the comic bookshelf with skip-api-if-cache-fresh
+/// behaviour. Cache expiry follows the user's bookshelf TTL setting and is
+/// checked by the bookshelf page against [ComicBookshelfData.cacheTime].
 class ComicBookshelfRepository extends CachedRepository<ComicBookshelfData> {
   ComicBookshelfRepository()
     : super(
         cacheKey: 'bookshelf_comic',
-        ttl: const Duration(minutes: 30),
         skipApiIfCacheFresh: true,
         deserialize: ComicBookshelfData.fromJson,
         serialize: (d) => d.toJson(),

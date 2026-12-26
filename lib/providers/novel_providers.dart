@@ -18,7 +18,11 @@ final novelRepositoryProvider = Provider<NovelRepository>(
 );
 
 final novelShelfRepoProvider = Provider<NovelBookshelfRepository>((ref) {
-  final repository = NovelBookshelfRepository(api: ref.read(novelApiProvider));
+  final user = ref.read(userManagerProvider);
+  final repository = NovelBookshelfRepository(
+    api: ref.read(novelApiProvider),
+    cacheTtl: () => user.bookshelfCacheTtl,
+  );
   ref.onDispose(repository.dispose);
   return repository;
 });

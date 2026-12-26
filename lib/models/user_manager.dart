@@ -111,6 +111,14 @@ class UserManager extends ChangeNotifier {
   static const _keySavedCredentials = 'saved_credentials';
   static const _keyDesktopFontFamily = 'desktop_font_family';
   static const _keyBookshelfOrdering = 'bookshelf_ordering';
+  static const _keyBookshelfManualRefresh = 'bookshelf_manual_refresh';
+  static const _keyBookshelfRefreshPages = 'bookshelf_refresh_pages';
+  static const _keyBookshelfCacheTtlMinutes = 'bookshelf_cache_ttl_minutes';
+  static const minBookshelfRefreshPages = 1;
+  static const maxBookshelfRefreshPages = 3;
+  static const defaultBookshelfRefreshPages = 1;
+  static const minBookshelfCacheTtlMinutes = 15;
+  static const defaultBookshelfCacheTtlMinutes = 30;
   static const _keyAutoCheckUpdate = 'auto_check_update'; // Legacy bool.
   static const _keyUpdateCheckFrequency = 'auto_check_update_frequency';
   static const _keyUpdateLastSuccessPrefix = 'auto_check_update_last_success_';
@@ -156,6 +164,9 @@ class UserManager extends ChangeNotifier {
   String _copyAccountLabel = '';
   String _desktopFontFamily = '';
   String _bookshelfOrdering = ApiOrdering.datetimeUpdated;
+  bool _bookshelfManualRefresh = false;
+  int _bookshelfRefreshPages = defaultBookshelfRefreshPages;
+  int _bookshelfCacheTtlMinutes = defaultBookshelfCacheTtlMinutes;
   UpdateCheckFrequency _updateCheckFrequency = UpdateCheckFrequency.startup;
   final Map<String, int> _updateLastSuccess = {};
   String? _skippedUpdateVersion;
@@ -234,6 +245,43 @@ class UserManager extends ChangeNotifier {
   AppThemeVariantOption get themeVariantOption => theme.themeVariantOption;
 
   String get bookshelfOrdering => _bookshelfOrdering;
+  bool get bookshelfManualRefresh => _bookshelfManualRefresh;
+  int get bookshelfRefreshPages => _bookshelfRefreshPages;
+  int get bookshelfCacheTtlMinutes => _bookshelfCacheTtlMinutes;
+  Duration get bookshelfCacheTtl =>
+      Duration(minutes: _bookshelfCacheTtlMinutes);
+
+  // 书架刷新设置留在类体（而非扩展），测试假体可以覆写读写。
+  Future<void> setBookshelfManualRefresh(bool enabled) async {
+    if (_bookshelfManualRefresh == enabled) return;
+    _bookshelfManualRefresh = enabled;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyBookshelfManualRefresh, enabled);
+    _notifyListeners();
+  }
+
+  Future<void> setBookshelfRefreshPages(int pages) async {
+    final value = pages.clamp(
+      minBookshelfRefreshPages,
+      maxBookshelfRefreshPages,
+    );
+    if (_bookshelfRefreshPages == value) return;
+    _bookshelfRefreshPages = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_keyBookshelfRefreshPages, value);
+    _notifyListeners();
+  }
+
+  Future<void> setBookshelfCacheTtlMinutes(int minutes) async {
+    final value = minutes < minBookshelfCacheTtlMinutes
+        ? minBookshelfCacheTtlMinutes
+        : minutes;
+    if (_bookshelfCacheTtlMinutes == value) return;
+    _bookshelfCacheTtlMinutes = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_keyBookshelfCacheTtlMinutes, value);
+    _notifyListeners();
+  }
 
   /// 共有的阅读器设置由 [reader] 保存。
   int get readerMode => reader.mode;

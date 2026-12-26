@@ -28,18 +28,13 @@ extension _BookshelfToolbar on _BookshelfPageState {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  FilterChip(
-                    label: Text(l10n.hasUpdate),
-                    selected: _showUpdateOnly,
-                    showCheckmark: false,
-                    onSelected: _setShowUpdateOnly,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  FilterChip(
-                    label: Text(l10n.unread),
-                    selected: _showUnread,
-                    showCheckmark: false,
-                    onSelected: _setShowUnread,
+                  BookshelfFilterButton(
+                    showUpdateOnly: _showUpdateOnly,
+                    showUnread: _showUnread,
+                    onUpdateOnlyChanged: _setShowUpdateOnly,
+                    onUnreadChanged: _setShowUnread,
+                    onOpenRefreshSettings: () =>
+                        showBookshelfRefreshSheet(context, _user),
                   ),
                   if (cacheLabel.isNotEmpty) ...[
                     const SizedBox(width: AppSpacing.sm),
