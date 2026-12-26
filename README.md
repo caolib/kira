@@ -13,6 +13,7 @@
   <img src="https://img.shields.io/github/stars/caolib/kira" alt="Stars"/>
   <img src="https://img.shields.io/github/downloads/caolib/kira/latest/total">
   <a href="https://deepwiki.com/caolib/kira"><img src="./docs/img/deepwiki.svg" alt="Ask DeepWiki"></a>  
+  <a href="https://pd.qq.com/s/63qy59nir2"><img src="https://img.shields.io/badge/QQ%E9%A2%91%E9%81%93-white?logo=QQ" alt="QQ Channel"/></a>
 </p>
 
 
