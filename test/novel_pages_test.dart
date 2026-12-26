@@ -250,6 +250,16 @@ class _User extends ChangeNotifier implements UserManager {
   bool get commentBlockNoRemind => false;
 
   @override
+  bool get bookshelfManualRefresh => false;
+  @override
+  int get bookshelfRefreshPages => UserManager.defaultBookshelfRefreshPages;
+  @override
+  int get bookshelfCacheTtlMinutes =>
+      UserManager.defaultBookshelfCacheTtlMinutes;
+  @override
+  Duration get bookshelfCacheTtl => Duration(minutes: bookshelfCacheTtlMinutes);
+
+  @override
   bool get isCopyLoggedIn => copyToken?.isNotEmpty == true;
   @override
   bool get isLoggedIn => hotLoggedIn || isCopyLoggedIn;
