@@ -153,7 +153,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('默认动态高度：70%–90% 之间连续停留不跳动，拉高期不带动列表，到顶下拉可停在中间', (tester) async {
+  testWidgets('默认动态高度：不拦截内部滚动，过阈值平滑展开到 90%，内部下拉不会使面板变低', (tester) async {
     final scrollController = ScrollController();
     addTearDown(scrollController.dispose);
     await _openSheet(
@@ -173,45 +173,42 @@ void main() {
     expect(tester.getSize(sheet).height, closeTo(560, 0.01));
     expect(scrollController.offset, closeTo(0, 0.01));
 
-    // 上滑 80px（含 touch slop）：面板停在中间高度，不吸附到 90% 也不回弹，列表不动
-    await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -80));
-    await tester.pumpAndSettle();
-    final midHeight = tester.getSize(sheet).height;
-    expect(midHeight, greaterThan(590));
-    expect(midHeight, lessThan(700));
-    expect(scrollController.offset, closeTo(0, 0.5));
-
-    // 继续上滑 240px：先到达 90%（720），剩余距离滚动内部列表
+    // 未滚满 70%→90% 差值（160px）前：列表自由滚动，面板保持 70%
     await tester.drag(
       find.byType(SingleChildScrollView),
-      const Offset(0, -240),
+      const Offset(0, -120),
+    );
+    await tester.pumpAndSettle();
+    expect(scrollController.offset, greaterThan(80));
+    expect(scrollController.offset, lessThan(159));
+    expect(tester.getSize(sheet).height, closeTo(560, 0.01));
+
+    // 继续上滑使累计滚动达到 160px（20% 屏高）：面板以揭幕式平滑展开到 90%（720），
+    // 并补偿 scrollOffset 使屏幕内正在看的内容保持原位不跳动
+    final item5Before = tester.getTopLeft(find.text('项 5')).dy;
+    final offsetBefore = scrollController.offset;
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -120),
     );
     await tester.pumpAndSettle();
     expect(tester.getSize(sheet).height, closeTo(720, 0.01));
-    expect(scrollController.offset, greaterThan(60));
+    // 面板长高 160px 且列表补偿 -160px，项 5 最终位置 = 拖拽位移（约 100px），不会被额外顶高 160px
+    final item5After = tester.getTopLeft(find.text('项 5')).dy;
+    final actualDragDelta = (scrollController.offset + 160) - offsetBefore;
+    expect(item5Before - item5After, closeTo(actualDragDelta, 1.5));
 
-    // 向下滑一点但未到顶：只回滚列表，面板高度不动
-    await tester.drag(find.byType(SingleChildScrollView), const Offset(0, 40));
-    await tester.pumpAndSettle();
-    expect(tester.getSize(sheet).height, closeTo(720, 0.01));
-
-    // 回到顶部后，在顶部下拉 70px：停在 70%–90% 中间位置，不跳回 70% 或 90%
+    // 滚回顶部并继续在内容区下拉：面板只变高不变低，保持 90%
     scrollController.jumpTo(0);
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(SingleChildScrollView), const Offset(0, 70));
+    await tester.drag(find.byType(SingleChildScrollView), const Offset(0, 120));
     await tester.pumpAndSettle();
-    final midCollapse = tester.getSize(sheet).height;
-    expect(midCollapse, greaterThan(570));
-    expect(midCollapse, lessThan(700));
-
-    // 继续下拉到底：停在 70%（560）
-    await tester.drag(find.byType(SingleChildScrollView), const Offset(0, 180));
-    await tester.pumpAndSettle();
-    expect(tester.getSize(sheet).height, closeTo(560, 0.01));
+    expect(find.byType(AppSheet), findsOneWidget);
+    expect(tester.getSize(sheet).height, closeTo(720, 0.01));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('默认动态高度：内容 80% 时滚轮与拖拽均在 70%–80% 连续停留，不超内容高度', (tester) async {
+  testWidgets('默认动态高度：内容 80% 时滚轮过阈值贴合到 80%，内部滚轮与下拉不会变低', (tester) async {
     final scrollController = ScrollController();
     addTearDown(scrollController.dispose);
     // 把手 16px + 顶栏 44px + 内容 580px = 640px（正好 80% 屏高）
@@ -225,44 +222,31 @@ void main() {
     final sheet = find.byType(AppSheet);
     expect(tester.getSize(sheet).height, closeTo(560, 0.01));
 
-    // 滚轮向下 40px：停在 600px（75%），内部列表不滚
+    // 滚轮向下 40px（未滚满 80px）：面板保持 70%
     final center = tester.getCenter(sheet);
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
     tester.binding.handlePointerEvent(pointer.hover(center));
     tester.binding.handlePointerEvent(pointer.scroll(const Offset(0, 40)));
     await tester.pumpAndSettle();
-    expect(tester.getSize(sheet).height, closeTo(600, 0.01));
-    expect(scrollController.offset, closeTo(0, 0.5));
-
-    // 再向下滚轮 100px：最多贴合到 80%（640px），不会继续增高
-    tester.binding.handlePointerEvent(pointer.scroll(const Offset(0, 100)));
-    await tester.pumpAndSettle();
-    expect(tester.getSize(sheet).height, closeTo(640, 0.01));
-    expect(scrollController.offset, closeTo(0, 0.5));
-
-    // 滚轮向上 30px：直接从 640 降到 610（无死区）并停留
-    tester.binding.handlePointerEvent(pointer.scroll(const Offset(0, -30)));
-    await tester.pumpAndSettle();
-    expect(tester.getSize(sheet).height, closeTo(610, 0.01));
-
-    // 再向下滚回到 640，再用手指下拉无溢出内容也能停在中间
-    tester.binding.handlePointerEvent(pointer.scroll(const Offset(0, 40)));
-    await tester.pumpAndSettle();
-    expect(tester.getSize(sheet).height, closeTo(640, 0.01));
-
-    await tester.drag(sheet, const Offset(0, 50));
-    await tester.pumpAndSettle();
-    expect(tester.getSize(sheet).height, greaterThan(570));
-    expect(tester.getSize(sheet).height, lessThan(635));
-
-    // 滚轮继续向上收回到 70%（560）
-    tester.binding.handlePointerEvent(pointer.scroll(const Offset(0, -100)));
-    await tester.pumpAndSettle();
     expect(tester.getSize(sheet).height, closeTo(560, 0.01));
+
+    // 再向下滚轮 50px（滚满 80px）：平滑展开并贴合内容 80%（640px），无多余空白
+    tester.binding.handlePointerEvent(pointer.scroll(const Offset(0, 50)));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(sheet).height, closeTo(640, 0.01));
+
+    // 滚轮向上或在内容区下拉：面板保持 80% 不变低
+    tester.binding.handlePointerEvent(pointer.scroll(const Offset(0, -60)));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(sheet).height, closeTo(640, 0.01));
+
+    await tester.drag(find.byType(SingleChildScrollView), const Offset(0, 80));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(sheet).height, closeTo(640, 0.01));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('70%–90% 区间快速上滑松手后停在当前高度，不跳到 90% 也不带动列表滚冲', (tester) async {
+  testWidgets('快速上滑保持内部列表完整原生惯性，同时面板平滑展开到 90%', (tester) async {
     final scrollController = ScrollController();
     addTearDown(scrollController.dispose);
     await _openSheet(
@@ -282,18 +266,60 @@ void main() {
 
     await tester.fling(
       find.byType(SingleChildScrollView),
-      const Offset(0, -60),
-      1200,
+      const Offset(0, -80),
+      1500,
     );
     await tester.pumpAndSettle();
-    final settledHeight = tester.getSize(sheet).height;
-    expect(settledHeight, greaterThan(580));
-    expect(settledHeight, lessThan(700));
-    expect(scrollController.offset, closeTo(0, 0.5));
+    expect(tester.getSize(sheet).height, closeTo(720, 0.01));
+    // 展开时补偿了 160px，剩余惯性仍完整接续滚动
+    expect(scrollController.offset, greaterThan(50));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('拖拽顶部把手可在 70%–90% 任意停留，回到 70% 后继续下拉关闭', (tester) async {
+  testWidgets('揭幕展开动画全程不带动屏幕内正在看的内容移动', (tester) async {
+    final scrollController = ScrollController();
+    addTearDown(scrollController.dispose);
+    await _openSheet(
+      tester,
+      child: SingleChildScrollView(
+        controller: scrollController,
+        child: Column(
+          children: [
+            for (var index = 0; index < 30; index++)
+              SizedBox(height: 64, child: Text('项 $index')),
+          ],
+        ),
+      ),
+    );
+    final sheet = find.byType(AppSheet);
+    final center = tester.getCenter(sheet);
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    tester.binding.handlePointerEvent(pointer.hover(center));
+
+    // 先滚轮向下 150px（刚好未触发 160px 阈值）
+    tester.binding.handlePointerEvent(pointer.scroll(const Offset(0, 150)));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(sheet).height, closeTo(560, 0.01));
+    final item5Before = tester.getTopLeft(find.text('项 5')).dy;
+
+    // 再滚 10px 刚好越过 160px 阈值触发揭幕展开
+    tester.binding.handlePointerEvent(pointer.scroll(const Offset(0, 10)));
+    await tester.pump();
+    final item5Mid1 = tester.getTopLeft(find.text('项 5')).dy;
+    await tester.pump(const Duration(milliseconds: 100));
+    final item5Mid2 = tester.getTopLeft(find.text('项 5')).dy;
+    await tester.pumpAndSettle();
+    final item5After = tester.getTopLeft(find.text('项 5')).dy;
+
+    // 项 5 只移动了用户滚轮滚动的那 10px，面板展开动画全程 0px 额外位移
+    expect(item5Before - item5Mid1, closeTo(10, 1.0));
+    expect(item5Mid2, closeTo(item5Mid1, 0.5));
+    expect(item5After, closeTo(item5Mid1, 0.5));
+    expect(tester.getSize(sheet).height, closeTo(720, 0.01));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('拖拽顶部把手在 70% 与 90% 之间切换，回到 70% 后继续下拉关闭', (tester) async {
     await _openSheet(
       tester,
       child: SingleChildScrollView(
@@ -311,21 +337,9 @@ void main() {
 
     await tester.dragFrom(tester.getCenter(handle), const Offset(0, -80));
     await tester.pumpAndSettle();
-    final midUp = tester.getSize(sheet).height;
-    expect(midUp, greaterThan(590));
-    expect(midUp, lessThan(700));
-
-    await tester.dragFrom(tester.getCenter(handle), const Offset(0, -160));
-    await tester.pumpAndSettle();
     expect(tester.getSize(sheet).height, closeTo(720, 0.01));
 
     await tester.dragFrom(tester.getCenter(handle), const Offset(0, 80));
-    await tester.pumpAndSettle();
-    final midDown = tester.getSize(sheet).height;
-    expect(midDown, greaterThan(590));
-    expect(midDown, lessThan(700));
-
-    await tester.dragFrom(tester.getCenter(handle), const Offset(0, 160));
     await tester.pumpAndSettle();
     expect(tester.getSize(sheet).height, closeTo(560, 0.01));
 

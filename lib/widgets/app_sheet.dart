@@ -1,8 +1,10 @@
+import 'dart:math' show min;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_icon_sizes.dart';
@@ -11,8 +13,7 @@ import '../theme/app_spacing.dart';
 import '../utils/adaptive_motion.dart';
 
 /// Unified bottom-sheet chrome: shape, background color, drag handle and
-/// continuous adaptive height (70%–90%, stopping wherever the user leaves it)
-/// in one place.
+/// two-stage adaptive height (70% / 90%) in one place.
 ///
 /// Previously five sheets (comments x3 panels, reader panels x2) each
 /// hand-rolled this chrome with drifting radii (20/24) and two handle
@@ -62,10 +63,10 @@ class AppSheet extends StatefulWidget {
   /// dynamic height when set.
   final double? maxHeightFactor;
 
-  /// Initial maximum height factor for continuous adaptive height.
+  /// Initial maximum height factor for two-stage adaptive height.
   final double? initialMaxHeightFactor;
 
-  /// Upper maximum height factor for continuous adaptive height.
+  /// Expanded maximum height factor for two-stage adaptive height.
   final double? expandedMaxHeightFactor;
 
   /// Whether to render the drag handle above the content.
@@ -96,28 +97,65 @@ class AppSheet extends StatefulWidget {
   State<AppSheet> createState() => _AppSheetState();
 }
 
-class _AppSheetState extends State<AppSheet> {
+enum _SheetTransitionMode { none, revealExpand, resizeCollapse }
+
+class _AppSheetState extends State<AppSheet>
+    with SingleTickerProviderStateMixin {
+  static const _handleHeight = 16.0;
+  static const _headerHeight = 44.0;
+  static const _directDragThreshold = 24.0;
+  static const _transitionDuration = Duration(milliseconds: 220);
+
   final _sheetKey = GlobalKey();
-  final _progress = ValueNotifier<double>(0.0);
+  late final AnimationController _controller;
+  late final CurvedAnimation _curved;
 
-  /// Active drag state for interactive 1:1 sheet resizing via descendant
-  /// scrollables.
-  bool _syncedHeightInCurrentDrag = false;
-  bool _suppressNextBallistic = false;
-  double _ballisticLockPixels = 0;
+  bool _expanded = false;
+  _SheetTransitionMode _transitionMode = _SheetTransitionMode.none;
 
-  /// Wheel scroll tracking (desktop).
-  bool _wheelEventActive = false;
+  /// Pixel height uncovered by the top chrome during a reveal-expand animation.
+  double _revealDeltaPx = 0;
 
-  /// Reentrancy guard when adjusting scroll position.
+  double _directDragDelta = 0;
   bool _adjustingPosition = false;
 
   /// Latest vertical scroll metrics reported by any descendant scrollable.
   ScrollMetrics? _lastVerticalMetrics;
 
-  /// Cached screen/keyboard geometry for scroll callbacks.
+  /// Estimated velocity (px/s) of an ongoing ballistic scroll so reveal-expand
+  /// can compensate scrollOffset without breaking fling momentum.
+  Duration? _lastBallisticTimestamp;
+  double _lastBallisticVelocity = 0;
+
+  /// Cached screen/keyboard geometry.
   double _screenHeight = 0;
   double _keyboardInset = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller =
+        AnimationController(vsync: this, duration: _transitionDuration)
+          ..addStatusListener((status) {
+            if (status == AnimationStatus.completed ||
+                status == AnimationStatus.dismissed) {
+              if (_transitionMode != _SheetTransitionMode.none) {
+                setState(() {
+                  _transitionMode = _SheetTransitionMode.none;
+                  _revealDeltaPx = 0;
+                });
+              }
+            }
+          });
+    _curved = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+  }
+
+  @override
+  void dispose() {
+    _curved.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
 
   bool get _isDynamic =>
       widget.heightFactor == null &&
@@ -139,44 +177,15 @@ class _AppSheetState extends State<AppSheet> {
   double get _heightSpanPx =>
       (_expandedCapPx - _initialCapPx).clamp(0.0, _screenHeight).toDouble();
 
-  double get _currentCapPx => _initialCapPx + _heightSpanPx * _progress.value;
-
-  bool get _canExpandFromCurrent {
-    if (_progress.value >= 1.0) return false;
+  bool get _canExpand {
+    if (_expanded) return false;
     final metrics = _lastVerticalMetrics;
     if (metrics != null) return metrics.maxScrollExtent > 0.5;
     final rendered = _sheetKey.currentContext?.size?.height;
-    return rendered != null && rendered >= _currentCapPx - 1.0;
+    return rendered != null && rendered >= _initialCapPx - 1.0;
   }
 
-  bool get _canCollapseFromCurrent => _progress.value > 0.0;
-
-  bool get _isAtTop {
-    final metrics = _lastVerticalMetrics;
-    if (metrics == null) return true;
-    return metrics.pixels <= metrics.minScrollExtent + 1.0;
-  }
-
-  @override
-  void dispose() {
-    _progress.dispose();
-    super.dispose();
-  }
-
-  /// Aligns [_progress] down to the actual rendered height (e.g. when content
-  /// is 80% tall or folded smaller) so collapsing starts with zero dead zone.
-  void _syncProgressToRenderedHeight() {
-    final span = _heightSpanPx;
-    if (span <= 0) return;
-    final renderedHeight = _sheetKey.currentContext?.size?.height;
-    if (renderedHeight == null) return;
-    if (renderedHeight < _currentCapPx - 0.5) {
-      _progress.value = ((renderedHeight - _initialCapPx) / span).clamp(
-        0.0,
-        1.0,
-      );
-    }
-  }
+  bool get _canCollapse => _expanded;
 
   ScrollPosition? _positionOf(ScrollNotification notification) {
     final ctx = notification.context;
@@ -187,78 +196,94 @@ class _AppSheetState extends State<AppSheet> {
     return Scrollable.maybeOf(ctx)?.position;
   }
 
-  void _correctPixels(ScrollPosition? position, double target) {
-    if (position == null) return;
-    final clamped = target.clamp(
-      position.minScrollExtent,
-      position.maxScrollExtent,
-    );
-    if ((position.pixels - clamped).abs() < 0.01) return;
-    _adjustingPosition = true;
-    try {
-      position.correctPixels(clamped);
-    } finally {
-      _adjustingPosition = false;
+  /// Expands from 70% to 90% by switching layout height immediately and
+  /// compensating [position]'s scroll offset by the exact height delta, while
+  /// animating the top chrome & clip edge upward (curtain reveal). Inner
+  /// content stays completely stationary on screen.
+  void _expandWithReveal({
+    ScrollPosition? position,
+    required double deltaPx,
+    required bool isBallistic,
+  }) {
+    if (_expanded) return;
+
+    double compensated = 0;
+    if (position != null && position.hasPixels && deltaPx > 0) {
+      final current = position.pixels;
+      final target = (current - deltaPx).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      );
+      compensated = (current - target).clamp(0.0, deltaPx);
+      if (compensated > 0.01) {
+        _adjustingPosition = true;
+        try {
+          if (isBallistic && position is ScrollPositionWithSingleContext) {
+            final v = _lastBallisticVelocity;
+            position.jumpTo(target);
+            if (v > kMinFlingVelocity) {
+              position.goBallistic(v);
+            }
+          } else {
+            position.correctPixels(target);
+          }
+        } finally {
+          _adjustingPosition = false;
+        }
+      }
     }
-  }
 
-  void _stopBallistic(ScrollPosition? position, double lockPixels) {
-    if (position == null) return;
-    final clamped = lockPixels.clamp(
-      position.minScrollExtent,
-      position.maxScrollExtent,
-    );
-    _adjustingPosition = true;
-    try {
-      position.jumpTo(clamped);
-    } finally {
-      _adjustingPosition = false;
-    }
-  }
-
-  /// Consumes upward expansion delta into sheet height and returns how many
-  /// pixels were absorbed by growing the sheet.
-  double _consumeExpandPx(double deltaPx, double maxScrollExtent) {
-    final span = _heightSpanPx;
-    if (span <= 0 || deltaPx <= 0 || _progress.value >= 1.0) return 0;
-    if (maxScrollExtent <= 0.5) return 0;
-    final remainingSpan = (1.0 - _progress.value) * span;
-    final maxGrowable = remainingSpan < maxScrollExtent
-        ? remainingSpan
-        : maxScrollExtent;
-    final consumed = deltaPx.clamp(0.0, maxGrowable);
-    if (consumed <= 0) return 0;
-    _progress.value = (_progress.value + consumed / span).clamp(0.0, 1.0);
-    return consumed;
-  }
-
-  /// Consumes downward collapse delta into sheet height and returns how many
-  /// pixels were absorbed by shrinking the sheet.
-  double _consumeCollapsePx(double pullPx) {
-    final span = _heightSpanPx;
-    if (span <= 0 || pullPx <= 0 || _progress.value <= 0.0) return 0;
-    final available = _progress.value * span;
-    final consumed = pullPx.clamp(0.0, available);
-    if (consumed <= 0) return 0;
-    _progress.value = (_progress.value - consumed / span).clamp(0.0, 1.0);
-    return consumed;
-  }
-
-  void _handlePointerSignal(PointerSignalEvent event) {
-    if (!_isDynamic || event is! PointerScrollEvent) return;
-    final dy = event.scrollDelta.dy;
-    if (dy == 0) return;
-
-    _wheelEventActive = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _wheelEventActive = false;
+    final reducedMotion = prefersReducedMotion(context);
+    setState(() {
+      _expanded = true;
+      if (reducedMotion || compensated <= 0.5) {
+        _transitionMode = _SheetTransitionMode.none;
+        _revealDeltaPx = 0;
+      } else {
+        _transitionMode = _SheetTransitionMode.revealExpand;
+        _revealDeltaPx = compensated;
+      }
     });
 
-    // At top of list, scrolling wheel up lowers sheet height 1:1 back toward
-    // 70% without snapping.
-    if (dy < 0 && _progress.value > 0.0 && _isAtTop) {
-      _syncProgressToRenderedHeight();
-      _consumeCollapsePx(-dy);
+    if (reducedMotion || compensated <= 0.5) {
+      _controller.value = 1.0;
+    } else {
+      _controller.forward(from: 0.0);
+    }
+  }
+
+  /// Expands without a scroll position (e.g. dragging the top handle).
+  void _expandDirect() {
+    if (_expanded) return;
+    final reducedMotion = prefersReducedMotion(context);
+    setState(() {
+      _expanded = true;
+      _transitionMode = reducedMotion
+          ? _SheetTransitionMode.none
+          : _SheetTransitionMode.resizeCollapse;
+      _revealDeltaPx = 0;
+    });
+    if (reducedMotion) {
+      _controller.value = 1.0;
+    } else {
+      _controller.forward(from: 0.0);
+    }
+  }
+
+  void _collapse() {
+    if (!_expanded) return;
+    final reducedMotion = prefersReducedMotion(context);
+    setState(() {
+      _expanded = false;
+      _transitionMode = reducedMotion
+          ? _SheetTransitionMode.none
+          : _SheetTransitionMode.resizeCollapse;
+      _revealDeltaPx = 0;
+    });
+    if (reducedMotion) {
+      _controller.value = 0.0;
+    } else {
+      _controller.reverse(from: 1.0);
     }
   }
 
@@ -270,119 +295,48 @@ class _AppSheetState extends State<AppSheet> {
     }
 
     _lastVerticalMetrics = notification.metrics;
-    if (_heightSpanPx <= 0) return false;
 
-    if (notification is ScrollStartNotification) {
-      if (notification.dragDetails != null) {
-        _syncedHeightInCurrentDrag = false;
-        _suppressNextBallistic = false;
-      } else if (_suppressNextBallistic) {
-        _suppressNextBallistic = false;
-        _stopBallistic(_positionOf(notification), _ballisticLockPixels);
-      }
+    if (notification is ScrollStartNotification ||
+        notification is ScrollEndNotification) {
+      _lastBallisticTimestamp = null;
+      _lastBallisticVelocity = 0;
       return false;
     }
 
-    if (notification is ScrollEndNotification) {
-      _syncedHeightInCurrentDrag = false;
-      _suppressNextBallistic = false;
-      return false;
-    }
+    if (_expanded || _controller.isAnimating) return false;
 
     if (notification is ScrollUpdateNotification) {
       final delta = notification.scrollDelta ?? 0;
-      if (delta == 0) return false;
+      if (delta <= 0) return false;
 
-      // Desktop mouse wheel downward: smoothly grow sheet by exact wheel delta
-      // before scrolling inner content, staying at the resulting height.
-      if (_wheelEventActive && notification.dragDetails == null) {
-        if (delta > 0 && _progress.value < 1.0) {
-          final consumed = _consumeExpandPx(
-            delta,
-            notification.metrics.maxScrollExtent,
+      final isBallistic = notification.dragDetails == null;
+      if (isBallistic) {
+        final now = SchedulerBinding.instance.currentSystemFrameTimeStamp;
+        final prev = _lastBallisticTimestamp;
+        if (prev != null && now > prev) {
+          final dtSeconds = (now - prev).inMicroseconds / 1000000.0;
+          if (dtSeconds > 0) {
+            _lastBallisticVelocity = delta / dtSeconds;
+          }
+        } else {
+          // First ballistic frame after ScrollStartNotification: estimate
+          // instantaneous velocity assuming a 60 Hz frame step so momentum
+          // handoff works even when crossing the threshold on frame 1.
+          _lastBallisticVelocity = delta * 60.0;
+        }
+        _lastBallisticTimestamp = now;
+      }
+
+      final span = _heightSpanPx;
+      if (span > 0 && notification.metrics.maxScrollExtent > 0.5) {
+        final target = min(span, notification.metrics.maxScrollExtent);
+        final threshold = (target - 1.0).clamp(0.5, span);
+        if (notification.metrics.pixels >= threshold) {
+          _expandWithReveal(
+            position: _positionOf(notification),
+            deltaPx: target,
+            isBallistic: isBallistic,
           );
-          if (consumed > 0) {
-            _correctPixels(
-              _positionOf(notification),
-              notification.metrics.pixels - consumed,
-            );
-          }
-        }
-        return false;
-      }
-
-      // Suppress ballistic momentum generated while resizing the sheet so
-      // inner content stays stationary wherever the user releases.
-      if (notification.dragDetails == null) {
-        if (_suppressNextBallistic) {
-          _suppressNextBallistic = false;
-          _stopBallistic(_positionOf(notification), _ballisticLockPixels);
-        }
-        return false;
-      }
-
-      // Touch drag: 1:1 follow-finger resize before scrolling inner content.
-      final position = _positionOf(notification);
-      if (delta > 0 && _progress.value < 1.0) {
-        final consumed = _consumeExpandPx(
-          delta,
-          notification.metrics.maxScrollExtent,
-        );
-        if (consumed > 0) {
-          final locked = notification.metrics.pixels - consumed;
-          _correctPixels(position, locked);
-          // Once the sheet hits 90% and remaining delta scrolls the list,
-          // allow natural ballistic momentum; otherwise stop ballistic on lift.
-          final reachedTopAndOverflowed =
-              _progress.value >= 1.0 && delta > consumed;
-          if (reachedTopAndOverflowed) {
-            _suppressNextBallistic = false;
-          } else {
-            _suppressNextBallistic = true;
-            _ballisticLockPixels = locked;
-          }
-        }
-      } else if (delta < 0 &&
-          _progress.value > 0.0 &&
-          notification.metrics.pixels < notification.metrics.minScrollExtent) {
-        // Bouncing physics pull-down at top: shrink sheet 1:1 instead of
-        // pulling the list into negative offset.
-        if (!_syncedHeightInCurrentDrag) {
-          _syncProgressToRenderedHeight();
-          _syncedHeightInCurrentDrag = true;
-        }
-        final pull =
-            (notification.metrics.minScrollExtent - notification.metrics.pixels)
-                .clamp(0.0, -delta);
-        final consumed = _consumeCollapsePx(pull);
-        if (consumed > 0) {
-          _correctPixels(position, notification.metrics.minScrollExtent);
-          _suppressNextBallistic = true;
-          _ballisticLockPixels = notification.metrics.minScrollExtent;
-        }
-      } else if (delta > 0 && _progress.value >= 1.0) {
-        _suppressNextBallistic = false;
-      }
-      return false;
-    }
-
-    if (notification is OverscrollNotification) {
-      if (notification.dragDetails == null) return false;
-
-      final overscroll = notification.overscroll;
-      if (overscroll < 0 &&
-          _progress.value > 0.0 &&
-          notification.metrics.pixels <=
-              notification.metrics.minScrollExtent + 1.0) {
-        // Clamping physics pull-down at top: shrink sheet 1:1.
-        if (!_syncedHeightInCurrentDrag) {
-          _syncProgressToRenderedHeight();
-          _syncedHeightInCurrentDrag = true;
-        }
-        final consumed = _consumeCollapsePx(-overscroll);
-        if (consumed > 0) {
-          _suppressNextBallistic = true;
-          _ballisticLockPixels = notification.metrics.minScrollExtent;
         }
       }
       return false;
@@ -391,40 +345,42 @@ class _AppSheetState extends State<AppSheet> {
     return false;
   }
 
-  /// Direct vertical drag handler for the drag handle, non-scrollable headers,
-  /// and expanded content with no remaining scroll overflow (e.g. an 80% sheet
-  /// fully revealed). Leaves the sheet at the exact dragged height with no
-  /// snap; downward drags at 70% are rejected so the modal sheet can dismiss.
   void _onDirectDragStart() {
-    if (_progress.value > 0.0) {
-      _syncProgressToRenderedHeight();
-    }
+    _directDragDelta = 0;
   }
 
   void _onDirectDragUpdate(double dy) {
-    final span = _heightSpanPx;
-    if (span <= 0 || dy == 0) return;
-    if (dy < 0) {
-      // Dragging upward: stop growing once content already fits.
-      final rendered = _sheetKey.currentContext?.size?.height;
-      if (rendered != null && rendered < _currentCapPx - 0.5) {
-        _syncProgressToRenderedHeight();
-        return;
-      }
-      final metrics = _lastVerticalMetrics;
-      if (metrics != null && metrics.maxScrollExtent <= 0.5) return;
-      _progress.value = (_progress.value - dy / span).clamp(0.0, 1.0);
-    } else {
-      // Dragging downward: shrink smoothly toward 70%.
-      _consumeCollapsePx(dy);
+    _directDragDelta += dy;
+    if (!_expanded && _directDragDelta <= -_directDragThreshold && _canExpand) {
+      _expandDirect();
+      _directDragDelta = 0;
+    } else if (_expanded && _directDragDelta >= _directDragThreshold) {
+      _collapse();
+      _directDragDelta = 0;
     }
   }
 
-  Widget _buildHeader(BuildContext context) {
-    return AppSheetHeader(
-      title: widget.title,
-      showCloseButton: widget.showCloseButton,
-      closeButtonKey: widget.closeButtonKey,
+  void _onDirectDragEnd(double velocityY) {
+    if (!_expanded && velocityY < -kMinFlingVelocity && _canExpand) {
+      _expandDirect();
+    } else if (_expanded && velocityY > kMinFlingVelocity) {
+      _collapse();
+    }
+    _directDragDelta = 0;
+  }
+
+  Widget _buildTopChrome(BuildContext context, {required bool hasHeader}) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.showHandle) const AppSheetHandle(),
+        if (hasHeader)
+          AppSheetHeader(
+            title: widget.title,
+            showCloseButton: widget.showCloseButton,
+            closeButtonKey: widget.closeButtonKey,
+          ),
+      ],
     );
   }
 
@@ -439,57 +395,109 @@ class _AppSheetState extends State<AppSheet> {
     _keyboardInset = keyboard;
     final fixedHeight = widget.heightFactor != null;
     final hasHeader = widget.title != null || widget.showCloseButton;
+    final chromeHeight =
+        (widget.showHandle ? _handleHeight : 0.0) +
+        (hasHeader ? _headerHeight : 0.0);
 
-    Widget content = Material(
-      key: _sheetKey,
-      color: AppSheet.backgroundColor(cs),
-      borderRadius: AppSheet.borderRadius,
-      clipBehavior: Clip.antiAlias,
-      child: SafeArea(
-        top: false,
-        bottom: keyboard == 0,
-        child: Column(
-          mainAxisSize: fixedHeight ? MainAxisSize.max : MainAxisSize.min,
-          children: [
-            if (widget.showHandle) const AppSheetHandle(),
-            if (hasHeader) _buildHeader(context),
-            if (fixedHeight)
-              Expanded(
-                child: Padding(padding: widget.padding, child: widget.child),
-              )
-            else
-              // Hug-content sheet: child provides its own scrolling
-              // (e.g. SingleChildScrollView) when it exceeds the height cap.
-              Flexible(
-                child: Padding(padding: widget.padding, child: widget.child),
-              ),
-          ],
-        ),
+    final bgColor = AppSheet.backgroundColor(cs);
+    Widget topChrome = _buildTopChrome(context, hasHeader: hasHeader);
+    if (_isDynamic) {
+      topChrome = RawGestureDetector(
+        behavior: HitTestBehavior.opaque,
+        gestures: {
+          _DirectionalVerticalDragRecognizer:
+              GestureRecognizerFactoryWithHandlers<
+                _DirectionalVerticalDragRecognizer
+              >(() => _DirectionalVerticalDragRecognizer(), (instance) {
+                instance.allowUp = () => _canExpand;
+                instance.allowDown = () => _canCollapse;
+                instance.onStart = _onDirectDragStart;
+                instance.onUpdate = _onDirectDragUpdate;
+                instance.onEnd = _onDirectDragEnd;
+              }),
+        },
+        child: topChrome,
+      );
+    }
+
+    // Keep child in a stable tree slot (SizedBox placeholder + body inside
+    // Column) while topChrome overlays at top = revealOffset. During reveal
+    // expansion, only the clip rect and topChrome translate upward while body
+    // stays completely stationary on screen.
+    final Widget bodyLayout = SafeArea(
+      top: false,
+      bottom: keyboard == 0,
+      child: Column(
+        mainAxisSize: fixedHeight ? MainAxisSize.max : MainAxisSize.min,
+        children: [
+          SizedBox(width: double.infinity, height: chromeHeight),
+          if (fixedHeight)
+            Expanded(
+              child: Padding(padding: widget.padding, child: widget.child),
+            )
+          else
+            Flexible(
+              child: Padding(padding: widget.padding, child: widget.child),
+            ),
+        ],
       ),
     );
 
-    if (_isDynamic) {
-      content = Listener(
-        onPointerSignal: _handlePointerSignal,
-        child: NotificationListener<OverscrollIndicatorNotification>(
-          onNotification: (notification) {
-            if (notification.leading && _progress.value > 0.0) {
-              notification.disallowIndicator();
-            }
-            return false;
-          },
-          child: NotificationListener<ScrollMetricsNotification>(
-            onNotification: (notification) {
-              if (notification.metrics.axis == Axis.vertical) {
-                _lastVerticalMetrics = notification.metrics;
-              }
-              return false;
-            },
-            child: NotificationListener<ScrollNotification>(
-              onNotification: _handleScrollNotification,
-              child: content,
-            ),
+    Widget content = AnimatedBuilder(
+      animation: _curved,
+      builder: (context, body) {
+        final revealOffset =
+            _transitionMode == _SheetTransitionMode.revealExpand
+            ? (1.0 - _curved.value) * _revealDeltaPx
+            : 0.0;
+
+        return ClipRect(
+          clipper: _TopRevealClipper(revealOffset),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                top: revealOffset,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: bgColor,
+                    borderRadius: AppSheet.borderRadius,
+                  ),
+                ),
+              ),
+              Material(
+                key: _sheetKey,
+                type: MaterialType.transparency,
+                borderRadius: AppSheet.borderRadius,
+                clipBehavior: Clip.antiAlias,
+                child: body,
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: revealOffset,
+                child: ClipRRect(
+                  borderRadius: AppSheet.borderRadius,
+                  child: ColoredBox(color: bgColor, child: topChrome),
+                ),
+              ),
+            ],
           ),
+        );
+      },
+      child: bodyLayout,
+    );
+
+    if (_isDynamic) {
+      content = NotificationListener<ScrollMetricsNotification>(
+        onNotification: (notification) {
+          if (notification.metrics.axis == Axis.vertical) {
+            _lastVerticalMetrics = notification.metrics;
+          }
+          return false;
+        },
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _handleScrollNotification,
+          child: content,
         ),
       );
     }
@@ -506,33 +514,27 @@ class _AppSheetState extends State<AppSheet> {
     } else if (_isDynamic) {
       final initial = widget.initialMaxHeightFactor!;
       final expanded = widget.expandedMaxHeightFactor!;
-      frame = RawGestureDetector(
-        behavior: HitTestBehavior.translucent,
-        gestures: {
-          _DirectionalVerticalDragRecognizer:
-              GestureRecognizerFactoryWithHandlers<
-                _DirectionalVerticalDragRecognizer
-              >(() => _DirectionalVerticalDragRecognizer(), (instance) {
-                instance.allowUp = () => _canExpandFromCurrent;
-                instance.allowDown = () => _canCollapseFromCurrent;
-                instance.onStart = _onDirectDragStart;
-                instance.onUpdate = _onDirectDragUpdate;
-              }),
-        },
-        child: ValueListenableBuilder<double>(
-          valueListenable: _progress,
-          builder: (context, progress, child) {
-            final currentFactor = lerpDouble(initial, expanded, progress)!;
-            final maxHeight = (screenHeight * currentFactor - keyboard)
+      frame = AnimatedBuilder(
+        animation: _curved,
+        builder: (context, child) {
+          final double maxHeight;
+          if (_transitionMode == _SheetTransitionMode.resizeCollapse) {
+            final currentFactor = lerpDouble(initial, expanded, _curved.value)!;
+            maxHeight = (screenHeight * currentFactor - keyboard)
                 .clamp(0.0, screenHeight)
                 .toDouble();
-            return ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: maxHeight),
-              child: child,
-            );
-          },
-          child: content,
-        ),
+          } else {
+            final factor = _expanded ? expanded : initial;
+            maxHeight = (screenHeight * factor - keyboard)
+                .clamp(0.0, screenHeight)
+                .toDouble();
+          }
+          return ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: child,
+          );
+        },
+        child: content,
       );
     } else if (widget.maxHeightFactor case final factor?) {
       final maxHeight = (screenHeight * factor - keyboard)
@@ -557,6 +559,22 @@ class _AppSheetState extends State<AppSheet> {
   }
 }
 
+class _TopRevealClipper extends CustomClipper<Rect> {
+  const _TopRevealClipper(this.topOffset);
+
+  final double topOffset;
+
+  @override
+  Rect getClip(Size size) {
+    final top = topOffset.clamp(0.0, size.height);
+    return Rect.fromLTRB(0, top, size.width, size.height);
+  }
+
+  @override
+  bool shouldReclip(_TopRevealClipper oldClipper) =>
+      oldClipper.topOffset != topOffset;
+}
+
 /// Vertical drag recognizer that conditionally accepts upward and/or downward
 /// drags, rejecting disallowed directions so an enclosing [BottomSheet] can
 /// handle pull-to-dismiss seamlessly.
@@ -565,9 +583,11 @@ class _DirectionalVerticalDragRecognizer extends OneSequenceGestureRecognizer {
   bool Function() allowDown = () => false;
   VoidCallback? onStart;
   ValueChanged<double>? onUpdate;
+  ValueChanged<double>? onEnd;
 
   int? _pointer;
   Offset? _startPosition;
+  VelocityTracker? _velocityTracker;
   bool _accepted = false;
   bool _resolved = false;
 
@@ -582,6 +602,8 @@ class _DirectionalVerticalDragRecognizer extends OneSequenceGestureRecognizer {
     if (_pointer != null) return;
     _pointer = event.pointer;
     _startPosition = event.position;
+    _velocityTracker = VelocityTracker.withKind(event.kind)
+      ..addPosition(event.timeStamp, event.position);
     _accepted = false;
     _resolved = false;
     startTrackingPointer(event.pointer, event.transform);
@@ -591,6 +613,7 @@ class _DirectionalVerticalDragRecognizer extends OneSequenceGestureRecognizer {
   void handleEvent(PointerEvent event) {
     if (event.pointer != _pointer) return;
     if (event is PointerMoveEvent) {
+      _velocityTracker?.addPosition(event.timeStamp, event.position);
       if (_accepted) {
         onUpdate?.call(event.delta.dy);
         return;
@@ -616,7 +639,10 @@ class _DirectionalVerticalDragRecognizer extends OneSequenceGestureRecognizer {
         }
       }
     } else if (event is PointerUpEvent) {
-      if (!_accepted && !_resolved) {
+      if (_accepted) {
+        final vy = _velocityTracker?.getVelocity().pixelsPerSecond.dy ?? 0.0;
+        onEnd?.call(vy);
+      } else if (!_resolved) {
         resolve(GestureDisposition.rejected);
       }
       stopTrackingPointer(event.pointer);
@@ -642,6 +668,7 @@ class _DirectionalVerticalDragRecognizer extends OneSequenceGestureRecognizer {
   void didStopTrackingLastPointer(int pointer) {
     _pointer = null;
     _startPosition = null;
+    _velocityTracker = null;
     _accepted = false;
     _resolved = false;
   }
@@ -749,9 +776,10 @@ class AppSheetHandle extends StatelessWidget {
 ///
 /// By default (when neither [heightFactor] nor [maxHeightFactor] is given), the
 /// sheet adapts to its content up to [initialMaxHeightFactor] (70% of screen
-/// height). Dragging or wheel-scrolling smoothly resizes the sheet anywhere
-/// between 70% and `min(content, 90%)` without snapping or jumping, keeping
-/// inner scroll locked while growing and resuming list scroll once capped.
+/// height) without intercepting inner scrolling. Once scrolled by the 70%→90%
+/// height span (or to the bottom for 70%–90% tall content), the top chrome
+/// smoothly reveals upward to [expandedMaxHeightFactor] (90%) while compensating
+/// the scroll offset so visible content stays stationary on screen.
 ///
 /// Pass [heightFactor] for a fixed height (e.g. `1` for full-screen sheets), or
 /// [maxHeightFactor] for a fixed single-stage cap.
