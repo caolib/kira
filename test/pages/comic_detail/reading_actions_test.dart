@@ -55,11 +55,10 @@ void main() {
         find.byKey(const ValueKey('comic_back_to_top_action')),
       );
       final row = tester.getRect(find.byType(ComicDetailReadingActions));
-      expect(backToTop.center.dy, closeTo(continuing.center.dy, 0.01));
+      expect(backToTop.bottom, lessThanOrEqualTo(continuing.top));
+      expect(backToTop.right, closeTo(continuing.right, 0.01));
       expect(next.center.dy, closeTo(continuing.center.dy, 0.01));
-      expect(backToTop.right, lessThan(next.left));
       expect(next.right, lessThan(continuing.left));
-      expect(backToTop.left, closeTo(row.left, 0.01));
       expect(continuing.right, closeTo(row.right, 0.01));
       for (final (key, icon) in [
         (const ValueKey('comic_next_action'), Icons.skip_next),
@@ -110,15 +109,21 @@ void main() {
     final continuing = tester.widget<FloatingActionButton>(
       find.byKey(const ValueKey('comic_continue_action')),
     );
-    final backToTop = tester.widget<FloatingActionButton>(
+    final backToTop = tester.widget<FilledButton>(
       find.byKey(const ValueKey('comic_back_to_top_action')),
     );
     expect(next.backgroundColor, cs.primaryContainer);
     expect(next.foregroundColor, cs.onPrimaryContainer);
-    for (final secondary in [continuing, backToTop]) {
-      expect(secondary.backgroundColor, cs.secondaryContainer);
-      expect(secondary.foregroundColor, cs.onSecondaryContainer);
-    }
+    expect(continuing.backgroundColor, cs.secondaryContainer);
+    expect(continuing.foregroundColor, cs.onSecondaryContainer);
+    expect(
+      backToTop.style?.backgroundColor?.resolve(const <WidgetState>{}),
+      cs.secondaryContainer,
+    );
+    expect(
+      backToTop.style?.foregroundColor?.resolve(const <WidgetState>{}),
+      cs.onSecondaryContainer,
+    );
   });
 
   testWidgets('没有下一话时继续阅读使用主色', (tester) async {
@@ -151,7 +156,7 @@ void main() {
     final backToTop = find.byTooltip('回到顶部');
     expect(calls, ['continue', 'next', 'back_to_top']);
     expect(tester.getSize(backToTop).shortestSide, greaterThanOrEqualTo(48));
-    expect(find.byIcon(Icons.vertical_align_top), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
   });
 
   testWidgets('回顶的显隐不改变右侧阅读按钮的位置', (tester) async {
@@ -180,11 +185,9 @@ void main() {
     );
     expect(find.byKey(const ValueKey('comic_continue_action')), findsNothing);
     expect(find.byKey(const ValueKey('comic_next_action')), findsNothing);
-    final backToTop = find.byType(FloatingActionButton);
+    final backToTop = find.byKey(const ValueKey('comic_back_to_top_action'));
     expect(backToTop, findsOneWidget);
-    expect(
-      tester.getTopLeft(backToTop).dx,
-      tester.getTopLeft(find.byType(ComicDetailReadingActions)).dx,
-    );
+    expect(tester.widget<FilledButton>(backToTop), isNotNull);
+    expect(tester.getSize(backToTop), const Size.square(52));
   });
 }

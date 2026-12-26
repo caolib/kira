@@ -50,33 +50,31 @@ class ChapterCommentToolbar extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Flexible(
-          child: FilledButton.icon(
-            key: const ValueKey('chapter_comment_action'),
-            style: buttonStyle.copyWith(
-              backgroundColor: WidgetStatePropertyAll(cs.primary),
-              foregroundColor: WidgetStatePropertyAll(cs.onPrimary),
-            ),
-            onPressed: onComment,
-            icon: const Icon(Icons.comment_outlined),
-            label: Text(
-              l10n.chapterCommentsComment,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+        SizedBox.square(
+          dimension: 52,
+          child: Tooltip(
+            message: l10n.chapterCommentsComment,
+            child: FilledButton(
+              key: const ValueKey('chapter_comment_action'),
+              style: squareStyle.copyWith(
+                backgroundColor: WidgetStatePropertyAll(cs.primary),
+                foregroundColor: WidgetStatePropertyAll(cs.onPrimary),
+              ),
+              onPressed: onComment,
+              child: const Icon(Icons.comment_outlined),
             ),
           ),
         ),
         const SizedBox(width: AppSpacing.sm),
-        Flexible(
-          child: FilledButton.icon(
-            key: const ValueKey('chapter_catalog_action'),
-            style: buttonStyle,
-            onPressed: onCatalog,
-            icon: const Icon(Icons.list_rounded),
-            label: Text(
-              l10n.chapterCommentsCatalog,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+        SizedBox.square(
+          dimension: 52,
+          child: Tooltip(
+            message: l10n.chapterCommentsCatalog,
+            child: FilledButton(
+              key: const ValueKey('chapter_catalog_action'),
+              style: squareStyle,
+              onPressed: onCatalog,
+              child: const Icon(Icons.list),
             ),
           ),
         ),

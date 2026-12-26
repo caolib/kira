@@ -73,6 +73,8 @@ void main() {
         expect(rect.bottom, closeTo(close.bottom, 0.01));
         expect(rect.height, 52);
       }
+      expect(comment.size, const Size.square(52));
+      expect(catalog.size, const Size.square(52));
       expect(top.size, const Size.square(52));
       expect(close.size, const Size.square(52));
       expect(top.left, closeTo(close.left, 0.01));
@@ -125,7 +127,8 @@ void main() {
       await tester.tap(action(name));
     }
     expect(calls, ['comment', 'catalog', 'next', 'top', 'close']);
-    expect(find.text('目录'), findsOneWidget);
+    expect(find.byTooltip('评论'), findsOneWidget);
+    expect(find.byTooltip('目录'), findsOneWidget);
     expect(find.byTooltip('回到顶部'), findsOneWidget);
     expect(find.byTooltip('关闭'), findsOneWidget);
   });
@@ -138,6 +141,6 @@ void main() {
       find.byWidgetPredicate((widget) => widget is FilledButton),
       findsNWidgets(4),
     );
-    expect(find.text('目录'), findsOneWidget);
+    expect(find.byTooltip('目录'), findsOneWidget);
   });
 }
