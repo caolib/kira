@@ -55,105 +55,48 @@ extension _ComicDetailLastBrowse on _ComicDetailPageState {
   Future<void> _syncNextBrowseChapter() async {
     if (!mounted) return;
 
-    final currentChapter = _chapterByUuid(_lastBrowseId);
-    final canShowNext =
-        currentChapter != null &&
-        _isLastBrowseComplete &&
-        currentChapter.next != null;
-
-    if (!canShowNext) {
-      if (_nextBrowseChapter != null || _nextBrowseChapterSourceId != null) {
-        _setState(() {
-          _nextBrowseChapter = null;
-          _nextBrowseChapterListPage = null;
-          _nextBrowseChapterSourceId = null;
-        });
-      }
-      return;
-    }
-
-    final nextUuid = currentChapter.next!;
-    final cachedNext = _chapterByUuid(nextUuid);
-    if (cachedNext != null) {
-      if (_nextBrowseChapter?.uuid != cachedNext.uuid) {
-        _setState(() {
-          _nextBrowseChapter = cachedNext;
-          _nextBrowseChapterListPage = _chapterPage;
-          _nextBrowseChapterSourceId = nextUuid;
-        });
-      }
-      return;
-    }
-
-    if (_loadingNextBrowseChapter && _nextBrowseChapterSourceId == nextUuid) {
-      return;
-    }
-
-    final group = _selectedGroup;
-    _loadingNextBrowseChapter = true;
-    _nextBrowseChapterSourceId = nextUuid;
-    try {
-      final nextPage = _chapterPage < _totalPages - 1 ? _chapterPage + 1 : null;
-      Chapter? nextChapter;
-      if (nextPage != null) {
-        final cacheKey = '$_selectedGroup:$nextPage';
-        final cached = _chapterPageCache[cacheKey];
+    // 切组再切回时分组和 UUID 都可能相同，预取只能更新它所属的那次目录。
+    final request = ++_nextBrowseRequest;
+    final nextUuid = _isLastBrowseComplete
+        ? _chapterByUuid(_lastBrowseId)?.next
+        : null;
+    var nextChapter = _chapterByUuid(nextUuid);
+    var nextPage = _chapterPage;
+    if (nextUuid != null && nextChapter == null && nextPage + 1 < _totalPages) {
+      nextPage++;
+      final group = _selectedGroup;
+      final cacheKey = '$group:$nextPage';
+      try {
         final result =
-            cached ??
+            _chapterPageCache[cacheKey] ??
             await _api.manga.getChapterList(
               widget.pathWord,
-              group: _selectedGroup,
+              group: group,
               offset: nextPage * _ComicDetailPageState._pageSize,
             );
-        if (!mounted ||
-            group != _selectedGroup ||
-            _nextBrowseChapterSourceId != nextUuid) {
-          return;
-        }
-        if (cached == null) {
-          _chapterPageCache[cacheKey] = result;
-        }
+        if (!mounted || request != _nextBrowseRequest) return;
+        _chapterPageCache[cacheKey] = result;
         for (final chapter in result.list) {
           if (chapter.uuid == nextUuid) {
             nextChapter = chapter;
             break;
           }
         }
-      }
-
-      if (nextChapter != null &&
-          mounted &&
-          _lastBrowseId == currentChapter.uuid) {
-        _setState(() {
-          _nextBrowseChapter = nextChapter;
-          _nextBrowseChapterListPage = nextPage;
-        });
-      } else if (mounted && _lastBrowseId == currentChapter.uuid) {
-        _setState(() {
-          _nextBrowseChapter = null;
-          _nextBrowseChapterListPage = null;
-        });
-      }
-    } catch (e, stack) {
-      unawaited(
-        AppLogger.instance.recordWarning(
-          e,
-          stackTrace: stack,
-          source: 'comic_detail.next_browse_chapter',
-        ),
-      );
-      if (mounted &&
-          group == _selectedGroup &&
-          _nextBrowseChapterSourceId == nextUuid) {
-        _setState(() {
-          _nextBrowseChapter = null;
-          _nextBrowseChapterListPage = null;
-        });
-      }
-    } finally {
-      if (group == _selectedGroup && _nextBrowseChapterSourceId == nextUuid) {
-        _loadingNextBrowseChapter = false;
+      } catch (e, stack) {
+        unawaited(
+          AppLogger.instance.recordWarning(
+            e,
+            stackTrace: stack,
+            source: 'comic_detail.next_browse_chapter',
+          ),
+        );
+        if (!mounted || request != _nextBrowseRequest) return;
       }
     }
+    if (nextChapter == null && _nextBrowseChapter == null) return;
+    _setState(() {
+      _nextBrowseChapter = nextChapter;
+      _nextBrowseChapterListPage = nextChapter == null ? null : nextPage;
+    });
   }
 }

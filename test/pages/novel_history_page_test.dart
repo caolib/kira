@@ -23,6 +23,7 @@ import 'package:kira/theme/app_icon_sizes.dart';
 import 'package:kira/utils/novel_reading_store.dart';
 import 'package:kira/utils/reading_history.dart';
 import 'package:kira/utils/time_format.dart';
+import 'package:kira/widgets/load_more_footer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../novel_api_test.dart' show NovelTestUser;
@@ -64,6 +65,7 @@ class _Api implements NovelApi {
   Future<NovelPage<NovelBrowseEntry>> Function(String scope, int offset)?
   respond;
   Object? clearError;
+  Completer<void>? clearGate;
 
   @override
   String get cacheScope => '${user.copyApiHost}:${user.copyToken ?? 'guest'}';
@@ -83,6 +85,7 @@ class _Api implements NovelApi {
     ++clearCalls;
     final error = clearError;
     if (error != null) throw error;
+    await clearGate?.future;
   }
 
   @override
@@ -185,6 +188,20 @@ class _Harness {
   EpubNovelReaderSource? epubSource;
   EpubLibrary? epubLibrary;
   GoRouter? router;
+
+  Future<void> mountOnline(WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          userManagerProvider.overrideWithValue(user),
+          novelApiProvider.overrideWithValue(api),
+          novelReadingStoreProvider.overrideWithValue(store),
+        ],
+        child: wrapWithApp(const NovelHistoryPage(), wrapInScaffold: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
 
   Future<void> mount(
     WidgetTester tester, {
@@ -477,6 +494,166 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('在线轻小说历史刷新首屏为空时拒绝尚未移除的加载更多操作', (tester) async {
+    final h = _Harness();
+    h.api.respond = (_, _) async => h.api.calls.length == 1
+        ? _page([_onlineEntry('旧记录')], total: 5)
+        : _page([], total: 5);
+    await h.mountOnline(tester);
+    final footer = tester.widget<LoadMoreFooter>(find.byType(LoadMoreFooter));
+    await tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+        .onRefresh();
+    // 新首屏已返回但还没重建，旧按钮仍能收到点击。
+    footer.onPressed();
+    await tester.pumpAndSettle();
+    expect(h.api.calls.map((call) => call.$2), [0, 0]);
+    expect(find.text('还没有轻小说浏览记录'), findsOneWidget);
+    expect(find.byType(LoadMoreFooter), findsNothing);
+  });
+
+  testWidgets('在线轻小说历史续页为空后停止分页，刷新失败不丢失服务端总数', (tester) async {
+    final h = _Harness();
+    h.api.respond = (_, offset) async {
+      if (h.api.calls.length == 3) throw StateError('刷新失败');
+      return _page(
+        offset == 0 ? [_onlineEntry('甲')] : [],
+        offset: offset,
+        total: 5,
+      );
+    };
+    await h.mountOnline(tester);
+    await tester.tap(find.textContaining('1/5'));
+    await tester.pumpAndSettle();
+    await tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+        .onRefresh();
+    await tester.pumpAndSettle();
+    expect(h.api.calls.map((call) => call.$2), [0, 1, 0]);
+    expect(find.text('甲'), findsOneWidget);
+    expect(find.text('共 5 条轻小说浏览记录'), findsOneWidget);
+    expect(find.byType(LoadMoreFooter), findsNothing);
+  });
+
+  testWidgets('在线轻小说历史刷新失败后从去重前的偏移续页，服务端偏移未前进时停止', (tester) async {
+    final h = _Harness();
+    h.api.respond = (_, offset) async {
+      if (h.api.calls.length == 2) throw StateError('历史刷新失败');
+      return _page([_onlineEntry('甲'), _onlineEntry('甲')], total: 5);
+    };
+    await h.mountOnline(tester);
+    await tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+        .onRefresh();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('历史刷新失败'), findsOneWidget);
+    expect(find.text('甲'), findsOneWidget);
+    await tester.tap(find.textContaining('2/5'));
+    await tester.pumpAndSettle();
+    expect(h.api.calls.map((call) => call.$2), [0, 0, 2]);
+    expect(find.text('甲'), findsOneWidget);
+    expect(find.byType(LoadMoreFooter), findsNothing);
+  });
+
+  testWidgets('在线轻小说历史从游客首次登录后立即加载', (tester) async {
+    final h = _Harness();
+    h.user.copyToken = null;
+    await h.mountOnline(tester);
+    expect(h.api.calls, isEmpty);
+    h.user.copyToken = 'account-b';
+    await tester.pumpAndSettle();
+    expect(h.api.calls, [(h.api.cacheScope, 0)]);
+    expect(find.text('线上小说'), findsOneWidget);
+  });
+
+  for (final changeToken in [true, false]) {
+    testWidgets('在线轻小说历史过期后${changeToken ? '更换账号' : '同账号重新登录'}只重载一次', (
+      tester,
+    ) async {
+      final h = _Harness();
+      h.api.respond = (_, _) async {
+        if (h.api.calls.length == 1) {
+          throw const NovelApiException('会话过期', code: 401);
+        }
+        return _page([_onlineEntry('登录后小说')]);
+      };
+      await h.mount(tester, combined: false);
+      await _confirm(tester, true);
+      expect(find.text('login:true'), findsOneWidget);
+      if (changeToken) {
+        h.user.copyToken = 'account-b';
+        await _settle(tester);
+      }
+      h.router!.pop(true);
+      await _settle(tester);
+      expect(h.api.calls, hasLength(2));
+      expect(find.text('登录后小说'), findsOneWidget);
+    });
+  }
+
+  testWidgets('在线轻小说历史清空确认时切换再切回原账号，旧确认失效', (tester) async {
+    final h = _Harness();
+    await h.mountOnline(tester);
+    await tester.tap(find.byTooltip('清空浏览记录'));
+    await tester.pumpAndSettle();
+    h.user.copyToken = 'account-b';
+    h.user.copyToken = 'account-a';
+    await _confirm(tester, true);
+    expect(h.api.clearCalls, 0);
+    expect(find.text('线上小说'), findsOneWidget);
+  });
+
+  testWidgets('在线轻小说历史切换后立即加载，旧清空成功不解除新账号的清空保护', (tester) async {
+    final h = _Harness();
+    h.api.respond = (scope, _) async =>
+        _page([_onlineEntry(scope.endsWith('account-a') ? '旧账号小说' : '新账号小说')]);
+    final oldClear = Completer<void>();
+    h.api.clearGate = oldClear;
+    await h.mountOnline(tester);
+    await tester.tap(find.byTooltip('清空浏览记录'));
+    await tester.pumpAndSettle();
+    await _confirm(tester, true);
+    expect(h.api.clearCalls, 1);
+    h.user.copyToken = 'account-b';
+    await tester.pumpAndSettle();
+    expect(find.text('新账号小说'), findsOneWidget);
+    final newClear = Completer<void>();
+    h.api.clearGate = newClear;
+    await tester.tap(find.byTooltip('清空浏览记录'));
+    await tester.pumpAndSettle();
+    await _confirm(tester, true);
+    expect(h.api.clearCalls, 2);
+    oldClear.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('新账号小说'), findsOneWidget);
+    expect(find.text('已清空轻小说浏览记录'), findsNothing);
+    final clear = find.widgetWithIcon(IconButton, Icons.delete_outline);
+    expect(tester.widget<IconButton>(clear).onPressed, isNull);
+    expect(h.api.calls, hasLength(2));
+    newClear.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('还没有轻小说浏览记录'), findsOneWidget);
+  });
+
+  testWidgets('在线轻小说历史切回原账号后忽略过期清空请求的 401 错误', (tester) async {
+    final h = _Harness();
+    final oldClear = Completer<void>();
+    h.api.clearGate = oldClear;
+    await h.mountOnline(tester);
+    await tester.tap(find.byTooltip('清空浏览记录'));
+    await tester.pumpAndSettle();
+    await _confirm(tester, true);
+    h.user.copyToken = 'account-b';
+    h.user.copyToken = 'account-a';
+    await tester.pumpAndSettle();
+    oldClear.completeError(const NovelApiException('旧清空失败', code: 401));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.textContaining('旧清空失败'), findsNothing);
+    expect(find.text('线上小说'), findsOneWidget);
+    expect(h.api.calls, hasLength(3));
+  });
 
   testWidgets('online clear confirms and never removes local records', (
     tester,

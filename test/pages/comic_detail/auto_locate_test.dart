@@ -8,10 +8,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kira/api/api_client.dart';
 import 'package:kira/api/manga/manga_api.dart';
+import 'package:kira/api/user/user_api.dart';
 import 'package:kira/models/chapter.dart';
 import 'package:kira/models/comic.dart' hide Theme;
 import 'package:kira/models/reader_settings.dart';
+import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/comic_detail_page.dart';
+import 'package:kira/repositories/comic_detail_repository.dart';
 import 'package:kira/routing/app_router.dart';
 import 'package:kira/utils/download_manager.dart';
 import 'package:kira/utils/reading_history.dart';
@@ -107,11 +110,90 @@ class _GroupedManga extends _Manga {
   }
 }
 
+class _CollectManga extends _Manga {
+  _CollectManga() : super(total: 1);
+
+  final queries = <Completer<Map<String, dynamic>>>[];
+  final toggles = <Completer<void>>[];
+  Completer<void>? delayNextPage;
+
+  @override
+  Future<({List<Chapter> list, int total})> getChapterList(
+    String pathWord, {
+    String group = 'default',
+    int limit = 100,
+    int offset = 0,
+  }) async {
+    final delay = delayNextPage;
+    delayNextPage = null;
+    if (delay != null) await delay.future;
+    return super.getChapterList(
+      pathWord,
+      group: group,
+      limit: limit,
+      offset: offset,
+    );
+  }
+
+  @override
+  Future<Comic> getComicDetail(String pathWord) async =>
+      (await super.getComicDetail(pathWord)).copyWith(uuid: 'comic-id');
+
+  @override
+  Future<Map<String, dynamic>> getComicQuery(String pathWord) {
+    final query = Completer<Map<String, dynamic>>();
+    queries.add(query);
+    return query.future;
+  }
+
+  @override
+  Future<void> toggleCollect(String comicId, {required bool collect}) {
+    final toggle = Completer<void>();
+    toggles.add(toggle);
+    return toggle.future;
+  }
+}
+
+class _PrefetchManga extends _GroupedManga {
+  final nextPages = <Completer<String>>[];
+
+  @override
+  Future<({List<Chapter> list, int total})> getChapterList(
+    String pathWord, {
+    String group = 'default',
+    int limit = 100,
+    int offset = 0,
+  }) async {
+    if (group != 'short' || offset != 100) {
+      return super.getChapterList(
+        pathWord,
+        group: group,
+        limit: limit,
+        offset: offset,
+      );
+    }
+    final name = Completer<String>();
+    nextPages.add(name);
+    return (
+      list: [Chapter(uuid: 'next', index: 100, name: await name.future)],
+      total: 101,
+    );
+  }
+}
+
+class _User extends Fake implements UserApi {
+  @override
+  void clearAuthState() {}
+}
+
 class _Client extends Fake implements ApiClient {
   _Client(this.manga);
 
   @override
   final MangaApi manga;
+
+  @override
+  final UserApi user = _User();
 }
 
 void main() {
@@ -193,6 +275,7 @@ void main() {
     WidgetTester tester,
     _Manga manga, {
     bool reduceMotion = false,
+    bool settle = true,
     Brightness brightness = Brightness.light,
     Widget child = const ComicDetailPage(pathWord: _pathWord),
   }) async {
@@ -210,7 +293,11 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+    }
   }
 
   for (final size in [const Size(375, 667), const Size(840, 420)]) {
@@ -511,6 +598,239 @@ void main() {
       );
       expect(find.widgetWithText(ChapterCard, '短篇末话'), findsOneWidget);
       expect(find.textContaining('过期的番外错误'), findsNothing);
+    });
+  }
+
+  Future<void> refresh(WidgetTester tester) async {
+    unawaited(
+      tester
+          .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+          .onRefresh(),
+    );
+    await tester.pump();
+  }
+
+  FilledButton collectButton(WidgetTester tester) =>
+      tester.widget<FilledButton>(
+        find.ancestor(
+          of: find.byIcon(Icons.favorite_border),
+          matching: find.byWidgetPredicate((w) => w is FilledButton),
+        ),
+      );
+
+  testWidgets('旧收藏查询不能覆盖刷新后的手动收藏或回写缓存', (tester) async {
+    screen(tester, const Size(480, 920));
+    final manga = _CollectManga();
+    await openDetail(tester, manga);
+    await refresh(tester);
+    expect(manga.queries, hasLength(2));
+    manga.queries.last.complete({});
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.favorite_border));
+    await tester.pump();
+    manga.toggles.single.complete();
+    await tester.pumpAndSettle();
+    final repo = ComicDetailRepository(_pathWord);
+    expect((await repo.loadFromCache())?.isCollected, isTrue);
+    await repo.invalidateCache();
+
+    manga.queries.first.complete({});
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    expect(await repo.loadFromCache(), isNull);
+  });
+
+  testWidgets('旧收藏查询失败不提前启用按钮或结束新刷新', (tester) async {
+    screen(tester, const Size(480, 920));
+    final manga = _CollectManga();
+    await openDetail(tester, manga);
+    manga.queries.single.complete({});
+    await tester.pumpAndSettle();
+    await refresh(tester);
+    await refresh(tester);
+    expect(manga.queries, hasLength(3));
+    manga.queries[1].completeError(StateError('旧查询失败'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(collectButton(tester).onPressed, isNull);
+    expect(
+      find.byKey(const ValueKey('comic_detail_refreshing')),
+      findsOneWidget,
+    );
+    manga.queries.last.completeError(StateError('新查询失败'));
+    await tester.pumpAndSettle();
+    expect(collectButton(tester).onPressed, isNotNull);
+    expect(find.byKey(const ValueKey('comic_detail_refreshing')), findsNothing);
+  });
+
+  testWidgets('旧刷新被目录请求阻塞时，恢复后不再发起过期收藏查询', (tester) async {
+    screen(tester, const Size(480, 920));
+    final manga = _CollectManga();
+    await openDetail(tester, manga);
+    manga.queries.single.complete({});
+    await tester.pumpAndSettle();
+    final delayed = manga.delayNextPage = Completer<void>();
+    await refresh(tester);
+    expect(manga.delayNextPage, isNull);
+    await refresh(tester);
+    manga.queries.last.complete({'collect': 1});
+    await tester.pumpAndSettle();
+    final count = manga.queries.length;
+    delayed.complete();
+    await tester.pump();
+    expect(manga.queries, hasLength(count));
+    expect(find.byIcon(Icons.favorite), findsOneWidget);
+  });
+
+  testWidgets('收藏提交期间刷新不以旧服务端值覆盖本次操作', (tester) async {
+    screen(tester, const Size(480, 920));
+    final manga = _CollectManga();
+    await openDetail(tester, manga);
+    manga.queries.single.complete({});
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.favorite_border));
+    await tester.pump();
+    await refresh(tester);
+    if (!manga.queries.last.isCompleted) manga.queries.last.complete({});
+    await tester.pump();
+    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    expect(
+      (await ComicDetailRepository(_pathWord).loadFromCache())?.isCollected,
+      isFalse,
+      reason: '目录刷新不能把尚未确认的收藏写进缓存',
+    );
+    manga.toggles.single.complete();
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    expect(
+      (await ComicDetailRepository(_pathWord).loadFromCache())?.isCollected,
+      isTrue,
+    );
+  });
+
+  Future<void> login(String id) => UserManager().saveLogin(
+    token: 'token-$id',
+    userId: id,
+    username: id,
+    nickname: id,
+    avatar: '',
+    loginSource: 'hotmanga',
+    fillOnlyIfEmpty: false,
+  );
+
+  testWidgets('详情缓存只向原账号展示已确认的收藏，换号后查询失败也不沿用', (tester) async {
+    screen(tester, const Size(480, 920));
+    final manga = _CollectManga();
+    await UserManager().init();
+    await login('a');
+    await openDetail(tester, manga);
+    manga.queries.single.complete({'collect': 1});
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+
+    await openDetail(tester, manga, settle: false);
+    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    manga.queries.last.complete({'collect': 1});
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+
+    await login('b');
+    await openDetail(tester, manga, settle: false);
+    expect(find.byIcon(Icons.favorite), findsNothing);
+    expect(collectButton(tester).onPressed, isNull);
+    manga.queries.last.completeError(StateError('新账号查询失败'));
+    await tester.pumpAndSettle();
+    expect(collectButton(tester).onPressed, isNotNull);
+    expect(manga.queries, hasLength(3));
+  });
+
+  testWidgets('收藏刷新中切号，刷新标记由新账号查询收尾', (tester) async {
+    screen(tester, const Size(480, 920));
+    final manga = _CollectManga();
+    await UserManager().init();
+    await login('a');
+    await openDetail(tester, manga);
+    manga.queries.single.complete({});
+    await tester.pumpAndSettle();
+    await refresh(tester);
+    await login('b');
+    await tester.pump();
+    expect(manga.queries, hasLength(3));
+    manga.queries.last.complete({'collect': 1});
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('comic_detail_refreshing')), findsNothing);
+    manga.queries[1].complete({});
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.favorite), findsOneWidget);
+  });
+
+  testWidgets('切换漫画账号重新查询收藏，旧账号失败不能回滚新收藏', (tester) async {
+    screen(tester, const Size(480, 920));
+    final manga = _CollectManga();
+    await UserManager().init();
+    await login('a');
+    await openDetail(tester, manga);
+    manga.queries.single.complete({});
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.favorite_border));
+    await tester.pump();
+    await login('b');
+    await tester.pump();
+    expect(manga.queries, hasLength(2));
+    expect(collectButton(tester).onPressed, isNull);
+    manga.queries.last.complete({'collect': 1});
+    await tester.pumpAndSettle();
+    manga.toggles.single.completeError(StateError('旧账号收藏失败'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    expect(
+      (await ComicDetailRepository(_pathWord).loadFromCache())?.isCollected,
+      isTrue,
+    );
+  });
+
+  for (final fail in [false, true]) {
+    testWidgets('切组再切回同 UUID 时旧预取${fail ? '失败' : '成功'}不影响下一话和分页缓存', (
+      tester,
+    ) async {
+      screen(tester, const Size(480, 920));
+      final manga = _PrefetchManga();
+      await ReadingHistory.save(
+        pathWord: _pathWord,
+        group: 'short',
+        chapterUuid: 'current',
+        chapterName: '短篇第一百话',
+        page: 10,
+        totalPage: 10,
+      );
+      await openDetail(tester, manga);
+      await tester.tap(find.text('短篇(101)'));
+      await tester.pump();
+      manga.pending['short']!.complete(
+        Chapter(uuid: 'current', index: 99, name: '短篇第一百话', next: 'next'),
+      );
+      await tester.pumpAndSettle();
+      expect(manga.nextPages, hasLength(1));
+      await tester.tap(find.text('正篇(1)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('短篇(101)'));
+      await tester.pumpAndSettle();
+      expect(manga.nextPages, hasLength(2));
+      manga.nextPages.last.complete('新预取');
+      await tester.pumpAndSettle();
+      expect(find.text('新预取'), findsOneWidget);
+      if (fail) {
+        manga.nextPages.first.completeError(StateError('过期的预取失败'));
+      } else {
+        manga.nextPages.first.complete('旧预取');
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('新预取'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, '2'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ChapterCard, '新预取'), findsOneWidget);
+      expect(manga.nextPages, hasLength(2));
     });
   }
 

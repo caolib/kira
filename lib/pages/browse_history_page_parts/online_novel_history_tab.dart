@@ -12,7 +12,7 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
     with AutomaticKeepAliveClientMixin {
   late final _api = ref.read(novelApiProvider);
   late final _user = ref.read(userManagerProvider);
-  late String _scope = _api.cacheScope;
+  late String _scope;
   List<NovelBrowseEntry> _items = [];
   Object? _error;
   Object? _moreError;
@@ -22,7 +22,7 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
   bool _unauthorized = false;
   bool _showingLoginPrompt = false;
   int _generation = 0;
-  int _offset = 0;
+  int? _nextOffset;
   int _total = 0;
   Future<void>? _loadFuture;
 
@@ -32,6 +32,7 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
   @override
   void initState() {
     super.initState();
+    _scope = _api.cacheScope;
     _user.addListener(_onAccountChanged);
     if (_user.isCopyLoggedIn) unawaited(_load());
   }
@@ -49,17 +50,28 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
       scope == _api.cacheScope;
 
   void _onAccountChanged() {
-    if (!mounted || _scope == _api.cacheScope) return;
+    final scope = _api.cacheScope;
+    if (!mounted || _scope == scope) return;
+    _resetSession(scope);
+    if (_user.isCopyLoggedIn) unawaited(_load());
+  }
+
+  void _resetSession(String scope, {bool unauthorized = false}) {
     setState(() {
       ++_generation;
-      _scope = _api.cacheScope;
-      _items = [];
-      _offset = _total = 0;
-      _error = _moreError = null;
-      _loading = _loadingMore = _unauthorized = false;
+      _scope = scope;
+      _unauthorized = unauthorized;
+      _clearItems();
+      _loading = _loadingMore = _deleting = false;
       _loadFuture = null;
     });
-    if (_user.isCopyLoggedIn) unawaited(_load());
+  }
+
+  void _clearItems() {
+    _items = [];
+    _nextOffset = null;
+    _total = 0;
+    _error = _moreError = null;
   }
 
   void _log(Object error, StackTrace stack, String action) {
@@ -91,11 +103,7 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
     try {
       final page = await _api.getBrowseHistory();
       if (!_isCurrent(generation, scope)) return;
-      setState(() {
-        _items = _unique(page.list);
-        _offset = page.offset + page.list.length;
-        _total = page.total;
-      });
+      _applyPage(page, 0);
     } catch (error, stack) {
       if (!_isCurrent(generation, scope)) return;
       _log(error, stack, 'load');
@@ -111,20 +119,29 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
     }
   }
 
-  List<NovelBrowseEntry> _unique(Iterable<NovelBrowseEntry> items) {
-    final seen = <String>{};
-    return [
-      for (final item in items)
-        if (seen.add(item.book.pathWord)) item,
-    ];
+  void _applyPage(NovelPage<NovelBrowseEntry> page, int requestedOffset) {
+    final previous = requestedOffset == 0 ? const <NovelBrowseEntry>[] : _items;
+    final seen = previous.map((item) => item.book.pathWord).toSet();
+    // 重复项也消耗偏移；空页或偏移不前进时停止分页，不改写服务端总数。
+    final next = page.offset + page.list.length;
+    setState(() {
+      _items = [
+        ...previous,
+        for (final item in page.list)
+          if (seen.add(item.book.pathWord)) item,
+      ];
+      _nextOffset = page.hasMore && next > requestedOffset ? next : null;
+      _total = page.total;
+    });
   }
 
   Future<void> _loadMore() async {
+    final offset = _nextOffset;
     if (_loading ||
         _loadingMore ||
         _deleting ||
         _unauthorized ||
-        _offset >= _total) {
+        offset == null) {
       return;
     }
     final generation = _generation;
@@ -134,14 +151,9 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
       _moreError = null;
     });
     try {
-      final page = await _api.getBrowseHistory(offset: _offset);
+      final page = await _api.getBrowseHistory(offset: offset);
       if (!_isCurrent(generation, scope)) return;
-      setState(() {
-        _items = _unique([..._items, ...page.list]);
-        // 重复条目也消耗服务器分页偏移，不能用去重后的数量代替。
-        _offset = page.offset + page.list.length;
-        _total = page.list.isEmpty ? _offset : page.total;
-      });
+      _applyPage(page, offset);
     } catch (error, stack) {
       if (!_isCurrent(generation, scope)) return;
       _log(error, stack, 'load_more');
@@ -159,10 +171,9 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
   Future<void> _handleUnauthorized() async {
     if (!mounted) return;
     final scope = _scope;
-    setState(() {
-      _unauthorized = true;
-      _items = [];
-    });
+    // 登录页可能返回同一会话。先释放当前请求，避免重试等待自己。
+    _resetSession(scope, unauthorized: true);
+    final generation = _generation;
     if (_showingLoginPrompt) return;
     _showingLoginPrompt = true;
     try {
@@ -171,18 +182,23 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
         context,
         content: AppLocalizations.of(context)!.browseHistoryLoginExpiredContent,
       );
-      if (mounted && scope == _scope && login) await _login();
+      if (login && _isCurrent(generation, scope)) await _login();
     } finally {
       _showingLoginPrompt = false;
     }
   }
 
   Future<void> _login() async {
-    await context.pushNamed(
+    final generation = _generation;
+    final scope = _scope;
+    final loggedIn = await context.pushNamed<bool>(
       AppRoutes.login,
       queryParameters: {'copyOnly': 'true'},
     );
-    if (mounted && _user.isCopyLoggedIn) {
+    // 账号变化已由监听器加载，登录返回时只需补同一会话的重试。
+    if (loggedIn == true &&
+        _isCurrent(generation, scope) &&
+        _user.isCopyLoggedIn) {
       setState(() => _unauthorized = false);
       await _load();
     }
@@ -190,6 +206,7 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
 
   Future<void> _clearHistory() async {
     if (_deleting) return;
+    var generation = _generation;
     final scope = _scope;
     final l10n = AppLocalizations.of(context)!;
     setState(() => _deleting = true);
@@ -211,41 +228,32 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
           ],
         ),
       );
-      // 确认期间切换账号时，不能清空另一个账号的记录。
+      // 切换再切回同一账号也要作废确认；只有确认后才使在途读取失效。
       if (confirmed != true ||
-          !mounted ||
-          scope != _api.cacheScope ||
+          !_isCurrent(generation, scope) ||
           _unauthorized) {
         return;
       }
-      final generation = ++_generation;
+      generation = ++_generation;
       setState(() {
         _loading = _loadingMore = false;
         _loadFuture = null;
       });
       await _api.clearBrowseHistory();
       if (!mounted || !_isCurrent(generation, scope)) return;
-      setState(() {
-        _items = [];
-        _offset = _total = 0;
-        _error = _moreError = null;
-      });
+      setState(_clearItems);
       showToast(context, l10n.browseHistoryCleared(l10n.historyTabNovel));
     } catch (error, stack) {
+      if (!mounted || !_isCurrent(generation, scope)) return;
       _log(error, stack, 'clear');
-      if (mounted && scope == _api.cacheScope) {
-        showToast(
-          context,
-          l10n.browseHistoryClearFailed(novelErrorMessage(error)),
-          isError: true,
-        );
-        if (_isUnauthorized(error)) await _handleUnauthorized();
-      }
+      showToast(
+        context,
+        l10n.browseHistoryClearFailed(novelErrorMessage(error)),
+        isError: true,
+      );
+      if (_isUnauthorized(error)) await _handleUnauthorized();
     } finally {
-      if (mounted) {
-        setState(() => _deleting = false);
-        if (scope != _scope) unawaited(_load());
-      }
+      if (_isCurrent(generation, scope)) setState(() => _deleting = false);
     }
   }
 
@@ -407,12 +415,12 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
                 },
               ),
             ),
-            if (_offset < _total || _moreError != null)
+            if (_nextOffset case final offset?)
               SliverToBoxAdapter(
                 child: LoadMoreFooter(
                   loading: _loadingMore,
                   onPressed: _loadMore,
-                  label: l10n.loadMoreProgress(_offset, _total),
+                  label: l10n.loadMoreProgress(offset, _total),
                   detail: _moreError == null
                       ? null
                       : novelErrorMessage(_moreError),

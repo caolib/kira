@@ -1,8 +1,25 @@
 # 应用审查修复交接 · 2026-12-28
 
-**审查编号 01–18 已处理。第八批已完成漫画书架分页、下载队列及本地轻小说分卷删除保护，下一会话先处理在线轻小说历史。第五至八批改动均在工作区，未提交、未推送。**
+**审查编号 01–18 已处理，第一至八批已提交到本地 `main`，未推送。第九批三组异步请求修复均已完成并验证，仍在工作区，未提交、未推送。以本文件为准，临时交接中的「三个代理中断、尚未验证」已过期。**
 
-先执行 `git status --short --branch`，读 `CLAUDE.md` 和 `docs/app-review-2026-12-28.md` 第五节。开始第五批时工作区干净，`main` 指向 `6db7451`，领先 `origin/main` 三个提交。第一批 01、13、14 在 `ae8bd4d`，第二批 02、03 在 `e402823`，第三批 04、05 和第四批 06、15、16 在 `6db7451`。审查文档和本文件都已跟踪。保留第五至八批改动（含未跟踪的 `test/pages/browse_history_page_test.dart`），不自行提交或推送。
+先执行 `git status --short --branch`，读 `CLAUDE.md` 和 `docs/app-review-2026-12-28.md` 第五节。开始第九批时工作区干净，`main` 指向 `98c8e60`，领先 `origin/main` 六个提交。未经明确要求不提交或推送。
+
+- 第一批 01、13、14 在 `ae8bd4d`，第二批 02、03 在 `e402823`，第三批 04、05 和第四批 06、15、16 在 `6db7451`。
+- 第五批阅读定位、切组和在线目录在 `fed5340`；第七批搜索、漫画历史和第八批漫画书架分页在 `3f4db36`；第六批下载调度和第八批删除保护在 `98c8e60`。提交钩子将版本号从 `1.7.12+755` 递增至 `1.7.12+758`，`pubspec.lock` 未变。
+
+## 第九批已改文件
+
+- **在线轻小说历史**：`lib/pages/browse_history_page_parts/online_novel_history_tab.dart` 的 `_applyPage` 按原始条数推进，去重、空页及偏移未前进时保留服务端总数，刷新失败保留原分页。`_resetSession`、`_clearHistory`、`_login` 使旧读取、确认、清空和登录回调失效，切号立即加载，过期重登只重试一次。测试在 `test/pages/novel_history_page_test.dart`。
+- **小说书签**：`lib/pages/novel_reader_page.dart` 的 `_toggleBookmark` 统一工具栏和长按入口，新阅读会话重置操作锁，旧成功、失败和收尾不能影响新书。`_showParagraphMenu` 已校验会话与请求。测试在 `test/novel_reader_test.dart`。
+- **漫画详情**：`lib/pages/comic_detail_page.dart`、`lib/pages/comic_detail/comic_detail_actions.dart`、`lib/pages/comic_detail/comic_detail_build.dart`、`lib/pages/comic_detail/comic_detail_last_browse.dart`。详情刷新、收藏请求、下一话预取分别核对序号；切号重查收藏，当前请求负责收尾，提交中的临时值不进缓存。刷新作废旧目录和预取，切组再切回同 UUID 也不覆盖当前下一话或分页缓存。测试在 `test/pages/comic_detail/auto_locate_test.dart`。
+- **详情缓存**：`lib/repositories/comic_detail_repository.dart` 的 `ComicDetailData.collectScope` 复用漫画主账号摘要，令牌仅用于内存中的请求校验。无归属或账号不匹配时不预览旧收藏，不影响复用详情与目录；已同步 `docs/persistence-and-cache.md`。未改用户偏好和备份结构。
+
+## 第九批验证结果
+
+- 上轮干净工作区三个目标文件基线为 152 项通过。接手后历史页因两处残留 `_offset` 无法编译，改用 `_nextOffset`；书签单跑 112 项通过。漫画详情初跑原有 23 项通过、新增 7 项失败，复现过期查询覆盖、提前解锁、多发查询、切号不重查、旧预取成功或失败污染新结果。另复现跨账号缓存误用、切号后刷新标记未消失、过期重登重复请求（3 次而非 2 次）及同会话重试 `pumpAndSettle timed out`。修复后历史页 29 项、漫画详情 32 项单跑均通过。
+- `flutter test --no-pub test/pages/novel_history_page_test.dart test/pages/browse_history_page_test.dart test/widgets/novel_paged_controller_test.dart test/novel_reader_test.dart test/pages/novel_reader_page_paged_test.dart test/pages/comic_detail/auto_locate_test.dart test/pages/comic_detail/reading_actions_test.dart test/pages/comic_detail_chapter_card_test.dart test/pages/bookshelf_page_test.dart --reporter compact`：修正静态分析前后两次均 **280 项全部通过**。测试环境各有 4 条 `AppLogger init failed: MissingPluginException(No implementation found for method getApplicationDocumentsDirectory on channel plugins.flutter.io/path_provider)`，未影响断言。
+- 首次分析 2 条 `use_build_context_synchronously` 和 1 条 `curly_braces_in_flow_control_structures`，补显式 `mounted` 检查和花括号后 `flutter analyze --no-pub` 返回 `No issues found!`。本批 10 个 Dart 文件已格式化，复查 0 处变化。`git diff --check`、`git diff --exit-code HEAD -- pubspec.lock` 通过。
+- 已有调试会话存活。编辑过程中自动重载曾报 `_refreshingComic` setter 不存在，完成刷新阶段替换后已成功重载；最终 `run-kira` 返回 `✓ 热重载 (r)完成`，最近一次重载后日志未见新错误。未跑全量测试，未冷启动或进行真机交互验收。
 
 ## 第八批已改文件
 
@@ -22,7 +39,7 @@
 
 - **17 小说搜索总数**：`lib/pages/novel_search_tab.dart` 的 `searchResultSummary` 使用 `NovelPagedController.total`，不再用去重后的可见条数。`test/novel_search_tab_test.dart` 改用 `wrapWithApp`，新增 1 项验证首批 18 条显示总数 70、跨页去重后仍为 70、换关键词从零请求并显示新总数。
 - **18 漫画在线历史**：`lib/pages/browse_history_page_parts/comic_history_tab.dart` 的 `_load` 统一处理首屏、刷新和加载更多。成功才更新列表、服务端总数与 `_nextOffset`，失败保留旧分页状态；按非空 `comic.pathWord` 去重，按原始条数推进，空页终止。初始化时记录账号身份；刷新、切号和清空使旧请求失效，清空前后核对账号。
-- **回归测试**：新增 `test/pages/browse_history_page_test.dart`（未跟踪）8 项，使用模拟接口、内存凭据与模拟偏好，不访问真实账号。覆盖单页与多页刷新失败、分页重试、成功刷新替换、重复和空页、迟到的分页、清空及切换账号。
+- **回归测试**：新增 `test/pages/browse_history_page_test.dart`（已随 `3f4db36` 提交）8 项，使用模拟接口、内存凭据与模拟偏好，不访问真实账号。覆盖单页与多页刷新失败、分页重试、成功刷新替换、重复和空页、迟到的分页、清空及切换账号。
 
 ## 第七批验证结果
 
@@ -61,8 +78,6 @@
 
 每个会话聚焦一个可独立验证的子任务，尽量 18–80 轮；接近 60–75 轮或上下文较大时，先完成当前验证，更新本文件并提醒用户新开会话。以这里的批次顺序为准。先补失败用例再修，按项目规范验证；全量测试、冷启动均需用户明确同意。
 
-上轮只读审计的剩余线索（尚未在本轮复现或修改），按以下顺序逐项验证：
-
-1. **在线轻小说历史**：在 `test/pages/novel_history_page_test.dart` 补首屏空页但 `total > 0` 不再续页、旧账号清空未完成时切换账号立即加载的用例。查 `lib/pages/browse_history_page_parts/online_novel_history_tab.dart` 的 `_performLoad`、`_onAccountChanged` 与 `_deleting`；旧请求成功、失败、收尾均不能改变新账号。对照漫画历史 `test/pages/browse_history_page_test.dart` 与 `test/widgets/novel_paged_controller_test.dart`，不强行合并接口。
-2. **漫画详情异步失效**：查 `lib/pages/comic_detail_page.dart` 的 `_loadCollectState`，旧请求不可覆盖新收藏、写缓存或重置新请求的加载标志。`lib/pages/comic_detail/comic_detail_last_browse.dart` 的 `_syncNextBrowseChapter` 需验证快速切组再切回且 UUID 相同时的旧预取和旧收尾，保留第五批已有修复。参考 `test/pages/comic_detail/auto_locate_test.dart`。
-3. **小说阅读器书签**：查 `lib/pages/novel_reader_page.dart` 的 `_toggleBookmark` 和 `_toggleParagraphBookmark`，用可控异步响应验证旧会话的 `finally` 不会清掉新会话的 `_bookmarking`，同时检查新会话能正常开始操作。参考 `test/novel_reader_test.dart`。
+1. 第九批三个线索已闭环，当前没有待修的已复现失败。新会话先核对 `git status --short --branch` 和 `git diff --stat`，预期工作区为上列 10 个 Dart 文件、`docs/persistence-and-cache.md` 和本文件。不要重复套用临时交接的残留补丁。
+2. 如继续审查，建议只复核第九批差异，重点看切号与刷新交错、确认期间账号切回、缓存预览归属。新问题先写独立复现；未经明确要求不提交、不推送。
+3. 如需人工验收，获准后再验证在线历史重登与清空、快速切组和收藏、切书后书签。全量测试和冷启动另需明确同意。

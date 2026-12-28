@@ -3,6 +3,10 @@ part of '../comic_detail_page.dart';
 extension _ComicDetailUiBuilders on _ComicDetailPageState {
   Future<void> _refresh() async {
     _exitSelectionMode();
+    // 清缓存的同时作废旧目录和预取，避免详情返回前缓存被旧请求重新填满。
+    ++_chapterRequest;
+    ++_nextBrowseRequest;
+    _loadingChapters = _keepShowingCachedChapters = false;
     _chapterPageCache.clear();
     await _loadComic();
   }

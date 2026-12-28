@@ -428,16 +428,18 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
         );
   }
 
-  Future<void> _toggleBookmark() async {
+  /// 长按菜单指定段落，工具栏默认取视口中点；两者共用当前阅读会话的操作锁。
+  Future<void> _toggleBookmark({NovelReaderLocation? target}) async {
     if (_loading || _bookmarking) return;
-    final location = _viewerCenter ?? _viewerLocation;
+    final location = target ?? _viewerCenter ?? _viewerLocation;
     if (location == null || _content == null || _document == null) return;
-    final progress = _progressAt(location, DateTime.now());
     final session = _session;
     setState(() => _bookmarking = true);
     try {
-      final added = await _bookmarks.toggle(progress: progress);
-      if (!mounted || !_active(session)) return;
+      final added = await _bookmarks.toggle(
+        progress: _progressAt(location, DateTime.now()),
+      );
+      if (!_active(session)) return;
       setState(() => _bookmarksLoaded = true);
       // 添加/取消书签都不弹提示：添加有段落闪光确认，取消时书签
       // 标记消失本身已可见。
@@ -458,7 +460,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
         );
       }
     } finally {
-      if (mounted) setState(() => _bookmarking = false);
+      if (_active(session)) setState(() => _bookmarking = false);
     }
   }
 
@@ -533,6 +535,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
   void _beginSession() {
     final session = ++_session;
     ++_request;
+    _bookmarking = false;
     _pathWord = widget.pathWord;
     _localStatsTags = null;
     _volumeId = widget.volumeId;
@@ -1460,44 +1463,17 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
   /// 空行/空章节占位不接受书签（菜单项已禁用，这里再兜底）。
   Future<void> _toggleParagraphBookmark(NovelReaderAnchor anchor) async {
     final document = _document;
-    if (_bookmarking || document == null || document.itemCount == 0) return;
-    if (document.paragraphAt(document.itemFor(anchor)).text.trim().isEmpty) {
-      return;
-    }
+    if (document == null || document.itemCount == 0) return;
     final item = document.itemFor(anchor);
-    final location = NovelReaderLocation(
-      anchor: anchor,
-      itemIndex: item,
-      // 段落书签落在段首：进度按该段落在所属卷内的位置计算。
-      progress: document.progressAt(item, 0),
+    if (document.paragraphAt(item).text.trim().isEmpty) return;
+    await _toggleBookmark(
+      target: NovelReaderLocation(
+        anchor: anchor,
+        itemIndex: item,
+        // 段落书签落在段首：进度按该段落在所属卷内的位置计算。
+        progress: document.progressAt(item, 0),
+      ),
     );
-    final session = _session;
-    setState(() => _bookmarking = true);
-    try {
-      final added = await _bookmarks.toggle(
-        progress: _progressAt(location, DateTime.now()),
-      );
-      if (!mounted || !_active(session)) return;
-      setState(() => _bookmarksLoaded = true);
-      if (added) {
-        _showHighlight(anchor);
-      } else if (_isSameAnchor(_highlight, anchor)) {
-        _clearHighlight();
-      }
-    } catch (error, stack) {
-      _warn(error, stack, 'bookmarks.toggle');
-      if (mounted && _active(session)) {
-        showToast(
-          context,
-          AppLocalizations.of(
-            context,
-          )!.bookmarksUpdateFailedDetail(novelErrorMessage(error)),
-          isError: true,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _bookmarking = false);
-    }
   }
 
   void _setScreenOn(bool enabled) {

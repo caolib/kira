@@ -2,6 +2,7 @@ import '../api/api_client.dart';
 import '../models/cached_repository.dart';
 import '../models/chapter.dart';
 import '../models/comic.dart' hide Theme;
+import '../utils/json_helpers.dart';
 
 /// Wraps the comic detail data for cache storage.
 class ComicDetailData {
@@ -11,6 +12,8 @@ class ComicDetailData {
   final int chapterPage;
   final int chapterTotal;
   final bool isCollected;
+  // 详情和章节跨账号复用，只有收藏态需要校验主账号归属。
+  final String? collectScope;
 
   const ComicDetailData({
     required this.comic,
@@ -19,6 +22,7 @@ class ComicDetailData {
     required this.chapterPage,
     required this.chapterTotal,
     required this.isCollected,
+    this.collectScope,
   });
 
   factory ComicDetailData.fromJson(Map<String, dynamic> json) =>
@@ -33,6 +37,7 @@ class ComicDetailData {
         chapterPage: json['chapterPage'] as int? ?? 0,
         chapterTotal: json['chapterTotal'] as int? ?? 0,
         isCollected: json['isCollected'] == true,
+        collectScope: jsonString(json, 'collectScope').nullIfEmpty(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -42,6 +47,7 @@ class ComicDetailData {
     'chapterPage': chapterPage,
     'chapterTotal': chapterTotal,
     'isCollected': isCollected,
+    if (collectScope != null) 'collectScope': collectScope,
   };
 }
 

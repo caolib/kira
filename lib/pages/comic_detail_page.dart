@@ -12,6 +12,8 @@ import '../models/chapter.dart';
 import '../models/comic.dart' as comic_model;
 import '../models/comic.dart' hide Theme;
 import '../models/reader_settings.dart';
+import '../models/user_manager.dart';
+import '../repositories/bookshelf_repository.dart';
 import '../repositories/comic_detail_repository.dart';
 import '../routing/app_router.dart';
 import '../theme/app_icon_sizes.dart';
@@ -94,6 +96,8 @@ class ComicDetailPage extends StatefulWidget {
   State<ComicDetailPage> createState() => _ComicDetailPageState();
 }
 
+enum _RefreshStage { idle, detail, collect }
+
 class _ComicDetailPageState extends State<ComicDetailPage> {
   static const _continueReadingNameMaxLength = 10;
   static const _nextChapterNameMaxLength = 10;
@@ -117,7 +121,9 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
   final Set<String> _selectedChapterIds = {};
   String _selectedGroup = 'default';
   bool _loadingComic = true;
-  bool _refreshingComic = false;
+  _RefreshStage _refreshStage = _RefreshStage.idle;
+  bool get _refreshingComic => _refreshStage != _RefreshStage.idle;
+  int _comicRequest = 0;
   String? _comicError;
   int _chapterRequest = 0;
   bool _loadingChapters = false;
@@ -129,19 +135,21 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
   final Map<String, ({List<Chapter> list, int total})> _chapterPageCache = {};
   bool _briefExpanded = false;
   bool _reversed = false;
-  bool _isCollected = false;
-
-  /// 服务端收藏态是否仍在加载。与轻小说详情一致：未确认前按钮禁用，
-  /// 不能拿缓存里的旧值直接就当权威状态去翻转。
+  final _user = UserManager();
+  late ({String? scope, String? token}) _collectAccount;
+  ({String? scope, String? token}) get _currentAccount =>
+      (scope: ComicBookshelfRepository.scopeOf(_user), token: _user.token);
+  int _collectRequest = 0;
   bool _collectStateLoading = true;
-
-  /// 收藏请求是否在飞：防止连点发出多个切换请求。
-  bool _collecting = false;
+  // 乐观状态只用于按钮展示，目录刷新时仍缓存已确认的值。
+  bool _confirmedCollected = false;
+  bool? _pendingCollect;
+  bool get _collecting => _pendingCollect != null;
+  bool get _isCollected => _pendingCollect ?? _confirmedCollected;
   bool _selectionMode = false;
   Chapter? _nextBrowseChapter;
   int? _nextBrowseChapterListPage;
-  String? _nextBrowseChapterSourceId;
-  bool _loadingNextBrowseChapter = false;
+  int _nextBrowseRequest = 0;
   // Local reading history takes precedence over bookshelf record.
   late final String? _officialLastBrowseId;
   late final String? _officialLastBrowseName;
@@ -174,6 +182,8 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
     _officialLastBrowseName = widget.lastBrowseName;
     _lastBrowseId = widget.lastBrowseId;
     _lastBrowseName = widget.lastBrowseName;
+    _collectAccount = _currentAccount;
+    _user.addListener(_onAccountChanged);
     _downloads.addListener(_handleDownloadChanged);
     _bookmarkStore.addListener(_handleBookmarkChanged);
     _detailScrollController.addListener(_updateBackToTopVisibility);
@@ -183,6 +193,7 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
 
   @override
   void dispose() {
+    _user.removeListener(_onAccountChanged);
     _bookmarkStore.removeListener(_handleBookmarkChanged);
     _downloads.removeListener(_handleDownloadChanged);
     _locateHighlightTimer?.cancel();
@@ -249,9 +260,9 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
     final chapterRequest = _chapterRequest;
     unawaited(_initializeDownloads());
     await _loadFromCache();
-    if (!mounted) return;
+    if (!mounted || _comicRequest != 0) return;
     await _loadLocalHistory();
-    if (!mounted) return;
+    if (!mounted || _comicRequest != 0) return;
     await _loadComic(
       chapterRequest: chapterRequest,
       locateAfterLoad: locateOnEntry,
@@ -299,8 +310,7 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
     _readChapterUuids = <String>{...?record?.readChapterUuids};
     _nextBrowseChapter = null;
     _nextBrowseChapterListPage = null;
-    _nextBrowseChapterSourceId = null;
-    _loadingNextBrowseChapter = false;
+    ++_nextBrowseRequest;
   }
 
   Future<void> _loadFromCache() async {
@@ -327,7 +337,11 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
       _chapterListGroup = canReuseCachedChapters ? cachedGroup : null;
       _chapterTotal = canReuseCachedChapters ? cached.chapterTotal : 0;
       _chapterPage = canReuseCachedChapters ? cached.chapterPage : 0;
-      _isCollected = cached.isCollected;
+      if (_collectRequest == 0 &&
+          cached.collectScope != null &&
+          cached.collectScope == _collectAccount.scope) {
+        _confirmedCollected = cached.isCollected;
+      }
       _loadingComic = false;
     });
     await _syncNextBrowseChapter();
@@ -343,7 +357,8 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
         chapterPage: _chapterPage,
         chapterTotal: _chapterTotal,
         chapters: _chapters,
-        isCollected: _isCollected,
+        isCollected: _confirmedCollected,
+        collectScope: _collectAccount.scope,
       ),
     );
   }
@@ -363,23 +378,23 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
     int? chapterRequest,
     bool locateAfterLoad = false,
   }) async {
+    if (!mounted) return;
+    final request = ++_comicRequest;
+    // 从刷新开始就作废旧查询；已发出的手动收藏不能被刷新取消或覆盖。
+    final collectRequest = _collecting ? null : ++_collectRequest;
     chapterRequest ??= _chapterRequest;
-    final showRefreshNotice = _comic != null;
-    if (mounted) {
-      setState(() {
-        if (showRefreshNotice) {
-          _refreshingComic = true;
-        } else {
-          _loadingComic = true;
-        }
-      });
-    }
+    setState(() {
+      _refreshStage = _comic == null
+          ? _RefreshStage.idle
+          : _RefreshStage.detail;
+      _loadingComic = _comic == null;
+    });
 
     try {
       // 详情走 6h TTL 门控：命中缓存时这里不会发网络请求，但章节页与
       // 收藏态在下方照常拉新。
       final data = await _repo.load();
-      if (!mounted) return;
+      if (!mounted || request != _comicRequest) return;
       if (_comicError != null) setState(() => _comicError = null);
       final comic = data.comic;
       final selectedGroup = _resolveSelectedGroup(
@@ -408,9 +423,13 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
           locateAfterLoad: locateAfterLoad,
         );
       }
-      await _loadCollectState();
-      if (mounted && showRefreshNotice) {
-        setState(() => _refreshingComic = false);
+      if (!mounted || request != _comicRequest) return;
+      if (collectRequest != null && _isCurrentCollect(collectRequest)) {
+        // 刷新进入收藏阶段后，由当前账号的最新查询收尾。
+        if (_refreshingComic) _refreshStage = _RefreshStage.collect;
+        await _loadCollectState(collectRequest);
+      } else if (_refreshingComic) {
+        setState(() => _refreshStage = _RefreshStage.idle);
       }
     } catch (e, stack) {
       unawaited(
@@ -420,24 +439,36 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
           source: 'comic_detail.load',
         ),
       );
-      if (mounted) {
-        setState(() {
-          _loadingComic = false;
-          _refreshingComic = false;
-          // 加载中途失败时 _loadCollectState 可能压根没跑到，别把按钮锁死。
-          _collectStateLoading = false;
-          _comicError = NetworkError.message(e);
-        });
-      }
+      if (!mounted || request != _comicRequest) return;
+      setState(() {
+        _loadingComic = false;
+        _refreshStage = _RefreshStage.idle;
+        if (collectRequest == _collectRequest) _collectStateLoading = false;
+        _comicError = NetworkError.message(e);
+      });
     }
   }
 
-  Future<void> _loadCollectState() async {
-    if (mounted) setState(() => _collectStateLoading = true);
+  bool _isCurrentCollect(int request) =>
+      mounted &&
+      request == _collectRequest &&
+      _collectAccount == _currentAccount;
+
+  void _onAccountChanged() {
+    final account = _currentAccount;
+    if (!mounted || account == _collectAccount) return;
+    _collectAccount = account;
+    _pendingCollect = null;
+    _confirmedCollected = false;
+    unawaited(_loadCollectState(++_collectRequest));
+  }
+
+  Future<void> _loadCollectState(int request) async {
+    setState(() => _collectStateLoading = true);
     try {
       final query = await _api.manga.getComicQuery(widget.pathWord);
-      if (!mounted) return;
-      setState(() => _isCollected = query['collect'] != null);
+      if (!_isCurrentCollect(request)) return;
+      setState(() => _confirmedCollected = query['collect'] != null);
       await _saveCache();
     } catch (e, stack) {
       unawaited(
@@ -448,8 +479,14 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
         ),
       );
     } finally {
-      // 失败也要放开：按钮不能被永久禁用。
-      if (mounted) setState(() => _collectStateLoading = false);
+      if (_isCurrentCollect(request)) {
+        setState(() {
+          _collectStateLoading = false;
+          if (_refreshStage == _RefreshStage.collect) {
+            _refreshStage = _RefreshStage.idle;
+          }
+        });
+      }
     }
   }
 
@@ -499,7 +536,11 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
         _chapterTotal = result.total;
         _chapterPage = targetPage;
         _selectedGroup = targetGroup;
-        if (page == null) _applyHistory(record);
+        if (page == null) {
+          _applyHistory(record);
+        } else {
+          ++_nextBrowseRequest;
+        }
         _loadingChapters = false;
         _keepShowingCachedChapters = false;
         _selectionMode = false;

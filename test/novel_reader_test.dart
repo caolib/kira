@@ -244,6 +244,20 @@ NovelReadingProgress _progress({
   paragraphAlignment: alignment,
 );
 
+class _PendingBookmarks extends NovelBookmarkStore {
+  _PendingBookmarks(SharedPreferences prefs)
+    : super.forTesting(prefs: Future.value(prefs));
+
+  final requests = <({String book, Completer<bool> result})>[];
+
+  @override
+  Future<bool> toggle({required NovelReadingProgress progress}) {
+    final result = Completer<bool>();
+    requests.add((book: progress.pathWord, result: result));
+    return result.future;
+  }
+}
+
 late NovelBookmarkStore _bookmarks;
 
 Future<void> _mount(
@@ -1511,6 +1525,79 @@ void main() {
       },
     );
   }
+
+  for (final oldFromMenu in [false, true]) {
+    testWidgets('切书后旧${oldFromMenu ? '长按书签失败' : '工具栏书签成功'}不阻塞新书或提前解锁新操作', (
+      tester,
+    ) async {
+      final pending = _PendingBookmarks(store.preferences);
+      _bookmarks = pending;
+      final button = find.byKey(const ValueKey('novel-reader-bookmark'));
+      IconButton bookmarkButton() => tester.widget<IconButton>(button);
+      Future<void> toggle({required bool fromMenu}) async {
+        if (fromMenu) {
+          await _longPress(tester, find.text('v1 entry 0 paragraph 3'));
+          await tester.tap(find.text('书签'));
+        } else {
+          await _tapToolbar(tester, 'novel-reader-bookmark');
+        }
+        await _settle(tester);
+      }
+
+      await _mount(tester, repository, store);
+      final reader = tester.state(find.byType(NovelReaderPage));
+      await toggle(fromMenu: oldFromMenu);
+      expect(pending.requests.single.book, 'book');
+
+      // 两本书使用相同的卷和段落索引，旧书的闪光也不能出现在新书。
+      repository.content['v1'] = _volume(book: 'another');
+      await _mount(tester, repository, store, book: 'another');
+      expect(tester.state(find.byType(NovelReaderPage)), same(reader));
+      await _showToolbar(tester);
+      expect(bookmarkButton().onPressed, isNotNull);
+      await toggle(fromMenu: !oldFromMenu);
+      expect(pending.requests.map((r) => r.book), ['book', 'another']);
+      expect(bookmarkButton().onPressed, isNull);
+
+      if (oldFromMenu) {
+        pending.requests.first.result.completeError(StateError('旧书写入失败'));
+      } else {
+        pending.requests.first.result.complete(true);
+      }
+      await _settle(tester);
+      expect(find.textContaining('书签保存失败'), findsNothing);
+      expect(highlightBand(), findsNothing);
+      expect(bookmarkButton().onPressed, isNull);
+      await toggle(fromMenu: oldFromMenu);
+      expect(pending.requests, hasLength(2));
+
+      if (!oldFromMenu) {
+        pending.requests.last.result.completeError(StateError('新书写入失败'));
+        await _settle(tester);
+        expect(find.textContaining('新书写入失败'), findsOneWidget);
+        expect(bookmarkButton().onPressed, isNotNull);
+        await toggle(fromMenu: true);
+        expect(pending.requests, hasLength(3));
+      }
+      pending.requests.last.result.complete(true);
+      await _settle(tester);
+      expect(bookmarkButton().onPressed, isNotNull);
+      expect(highlightBand(), findsOneWidget);
+      await _remove(tester);
+    });
+  }
+
+  testWidgets('切书后不执行旧段落菜单的书签操作', (tester) async {
+    await _mount(tester, repository, store);
+    await _longPress(tester, find.text('v1 entry 0 paragraph 3'));
+    repository.content['v1'] = _volume(book: 'another');
+    await _mount(tester, repository, store, book: 'another');
+    await tester.tap(find.text('书签'));
+    await _settle(tester);
+    expect(_bookmarks.bookmarks, isEmpty);
+    expect(highlightBand(), findsNothing);
+    await _remove(tester);
+  });
 
   testWidgets(
     'bookmark anchor is explicit and never replaced by last reading',

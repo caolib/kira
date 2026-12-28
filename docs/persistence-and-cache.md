@@ -90,7 +90,7 @@ Future<T> load() async {
 | CopyTopicRepository（专题漫画） | `copy_topic_comics_v1_<pathWord>_<limit>_<offset>` | 3d | 是 | `cache_copy_topic_comics_v1_*` |
 | ComicBookshelfRepository | `bookshelf_comic_v2_<scope>_<ordering>` | 动态（书架缓存有效期） | 是 | `cache_bookshelf_comic_v2_*` |
 | NovelBookshelfRepository | `bookshelf_novel_v2_<scope>_<ordering>` | 动态（书架缓存有效期） | 是 | `cache_bookshelf_novel_v2_*` |
-| ComicDetailRepository | `comic_detail_$pathWord` | **无** | 否 | `cache_comic_detail_<pathWord>` |
+| ComicDetailRepository | `comic_detail_$pathWord` | 6h | 是（详情） | `cache_comic_detail_<pathWord>` |
 | SearchInitRepository | `search_init_v2` | 1h | 否 | `cache_search_init_v2` |
 
 HOT 首页缓存保存列表接口默认的 21 条排行，手机预览仍取 6 条，宽屏最多取三个完整行；`manga_home_v2` 避免沿用旧版仅含 6 条排行的缓存，COPY 缓存不变。
@@ -99,11 +99,13 @@ HOT 首页缓存保存列表接口默认的 21 条排行，手机预览仍取 6 
 
 漫画书架用 `lib/repositories/bookshelf_repository.dart` 的 `ComicBookshelfRepository.scopeOf` 对漫画主账号来源和稳定标识取摘要，按排序分开缓存，并校验内容中的 `scope` 和 `ordering`。无可用身份时不读写，不迁移归属不明的 `cache_bookshelf_comic`。令牌只用于判断在途请求是否有效，不写入书架缓存，也不参与缓存键计算。切换账号或排序时，页面清空原列表并忽略旧响应；本机阅读历史仍跨账号共用。
 
+漫画详情和目录按作品共用快照，`ComicDetailData.collectScope` 使用上述漫画主账号摘要。只有非空且匹配时才预览缓存的收藏状态；旧缓存缺少归属时只复用详情和目录。每次进入仍查询收藏状态，提交中的乐观状态不写入缓存。
+
 ### cacheKey 命名约定（新增 repository 必须遵守）
 - 业务类 cacheKey **不带 `cache_` 前缀**（`AppPersistentCache.fullKey` 自动加）。
 - 版本化用 `_v1` / `_v2` 后缀；结构变更时 bump 版本，旧 key 自动失效。
 - 按实体区分用 `_$identifier` 后缀（如 `comic_detail_$pathWord`）。
-- **明确设 TTL**，否则永久缓存只能靠 `invalidateCache()` 或手动清理（如 `ComicDetailRepository` 当前无 TTL，新增不要沿用此模式）。
+- **明确设 TTL**，否则永久缓存只能靠 `invalidateCache()` 或手动清理。
 
 ### 2.4 直接写 SharedPreferences 的业务数据（不走 `AppPersistentCache`）
 
