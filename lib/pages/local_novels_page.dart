@@ -46,6 +46,31 @@ class _LocalNovelsPageState extends ConsumerState<LocalNovelsPage> {
     novelDownloadManagerProvider,
   );
 
+  Future<void> _deleteNovels(Set<String> pathWords) async {
+    // 单本失败不影响后续作品。首个错误连同原始堆栈交给列表记录并展示。
+    AsyncError? firstFailure;
+    for (final pathWord in pathWords) {
+      try {
+        await _downloads.deleteNovel(pathWord);
+      } catch (error, stack) {
+        if (firstFailure == null) {
+          firstFailure = AsyncError(error, stack);
+        } else {
+          unawaited(
+            AppLogger.instance.recordWarning(
+              error,
+              stackTrace: stack,
+              source: 'local_novel.delete',
+            ),
+          );
+        }
+      }
+    }
+    if (firstFailure != null) {
+      Error.throwWithStackTrace(firstFailure.error, firstFailure.stackTrace);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -71,11 +96,7 @@ class _LocalNovelsPageState extends ConsumerState<LocalNovelsPage> {
       getLocalItems: () => _downloads.localNovels
           .map((entry) => NovelLocalContentEntry(entry))
           .toList(),
-      deleteLocalItems: (pathWords) async {
-        for (final pathWord in pathWords) {
-          await _downloads.deleteNovel(pathWord);
-        }
-      },
+      deleteLocalItems: _deleteNovels,
       onOpenDetail: (context, pathWord) => context.pushNamed(
         AppRoutes.localNovelDetail,
         pathParameters: {'pathWord': pathWord},

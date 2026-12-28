@@ -31,6 +31,42 @@ const _allVolumes = [
   NovelVolume(id: 'v3', name: '第三卷', bookPathWord: 'book'),
 ];
 
+class _BatchDownloads extends ChangeNotifier implements NovelDownloadManager {
+  _BatchDownloads(this.books);
+
+  final Set<String> books;
+  final attempts = <String>[];
+  String? failOn;
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  List<LocalNovelInfo> get localNovels => [
+    for (final id in books)
+      LocalNovelInfo(
+        book: NovelBook(pathWord: id, name: '小说$id'),
+        volumes: const [],
+        downloaded: const {},
+      ),
+  ];
+
+  @override
+  Future<void> deleteNovel(String pathWord) async {
+    attempts.add(pathWord);
+    notifyListeners();
+    await Future<void>.value();
+    if (pathWord == failOn) throw const FileSystemException('文件被占用');
+    books.remove(pathWord);
+    notifyListeners();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw StateError(
+    'Unexpected novel manager call: ${invocation.memberName}',
+  );
+}
+
 class _Fixture {
   _Fixture(this.root);
 
@@ -312,6 +348,59 @@ void main() {
     // 卡片显示已下载卷数，未下载的第三卷不计入。
     expect(find.text('已下载 2 卷'), findsOneWidget);
     expect(find.byType(LocalContentListPage), findsOneWidget);
+  });
+
+  Future<void> selectAllBooks(
+    WidgetTester tester,
+    _BatchDownloads manager,
+  ) async {
+    addTearDown(manager.dispose);
+    await _pump(tester, const LocalNovelsPage(), manager: manager, root: root);
+    await tester.tap(find.byTooltip('批量管理'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('全选'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> confirmDelete(WidgetTester tester, int count) async {
+    await tester.tap(find.byTooltip('删除'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('确定删除选中的 $count 部本地轻小说吗'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '删除'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('逐本删除前后连续通知不打断遍历，成功后退出多选', (tester) async {
+    final manager = _BatchDownloads({'a', 'b'});
+    await selectAllBooks(tester, manager);
+    await confirmDelete(tester, 2);
+    expect(tester.takeException(), isNull);
+    expect(manager.attempts, ['a', 'b']);
+    expect(manager.books, isEmpty);
+    expect(find.text('还没有本地轻小说'), findsOneWidget);
+    expect(find.text('已删除 2 部本地轻小说'), findsOneWidget);
+    expect(find.byTooltip('删除'), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('部分失败继续处理后续小说，显示实际结果和原因，重试只删除失败项', (tester) async {
+    final manager = _BatchDownloads({'a', 'b', 'c'})..failOn = 'b';
+    await selectAllBooks(tester, manager);
+    await confirmDelete(tester, 3);
+    expect(tester.takeException(), isNull);
+    expect(manager.attempts, ['a', 'b', 'c']);
+    expect(manager.books, {'b'});
+    expect(find.text('已选 1 部'), findsOneWidget);
+    expect(find.textContaining('已删除 2 部，1 部未删除'), findsOneWidget);
+    expect(find.textContaining('文件被占用'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+
+    manager.failOn = null;
+    await confirmDelete(tester, 1);
+    expect(manager.attempts, ['a', 'b', 'c', 'b']);
+    expect(find.text('已删除 1 部本地轻小说'), findsOneWidget);
+    expect(manager.books, isEmpty);
+    await tester.pump(const Duration(seconds: 2));
   });
 
   testWidgets('空列表显示轻小说的空态而不是漫画文案', (tester) async {

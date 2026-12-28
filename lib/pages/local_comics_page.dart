@@ -108,6 +108,7 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
   final _chapterGridKey = GlobalKey();
   final Set<String> _selectedChapterIds = {};
   bool _selectionMode = false;
+  bool _deleting = false;
   bool _reversed = true;
   bool _didPopAfterDeletion = false;
   bool _briefExpanded = false;
@@ -139,18 +140,17 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
   void _handleChanged() {
     if (!mounted) return;
     final info = _downloads.getLocalComicInfo(widget.pathWord);
-    if (info == null ||
-        _downloads.downloadedChapters(widget.pathWord).isEmpty) {
+    final chapters = _downloads.downloadedChapters(widget.pathWord);
+    if (info == null || chapters.isEmpty) {
       if (_didPopAfterDeletion) return;
       _didPopAfterDeletion = true;
       Navigator.pop(context);
       return;
     }
-    final validIds = _downloads
-        .downloadedChapters(widget.pathWord)
-        .map((item) => item.chapterUuid)
-        .toSet();
-    _selectedChapterIds.removeWhere((id) => !validIds.contains(id));
+    _selectedChapterIds.retainAll({
+      for (final chapter in chapters)
+        if (chapter.chapterGroup == _selectedGroup) chapter.chapterUuid,
+    });
     if (_selectedChapterIds.isEmpty) {
       _selectionMode = false;
     }
@@ -192,6 +192,7 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
     _locateHighlightTimer?.cancel();
     setState(() {
       _selectedGroup = group;
+      _selectedChapterIds.clear();
       _historyGroup = group;
       _lastBrowseId = null;
       _lastBrowseName = null;
@@ -618,39 +619,54 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
   }
 
   Future<void> _deleteSelected() async {
-    if (_selectedChapterIds.isEmpty) return;
-    final count = _selectedChapterIds.length;
+    if (_deleting || _selectedChapterIds.isEmpty) return;
+    final ids = Set<String>.unmodifiable(_selectedChapterIds);
     final l10n = AppLocalizations.of(context)!;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.deleteLocalChaptersTitle),
-        content: Text(l10n.deleteChaptersConfirm(count)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.cancelButton),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l10n.deleteButton),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
+    setState(() => _deleting = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(l10n.deleteLocalChaptersTitle),
+          content: Text(l10n.deleteChaptersConfirm(ids.length)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(l10n.cancelButton),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(l10n.deleteButton),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          confirmed != true ||
+          !_selectedChapterIds.containsAll(ids)) {
+        return;
+      }
 
-    await _downloads.deleteChapters(widget.pathWord, _selectedChapterIds);
-    if (!mounted) return;
-    showToast(context, l10n.deletedChaptersCount(count));
-    final remain = _downloads.downloadedChapters(widget.pathWord);
-    if (remain.isEmpty) {
-      return;
+      await _downloads.deleteChapters(widget.pathWord, ids);
+      if (mounted) showToast(context, l10n.deletedChaptersCount(ids.length));
+    } catch (error, stack) {
+      unawaited(
+        AppLogger.instance.recordWarning(
+          error,
+          stackTrace: stack,
+          source: 'local_comic.delete_chapters',
+        ),
+      );
+      if (mounted) {
+        showToast(
+          context,
+          NetworkError.message(error, l10n: l10n),
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _deleting = false);
     }
-    setState(() {
-      _selectedChapterIds.clear();
-      _selectionMode = false;
-    });
   }
 
   Future<void> _retryChapter(String chapterUuid) async {
@@ -665,10 +681,9 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final info = _downloads.getLocalComicInfo(widget.pathWord);
-    final chapters = _downloads.downloadedChapters(widget.pathWord);
     final grouped = _downloads.downloadedChaptersGrouped(widget.pathWord);
 
-    if (info == null || chapters.isEmpty) {
+    if (info == null || grouped.isEmpty) {
       return const Scaffold(body: Center(child: ExpressiveLoadingIndicator()));
     }
 
@@ -691,19 +706,12 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
     });
 
     // 初始化/校正当前选中分组：保持上次选择，否则回退到第一个分组。
-    final groupKeys = grouped.map((e) => e.group).toSet();
-    if (_selectedGroup == null || !groupKeys.contains(_selectedGroup)) {
-      _selectedGroup = grouped.isNotEmpty
-          ? grouped.first.group
-          : ReadingHistory.defaultGroup;
-    }
-    final selectedGroup = _selectedGroup!;
-    final selectedGroupChapters = grouped
+    final (group: selectedGroup, chapters: selectedGroupChapters) = grouped
         .firstWhere(
-          (e) => e.group == selectedGroup,
+          (entry) => entry.group == _selectedGroup,
           orElse: () => grouped.first,
-        )
-        .chapters;
+        );
+    _selectedGroup = selectedGroup;
     final nextChapter = _findNextDownloadedChapter(selectedGroupChapters);
 
     // 首次进入或删除导致分组变化时，按当前分组重新读取阅读记录。
@@ -956,13 +964,17 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
               onPressed: () => setState(() {
                 _selectedChapterIds
                   ..clear()
-                  ..addAll(chapters.map((item) => item.chapterUuid));
+                  ..addAll(
+                    selectedGroupChapters.map((item) => item.chapterUuid),
+                  );
               }),
               icon: const Icon(Icons.select_all),
               tooltip: l10n.selectAll,
             ),
             IconButton(
-              onPressed: _selectedChapterIds.isEmpty ? null : _deleteSelected,
+              onPressed: _deleting || _selectedChapterIds.isEmpty
+                  ? null
+                  : _deleteSelected,
               icon: const Icon(Icons.delete_outline),
               tooltip: l10n.deleteButton,
             ),

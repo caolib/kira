@@ -91,38 +91,27 @@ class _DisclaimerDialogState extends State<_DisclaimerDialog> {
       canPop: false,
       child: AlertDialog(
         title: Text(l10n.disclaimerTitle),
+        scrollable: true,
         content: SizedBox(
           width: dialogContentWidth(context, 420),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 280),
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final item in widget.items) ...[
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('• ', style: tt.bodyMedium),
-                            Expanded(child: Text(item, style: tt.bodyMedium)),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                      ],
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        l10n.disclaimerAgreeNote,
-                        style: tt.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
+              for (final item in widget.items) ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('• ', style: tt.bodyMedium),
+                    Expanded(child: Text(item, style: tt.bodyMedium)),
+                  ],
                 ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                l10n.disclaimerAgreeNote,
+                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
               ),
               const SizedBox(height: AppSpacing.lg),
               CheckboxListTile(

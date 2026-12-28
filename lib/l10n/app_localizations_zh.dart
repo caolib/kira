@@ -548,6 +548,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deleteToastSuffixComic => ' 部本地漫画';
 
   @override
+  String localDeleteResult(int removed, int remaining) {
+    return '已删除 $removed 部，$remaining 部未删除';
+  }
+
+  @override
   String get chapterUnit => '章';
 
   @override
@@ -5443,6 +5448,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get deleteToastSuffixComic => ' 部本地漫畫';
+
+  @override
+  String localDeleteResult(int removed, int remaining) {
+    return '已刪除 $removed 部，$remaining 部未刪除';
+  }
 
   @override
   String get chapterUnit => '章';

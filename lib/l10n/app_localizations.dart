@@ -1063,6 +1063,12 @@ abstract class AppLocalizations {
   /// **' 部本地漫画'**
   String get deleteToastSuffixComic;
 
+  /// No description provided for @localDeleteResult.
+  ///
+  /// In zh, this message translates to:
+  /// **'已删除 {removed} 部，{remaining} 部未删除'**
+  String localDeleteResult(int removed, int remaining);
+
   /// No description provided for @chapterUnit.
   ///
   /// In zh, this message translates to:

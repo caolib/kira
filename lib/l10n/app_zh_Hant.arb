@@ -308,6 +308,13 @@
   },
   "deleteToastPrefix": "已刪除 ",
   "deleteToastSuffixComic": " 部本地漫畫",
+  "localDeleteResult": "已刪除 {removed} 部，{remaining} 部未刪除",
+  "@localDeleteResult": {
+    "placeholders": {
+      "removed": {"type": "int"},
+      "remaining": {"type": "int"}
+    }
+  },
   "chapterUnit": "章",
   "generalTitle": "通用",
   "remoteNoticeTitle": "通知",

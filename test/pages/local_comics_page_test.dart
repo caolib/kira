@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kira/models/chapter.dart';
 import 'package:kira/models/comic.dart' hide Theme;
 import 'package:kira/models/reader_settings.dart';
 import 'package:kira/pages/local_comics_page.dart';
@@ -58,6 +59,7 @@ class _Harness {
     WidgetTester tester, {
     required Map<String, String> groups,
     required List<_ChapterSeed> seeds,
+    bool withPages = false,
   }) async {
     final tempDir = Directory.systemTemp.createTempSync('local_comic_test_');
     final comic = Comic(
@@ -81,7 +83,7 @@ class _Harness {
           chapterGroup: seed.group,
           chapterIndex: seed.order,
           chapterOrder: seed.order,
-          pageCount: 10,
+          pageCount: withPages ? 1 : 10,
           savedAt: DateTime(2026),
         ),
     ];
@@ -111,6 +113,25 @@ class _Harness {
           ).toJson(),
         ),
       );
+      if (withPages) {
+        final png = base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=',
+        );
+        for (final seed in seeds) {
+          final dir = await Directory('${comicDir.path}/${seed.uuid}').create();
+          final page = await File('${dir.path}/001.png').writeAsBytes(png);
+          final detail = ChapterDetail(
+            uuid: seed.uuid,
+            index: seed.order,
+            name: seed.name,
+            contents: [page.path],
+            isDownloaded: true,
+          );
+          await File(
+            '${dir.path}/chapter.json',
+          ).writeAsString(jsonEncode(detail.toDownloadJson()));
+        }
+      }
       manager = DownloadManager.forTesting(rootDirectory: tempDir);
       await manager.init();
       await ReaderSettings().initFromPrefs(
@@ -286,6 +307,95 @@ void main() {
     expect(find.text('单行本第1话'), findsOneWidget);
     expect(_continueLabel(tester), contains('单行本末话'));
     expect(_continueLabel(tester), isNot(contains('默认第一话')));
+  });
+
+  testWidgets('全选并确认删除仅移除当前组，重载后番外三章仍可离线读取', (tester) async {
+    _setView(tester);
+    final extras = _chapterSeeds('extra', '番外第', 3);
+    final harness = await _Harness.create(
+      tester,
+      groups: const {'default': '默认', 'extra': '番外'},
+      seeds: [..._chapterSeeds('default', '第', 2), ...extras],
+      withPages: true,
+    );
+    await harness.pump(tester);
+    await tester.tap(find.byTooltip('管理章节'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('全选'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('删除'));
+    await tester.pumpAndSettle();
+    expect(find.text('确定删除选中的 2 个章节吗？'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '删除'));
+    await tester.pumpAndSettle();
+    // 交替交付磁盘和 fake async 回调，等整批删除完成再重读清单。
+    final done = find.text('已删除 2 个章节');
+    for (var i = 0; i < 50 && done.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    expect(done, findsOneWidget);
+    expect(find.text('本地(2)'), findsNothing);
+    expect(find.text('番外(3)'), findsOneWidget);
+    await tester.runAsync(() async {
+      final reloaded = DownloadManager.forTesting(
+        rootDirectory: harness.tempDir,
+      );
+      addTearDown(reloaded.dispose);
+      await reloaded.init();
+      expect(
+        reloaded.downloadedChapterIds('comic'),
+        extras.map((s) => s.uuid).toSet(),
+      );
+      for (final seed in extras) {
+        final chapter = await reloaded.getDownloadedChapterDetail(
+          'comic',
+          seed.uuid,
+        );
+        expect(chapter?.name, seed.name);
+        expect(await File(chapter!.contents.single).readAsBytes(), isNotEmpty);
+      }
+    });
+    await tester.pump(const Duration(seconds: 2));
+    await tester.tap(find.text('番外第1话'));
+    await tester.pumpAndSettle();
+    expect(harness.opened?.group, 'extra');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('管理章节时切组清空隐藏选择，并可在新组全选', (tester) async {
+    _setView(tester);
+    final harness = await _Harness.create(
+      tester,
+      groups: const {'default': '默认', 'extra': '番外'},
+      seeds: [
+        ..._chapterSeeds('default', '第', 2),
+        ..._chapterSeeds('extra', '番外第', 3),
+      ],
+    );
+    await harness.pump(tester);
+    await tester.longPress(find.text('第1话'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('番外(3)'));
+    await tester.pumpAndSettle();
+    expect(find.text('已选 0 章'), findsOneWidget);
+    expect(
+      tester
+          .widget<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.delete_outline),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.byTooltip('全选'));
+    await tester.pumpAndSettle();
+    expect(find.text('已选 3 章'), findsOneWidget);
+    await tester.tap(find.text('本地(2)'));
+    await tester.pumpAndSettle();
+    expect(find.text('已选 0 章'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle), findsNothing);
   });
 
   testWidgets('开启定位立即滚到本组上次章节，关闭后同步偏好', (tester) async {

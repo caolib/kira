@@ -1,8 +1,11 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kira/l10n/app_localizations.dart';
+import 'package:google_nav_bar/google_nav_bar.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/routing/app_router.dart';
 import 'package:kira/routing/main_shell.dart';
@@ -141,25 +144,47 @@ GoRouter _buildRouter() {
   );
 }
 
-Widget _buildApp(GoRouter router, {double textScale = 1}) {
-  return MaterialApp.router(
-    locale: const Locale('zh'),
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    routerConfig: router,
-    builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(
-        context,
-      ).copyWith(textScaler: TextScaler.linear(textScale)),
-      child: child!,
+/// 未登录时默认可见序为 [comic, novel, search, bookshelf, profile]。
+Future<GoRouter> _pumpShell(
+  WidgetTester tester, {
+  double textScale = 1,
+  Locale locale = const Locale('zh'),
+}) async {
+  final router = _buildRouter();
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    router.dispose();
+    await tester.pump(const Duration(seconds: 2));
+  });
+  await tester.pumpWidget(
+    wrapWithApp(
+      Router.withConfig(config: router),
+      wrapInScaffold: false,
+      locale: locale,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
     ),
   );
+  await tester.pumpAndSettle();
+  return router;
 }
 
-/// 未登录时默认可见序为 [comic, novel, search, bookshelf, profile]。
-Future<void> _pumpShell(WidgetTester tester, {double textScale = 1}) async {
-  await tester.pumpWidget(_buildApp(_buildRouter(), textScale: textScale));
-  await tester.pumpAndSettle();
+Future<GoRouter> _pumpFirstLaunch(
+  WidgetTester tester, {
+  double textScale = 1,
+}) async {
+  SharedPreferences.setMockInitialValues({
+    'disclaimer_accepted': false,
+    'auto_check_update': false,
+    'remote_notice_enabled': false,
+    'app_logging_enabled': false,
+  });
+  await UserManager().init();
+  return _pumpShell(tester, textScale: textScale);
 }
 
 /// 找到包住指定分支页面的 RepaintBoundary（父级是分支的 Opacity）。
@@ -201,26 +226,74 @@ void main() {
 
   tearDown(teardownSecureCredentialStoreForTest);
 
-  testWidgets('先显示免责声明，再显示首次启动通知，切分支和设置重建不重复弹出', (tester) async {
-    SharedPreferences.setMockInitialValues({
-      'disclaimer_accepted': false,
-      'auto_check_update': false,
-      'remote_notice_enabled': false,
-      'app_logging_enabled': false,
+  for (final (size, scale) in [
+    (const Size(800, 360), 1.0),
+    (const Size(360, 640), 1.0),
+    (const Size(720, 260), 2.0),
+  ]) {
+    testWidgets('首次启动免责声明在 $size、$scale 倍字号下可勾选并确认', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      await _pumpFirstLaunch(tester, textScale: scale);
+      expect(tester.takeException(), isNull);
+      final confirm = find.widgetWithText(FilledButton, '确认');
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      final box = find.byType(Checkbox);
+      await tester.ensureVisible(box);
+      await tester.pumpAndSettle();
+      expect(box.hitTestable(), findsOneWidget);
+      await tester.tap(box);
+      await tester.pumpAndSettle();
+      if (size == const Size(360, 640)) {
+        tester.view.physicalSize = const Size(640, 360);
+        await tester.pumpAndSettle();
+      }
+      expect(tester.widget<Checkbox>(box).value, isTrue);
+      expect(confirm.hitTestable(), findsOneWidget);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(UserManager().disclaimerAccepted, isTrue);
+      expect(find.text('免责声明'), findsNothing);
+      expect(find.text('重要通知'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
-    await UserManager().init();
-    final router = _buildRouter();
-    addTearDown(() async {
-      await tester.pumpWidget(const SizedBox.shrink());
-      router.dispose();
-      await tester.pump(const Duration(seconds: 2));
+  }
+
+  testWidgets('横屏免责声明不可绕过，拒绝时请求退出且不保存同意状态', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 360);
+    addTearDown(tester.view.reset);
+    var exitCalls = 0;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemNavigator.pop') exitCalls++;
+      return null;
     });
-    await tester.pumpWidget(
-      wrapWithApp(Router.withConfig(config: router), wrapInScaffold: false),
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
     );
+    await _pumpFirstLaunch(tester, textScale: 1.35);
+    await tester.tapAt(const Offset(4, 4));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    expect(exitCalls, 0);
+    final reject = find.widgetWithText(TextButton, '不同意并退出');
+    expect(reject.hitTestable(), findsOneWidget);
+    await tester.tap(reject);
+    await tester.pumpAndSettle();
+    expect(exitCalls, 1);
+    expect(UserManager().disclaimerAccepted, isFalse);
+    expect(find.text('重要通知'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('先显示免责声明，再显示首次启动通知，切分支和设置重建不重复弹出', (tester) async {
+    final router = await _pumpFirstLaunch(tester);
     expect(find.text('免责声明'), findsOneWidget);
     expect(find.text('重要通知'), findsNothing);
+    await tester.ensureVisible(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(CheckboxListTile));
     await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, '确认'));
@@ -372,6 +445,71 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final floating in [true, false]) {
+    for (final (width, scale) in [(320.0, 1.0), (360.0, 1.35), (400.0, 1.5)]) {
+      testWidgets(
+        '胶囊导航 $width 宽、$scale 倍字号、${floating ? '悬浮' : '固定'}模式和自定义顺序不溢出',
+        (tester) async {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = Size(width, 800);
+          addTearDown(tester.view.reset);
+          final user = UserManager();
+          await user.setBottomNavLabelMode(BottomNavLabelMode.selectedOnly);
+          await user.setNavOrder(const [
+            'profile',
+            'search',
+            'bookshelf',
+            'comic',
+            'novel',
+          ]);
+          await user.theme.setFloatingNavEnabled(floating);
+          final router = await _pumpShell(tester, textScale: scale);
+          router.go('/novels');
+          await tester.pumpAndSettle();
+          await _pumpThroughWarmUp(tester);
+          expect(find.byType(GNav), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
+
+  testWidgets('隐藏导航文字仍保留本地化名称、按钮角色和选中状态', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 800);
+    addTearDown(tester.view.reset);
+    final semantics = tester.ensureSemantics();
+    final user = UserManager();
+    await user.setBottomNavLabelMode(BottomNavLabelMode.hidden);
+    await user.setNavOrder(const [
+      'comic',
+      'novel',
+      'search',
+      'bookshelf',
+      'profile',
+    ]);
+    final router = await _pumpShell(tester);
+    router.go('/novels');
+    await tester.pumpAndSettle();
+    await _pumpThroughWarmUp(tester);
+
+    final labels = ['漫画', '轻小说', '搜索', '书架', '我的'];
+    final buttons = find.byType(GButton);
+    expect(buttons, findsNWidgets(labels.length));
+    for (var index = 0; index < labels.length; index++) {
+      final node = tester.getSemantics(buttons.at(index));
+      expect(node.label, labels[index]);
+      final data = node.getSemanticsData();
+      expect(data.hasAction(SemanticsAction.tap), isTrue);
+      expect(data.flagsCollection.isButton, isTrue);
+      expect(
+        data.flagsCollection.isSelected,
+        index == 1 ? Tristate.isTrue : Tristate.isFalse,
+      );
+    }
+    semantics.dispose();
+  });
+
   testWidgets('滑动切页保状态，且所有分支 widget 结构稳定', (tester) async {
     await _pumpShell(tester);
 
@@ -455,10 +593,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final router = _buildRouter();
-    addTearDown(router.dispose);
-    await tester.pumpWidget(_buildApp(router));
-    await tester.pumpAndSettle();
+    final router = await _pumpShell(tester);
     await _pumpThroughWarmUp(tester);
 
     final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));

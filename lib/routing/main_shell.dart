@@ -565,16 +565,11 @@ class _MainShellState extends State<MainShell>
     required bool floating,
   }) {
     final cs = Theme.of(context).colorScheme;
-    // icon scales with text size; padding caps at 1.2 so large-text users
-    // don't blow up capsule height past SafeArea.
-    final textScale = MediaQuery.textScalerOf(
-      context,
-    ).scale(1).clamp(1.0, 1.35);
-    final cappedScale = textScale > 1.2 ? 1.2 : textScale;
-    final iconSize = 24.0 * textScale;
-    final hPad = (showSelectedLabel ? 10.0 : 14.0) * cappedScale;
-    final vPad = 12.0 * cappedScale;
-    final gap = showSelectedLabel ? 8.0 * cappedScale : 0.0;
+    // Keep the icon legible at large text sizes, but spend the extra width on
+    // the label instead of making every inactive tab wider. The GNav package
+    // lays its tabs in a non-flexing Row, so these values must be derived from
+    // the actual available width.
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
     final reducedMotion = prefersReducedMotion(context);
     final bar = Material(
       color: floating ? Colors.transparent : cs.surfaceContainer,
@@ -582,40 +577,54 @@ class _MainShellState extends State<MainShell>
       shadowColor: AppShadows.floatingTint(),
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: 12 * textScale,
-            vertical: 10 * textScale,
-          ),
-          child: GNav(
-            selectedIndex: selectedIndex,
-            onTabChange: (index) =>
-                _goToDestination(orderedKeys, index, resetIfSelected: true),
-            gap: gap,
-            iconSize: iconSize,
-            // Match Bettbox's capsule indicator timing/feel.
-            duration: adaptiveDuration(
-              context,
-              const Duration(milliseconds: 250),
-            ),
-            // Linear when reduced motion to avoid residual easing drift.
-            curve: reducedMotion ? Curves.linear : Curves.easeInOut,
-            color: cs.onSurfaceVariant,
-            activeColor: cs.onSecondaryContainer,
-            tabBackgroundColor: cs.secondaryContainer,
-            rippleColor: cs.onSurface.withValues(alpha: 0.12),
-            hoverColor: cs.onSurface.withValues(alpha: 0.08),
-            padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            tabs: [
-              for (final key in orderedKeys)
-                _buildGButton(
-                  key: key,
-                  label: showSelectedLabel ? _navLabel(l10n, key) : '',
-                  iconSize: iconSize,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compactness = (constraints.maxWidth / 360).clamp(0.75, 1.0);
+            final iconSize = (24 * textScale.clamp(1.0, 1.1)).clamp(22.0, 26.0);
+            final outerHorizontal = 8 * compactness;
+            final hPad = (showSelectedLabel ? 8.0 : 10.0) * compactness;
+            final vPad = 10.0 * compactness;
+            final gap = showSelectedLabel ? 4.0 * compactness : 0.0;
+            return Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: outerHorizontal,
+                vertical: 8 * compactness,
+              ),
+              child: GNav(
+                selectedIndex: selectedIndex,
+                onTabChange: (index) =>
+                    _goToDestination(orderedKeys, index, resetIfSelected: true),
+                gap: gap,
+                iconSize: iconSize,
+                // Match Bettbox's capsule indicator timing/feel.
+                duration: adaptiveDuration(
+                  context,
+                  const Duration(milliseconds: 250),
                 ),
-            ],
-          ),
+                // Linear when reduced motion to avoid residual easing drift.
+                curve: reducedMotion ? Curves.linear : Curves.easeInOut,
+                color: cs.onSurfaceVariant,
+                activeColor: cs.onSecondaryContainer,
+                tabBackgroundColor: cs.secondaryContainer,
+                rippleColor: cs.onSurface.withValues(alpha: 0.12),
+                hoverColor: cs.onSurface.withValues(alpha: 0.08),
+                padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                tabs: [
+                  for (var index = 0; index < orderedKeys.length; index++)
+                    _buildGButton(
+                      key: orderedKeys[index],
+                      label: showSelectedLabel && index == selectedIndex
+                          ? _navLabel(l10n, orderedKeys[index])
+                          : '',
+                      semanticLabel: _navLabel(l10n, orderedKeys[index]),
+                      selected: index == selectedIndex,
+                      iconSize: iconSize,
+                    ),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
@@ -626,17 +635,46 @@ class _MainShellState extends State<MainShell>
   GButton _buildGButton({
     required String key,
     required String label,
+    required String semanticLabel,
+    required bool selected,
     required double iconSize,
   }) {
     final item = _navItemData[key]!;
-    if (key != 'profile') {
-      return GButton(icon: item.selectedIcon, text: label);
-    }
+    final cs = Theme.of(context).colorScheme;
+    final visual = Semantics(
+      button: true,
+      label: semanticLabel,
+      selected: selected,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            item.selectedIcon,
+            size: iconSize,
+            color: selected ? cs.onSecondaryContainer : cs.onSurfaceVariant,
+          ),
+          if (label.isNotEmpty) ...[
+            const SizedBox(width: AppSpacing.xs),
+            ExcludeSemantics(
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: cs.onSecondaryContainer,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
 
     return GButton(
       icon: item.selectedIcon,
-      text: label,
-      leading: _NoticeBadgeIcon(child: Icon(item.selectedIcon, size: iconSize)),
+      // Render the selected label in leading so the package's cloned GButton
+      // does not duplicate it in the semantics tree. The localized name and
+      // selected/button flags live on the single accessible leading node.
+      leading: key == 'profile' ? _NoticeBadgeIcon(child: visual) : visual,
     );
   }
 }
