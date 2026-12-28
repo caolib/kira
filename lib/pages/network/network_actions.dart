@@ -1,11 +1,6 @@
 part of '../network_page.dart';
 
 extension _NetworkActions on _NetworkPageState {
-  int _nodeNumber(int routeIndex, int localIndex) =>
-      routes.take(routeIndex).fold(0, (sum, route) => sum + route.length) +
-      localIndex +
-      1;
-
   Color _latencyTone(double avg, ColorScheme cs) {
     if (avg <= 800) return AppStatusColors.success(cs);
     if (avg <= 2000) return AppStatusColors.warning(cs);

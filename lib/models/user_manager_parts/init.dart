@@ -145,17 +145,23 @@ extension UserManagerInitPart on UserManager {
     _copyApiHost = UserManager.normalizeCopyApiHost(
       prefs.getString(UserManager._keyCopyApiHost),
     );
-    _copyLoginHost = UserManager.normalizeCopyLoginHost(
-      prefs.getString(UserManager._keyCopyLoginHost),
-    );
+    final storedCopyLoginHost = prefs.getString(UserManager._keyCopyLoginHost);
+    _copyLoginHost = UserManager.normalizeCopyLoginHost(storedCopyLoginHost);
+    if (deprecatedCopyLoginHosts.contains(storedCopyLoginHost?.trim())) {
+      if (persistMigrations) {
+        await prefs.setString(UserManager._keyCopyLoginHost, _copyLoginHost);
+      }
+    }
     {
       // 自定义登录域名：仅去空白、去重（含与内置重复），不校验合法性。
+      final storedCustom =
+          prefs.getStringList(UserManager._keyCustomCopyLoginHosts) ??
+          const <String>[];
       final custom = <String>[];
-      for (final raw
-          in prefs.getStringList(UserManager._keyCustomCopyLoginHosts) ??
-              const <String>[]) {
+      for (final raw in storedCustom) {
         final host = raw.trim();
         if (host.isEmpty ||
+            deprecatedCopyLoginHosts.contains(host) ||
             custom.contains(host) ||
             copyLoginHostOptions.contains(host)) {
           continue;
@@ -163,6 +169,10 @@ extension UserManagerInitPart on UserManager {
         custom.add(host);
       }
       _customCopyLoginHosts = custom;
+      if (persistMigrations &&
+          storedCustom.any(deprecatedCopyLoginHosts.contains)) {
+        await prefs.setStringList(UserManager._keyCustomCopyLoginHosts, custom);
+      }
       // 历史内置域名（如 www.mangacopy.com）曾被选为当前域名，内置列表
       // 收窄后不再包含它们——并入自定义列表，保持可见、可切换、可删除。
       // 仅内存合并即可：copyLoginHost 持久不变，下次 init 会重新推导。

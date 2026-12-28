@@ -9,6 +9,7 @@ import 'package:kira/api/user/user_api.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/register_page.dart';
 import 'package:kira/utils/data_cache.dart';
+import 'package:kira/widgets/login_node_status.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test_helpers.dart';
@@ -52,6 +53,13 @@ void main() {
     setupSecureCredentialStoreForTest();
     SharedPreferences.setMockInitialValues({});
     await UserManager().init();
+    LoginNodeStatusCard.probeOverride = (hosts, {onHostResult}) async {
+      final results = <String, int?>{for (final host in hosts) host: 120};
+      for (final entry in results.entries) {
+        onHostResult?.call(entry.key, entry.value);
+      }
+      return results;
+    };
     adapter = _FakeAdapter();
     final dio = Dio()..httpClientAdapter = adapter;
     final commentDio = Dio()..httpClientAdapter = adapter;
@@ -65,7 +73,10 @@ void main() {
     );
   });
 
-  tearDown(teardownSecureCredentialStoreForTest);
+  tearDown(() {
+    LoginNodeStatusCard.probeOverride = null;
+    teardownSecureCredentialStoreForTest();
+  });
 
   Future<void> pumpRegister(WidgetTester tester) async {
     await tester.pumpWidget(
@@ -86,6 +97,8 @@ void main() {
 
     await pumpRegister(tester);
 
+    expect(adapter.requests, hasLength(6));
+    expect(find.byType(LoginNodeStatusCard), findsOneWidget);
     expect(find.text('我的老婆叫什麼？'), findsOneWidget);
     expect(find.text('用于找回密码的密保，随意填写并记住即可'), findsOneWidget);
     expect(find.byType(TextField), findsNWidgets(4));
@@ -103,7 +116,9 @@ void main() {
 
     await pumpRegister(tester);
 
-    await tester.tap(find.widgetWithText(FilledButton, '注册'));
+    final registerButton = find.widgetWithText(FilledButton, '注册');
+    await tester.ensureVisible(registerButton);
+    await tester.tap(registerButton);
     await tester.pump();
     expect(find.text('请填写完整注册信息'), findsOneWidget);
 
@@ -113,7 +128,8 @@ void main() {
     await tester.enterText(fields.at(2), 'different');
     await tester.enterText(fields.at(3), 'ans');
 
-    await tester.tap(find.widgetWithText(FilledButton, '注册'));
+    await tester.ensureVisible(registerButton);
+    await tester.tap(registerButton);
     await tester.pump();
     expect(find.text('两次输入的密码不一致'), findsOneWidget);
     expect(

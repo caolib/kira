@@ -16,10 +16,13 @@ const defaultCopyAppVersion = '3.1.1';
 const defaultCopyVersionCode = '85';
 
 /// 默认拷贝登录域名（高级设置中可切换）。
-const defaultCopyLoginHost = 'copy4000.com';
+const defaultCopyLoginHost = 'copy5000.com';
+
+/// 已移除的历史拷贝登录域名，用于升级时清理旧配置。
+const deprecatedCopyLoginHosts = {'copy4000.com'};
 
 /// 可选的拷贝登录域名列表，用于高级设置中的切换。
-const copyLoginHostOptions = [defaultCopyLoginHost, 'copy5000.com'];
+const copyLoginHostOptions = [defaultCopyLoginHost];
 
 /// 默认热辣网页域名（高级设置中可切换；用于登录页官网注册跳转与网络页测速）。
 const defaultHotWebHost = 'manga2026.online';
@@ -162,6 +165,13 @@ class ApiTransport {
 
   String nextHost() => _pickRouteHost(advance: true);
 
+  /// 返回热辣 API 的全部节点，首个节点遵循当前网络选择策略，后续节点
+  /// 按路由表顺序补齐，用于登录/注册失败后的逐节点重试。
+  Iterable<String> hotRouteHostsForRetry() => {
+    nextHost(),
+    ...routes.expand((route) => route),
+  };
+
   /// 预览下一次请求将使用的节点：与 [nextHost] 选择逻辑一致
   /// （固定节点优先，其次按测速权重随机），但不推进轮询序号。
   String previewNextHost() => _pickRouteHost(advance: false);
@@ -203,7 +213,8 @@ class ApiTransport {
     return host;
   }
 
-  String url(String path) => 'https://${nextHost()}$path';
+  String url(String path, {String? host}) =>
+      'https://${host ?? nextHost()}$path';
 
   Options browserRequestOptions(
     String host, {

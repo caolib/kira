@@ -24,8 +24,7 @@ extension _NetworkNodesSection on _NetworkPageState {
           tt: tt,
           cs: cs,
         ),
-      if (_latencyResults[-1]?.isNotEmpty ?? false)
-        _buildExtraGroup(l10n, tt, cs),
+      _buildExtraGroup(l10n, tt, cs),
     ];
 
     return SettingAnchor(
@@ -167,7 +166,6 @@ extension _NetworkNodesSection on _NetworkPageState {
                     for (var i = 0; i < hosts.length; i++)
                       _buildNodeChip(
                         routeIndex: routeIndex,
-                        localIndex: i,
                         host: hosts[i],
                         latency: results[hosts[i]],
                         l10n: l10n,
@@ -183,7 +181,6 @@ extension _NetworkNodesSection on _NetworkPageState {
                     for (var i = 0; i < hosts.length; i++)
                       _buildNodeInfoRow(
                         routeIndex: routeIndex,
-                        localIndex: i,
                         host: hosts[i],
                         latency: results[hosts[i]],
                         l10n: l10n,
@@ -260,7 +257,6 @@ extension _NetworkNodesSection on _NetworkPageState {
   /// 线路模式下的节点展示行：节点名 + 延迟，不响应点击。
   Widget _buildNodeInfoRow({
     required int routeIndex,
-    required int localIndex,
     required String host,
     required int? latency,
     required AppLocalizations l10n,
@@ -280,7 +276,7 @@ extension _NetworkNodesSection on _NetworkPageState {
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
-              l10n.networkNodeLabel(_nodeNumber(routeIndex, localIndex)),
+              host,
               style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
             ),
           ),
@@ -300,7 +296,6 @@ extension _NetworkNodesSection on _NetworkPageState {
   /// 节点模式下的可选节点胶囊：选中 = 主色描边 + 淡填充 + 勾选图标。
   Widget _buildNodeChip({
     required int routeIndex,
-    required int localIndex,
     required String host,
     required int? latency,
     required AppLocalizations l10n,
@@ -312,7 +307,7 @@ extension _NetworkNodesSection on _NetworkPageState {
     final isSelected = _user.fixedNodeHost == host;
     final tone = _nodeTone(isPending, latency);
     final color = untested ? cs.onSurfaceVariant : tone.color(cs);
-    final title = l10n.networkNodeLabel(_nodeNumber(routeIndex, localIndex));
+    final title = host;
 
     return Material(
       color: isSelected
@@ -402,8 +397,11 @@ extension _NetworkNodesSection on _NetworkPageState {
   // ─────────────────────────────────────────────────────────────────────
 
   Widget _buildExtraGroup(AppLocalizations l10n, TextTheme tt, ColorScheme cs) {
-    final entries = (_latencyResults[-1] ?? const <String, int?>{}).entries
-        .toList();
+    final results = _latencyResults[-1];
+    final entries = [
+      for (final host in _networkApi.getExtraApiHosts())
+        MapEntry(host, results?[host]),
+    ];
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -427,6 +425,7 @@ extension _NetworkNodesSection on _NetworkPageState {
             _buildExtraRow(
               host: entry.key,
               latency: entry.value,
+              untested: results == null,
               l10n: l10n,
               tt: tt,
               cs: cs,
@@ -439,12 +438,14 @@ extension _NetworkNodesSection on _NetworkPageState {
   Widget _buildExtraRow({
     required String host,
     required int? latency,
+    required bool untested,
     required AppLocalizations l10n,
     required TextTheme tt,
     required ColorScheme cs,
   }) {
     final isPending = _isLatencyPending(-1, host);
-    final color = _nodeTone(isPending, latency).color(cs);
+    final tone = _nodeTone(isPending, latency);
+    final color = untested ? cs.onSurfaceVariant : tone.color(cs);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
@@ -454,7 +455,7 @@ extension _NetworkNodesSection on _NetworkPageState {
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
-              _networkApi.getExtraApiHostLabel(host, l10n),
+              host,
               style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
             ),
           ),

@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/api/api_transport.dart';
 import 'package:kira/api/user/user_api.dart';
@@ -71,6 +73,183 @@ void main() {
   });
 
   tearDown(teardownSecureCredentialStoreForTest);
+
+  group('热辣账号请求逐节点重试', () {
+    test('从固定节点开始，六个节点各试一次后抛出最后的错误', () async {
+      final fixed = routes.last.last;
+      await UserManager().setFixedNodeHost(fixed);
+      await UserManager().setNetworkSelectionMode(
+        NetworkSelectionMode.fixedNode,
+      );
+      adapter.respond = (options) async => throw DioException.connectionError(
+        requestOptions: options,
+        reason: 'offline ${adapter.requests.length}',
+      );
+
+      await expectLater(
+        api.login('user', 'password'),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.message,
+            'message',
+            contains('offline 6'),
+          ),
+        ),
+      );
+      final hosts = adapter.requests.map((r) => r.uri.host);
+      expect(hosts.first, fixed);
+      expect(hosts, unorderedEquals(routes.expand((group) => group)));
+      expect(UserManager().fixedNodeHost, fixed);
+    });
+
+    test('单节点总耗时达到 10 秒时取消旧请求，下一节点成功即停止', () {
+      fakeAsync((clock) {
+        adapter.respond = (options) async {
+          if (adapter.requests.length == 1) {
+            return Completer<ResponseBody>().future;
+          }
+          return _jsonBody({
+            'code': 200,
+            'results': {'token': 'ok'},
+          });
+        };
+        Map<String, dynamic>? result;
+        api.login('a+b&c', 'password').then((value) => result = value);
+        clock.elapse(const Duration(milliseconds: 9999));
+        final first = adapter.requests.single;
+        expect(first.cancelToken!.isCancelled, isFalse);
+        expect(first.uri.path, '/api/v3/login');
+        expect(first.connectTimeout, const Duration(seconds: 10));
+        expect(first.sendTimeout, const Duration(seconds: 10));
+        expect(first.receiveTimeout, const Duration(seconds: 10));
+        clock.elapse(const Duration(milliseconds: 1));
+        expect(first.cancelToken!.isCancelled, isTrue);
+        expect(adapter.requests, hasLength(2));
+        final second = adapter.requests.last;
+        expect(second.uri.host, isNot(first.uri.host));
+        expect(second.data, first.data);
+        expect(Uri.splitQueryString(second.data)['username'], 'a+b&c');
+        expect(result, {'token': 'ok'});
+      });
+    });
+
+    test('注册连续超时，直到第六次超时才返回失败', () {
+      fakeAsync((clock) {
+        adapter.respond = (_) => Completer<ResponseBody>().future;
+        Object? failure;
+        api
+            .register(
+              username: 'user',
+              password: 'password',
+              question: '问题',
+              answer: '答案',
+            )
+            .then<void>(
+              (_) => fail('超时不应注册成功'),
+              onError: (Object error) {
+                failure = error;
+              },
+            );
+        clock.elapse(const Duration(milliseconds: 59999));
+        expect(failure, isNull);
+        expect(adapter.requests, hasLength(6));
+        clock.elapse(const Duration(milliseconds: 1));
+        expect(
+          failure,
+          isA<DioException>().having(
+            (e) => e.type,
+            'type',
+            DioExceptionType.receiveTimeout,
+          ),
+        );
+        expect(
+          adapter.requests.every((r) => r.cancelToken!.isCancelled),
+          isTrue,
+        );
+      });
+    });
+
+    test('网关 503 可切换节点，限流 429 不再重试', () async {
+      adapter.respond = (_) async => adapter.requests.length == 1
+          ? _jsonBody({'code': 503}, status: 503)
+          : ResponseBody.fromString('Too many requests', 429);
+      await expectLater(
+        api.getSecurityQuestions(forceRefresh: true),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.response?.statusCode,
+            'status',
+            429,
+          ),
+        ),
+      );
+      expect(adapter.requests, hasLength(2));
+    });
+
+    test('切换后收到密码错误立即停止，不尝试剩余节点', () async {
+      adapter.respond = (options) async => adapter.requests.length == 1
+          ? ResponseBody.fromString('Bad Gateway', 502)
+          : _jsonBody({'code': 210, 'message': '密码错误'});
+      await expectLater(
+        api.login('user', 'wrong'),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.message,
+            'message',
+            contains('密码错误'),
+          ),
+        ),
+      );
+      expect(adapter.requests, hasLength(2));
+    });
+
+    test('安全问题切换节点成功后仍写入缓存', () async {
+      adapter.respond = (options) async {
+        if (adapter.requests.length == 1) {
+          throw DioException.connectionError(
+            requestOptions: options,
+            reason: 'offline',
+          );
+        }
+        return _jsonBody({
+          'code': 200,
+          'results': [
+            {'code': '问题'},
+          ],
+        });
+      };
+      expect(await api.getSecurityQuestions(forceRefresh: true), ['问题']);
+      expect(await api.getSecurityQuestions(), ['问题']);
+      expect(adapter.requests, hasLength(2));
+      expect(adapter.requests.every((r) => r.method == 'GET'), isTrue);
+    });
+
+    test('注册跳过错误页，纯文本 JSON 中的业务拒绝不算成功也不重试', () async {
+      adapter.respond = (options) async => adapter.requests.length == 1
+          ? ResponseBody.fromString('<html>Bad Gateway</html>', 200)
+          : ResponseBody.fromString(
+              jsonEncode({'code': 210, 'message': '用户名已存在', 'results': {}}),
+              200,
+            );
+      await expectLater(
+        api.register(
+          username: 'taken',
+          password: 'password',
+          question: '问题',
+          answer: '答案',
+        ),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.message,
+            'message',
+            contains('用户名已存在'),
+          ),
+        ),
+      );
+      expect(adapter.requests, hasLength(2));
+      expect(adapter.requests.last.data, adapter.requests.first.data);
+    });
+  });
 
   group('UserApi.getSecurityQuestions', () {
     test('fetches from hotmanga app API and caches for 6 hours', () async {
@@ -189,6 +368,7 @@ void main() {
           ),
         ),
       );
+      expect(adapter.requests, hasLength(1));
     });
   });
 }

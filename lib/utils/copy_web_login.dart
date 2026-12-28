@@ -8,8 +8,8 @@ import 'app_logger.dart';
 /// 官网各端登录接口路径。
 ///
 /// 桌面站（`/web/login/loginByAccount`）打 `/api/kb/web/login`，h5 站
-/// （`/h5/login`）打 `/api/v3/login`（实测其前端配置 `VUE_APP_CORE_URL` 为
-/// `api.copy4000.com`），旧版站点打 `/api/v1/login`。只认这些路径，避免把
+/// （`/h5/login`）打 `/api/v3/login`（使用当前拷贝登录域名对应的 API），旧版站点打
+/// `/api/v1/login`。只认这些路径，避免把
 /// 注册/找回密码的请求当成登录。
 ///
 /// `/api/v3/login` 是 `/api/v3/login/mobile` 的前缀，但手机登录的表单体是

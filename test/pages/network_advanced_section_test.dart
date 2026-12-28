@@ -167,10 +167,10 @@ void main() {
         expect(find.text(l10n.networkCopyLoginDomainCustom), findsNothing);
         expect(getAddField(), findsNothing);
         expect(button('添加'), findsNothing);
-        expect(find.text('copy4000.com'), findsOneWidget);
+        expect(find.text('copy4000.com'), findsNothing);
         expect(find.text('copy5000.com'), findsOneWidget);
         expect(find.text('manga2026.online'), findsOneWidget);
-        expect(UserManager().copyLoginHost, 'copy4000.com');
+        expect(UserManager().copyLoginHost, 'copy5000.com');
         expect(UserManager().hotWebHost, defaultHotWebHost);
         expect(client.network.connectivityCalls, [
           [...copyLoginHostOptions, ...hotWebHostOptions],
@@ -207,10 +207,9 @@ void main() {
           expect(widget.textDirection, TextDirection.ltr);
           expect(widget.textAlign, TextAlign.left);
         }
-        final selectedText = tester.widget<Text>(find.text('copy4000.com'));
-        final otherText = tester.widget<Text>(find.text('copy5000.com'));
-        expect(selectedText.style, otherText.style);
-        for (final host in ['copy4000.com', 'copy5000.com']) {
+        final selectedText = tester.widget<Text>(find.text('copy5000.com'));
+        expect(selectedText.style, isNotNull);
+        for (final host in ['copy5000.com']) {
           final material = find
               .ancestor(of: find.text(host), matching: find.byType(Material))
               .first;
@@ -289,7 +288,7 @@ void main() {
       expect(button('添加'), findsNothing);
       expect(find.text('new.example.test'), findsOneWidget);
       expect(find.text('自定义'), findsNothing);
-      expect(UserManager().copyLoginHost, 'copy4000.com');
+      expect(UserManager().copyLoginHost, 'copy5000.com');
       expect(tester.takeException(), isNull);
     },
   );

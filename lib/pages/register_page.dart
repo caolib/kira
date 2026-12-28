@@ -10,6 +10,7 @@ import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../utils/app_logger.dart';
 import '../utils/network_error.dart';
+import '../widgets/login_node_status.dart';
 
 class RegisterPrefill {
   final String username;
@@ -179,6 +180,8 @@ class _RegisterPageState extends State<RegisterPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const LoginNodeStatusCard(useCopyLogin: false),
+            const SizedBox(height: AppSpacing.lg),
             TextField(
               controller: _usernameCtrl,
               decoration: InputDecoration(

@@ -470,7 +470,9 @@ class UserManager extends ChangeNotifier {
   /// 空值回落内置默认。
   static String normalizeCopyLoginHost(String? value) {
     final trimmed = value?.trim() ?? '';
-    return trimmed.isEmpty ? defaultCopyLoginHost : trimmed;
+    return trimmed.isEmpty || deprecatedCopyLoginHosts.contains(trimmed)
+        ? defaultCopyLoginHost
+        : trimmed;
   }
 
   /// 热辣网页域名不做合法性校验，仅去两端空白；空值回落内置默认。

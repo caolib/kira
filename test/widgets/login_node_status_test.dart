@@ -1,22 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/user_manager.dart';
+import 'package:kira/theme/app_status_colors.dart';
 import 'package:kira/widgets/login_node_status.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Widget _buildTestApp(Widget child) {
-  return MaterialApp(
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    home: Scaffold(body: Center(child: child)),
-  );
-}
+import '../test_helpers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
+    setupSecureCredentialStoreForTest();
+    LoginNodeStatusCard.hotHostOverride = () => 'mapi.login.test';
     LoginNodeStatusCard.probeOverride = (hosts, {onHostResult}) async {
       final results = <String, int?>{for (final host in hosts) host: 120};
       for (final entry in results.entries) {
@@ -27,7 +23,9 @@ void main() {
   });
 
   tearDown(() {
+    teardownSecureCredentialStoreForTest();
     LoginNodeStatusCard.probeOverride = null;
+    LoginNodeStatusCard.hotHostOverride = null;
   });
 
   testWidgets('hot source shows one route node without copy row', (
@@ -37,11 +35,13 @@ void main() {
     await UserManager().init();
 
     await tester.pumpWidget(
-      _buildTestApp(const LoginNodeStatusCard(useCopyLogin: false)),
+      wrapWithApp(const LoginNodeStatusCard(useCopyLogin: false)),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('拷贝网页'), findsNothing);
+    expect(find.text('mapi.login.test'), findsOneWidget);
+    expect(find.text('节点 1'), findsNothing);
     expect(find.text('120 ms'), findsOneWidget);
     expect(find.text('超时'), findsNothing);
     expect(find.text('当前延迟较大，建议开启代理'), findsNothing);
@@ -52,7 +52,7 @@ void main() {
     await UserManager().init();
 
     await tester.pumpWidget(
-      _buildTestApp(const LoginNodeStatusCard(useCopyLogin: true)),
+      wrapWithApp(const LoginNodeStatusCard(useCopyLogin: true)),
     );
     await tester.pumpAndSettle();
 
@@ -74,7 +74,7 @@ void main() {
     };
 
     await tester.pumpWidget(
-      _buildTestApp(const LoginNodeStatusCard(useCopyLogin: false)),
+      wrapWithApp(const LoginNodeStatusCard(useCopyLogin: false)),
     );
     await tester.pumpAndSettle();
 
@@ -97,7 +97,7 @@ void main() {
     };
 
     await tester.pumpWidget(
-      _buildTestApp(const LoginNodeStatusCard(useCopyLogin: false)),
+      wrapWithApp(const LoginNodeStatusCard(useCopyLogin: false)),
     );
     await tester.pumpAndSettle();
     expect(calls, 1);
@@ -124,50 +124,35 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await UserManager().init();
     await tester.pumpWidget(
-      _buildTestApp(const LoginNodeStatusCard(useCopyLogin: false)),
+      wrapWithApp(const LoginNodeStatusCard(useCopyLogin: false)),
     );
     await tester.pumpAndSettle();
   }
 
-  /// 卡片外层容器的装饰（底色 / 描边）。
-  BoxDecoration cardDecoration(WidgetTester tester) {
-    final container = tester.widget<Container>(find.byType(Container).first);
-    return container.decoration! as BoxDecoration;
+  for (final (latency, color, outlined) in [
+    (120, AppStatusColors.success, false),
+    (1500, AppStatusColors.warning, false),
+    (3500, AppStatusColors.danger, true),
+    (null, AppStatusColors.danger, true),
+  ]) {
+    final value = latency == null ? '超时' : '$latency ms';
+    testWidgets('$value：保留延迟色和描边，图标只保留右侧刷新', (tester) async {
+      probeWith(latency);
+      await pumpCard(tester);
+      final card = find.byType(LoginNodeStatusCard);
+      final cs = Theme.of(tester.element(card)).colorScheme;
+      expect(tester.widget<Text>(find.text(value)).style?.color, color(cs));
+      final containers = tester.widgetList<Container>(
+        find.descendant(of: card, matching: find.byType(Container)),
+      );
+      final decoration = containers.first.decoration! as BoxDecoration;
+      expect(decoration.border != null, outlined);
+      final decorations = containers
+          .map((c) => c.decoration)
+          .whereType<BoxDecoration>();
+      expect(decorations.any((d) => d.shape == BoxShape.circle), isFalse);
+      final icons = find.descendant(of: card, matching: find.byType(Icon));
+      expect(tester.widget<Icon>(icons).icon, Icons.refresh);
+    });
   }
-
-  testWidgets('good latency keeps the plain dot and no border', (tester) async {
-    probeWith(120);
-    await pumpCard(tester);
-    expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
-    expect(find.byIcon(Icons.cloud_off_rounded), findsNothing);
-    expect(cardDecoration(tester).border, isNull);
-  });
-
-  testWidgets('moderate latency is emphasised but not alarmed', (tester) async {
-    probeWith(1500);
-    await pumpCard(tester);
-    // 橙色已升级为胶囊底，但还不算「严重」，不换图标、不加描边。
-    expect(find.text('1500 ms'), findsOneWidget);
-    expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
-    expect(cardDecoration(tester).border, isNull);
-  });
-
-  testWidgets('timeout swaps the dot for an icon and outlines the card', (
-    tester,
-  ) async {
-    probeWith(null);
-    await pumpCard(tester);
-    // 文案不变，靠图标 + 整卡描边提示不可达。
-    expect(find.text('超时'), findsOneWidget);
-    expect(find.byIcon(Icons.cloud_off_rounded), findsOneWidget);
-    expect(cardDecoration(tester).border, isNotNull);
-  });
-
-  testWidgets('very high latency is alarmed like a timeout', (tester) async {
-    probeWith(3500);
-    await pumpCard(tester);
-    expect(find.text('3500 ms'), findsOneWidget);
-    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
-    expect(cardDecoration(tester).border, isNotNull);
-  });
 }

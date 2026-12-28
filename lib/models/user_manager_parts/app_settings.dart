@@ -238,7 +238,11 @@ extension UserManagerAppSettingsPart on UserManager {
   /// 空值或与现有条目重复（含内置）返回 false。
   Future<bool> addCustomCopyLoginHost(String value) async {
     final host = value.trim();
-    if (host.isEmpty || copyLoginHostChoices.contains(host)) return false;
+    if (host.isEmpty ||
+        deprecatedCopyLoginHosts.contains(host) ||
+        copyLoginHostChoices.contains(host)) {
+      return false;
+    }
 
     _customCopyLoginHosts = [..._customCopyLoginHosts, host];
     final prefs = await SharedPreferences.getInstance();
@@ -272,7 +276,7 @@ extension UserManagerAppSettingsPart on UserManager {
   Future<bool> updateCustomCopyLoginHost(String oldHost, String next) async {
     if (!_customCopyLoginHosts.contains(oldHost)) return false;
     final host = next.trim();
-    if (host.isEmpty) return false;
+    if (host.isEmpty || deprecatedCopyLoginHosts.contains(host)) return false;
     if (host == oldHost) return true;
     if (copyLoginHostChoices.where((e) => e != oldHost).contains(host)) {
       return false;

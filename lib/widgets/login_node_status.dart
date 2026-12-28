@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../api/api_transport.dart' show routes;
 import '../l10n/app_localizations.dart';
 import '../models/user_manager.dart';
 import '../pages/login_page.dart' show CopyLoginChannel;
@@ -22,9 +21,9 @@ typedef LoginHostProbe =
 
 /// 登录页顶部的登录节点状态卡。
 ///
-/// 只显示当前所选登录通道实际会打的那个节点：热辣来源显示下一次请求将
-/// 使用的线路节点（与实际登录请求同一选择逻辑，见
-/// ApiTransport.previewNextHost）；拷贝来源按登录通道区分——网页通道打的是
+/// 热辣来源显示本次探测的节点（见 ApiTransport.previewNextHost）。线路模式下
+/// 登录时会独立加权随机选择，首个请求不一定使用此节点。
+/// 拷贝来源按登录通道区分——网页通道打的是
 /// `copyLoginHost`（官网），接口通道打的是 `copyApiHost`（COPY API 节点），
 /// 两者是不同域名，探测与展示都必须跟着通道走，否则显示的是绿的、真正
 /// 发请求的那个却超时。进入页面即后台探测（切换来源/通道时结果立即可用），
@@ -32,9 +31,7 @@ typedef LoginHostProbe =
 ///
 /// 延迟阈值与配色与网络诊断页保持一致（≤800 绿、≤2000 橙、其余红、超时红）。
 ///
-/// 延迟较差时只有小字变红不够醒目，所以分级强调（不新增文案，仍用
-/// 「超时」/「N ms」）：较差（>800ms）给数值加状态色胶囊底；严重（超时或
-/// >2000ms）再加描边，并把行首圆点换成警示图标。
+/// 延迟超过 800ms 时给数值加状态色底；超时或超过 2000ms 时再加卡片描边。
 class LoginNodeStatusCard extends StatefulWidget {
   const LoginNodeStatusCard({
     super.key,
@@ -95,18 +92,6 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
     return hosts;
   }
 
-  /// 节点全局编号，与网络诊断页 `_nodeNumber` 一致；host 不在路由表中
-  /// （异常配置）时返回 null，展示层回退为直接显示 host。
-  int? _nodeNumberOf(String host) {
-    var index = 0;
-    for (final route in routes) {
-      final local = route.indexOf(host);
-      if (local >= 0) return index + local + 1;
-      index += route.length;
-    }
-    return null;
-  }
-
   /// 当前展示的行（标签, host）。
   (String, String) _displayRow(AppLocalizations l10n) {
     if (widget.useCopyLogin) {
@@ -121,11 +106,7 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
       }
     }
     final host = _hotHost ?? _api.network.previewRouteHost();
-    final nodeNumber = _nodeNumberOf(host);
-    return (
-      nodeNumber != null ? l10n.networkNodeLabel(nodeNumber) : host,
-      host,
-    );
+    return (host, host);
   }
 
   /// 当前展示的域名。切换登录通道会换成另一个域名，此时必须补测，否则
@@ -208,12 +189,15 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
         boxShadow: AppShadows.md(cs),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.xs,
+          AppSpacing.sm,
+        ),
         child: Row(
           children: [
-            Icon(Icons.lan_outlined, size: 16, color: cs.onSurfaceVariant),
-            const SizedBox(width: AppSpacing.xs),
-            Expanded(child: _buildHostRow(row, tone, l10n, cs)),
+            Expanded(child: _buildHostRow(row, tone, l10n)),
             // 探测中/空闲占同一 48x48 槽位，行高恒定，卡片不跳动。
             // 按钮重新测当前展示的域名（会覆盖已有结果）。
             IconButton(
@@ -271,7 +255,6 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
     (String, String) row,
     ({Color color, bool emphasize, bool alert}) tone,
     AppLocalizations l10n,
-    ColorScheme cs,
   ) {
     final (label, host) = row;
     final tt = Theme.of(context).textTheme;
@@ -280,27 +263,9 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
     final valueText = pending
         ? l10n.networkTesting
         : (latency == null ? l10n.networkTimeout : '$latency ms');
-    // 严重级别用警示图标替换行首圆点：圆点太小，超时只靠变红容易被忽略。
-    final badgeIcon = tone.alert
-        ? (latency == null
-              ? Icons.cloud_off_rounded
-              : Icons.warning_amber_rounded)
-        : null;
 
     return Row(
       children: [
-        if (badgeIcon == null)
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: tone.color,
-              shape: BoxShape.circle,
-            ),
-          )
-        else
-          Icon(badgeIcon, size: 16, color: tone.color),
-        const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Text(
             label,
