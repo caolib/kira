@@ -29,9 +29,10 @@ extension DownloadManagerImagePipelinePart on DownloadManager {
   /// 取出下一个可领取的页任务；全局暂停或所属章节被暂停时返回 null。
   _ImageJob? _nextImageJob() {
     if (_paused) return null;
-    for (var i = 0; i < _imageJobs.length; i++) {
-      if (_pausedTaskKeys.contains(_imageJobs[i].run.key)) continue;
-      return _imageJobs.removeAt(i);
+    for (final key in _activeKeys) {
+      if (_pausedTaskKeys.contains(key)) continue;
+      final jobs = _runs[key]!.pendingImages;
+      if (jobs.isNotEmpty) return jobs.removeFirst();
     }
     return null;
   }
@@ -52,6 +53,8 @@ extension DownloadManagerImagePipelinePart on DownloadManager {
       if (run.remaining <= 0 && !run.finalizing) _completeCancelledRun(run);
       return;
     }
+    // 首次领取图片时并行拉取评论；详情加载中暂停的章节不再发起新请求。
+    run.commentsFuture ??= _prepareComments(run);
     String? path;
     try {
       final file = await _downloadImage(
@@ -79,31 +82,9 @@ extension DownloadManagerImagePipelinePart on DownloadManager {
     }
     run.result[job.index] = path;
     run.remaining--;
-    _activeProgress[run.key] = ChapterDownloadProgress(
-      completed: run.completed,
-      total: run.total,
-      failed: run.failed,
-    );
-    _notifyListeners();
+    _reportProgress(run);
     if (run.remaining <= 0) {
       await _finalizeChapter(run);
-    }
-  }
-
-  /// 注册一个调度器等待点；[_signalScheduler] 唤醒所有等待点。
-  Completer<void> _newSchedulerWait() {
-    final wake = Completer<void>();
-    _schedulerWaits.add(wake);
-    return wake;
-  }
-
-  /// 唤醒章节调度器（章节完成、失败或新任务入队时调用）。
-  void _signalScheduler() {
-    if (_schedulerWaits.isEmpty) return;
-    final waits = List.of(_schedulerWaits);
-    _schedulerWaits.clear();
-    for (final wake in waits) {
-      if (!wake.isCompleted) wake.complete();
     }
   }
 }

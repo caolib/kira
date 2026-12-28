@@ -35,13 +35,22 @@ extension DownloadManagerComicStorePart on DownloadManager {
   }) async {
     final comicChapters = _manifest[pathWord];
     if (comicChapters != null) {
-      comicChapters.remove(chapterUuid);
-      if (comicChapters.isEmpty) {
-        _manifest.remove(pathWord);
-      } else {
-        await _touchLocalComic(pathWord);
+      final removed = comicChapters.remove(chapterUuid);
+      try {
+        if (comicChapters.isEmpty) {
+          _manifest.remove(pathWord);
+        } else {
+          await _touchLocalComic(pathWord);
+        }
+        await _persistManifest();
+      } on Object {
+        // 文件还没删。只还原本章，不覆盖等待写入期间其他章节的新进度。
+        if (removed != null) {
+          final chapters = _manifest.putIfAbsent(pathWord, () => {});
+          chapters.putIfAbsent(chapterUuid, () => removed);
+        }
+        rethrow;
       }
-      await _persistManifest();
     }
 
     if (deleteFiles) {

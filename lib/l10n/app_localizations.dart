@@ -5628,6 +5628,24 @@ abstract class AppLocalizations {
   /// **'所选下载任务及已保存的相关文件都会被删除。'**
   String get downloadQueueDeleteSelectedConfirm;
 
+  /// No description provided for @downloadDeleteFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除失败，请检查文件权限后重试'**
+  String get downloadDeleteFailed;
+
+  /// No description provided for @downloadQueueTaskChanged.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务已完成或已变更，已跳过'**
+  String get downloadQueueTaskChanged;
+
+  /// No description provided for @downloadQueueDeleteResult.
+  ///
+  /// In zh, this message translates to:
+  /// **'已删除 {removed} 个下载任务，{failed} 个未删除：{reason}'**
+  String downloadQueueDeleteResult(int removed, int failed, String reason);
+
   /// No description provided for @downloadQueueSelect.
   ///
   /// In zh, this message translates to:
@@ -7942,6 +7960,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已删除 {count} 卷'**
   String novelDeletedVolumesToast(int count);
+
+  /// No description provided for @novelDeletedVolumesResult.
+  ///
+  /// In zh, this message translates to:
+  /// **'已删除 {removed} 卷，{failed} 卷失败：{reason}'**
+  String novelDeletedVolumesResult(int removed, int failed, String reason);
 
   /// No description provided for @novelManageVolumes.
   ///

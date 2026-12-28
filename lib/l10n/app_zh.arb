@@ -1962,6 +1962,22 @@
     }
   },
   "downloadQueueDeleteSelectedConfirm": "所选下载任务及已保存的相关文件都会被删除。",
+  "downloadDeleteFailed": "删除失败，请检查文件权限后重试",
+  "downloadQueueTaskChanged": "任务已完成或已变更，已跳过",
+  "downloadQueueDeleteResult": "已删除 {removed} 个下载任务，{failed} 个未删除：{reason}",
+  "@downloadQueueDeleteResult": {
+    "placeholders": {
+      "removed": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "downloadQueueSelect": "多选",
   "downloadQueueSelectAll": "全选",
   "downloadQueueDeselectAll": "取消全选",
@@ -2736,6 +2752,20 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "novelDeletedVolumesResult": "已删除 {removed} 卷，{failed} 卷失败：{reason}",
+  "@novelDeletedVolumesResult": {
+    "placeholders": {
+      "removed": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      },
+      "reason": {
+        "type": "String"
       }
     }
   },

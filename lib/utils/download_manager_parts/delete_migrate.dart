@@ -22,7 +22,7 @@ extension DownloadManagerDeleteMigratePart on DownloadManager {
             ..._queue
                 .where((task) => task.pathWord == pathWord)
                 .map((task) => task.chapter.uuid),
-            ..._activeRuns.values
+            ..._runs.values
                 .where((run) => run.task.pathWord == pathWord)
                 .map((run) => run.task.chapter.uuid),
             ..._batchFailures

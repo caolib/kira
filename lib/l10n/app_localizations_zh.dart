@@ -3085,6 +3085,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get downloadQueueDeleteSelectedConfirm => '所选下载任务及已保存的相关文件都会被删除。';
 
   @override
+  String get downloadDeleteFailed => '删除失败，请检查文件权限后重试';
+
+  @override
+  String get downloadQueueTaskChanged => '任务已完成或已变更，已跳过';
+
+  @override
+  String downloadQueueDeleteResult(int removed, int failed, String reason) {
+    return '已删除 $removed 个下载任务，$failed 个未删除：$reason';
+  }
+
+  @override
   String get downloadQueueSelect => '多选';
 
   @override
@@ -4377,6 +4388,11 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String novelDeletedVolumesToast(int count) {
     return '已删除 $count 卷';
+  }
+
+  @override
+  String novelDeletedVolumesResult(int removed, int failed, String reason) {
+    return '已删除 $removed 卷，$failed 卷失败：$reason';
   }
 
   @override
@@ -7987,6 +8003,17 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get downloadQueueDeleteSelectedConfirm => '所選下載任務及已儲存的相關檔案都會被刪除。';
 
   @override
+  String get downloadDeleteFailed => '刪除失敗，請檢查檔案權限後重試';
+
+  @override
+  String get downloadQueueTaskChanged => '任務已完成或已變更，已跳過';
+
+  @override
+  String downloadQueueDeleteResult(int removed, int failed, String reason) {
+    return '已刪除 $removed 個下載任務，$failed 個未刪除：$reason';
+  }
+
+  @override
   String get downloadQueueSelect => '多選';
 
   @override
@@ -9280,6 +9307,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String novelDeletedVolumesToast(int count) {
     return '已刪除 $count 卷';
+  }
+
+  @override
+  String novelDeletedVolumesResult(int removed, int failed, String reason) {
+    return '已刪除 $removed 卷，$failed 卷失敗：$reason';
   }
 
   @override

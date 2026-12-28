@@ -8,7 +8,7 @@ extension DownloadManagerTaskControlPart on DownloadManager {
     String key, {
     required Future<void> previous,
   }) async {
-    final run = _activeRuns[key];
+    final run = _runs[key];
 
     _pausedTaskKeys.remove(key);
     // 先从 UI 队列移除；活动 run 保留 queued key，阻止删除完成前同 key 重入。
@@ -19,14 +19,8 @@ extension DownloadManagerTaskControlPart on DownloadManager {
       // 在飞：标记取消并丢弃尚未领取的页任务；删除流程会等待 run 终止。
       _cancelledTaskKeys.add(key);
       run.cancelled = true;
-      final removedJobs = _imageJobs
-          .where((job) => identical(job.run, run))
-          .length;
-      if (removedJobs > 0) {
-        _imageJobs.removeWhere((job) => identical(job.run, run));
-        run.remaining -= removedJobs;
-        if (run.remaining < 0) run.remaining = 0;
-      }
+      run.remaining -= run.pendingImages.length;
+      run.pendingImages.clear();
       if (run.imageJobsDispatched && run.remaining <= 0 && !run.finalizing) {
         _completeCancelledRun(run);
       }

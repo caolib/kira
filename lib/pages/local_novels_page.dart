@@ -154,6 +154,7 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
   final Set<String> _selectedVolumeIds = {};
   bool _selectionMode = false;
   bool _opening = false;
+  bool _deleting = false;
   int _progressRequest = 0;
   bool _briefExpanded = false;
   bool _didPopAfterDeletion = false;
@@ -192,26 +193,35 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
   }
 
   void _toggleVolumeSelection(String id) {
+    if (_deleting) return;
     setState(() {
       if (!_selectedVolumeIds.add(id)) _selectedVolumeIds.remove(id);
       if (_selectedVolumeIds.isEmpty) _selectionMode = false;
     });
   }
 
-  void _selectVolume(String id) => setState(() {
-    _selectionMode = true;
-    _selectedVolumeIds.add(id);
-  });
+  void _selectVolume(String id) {
+    if (_deleting) return;
+    setState(() {
+      _selectionMode = true;
+      _selectedVolumeIds.add(id);
+    });
+  }
 
   void _handleChanged() {
     if (!mounted) return;
-    if (_downloads.localVolumeIds(widget.pathWord).isEmpty) {
-      if (_didPopAfterDeletion) return;
+    final valid = _downloads.localVolumeIds(widget.pathWord);
+    if (valid.isEmpty) {
+      // 弹窗和清单写入期间可能暂时为空，等本批结果确定后再退出。
+      if (_deleting ||
+          _didPopAfterDeletion ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
       _didPopAfterDeletion = true;
       Navigator.pop(context);
       return;
     }
-    final valid = _downloads.localVolumeIds(widget.pathWord);
     _selectedVolumeIds.removeWhere((id) => !valid.contains(id));
     if (_selectedVolumeIds.isEmpty) _selectionMode = false;
     setState(() {});
@@ -222,7 +232,7 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
     NovelReaderTarget? target,
     bool resume = false,
   }) async {
-    if (_opening) return;
+    if (_opening || _deleting) return;
     setState(() => _opening = true);
     try {
       await context.pushNamed(
@@ -270,37 +280,81 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
   }
 
   Future<void> _deleteSelected() async {
-    if (_selectedVolumeIds.isEmpty) return;
-    final count = _selectedVolumeIds.length;
+    if (_deleting || _selectedVolumeIds.isEmpty) return;
+    final pathWord = widget.pathWord;
+    final selected = List<String>.unmodifiable(_selectedVolumeIds);
+    final count = selected.length;
     final l10n = AppLocalizations.of(context)!;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.novelDeleteLocalVolumesTitle),
-        content: Text(l10n.novelDeleteLocalVolumesContent(count)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(l10n.cancelButton),
+    setState(() => _deleting = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(l10n.novelDeleteLocalVolumesTitle),
+          content: Text(l10n.novelDeleteLocalVolumesContent(count)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(l10n.cancelButton),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(l10n.deleteButton),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted || widget.pathWord != pathWord) return;
+
+      var removed = 0;
+      final failed = <String>{};
+      Object? firstError;
+      for (final id in selected) {
+        try {
+          if (await _downloads.deleteLocalVolume(pathWord, id)) removed++;
+        } catch (error, stack) {
+          failed.add(id);
+          firstError ??= error;
+          unawaited(
+            AppLogger.instance.recordWarning(
+              error,
+              stackTrace: stack,
+              source: 'local_novel.delete_volume',
+            ),
+          );
+        }
+      }
+      if (!mounted || widget.pathWord != pathWord) return;
+      _selectedVolumeIds
+        ..clear()
+        ..addAll(failed);
+      if (failed.isEmpty) {
+        showToast(context, l10n.novelDeletedVolumesToast(removed));
+      } else {
+        showToast(
+          context,
+          l10n.novelDeletedVolumesResult(
+            removed,
+            failed.length,
+            novelErrorMessage(firstError, fallback: l10n.downloadDeleteFailed),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(l10n.deleteButton),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    await _downloads.deleteVolumes(
-      widget.pathWord,
-      _selectedVolumeIds.toList(growable: false),
-    );
-    if (!mounted) return;
-    setState(() {
-      _selectedVolumeIds.clear();
-      _selectionMode = false;
-    });
-    showToast(context, l10n.novelDeletedVolumesToast(count));
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) {
+        _deleting = false;
+        if (widget.pathWord == pathWord) {
+          _selectionMode = _selectedVolumeIds.isNotEmpty;
+          _handleChanged();
+        } else {
+          setState(() {
+            _selectionMode = false;
+            _selectedVolumeIds.clear();
+          });
+        }
+      }
+    }
   }
 
   String? get _resumeVolumeId {
@@ -438,24 +492,10 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
           isLastRead: _progress?.volumeId == volume.id,
           isRead: readVolumeIds.contains(volume.id),
           isDownloaded: info?.isDownloaded == true,
-          onTap: () {
-            if (_selectionMode) {
-              setState(() {
-                if (selected) {
-                  _selectedVolumeIds.remove(volume.id);
-                } else {
-                  _selectedVolumeIds.add(volume.id);
-                }
-                if (_selectedVolumeIds.isEmpty) _selectionMode = false;
-              });
-              return;
-            }
-            unawaited(_openVolume(volume.id));
-          },
-          onLongPress: () => setState(() {
-            _selectionMode = true;
-            _selectedVolumeIds.add(volume.id);
-          }),
+          onTap: () => _selectionMode
+              ? _toggleVolumeSelection(volume.id)
+              : unawaited(_openVolume(volume.id)),
+          onLongPress: () => _selectVolume(volume.id),
         );
         if (!needsRepair || _selectionMode) return card;
         // 待修复的卷不能阅读，只能重下；保留卡片角上的明确入口。
@@ -513,24 +553,30 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
             ),
           if (_selectionMode) ...[
             IconButton(
-              onPressed: () => setState(() {
-                _selectedVolumeIds
-                  ..clear()
-                  ..addAll(volumes.map((volume) => volume.id));
-              }),
+              onPressed: _deleting
+                  ? null
+                  : () => setState(() {
+                      _selectedVolumeIds
+                        ..clear()
+                        ..addAll(volumes.map((volume) => volume.id));
+                    }),
               icon: const Icon(Icons.select_all),
               tooltip: l10n.selectAll,
             ),
             IconButton(
-              onPressed: _selectedVolumeIds.isEmpty ? null : _deleteSelected,
+              onPressed: _deleting || _selectedVolumeIds.isEmpty
+                  ? null
+                  : _deleteSelected,
               icon: const Icon(Icons.delete_outline),
               tooltip: l10n.deleteButton,
             ),
             IconButton(
-              onPressed: () => setState(() {
-                _selectionMode = false;
-                _selectedVolumeIds.clear();
-              }),
+              onPressed: _deleting
+                  ? null
+                  : () => setState(() {
+                      _selectionMode = false;
+                      _selectedVolumeIds.clear();
+                    }),
               icon: const Icon(Icons.close),
               tooltip: l10n.cancelButton,
             ),

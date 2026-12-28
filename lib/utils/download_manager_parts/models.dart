@@ -108,21 +108,22 @@ class _DownloadTask {
   // 自动重试的退避到期时间；早于该时刻的任务不会被领取。
   final DateTime? notBefore;
 
-  const _DownloadTask({
+  // 只标识本次入队；自动退避重试沿用，不持久化。
+  final Object queueIdentity;
+
+  _DownloadTask({
     required this.pathWord,
     required this.group,
     required this.chapter,
     this.isRetry = false,
     this.attempt = 1,
     this.notBefore,
-  });
-
-  /// 是否已到可领取时间（自动重试退避窗口已过）。
-  bool isEligibleAt(DateTime now) =>
-      notBefore == null || !notBefore!.isAfter(now);
+    Object? queueIdentity,
+  }) : queueIdentity = queueIdentity ?? Object();
 
   /// 生成下一次自动重试的任务副本：尝试次数 +1、退避到期时间为 [retryAt]。
   _DownloadTask copyWithRetry(DateTime retryAt) => _DownloadTask(
+    queueIdentity: queueIdentity,
     pathWord: pathWord,
     group: group,
     chapter: chapter,
@@ -148,13 +149,20 @@ class _ChapterRun {
   int completed = 0;
   int failed = 0;
 
-  // 尚未完成的页任务数；归零时触发章节收尾。
+  // 尚未完成的页任务数（未领取 + 在途）；归零时触发章节收尾。
   int remaining = 0;
+  final Queue<_ImageJob> pendingImages = Queue<_ImageJob>();
+
+  // 只在还有待领页、且图片和评论请求都已结束时让出名额。
+  bool get canYieldSlot =>
+      pendingImages.isNotEmpty &&
+      remaining == pendingImages.length &&
+      !loadingComments;
 
   // 用户删除了该任务：不再收尾保存，等待清理。
   bool cancelled = false;
 
-  // 图片任务已经全部放入全局队列；之后的取消由 worker/删除流程收尾。
+  // 待领页已经准备好；之后的取消由 worker/删除流程收尾。
   bool imageJobsDispatched = false;
 
   // 章节正在等待评论或写入本地文件。
@@ -171,13 +179,13 @@ class _ChapterRun {
     if (!_done.isCompleted) _done.complete();
   }
 
-  Future<({List<ChapterComment> list, int total})> commentsFuture =
-      Future.value((list: const <ChapterComment>[], total: 0));
+  bool loadingComments = false;
+  Future<({List<ChapterComment> list, int total})>? commentsFuture;
 
   _ChapterRun({required this.task, required this.key});
 }
 
-/// 全局图片队列的单元：跨章节共享 worker 池，章节尾部不再闲置并发额度。
+/// 由全局 worker 池领取的单页任务。
 class _ImageJob {
   final _ChapterRun run;
   final int index;
@@ -247,8 +255,13 @@ class ComicDownloadTaskInfo {
   final String? cover;
   final ComicDownloadTaskStatus status;
   final ChapterDownloadProgress? progress;
+  final Object? _queueIdentity;
+
+  /// 同一次入队的多份进度快照共用一个标识。
+  Object get queueIdentity => _queueIdentity ?? this;
 
   const ComicDownloadTaskInfo({
+    Object? queueIdentity,
     required this.pathWord,
     required this.chapterUuid,
     required this.chapterName,
@@ -256,7 +269,7 @@ class ComicDownloadTaskInfo {
     this.cover,
     required this.status,
     this.progress,
-  });
+  }) : _queueIdentity = queueIdentity;
 }
 
 /// 批次内单章失败记录，保留原任务以便"重试失败章节"重新入队。

@@ -69,10 +69,13 @@ void main() {
     selected: [downloadVolume],
   );
 
-  Future<void> restart() async {
+  Future<void> restart({Future<void> Function(String)? beforeWrite}) async {
     manager.dispose();
     await manager.waitForIdle();
-    store = NovelDownloadStore.forTesting(rootDirectory: root);
+    store = NovelDownloadStore.forTesting(
+      rootDirectory: root,
+      beforeWrite: beforeWrite,
+    );
     manager = create();
     await manager.init();
     await manager.waitForIdle();
@@ -241,6 +244,44 @@ void main() {
       expect(manager.statusOf('book', 'v1'), NovelDownloadStatus.completed);
     },
   );
+
+  test('队列旧快照不可删除重新入队的同卷或已完成的正文', () async {
+    await manager.pauseDownloads();
+    await enqueue();
+    final first = manager.tasks.single;
+    expect(await manager.deleteQueueTask(first), isTrue);
+    await enqueue();
+    final next = manager.tasks.single;
+    expect(await manager.deleteQueueTask(first), isFalse);
+    expect(await manager.deleteLocalVolume('book', 'v1'), isFalse);
+    expect(manager.tasks.single, same(next));
+    await manager.resumeDownloads();
+    await manager.waitForIdle();
+    expect(await manager.deleteQueueTask(next), isFalse);
+    expect(manager.isVolumeDownloaded('book', 'v1'), isTrue);
+  });
+
+  test('删除写清单失败时保留小说任务和本地卷，重启后可重试', () async {
+    await saveFixture(store);
+    await seedQueue([savedTask(NovelDownloadStatus.paused)]);
+    await restart(
+      beforeWrite: (_) async => throw const FileSystemException('清单被占用'),
+    );
+    final task = manager.tasks.single;
+    await expectLater(
+      manager.deleteVolume('book', 'v1'),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(manager.tasks.single, same(task));
+    expect(manager.tasks.single.status, NovelDownloadStatus.paused);
+    expect(manager.localVolumeIds('book'), {'v1'});
+    await restart();
+    expect(manager.tasks.single.volumeId, 'v1');
+    await manager.deleteVolume('book', 'v1');
+    expect(manager.tasks, isEmpty);
+    expect(manager.localVolumeIds('book'), isEmpty);
+    expect(snapshots, 0);
+  });
 
   test('delete blocks late image response from recreating volume', () async {
     final entered = Completer<CancelToken>();

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
@@ -113,8 +114,8 @@ class DownloadManager extends ChangeNotifier {
   static const int _minImageConcurrency = 1;
   static const int _maxImageConcurrency = 32;
 
-  /// 在飞章节数上限。页任务按章节顺序进入全局队列：前面的章节优先
-  /// 占用 worker，有剩余立刻派发给后面的章节，不闲置并发额度；
+  /// 在飞章节数上限。按取得名额的顺序优先为前面的章节派发图片，
+  /// 有剩余 worker 立刻派发给后面的章节，不闲置并发额度；
   /// 多持有 1 个在飞章节用于预取详情，消除章节间的请求空窗。
   static const int _maxChaptersInFlight = 2;
 
@@ -167,14 +168,12 @@ class DownloadManager extends ChangeNotifier {
   Completer<void>? _migration;
   int _libraryUsers = 0;
 
-  // 正在下载（详情拉取中或图片在飞）的章节任务 key。
+  // 只有占用执行名额的章节才能领取图片，最多 [_maxChaptersInFlight] 个。
   final Set<String> _activeKeys = {};
 
-  // 正在下载章节的实时进度，key 同 [_activeKeys]。
+  // 已启动章节。单章暂停让出名额后仍保留运行态、待领页和进度，供恢复或删除。
+  final Map<String, _ChapterRun> _runs = {};
   final Map<String, ChapterDownloadProgress> _activeProgress = {};
-
-  // 在飞章节运行态，最多 [_maxChaptersInFlight] 个。
-  final Map<String, _ChapterRun> _activeRuns = {};
 
   // 用户单独暂停的章节任务 key。
   final Set<String> _pausedTaskKeys = {};
@@ -188,12 +187,11 @@ class DownloadManager extends ChangeNotifier {
   // 全局暂停：不领取新任务，在飞的图片请求自然完成后停住。
   bool _paused = false;
 
-  // 全局图片任务队列，跨章节共享 worker 池，章节尾部不再闲置并发额度。
-  final List<_ImageJob> _imageJobs = [];
+  // 图片 worker 池跨章节共享，待领页由各章节保管。
   Completer<void>? _jobWake;
 
-  // 章节调度器的等待点集合；任何章节完成/失败/新任务入队都会唤醒。
-  final List<Completer<void>> _schedulerWaits = [];
+  // _processing 保证同一时刻只有一个章节调度器。
+  Completer<void>? _schedulerWake;
   bool _schedulerDone = false;
 
   // 持久化写入尾链，保证旧快照不会在新快照之后完成并覆盖新状态。
@@ -224,7 +222,7 @@ class DownloadManager extends ChangeNotifier {
   bool get isBusy =>
       _migration != null ||
       _queuedKeys.isNotEmpty ||
-      _activeRuns.isNotEmpty ||
+      _runs.isNotEmpty ||
       _comicPrepares.isNotEmpty ||
       _deletingTaskKeys.isNotEmpty;
 
@@ -241,7 +239,7 @@ class DownloadManager extends ChangeNotifier {
               task.pathWord == pathWord &&
               include(_taskKey(task.pathWord, task.chapter.uuid)),
         ) ||
-        _activeRuns.values.any(
+        _runs.values.any(
           (run) => run.task.pathWord == pathWord && include(run.key),
         ) ||
         _deletingTaskKeys.any((key) {
@@ -255,13 +253,13 @@ class DownloadManager extends ChangeNotifier {
 
   void _completeCancelledRun(_ChapterRun run) {
     if (run.terminated) return;
-    _imageJobs.removeWhere((job) => identical(job.run, run));
+    run.pendingImages.clear();
     _queue.removeWhere(
       (task) => _taskKey(task.pathWord, task.chapter.uuid) == run.key,
     );
     _queuedKeys.remove(run.key);
     _cancelledTaskKeys.remove(run.key);
-    if (identical(_activeRuns[run.key], run)) _activeRuns.remove(run.key);
+    if (identical(_runs[run.key], run)) _runs.remove(run.key);
     _activeKeys.remove(run.key);
     _activeProgress.remove(run.key);
     run.terminated = true;
@@ -274,7 +272,7 @@ class DownloadManager extends ChangeNotifier {
 
   void _completeRun(_ChapterRun run) {
     if (run.terminated) return;
-    if (identical(_activeRuns[run.key], run)) _activeRuns.remove(run.key);
+    if (identical(_runs[run.key], run)) _runs.remove(run.key);
     _activeKeys.remove(run.key);
     _activeProgress.remove(run.key);
     run.terminated = true;
@@ -296,6 +294,7 @@ class DownloadManager extends ChangeNotifier {
       final info = getLocalComicInfo(task.pathWord);
       result.add(
         ComicDownloadTaskInfo(
+          queueIdentity: task.queueIdentity,
           pathWord: task.pathWord,
           chapterUuid: task.chapter.uuid,
           chapterName: task.chapter.name,
@@ -337,29 +336,22 @@ class DownloadManager extends ChangeNotifier {
       _pausedTaskKeys.contains(_taskKey(pathWord, chapterUuid));
 
   /// 暂停单个章节：在飞的图片请求自然完成后停止领取新任务。
-  void pauseChapter(String pathWord, String chapterUuid) {
-    if (!_pausedTaskKeys.add(_taskKey(pathWord, chapterUuid))) return;
-    _notifyListeners();
-    unawaited(_persistQueueState());
-  }
+  void pauseChapter(String pathWord, String chapterUuid) =>
+      pauseChapters([(pathWord: pathWord, chapterUuid: chapterUuid)]);
 
   /// 恢复单个章节。
-  void resumeChapter(String pathWord, String chapterUuid) {
-    final key = _taskKey(pathWord, chapterUuid);
-    if (!_pausedTaskKeys.remove(key)) return;
-    _signalScheduler();
-    _wakeImageWorkers();
-    _notifyListeners();
-    unawaited(_persistQueueState());
-  }
+  void resumeChapter(String pathWord, String chapterUuid) =>
+      resumeChapters([(pathWord: pathWord, chapterUuid: chapterUuid)]);
 
   /// 批量暂停多个章节任务。已在飞的任务在下个阶段边界停住。
   void pauseChapters(Iterable<({String pathWord, String chapterUuid})> keys) {
     var changed = false;
     for (final key in keys) {
-      if (_pausedTaskKeys.add(_taskKey(key.pathWord, key.chapterUuid))) {
-        changed = true;
-      }
+      final id = _taskKey(key.pathWord, key.chapterUuid);
+      if (!_pausedTaskKeys.add(id)) continue;
+      changed = true;
+      final run = _runs[id];
+      if (run != null) _releasePausedSlot(run);
     }
     if (!changed) return;
     _notifyListeners();
@@ -387,10 +379,32 @@ class DownloadManager extends ChangeNotifier {
   /// 收尾保存，已下载的部分文件一并删除。任务不在队列（如批次失败记录）：
   /// 仅清理对应记录。
   Future<void> deleteQueuedChapter(String pathWord, String chapterUuid) async {
+    await _deleteChapter(pathWord, chapterUuid);
+  }
+
+  /// 只删除确认时的队列任务，不误删已完成的章节或同键的新任务。
+  Future<bool> deleteQueueTask(ComicDownloadTaskInfo task) =>
+      _deleteChapter(task.pathWord, task.chapterUuid, expected: task);
+
+  Future<bool> _deleteChapter(
+    String pathWord,
+    String chapterUuid, {
+    ComicDownloadTaskInfo? expected,
+  }) async {
     if (!_initialized) await init();
     if (_migration case final pending?) await pending.future;
     final key = _taskKey(pathWord, chapterUuid);
-    if (!_deletingTaskKeys.add(key)) return;
+    final task = _queue
+        .where(
+          (entry) =>
+              entry.pathWord == pathWord && entry.chapter.uuid == chapterUuid,
+        )
+        .firstOrNull;
+    if (expected != null &&
+        !identical(expected.queueIdentity, task?.queueIdentity)) {
+      return false;
+    }
+    if (!_deletingTaskKeys.add(key)) return false;
     final previous = _deleteWriteTail;
     final completed = Completer<void>();
     _deleteWriteTail = completed.future;
@@ -401,6 +415,18 @@ class DownloadManager extends ChangeNotifier {
         key,
         previous: previous,
       );
+      return true;
+    } on Object {
+      // 文件或清单清理失败：保留可重试的原任务，但不能自动重下。
+      if (task != null) {
+        _queue.add(task);
+        _queuedKeys.add(key);
+        _pausedTaskKeys.add(key);
+        await _persistQueueState();
+        _notifyListeners();
+        _ensureProcessing();
+      }
+      rethrow;
     } finally {
       _deletingTaskKeys.remove(key);
       if (!completed.isCompleted) completed.complete();
@@ -663,40 +689,6 @@ class DownloadManager extends ChangeNotifier {
   );
 
   final Map<String, Future<void>> _comicPrepares = {};
-
-  /// 队列剩余任务均不可领取（处于退避窗口、被单独暂停或全局暂停）时
-  /// 挂起等待；最早退避到期、恢复下载或新任务入队时返回。
-  Future<void> _waitForNextEligible() async {
-    final now = DateTime.now();
-    DateTime? earliest;
-    for (final task in _queue) {
-      if (_pausedTaskKeys.contains(
-        _taskKey(task.pathWord, task.chapter.uuid),
-      )) {
-        continue;
-      }
-      final notBefore = task.notBefore;
-      if (notBefore == null || !notBefore.isAfter(now)) return;
-      if (earliest == null || notBefore.isBefore(earliest)) {
-        earliest = notBefore;
-      }
-    }
-
-    // 全局暂停：无超时等待，恢复或新任务入队时唤醒。
-    final wait = _paused ? null : earliest?.difference(now);
-    if (wait != null && wait <= Duration.zero) return;
-
-    final wake = _newSchedulerWait();
-    try {
-      if (wait == null) {
-        await wake.future;
-      } else {
-        await Future.any<void>([wake.future, Future<void>.delayed(wait)]);
-      }
-    } finally {
-      _schedulerWaits.remove(wake);
-    }
-  }
 
   /// 从已存在的 chapter.json 读取各页本地路径，未下载的页返回 null。
   Future<List<String?>> _loadExistingPaths(

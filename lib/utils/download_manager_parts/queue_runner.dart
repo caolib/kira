@@ -52,48 +52,81 @@ extension DownloadManagerQueueRunnerPart on DownloadManager {
   /// 章节流水线调度：维持最多 [_maxChaptersInFlight] 个在飞章节。
   /// 任务在下载期间保留在队列中供 UI 展示；全局或单独暂停的章节不会被领取。
   Future<void> _runChapterScheduler() async {
-    while (true) {
-      // 领取新任务，跳过已在飞、已暂停与未出退避窗口的任务。
-      while (!_paused &&
-          _activeRuns.length < DownloadManager._maxChaptersInFlight) {
+    while (_queue.isNotEmpty || _runs.isNotEmpty) {
+      _DownloadTask? next;
+      DateTime? retryAt;
+      // 领取与退避共用一次扫描。全局暂停或没有空位时只等显式唤醒。
+      if (!_paused &&
+          _activeKeys.length < DownloadManager._maxChaptersInFlight) {
         final now = DateTime.now();
-        final index = _queue.indexWhere((task) {
-          if (!task.isEligibleAt(now)) return false;
+        for (final task in _queue) {
           final key = _taskKey(task.pathWord, task.chapter.uuid);
-          return !_activeRuns.containsKey(key) &&
-              !_pausedTaskKeys.contains(key);
-        });
-        if (index < 0) break;
-
-        final task = _queue[index];
-        final key = _taskKey(task.pathWord, task.chapter.uuid);
-        _cancelledTaskKeys.remove(key);
-        final run = _ChapterRun(task: task, key: key);
-        _activeRuns[key] = run;
-        _activeKeys.add(key);
-        _notifyListeners();
-        unawaited(_startChapter(run));
+          if (_activeKeys.contains(key) || _pausedTaskKeys.contains(key)) {
+            continue;
+          }
+          final deadline = task.notBefore;
+          if (deadline == null || !deadline.isAfter(now)) {
+            next = task;
+            break;
+          }
+          if (retryAt == null || deadline.isBefore(retryAt)) {
+            retryAt = deadline;
+          }
+        }
       }
 
-      if (_activeRuns.isEmpty) {
-        if (_queue.isEmpty) return;
-        // 剩余任务均不可领取（全局暂停、单独暂停或退避窗口内）：挂起等待。
-        await _waitForNextEligible();
+      if (next != null) {
+        final key = _taskKey(next.pathWord, next.chapter.uuid);
+        _activeKeys.add(key);
+        if (_runs.containsKey(key)) {
+          // 暂停期间已保留详情和剩余页，重新取得名额即可续传。
+          _notifyListeners();
+          _wakeImageWorkers();
+        } else {
+          _cancelledTaskKeys.remove(key);
+          final run = _ChapterRun(task: next, key: key);
+          _runs[key] = run;
+          _notifyListeners();
+          unawaited(_startChapter(run));
+        }
         continue;
       }
 
-      // 等待任一章节完成（收尾或失败处理后唤醒）。
-      final wake = _newSchedulerWait();
-      try {
-        await wake.future;
-      } finally {
-        _schedulerWaits.remove(wake);
-      }
+      final wake = _schedulerWake = Completer<void>();
+      final timer = retryAt == null
+          ? null
+          : Timer(retryAt.difference(DateTime.now()), _signalScheduler);
+      await wake.future;
+      timer?.cancel();
     }
   }
 
+  void _signalScheduler() {
+    _schedulerWake?.complete();
+    _schedulerWake = null;
+  }
+
+  // 暂停可能发生在准备中、等待 worker 时或请求途中。只让出执行名额，
+  // 不结束 run；恢复仍须经过调度器，不能绕过章节并发上限。
+  bool _releasePausedSlot(_ChapterRun run) {
+    if (!run.canYieldSlot || !_pausedTaskKeys.contains(run.key)) return false;
+    if (!_activeKeys.remove(run.key)) return false;
+    _signalScheduler();
+    return true;
+  }
+
+  void _reportProgress(_ChapterRun run) {
+    _activeProgress[run.key] = ChapterDownloadProgress(
+      completed: run.completed,
+      total: run.total,
+      failed: run.failed,
+    );
+    _releasePausedSlot(run);
+    _notifyListeners();
+  }
+
   /// 启动单个在飞章节：拉取详情 → 准备目录/复用已下载页 →
-  /// 把待下载页推入全局图片队列。详情或准备阶段失败转入失败路径。
+  /// 准备待下载页。详情或准备阶段失败转入失败路径。
   Future<void> _startChapter(_ChapterRun run) async {
     final task = run.task;
     try {
@@ -127,40 +160,26 @@ extension DownloadManagerQueueRunnerPart on DownloadManager {
       );
       if (_isCancelledRun(run)) return;
 
-      // 重试时复用已保存的评论；全新下载且开关开启时才拉取评论。
-      // 评论与图片互不依赖，与图片下载并行执行，避免拖慢进度显示。
-      run.commentsFuture = (task.isRetry || !_downloadCommentsEnabled)
-          ? _loadExistingComments(task.pathWord, task.chapter.uuid)
-          : _downloadComments(task.chapter.uuid);
-
       for (var i = 0; i < run.total; i++) {
-        final existingPath = i < existing.length ? existing[i] : null;
+        final existingPath = existing[i];
         if (existingPath != null && existingPath.isNotEmpty) {
           run.result[i] = existingPath;
           run.completed++;
+        } else {
+          run.pendingImages.add(
+            _ImageJob(run: run, index: i, url: detail.contents[i]),
+          );
         }
       }
-      run.remaining = run.total - run.completed;
-      _activeProgress[run.key] = ChapterDownloadProgress(
-        completed: run.completed,
-        total: run.total,
-      );
-      _notifyListeners();
-
+      run.remaining = run.pendingImages.length;
+      run.imageJobsDispatched = true;
+      _reportProgress(run);
+      if (_isCancelledRun(run)) return;
       if (run.remaining == 0) {
         await _finalizeChapter(run);
-        return;
+      } else if (_activeKeys.contains(run.key)) {
+        _wakeImageWorkers();
       }
-
-      // 页任务按章节顺序进入全局队列：前面的章节优先占用 worker，
-      // 有剩余的 worker 立即领取后面章节的页，不闲置并发额度。
-      if (_isCancelledRun(run)) return;
-      run.imageJobsDispatched = true;
-      for (var i = 0; i < run.total; i++) {
-        if (run.result[i] != null) continue;
-        _imageJobs.add(_ImageJob(run: run, index: i, url: detail.contents[i]));
-      }
-      _wakeImageWorkers();
     } catch (e, st) {
       if (_isCancelledRun(run)) {
         _completeCancelledRun(run);
@@ -175,6 +194,30 @@ extension DownloadManagerQueueRunnerPart on DownloadManager {
     }
   }
 
+  Future<({List<ChapterComment> list, int total})> _prepareComments(
+    _ChapterRun run,
+  ) async {
+    final task = run.task;
+    if (!task.isRetry && _downloadCommentsEnabled) {
+      run.loadingComments = true;
+      try {
+        return await _downloadComments(task.chapter.uuid);
+      } catch (e, st) {
+        // 评论失败不影响图片，降级为已有评论或空评论。
+        unawaited(
+          AppLogger.instance.recordWarning(
+            'Download chapter comments failed: ${task.chapter.uuid}: $e',
+            stackTrace: st,
+          ),
+        );
+      } finally {
+        run.loadingComments = false;
+        if (_releasePausedSlot(run)) _notifyListeners();
+      }
+    }
+    return _loadExistingComments(task.pathWord, task.chapter.uuid);
+  }
+
   /// 章节收尾：等评论结果（失败降级）、写 chapter.json 与 manifest。
   /// 全部页成功则记成功；写盘失败转入失败路径。任务被删除（取消）时
   /// 跳过保存，由删除流程清理文件。
@@ -184,22 +227,7 @@ extension DownloadManagerQueueRunnerPart on DownloadManager {
     run.finalizing = true;
     try {
       if (_isCancelledRun(run)) return;
-      // 评论拉取失败不连累整章：降级为已有评论或空评论，图片照常保存。
-      var comments = (list: const <ChapterComment>[], total: 0);
-      try {
-        comments = await run.commentsFuture;
-      } catch (e, st) {
-        unawaited(
-          AppLogger.instance.recordWarning(
-            'Download chapter comments failed: ${task.chapter.uuid}: $e',
-            stackTrace: st,
-          ),
-        );
-        comments = await _loadExistingComments(
-          task.pathWord,
-          task.chapter.uuid,
-        );
-      }
+      final comments = await (run.commentsFuture ??= _prepareComments(run));
       if (_isCancelledRun(run)) return;
 
       // 处理结果：失败页记为空串，收集失败索引。

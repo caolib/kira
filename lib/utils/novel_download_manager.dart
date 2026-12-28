@@ -448,11 +448,31 @@ class NovelDownloadManager extends ChangeNotifier {
     }
   }
 
+  /// 队列确认期间任务可能已完成或被同卷新任务替换，不再删除其文件。
+  Future<bool> deleteQueueTask(NovelDownloadTask task) =>
+      _deleteVolume(task.pathWord, task.volumeId, expected: task);
+
+  /// 本地分卷已被移除时，不能顺带取消同卷后来入队的下载。
+  Future<bool> deleteLocalVolume(String pathWord, String volumeId) =>
+      _deleteVolume(pathWord, volumeId, localOnly: true);
+
   Future<void> deleteVolume(String pathWord, String volumeId) async {
+    await _deleteVolume(pathWord, volumeId);
+  }
+
+  Future<bool> _deleteVolume(
+    String pathWord,
+    String volumeId, {
+    NovelDownloadTask? expected,
+    bool localOnly = false,
+  }) async {
     await init();
     _checkAvailable();
+    if (localOnly && localVolumeInfo(pathWord, volumeId) == null) return false;
     final key = _key(pathWord, volumeId);
-    if (!_deleting.add(key)) return;
+    final task = _tasks[key];
+    if (expected != null && !identical(expected, task)) return false;
+    if (!_deleting.add(key)) return false;
     try {
       _invalidate(key);
       _tasks.remove(key);
@@ -471,6 +491,16 @@ class NovelDownloadManager extends ChangeNotifier {
       if (!hasLocalVolumes && !hasBookTasks) {
         await store.deleteNovel(pathWord);
       }
+      return true;
+    } on Object {
+      // 取消的下载不能自行复活，但要保留原任务让用户重试删除。
+      if (task != null) {
+        task.status = NovelDownloadStatus.paused;
+        _tasks[key] = task;
+        _changed();
+        await _queueTail;
+      }
+      rethrow;
     } finally {
       _deleting.remove(key);
       _notify();

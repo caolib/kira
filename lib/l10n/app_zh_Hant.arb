@@ -1925,6 +1925,22 @@
     }
   },
   "downloadQueueDeleteSelectedConfirm": "所選下載任務及已儲存的相關檔案都會被刪除。",
+  "downloadDeleteFailed": "刪除失敗，請檢查檔案權限後重試",
+  "downloadQueueTaskChanged": "任務已完成或已變更，已跳過",
+  "downloadQueueDeleteResult": "已刪除 {removed} 個下載任務，{failed} 個未刪除：{reason}",
+  "@downloadQueueDeleteResult": {
+    "placeholders": {
+      "removed": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "downloadQueueSelect": "多選",
   "downloadQueueSelectAll": "全選",
   "downloadQueueDeselectAll": "取消全選",
@@ -2577,6 +2593,20 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "novelDeletedVolumesResult": "已刪除 {removed} 卷，{failed} 卷失敗：{reason}",
+  "@novelDeletedVolumesResult": {
+    "placeholders": {
+      "removed": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      },
+      "reason": {
+        "type": "String"
       }
     }
   },
