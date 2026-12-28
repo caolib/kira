@@ -162,6 +162,8 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   ChapterDetail? _detail;
   bool _loading = true;
   bool _refreshingChapter = false;
+  int _chapterRequest = 0;
+  int _chainGeneration = 0;
   bool _showToolbar = false;
   bool _editingTapRegions = false;
   final _readingViewportKey = GlobalKey();
@@ -545,7 +547,8 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
       _setAutoScroll(false);
     }
     // 关闭连续阅读时丢弃已拼接的后续章节，仅保留当前章。
-    if (!_continuousReading && _chain.length > 1) {
+    if (!_continuousReading && _chain.length > 1 && _detail != null) {
+      _invalidateChainLoads();
       _chain
         ..clear()
         ..add(_detail!);

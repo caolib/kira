@@ -257,13 +257,21 @@ extension _ReaderChain on _ReaderPageState {
     _loadChapter();
   }
 
+  // 整章请求开始和替换链时都作废在途拼接，包括上一帧尚未执行的解锁回调。
+  void _invalidateChainLoads() {
+    _chainGeneration++;
+    _loadingNextChainChapter = false;
+    _loadingPrevChainChapter = false;
+  }
+
   /// 连续阅读：在链尾追加下一话。仅滚动/翻页构建逻辑需要在末尾追加更多内容时调用。
   /// 加载完成后触发 setState，由 PageView/ScrollablePositionedList 增量渲染新页。
   ///
   /// 返回是否真的追加成功。调用方据此决定要不要跳到「新章首页」——
   /// 加载失败时链尾仍是当前话，无条件跳转会把用户弹回本章第一页。
   Future<bool> _appendNextChapterToChain() async {
-    if (_loadingNextChainChapter) return false;
+    if (_loading || _loadingNextChainChapter || _chain.isEmpty) return false;
+    final generation = _chainGeneration;
     final lastChapter = _chain.last;
     final nextUuid = lastChapter.next;
     if (nextUuid == null) return false;
@@ -278,7 +286,11 @@ extension _ReaderChain on _ReaderPageState {
       if (next.contents.isEmpty) {
         throw StateError('Chapter has no readable pages');
       }
-      if (!mounted) return false;
+      if (!mounted || generation != _chainGeneration) return false;
+      if (_chain.isEmpty || !identical(_chain.last, lastChapter)) {
+        _loadingNextChainChapter = false;
+        return false;
+      }
       _setState(() {
         _chain.add(next);
         // 不在这里解除加载锁：见 _scheduleChainLoadingReset。
@@ -293,7 +305,6 @@ extension _ReaderChain on _ReaderPageState {
       _scheduleChainLoadingReset(isPrev: false);
       return true;
     } catch (e, stack) {
-      _loadingNextChainChapter = false;
       // 追加失败保持链不变，用户可手动重试（继续翻页会再次触发）。
       unawaited(
         AppLogger.instance.recordWarning(
@@ -302,12 +313,15 @@ extension _ReaderChain on _ReaderPageState {
           source: 'reader.chain.append',
         ),
       );
-      if (mounted) {
+      if (!mounted || generation != _chainGeneration) return false;
+      _loadingNextChainChapter = false;
+      if (_chain.isNotEmpty && identical(_chain.last, lastChapter)) {
+        final l10n = AppLocalizations.of(context)!;
         showToast(
           context,
-          AppLocalizations.of(
-            context,
-          )!.readerChainChapterFailedDetail(NetworkError.message(e)),
+          l10n.readerChainChapterFailedDetail(
+            NetworkError.message(e, l10n: l10n),
+          ),
           isError: true,
         );
       }
@@ -320,7 +334,8 @@ extension _ReaderChain on _ReaderPageState {
   /// 拼接会移动列表头部索引：滚动模式按视口锚点还原位置，翻页模式重建
   /// PageController 指向原内容，用户所在画面保持不动。
   Future<bool> _prependPrevChapterToChain() async {
-    if (_loadingPrevChainChapter || _chain.isEmpty) return false;
+    if (_loading || _loadingPrevChainChapter || _chain.isEmpty) return false;
+    final generation = _chainGeneration;
     final firstChapter = _chain.first;
     final prevUuid = firstChapter.prev;
     if (prevUuid == null) return false;
@@ -338,9 +353,9 @@ extension _ReaderChain on _ReaderPageState {
       if (prev.contents.isEmpty) {
         throw StateError('Chapter has no readable pages');
       }
-      if (!mounted) return false;
+      if (!mounted || generation != _chainGeneration) return false;
       // 等待期间链首可能已被裁剪/切换，章节对不上时放弃本次拼接。
-      if (_chain.isEmpty || _chain.first.uuid != firstChapter.uuid) {
+      if (_chain.isEmpty || !identical(_chain.first, firstChapter)) {
         _loadingPrevChainChapter = false;
         _setState(() {});
         return false;
@@ -393,8 +408,9 @@ extension _ReaderChain on _ReaderPageState {
       _scheduleChainLoadingReset(isPrev: true);
       return true;
     } catch (e, stack) {
-      _loadingPrevChainChapter = false;
-      if (mounted) _setState(() {});
+      if (mounted && generation == _chainGeneration) {
+        _setState(() => _loadingPrevChainChapter = false);
+      }
       // 拼接失败保持链不变：滚动模式可继续上滑重试；翻页模式由调用方降级整章跳转。
       unawaited(
         AppLogger.instance.recordWarning(
@@ -422,8 +438,9 @@ extension _ReaderChain on _ReaderPageState {
   /// post-frame 阶段刷新（其回调注册晚于本回调）。因此锁到本帧结束即可
   /// 关闭窗口：下一批事件到来时锁已解除、位置快照已是新结构。
   void _scheduleChainLoadingReset({required bool isPrev}) {
+    final generation = _chainGeneration;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || generation != _chainGeneration) return;
       if (isPrev) {
         if (_loadingPrevChainChapter) {
           _setState(() => _loadingPrevChainChapter = false);
@@ -461,8 +478,13 @@ extension _ReaderChain on _ReaderPageState {
   /// - 滚动模式由 `_onItemPositionsChangedContinuous` 在同一帧内裁剪——延后
   ///   一帧会让视口锚点落后一帧的位移，还原时反而跳一下。
   bool _syncActiveChapterFromGlobal(int chapterIndex) {
-    if (chapterIndex < 0 || chapterIndex >= _chain.length) return false;
+    if (_loading || chapterIndex < 0 || chapterIndex >= _chain.length) {
+      return false;
+    }
     if (chapterIndex == _chainIndex) return false;
+    // 连续阅读切章不走 _loadChapter；即使随后滑回原章，旧刷新也已失效。
+    _chapterRequest++;
+    _refreshingChapter = false;
     final newDetail = _chain[chapterIndex];
     _chainIndex = chapterIndex;
     _detail = newDetail;

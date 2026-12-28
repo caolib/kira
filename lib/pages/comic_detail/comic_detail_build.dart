@@ -4,7 +4,6 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
   Future<void> _refresh() async {
     _exitSelectionMode();
     _chapterPageCache.clear();
-    await _loadLocalHistory();
     await _loadComic();
   }
 
@@ -23,11 +22,18 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
           )
           .toList(),
       selected: {_selectedGroup},
-      onSelectionChanged: (v) async {
-        final group = v.first;
-        _setState(() => _selectedGroup = group);
-        await _loadLocalHistory(group: group);
-        await _loadChapterPageForHistory(group: group);
+      // 切组未完成时仍选中原组，再点原组可取消切换。
+      emptySelectionAllowed: _loadingChapters && _chapterListGroup != null,
+      onSelectionChanged: (selection) {
+        if (selection.isNotEmpty) {
+          unawaited(_loadChapterPage(group: selection.first));
+          return;
+        }
+        _setState(() {
+          _chapterRequest++;
+          _loadingChapters = false;
+          _keepShowingCachedChapters = false;
+        });
       },
       style: const ButtonStyle(
         visualDensity: VisualDensity.compact,

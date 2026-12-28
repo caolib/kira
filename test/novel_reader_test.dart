@@ -27,6 +27,7 @@ import 'package:kira/repositories/novel_reader_source.dart';
 import 'package:kira/repositories/novel_repository.dart';
 import 'package:kira/theme/novel_reader_theme.dart';
 import 'package:kira/theme/reader_chrome.dart';
+import 'package:kira/utils/app_logger.dart';
 import 'package:kira/utils/novel_bookmark_store.dart';
 import 'package:kira/utils/novel_download_store.dart';
 import 'package:kira/utils/novel_illustration_cache.dart';
@@ -387,9 +388,10 @@ Future<void> _longPress(WidgetTester tester, Finder finder) async {
 Future<void> _showToolbar(WidgetTester tester) async {
   final back = find.byKey(const ValueKey('novel-reader-back')).hitTestable();
   if (back.evaluate().isNotEmpty) return;
-  await tester.tapAt(
-    tester.getRect(find.byKey(const ValueKey('novel-reader-surface'))).center,
-  );
+  final surface = find.byType(NovelReaderPageView).evaluate().isNotEmpty
+      ? find.byKey(const ValueKey('novel-reader-pages'))
+      : find.byKey(const ValueKey('novel-reader-surface'));
+  await tester.tapAt(tester.getCenter(surface));
   await _settle(tester);
   expect(back, findsOneWidget);
 }
@@ -419,6 +421,21 @@ void main() {
   late _Store store;
   late _Repository repository;
   late HttpOverrides? previousOverrides;
+
+  setUpAll(() async {
+    final logs = await Directory.systemTemp.createTemp('novel_reader_logs_');
+    const paths = MethodChannel('plugins.flutter.io/path_provider');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    addTearDown(() => logs.delete(recursive: true));
+    messenger.setMockMethodCallHandler(paths, (_) async => logs.path);
+    try {
+      SharedPreferences.setMockInitialValues({'app_logging_enabled': false});
+      await AppLogger.instance.init();
+    } finally {
+      messenger.setMockMethodCallHandler(paths, null);
+    }
+  });
 
   setUp(() async {
     setupSecureCredentialStoreForTest();
@@ -577,7 +594,8 @@ void main() {
       ),
       1,
     );
-    // 章首前的空行锚点退回该章最后一个可见段。
+    expect(document.itemFor(const NovelReaderAnchor(entryIndex: 1)), 2);
+    expect(document.paragraphAt(2).hasTitle, isTrue);
     expect(document.itemFor(const NovelReaderAnchor(entryIndex: 0)), 0);
     expect(document.itemFor(const NovelReaderAnchor(entryIndex: 2)), 3);
     // 关闭过滤时行为与旧版本完全一致。
@@ -585,6 +603,79 @@ void main() {
     expect(legacy.itemCount, 8);
     expect(legacy.paragraphAt(1).text, '');
   });
+
+  test('章首空行映射到首个可见段，切换过滤不改书签下标和标题设置', () {
+    final original = NovelReaderDocument(const [
+      NovelReaderEntry(
+        entryIndex: 3,
+        entry: NovelContentEntry(name: '有标题', contentType: 1),
+        paragraphs: ['  ', '', '第一段', '第二段', '第三段'],
+      ),
+      NovelReaderEntry(
+        entryIndex: 4,
+        entry: NovelContentEntry(name: '隐藏标题', contentType: 1),
+        paragraphs: ['', '正文'],
+        showTitle: false,
+      ),
+    ]);
+    final filtered = original.rebuild(ignoreBlankParagraphs: true);
+    for (final index in [0, 1, 2]) {
+      final item = filtered.itemFor(original.anchorFor(index));
+      expect(filtered.paragraphAt(item).text, '第一段');
+      expect(filtered.paragraphAt(item).hasTitle, isTrue);
+      expect(filtered.anchorFor(item).paragraphIndex, 2);
+    }
+    expect(filtered.paragraphAt(1).hasTitle, isFalse);
+    expect(filtered.paragraphAt(3).hasTitle, isFalse);
+    final bookmark = original.anchorFor(3, alignment: -0.2);
+    expect(filtered.itemFor(bookmark), 1);
+    final restored = filtered.rebuild(ignoreBlankParagraphs: false);
+    expect(restored.itemFor(filtered.anchorFor(1)), 3);
+    expect(restored.paragraphAt(0).hasTitle, isTrue);
+    expect(restored.paragraphAt(2).hasTitle, isFalse);
+  });
+
+  for (final mode in NovelReaderMode.values) {
+    testWidgets('隐藏空行后$mode从目录跳章显示标题和首段', (tester) async {
+      await tester.runAsync(
+        () =>
+            NovelReaderSettings(mode: mode, ignoreBlankParagraphs: true).save(),
+      );
+      repository = _Repository({
+        'v1': _volume(blanks: {0, 1}),
+      });
+      await _mount(tester, repository, store);
+      await _tapToolbar(tester, 'novel-reader-contents');
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('novel-toc-entry-1')));
+      await _settle(tester);
+      expect(find.byType(NovelReaderContentsSheet), findsNothing);
+      final body = mode == NovelReaderMode.paged
+          ? find.byType(NovelReaderPageView)
+          : find.byType(NovelReaderViewport);
+      final title = find.descendant(
+        of: body,
+        matching: find.text('v1 chapter 1'),
+      );
+      final first = paragraphText('v1 entry 1 paragraph 2');
+      expect(title, findsOneWidget);
+      expect(first, findsOneWidget);
+      final viewport = tester.getRect(body);
+      expect(viewport.contains(tester.getCenter(title)), isTrue);
+      expect(viewport.contains(tester.getCenter(first)), isTrue);
+      final document = mode == NovelReaderMode.paged
+          ? tester
+                .widget<NovelReaderPageView>(find.byType(NovelReaderPageView))
+                .document
+          : tester
+                .widget<NovelReaderViewport>(find.byType(NovelReaderViewport))
+                .document;
+      final item = document.itemFor(const NovelReaderAnchor(entryIndex: 1));
+      expect(document.paragraphAt(item).hasTitle, isTrue);
+      expect(document.paragraphAt(item).text, 'v1 entry 1 paragraph 2');
+      await _remove(tester);
+    });
+  }
 
   testWidgets(
     'resume restores exact paragraph and negative alignment, not chapter start',
@@ -3046,7 +3137,7 @@ void main() {
   for (final preferDownloads in [false, true]) {
     for (final paged in [false, true]) {
       testWidgets(
-        '${preferDownloads ? '本地' : '在线'}入口${paged ? '翻页' : '滚动'}从已下载第一卷自动加载未下载第二卷',
+        '${preferDownloads ? '本地' : '在线'}入口${paged ? '翻页' : '滚动'}按对应目录从已下载卷进入未下载卷',
         (tester) async {
           final root = await tester.runAsync(
             () => Directory.systemTemp.createTemp('mixed_novel_reader_'),
@@ -3060,9 +3151,13 @@ void main() {
                   const NovelReaderSettings(mode: NovelReaderMode.paged).save(),
             );
           }
+          final nextId = preferDownloads ? 'v2' : 'v3';
           repository = _Repository({
-            'v2': _volume(id: 'v2', entries: 1, paragraphs: 4),
+            nextId: _volume(id: nextId, entries: 1, paragraphs: 4),
           });
+          // 下载时目录为 v1、v2，v1 正文没有 next；在线目录更新为 v1、v3。
+          final pending = Completer<List<NovelVolume>>();
+          repository.volumesPending = pending;
           await _mount(
             tester,
             repository,
@@ -3088,7 +3183,21 @@ void main() {
             repository.calls.where((call) => call == 'book/v1/false'),
             isEmpty,
           );
-          expect(repository.volumeCalls, isEmpty);
+          expect(repository.volumeCalls, preferDownloads ? isEmpty : ['book']);
+          if (!preferDownloads && !paged) {
+            // 分卷请求尚未返回时就滑到卷尾，不能耗掉唯一一次拼接机会。
+            await tester.drag(
+              find.byKey(const ValueKey('novel-reader-surface')),
+              const Offset(0, -300),
+            );
+            await _settle(tester);
+            expect(repository.calls, isEmpty);
+          }
+          pending.complete(const [
+            NovelVolume(id: 'v1', name: '第一卷'),
+            NovelVolume(id: 'v3', name: '新卷'),
+          ]);
+          await _settle(tester);
           if (paged) {
             tester
                 .widget<NovelReaderPageView>(find.byType(NovelReaderPageView))
@@ -3099,7 +3208,7 @@ void main() {
                   .widget<NovelReaderPageView>(find.byType(NovelReaderPageView))
                   .document
                   .volumeIdForItem(0),
-              'v2',
+              nextId,
             );
           } else {
             for (var attempt = 0; attempt < 8; attempt++) {
@@ -3126,7 +3235,7 @@ void main() {
               8,
             );
           }
-          expect(repository.calls, contains('book/v2/false'));
+          expect(repository.calls, contains('book/$nextId/false'));
           expect(find.textContaining('该卷未下载'), findsNothing);
           expect(downloads.downloadedVolumes('book'), {'v1'});
           expect(tester.takeException(), isNull);

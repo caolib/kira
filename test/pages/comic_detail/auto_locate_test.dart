@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -72,6 +73,37 @@ class _Manga extends Fake implements MangaApi {
       ],
       total: total,
     );
+  }
+}
+
+class _GroupedManga extends _Manga {
+  final requests = <(String, int)>[];
+  final pending = <String, Completer<Chapter>>{};
+
+  @override
+  Future<Comic> getComicDetail(String pathWord) async => Comic(
+    pathWord: pathWord,
+    name: '分组测试',
+    cover: '',
+    groups: {
+      'default': ComicGroup(pathWord: 'default', count: 1, name: '正篇'),
+      'extra': ComicGroup(pathWord: 'extra', count: 1, name: '番外'),
+      'short': ComicGroup(pathWord: 'short', count: 101, name: '短篇'),
+    },
+  );
+
+  @override
+  Future<({List<Chapter> list, int total})> getChapterList(
+    String pathWord, {
+    String group = 'default',
+    int limit = 100,
+    int offset = 0,
+  }) async {
+    requests.add((group, offset));
+    final chapter = group == 'default'
+        ? Chapter(uuid: 'main', index: 0, name: '正篇第一话')
+        : await (pending[group] = Completer<Chapter>()).future;
+    return (list: [chapter], total: group == 'short' ? 101 : 1);
   }
 }
 
@@ -343,6 +375,144 @@ void main() {
     expect(find.byTooltip(_backToTop), findsNothing);
     expect(manga.offsets, [100]);
   });
+
+  Set<String> selectedGroup(WidgetTester tester) => tester
+      .widget<SegmentedButton<String>>(find.byType(SegmentedButton<String>))
+      .selected;
+
+  testWidgets('切组失败后正篇选择、历史、阅读和下载参数一致', (tester) async {
+    screen(tester, const Size(480, 920));
+    final manga = _GroupedManga();
+    await ReadingHistory.save(
+      pathWord: _pathWord,
+      chapterUuid: 'main',
+      chapterName: '正篇第一话',
+    );
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const ComicDetailPage(pathWord: _pathWord),
+        ),
+        GoRoute(
+          path: '/reader/:pathWord/:chapterUuid',
+          name: AppRoutes.reader,
+          builder: (context, state) {
+            final extra = state.extra;
+            return TextButton(
+              onPressed: () => context.pop(),
+              child: Text(
+                '${state.pathParameters['chapterUuid']}/${extra is ReaderExtra ? extra.group : null}',
+              ),
+            );
+          },
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await openDetail(tester, manga, child: Router.withConfig(config: router));
+    await tester.tap(find.text('番外(1)'));
+    await tester.pump();
+    manga.pending['extra']!.completeError(StateError('番外请求失败'));
+    await tester.pumpAndSettle();
+    expect(selectedGroup(tester), {'default'});
+    final main = find.widgetWithText(ChapterCard, '正篇第一话');
+    expect(tester.widget<ChapterCard>(main).isLastRead, isTrue);
+    await tester.tap(main);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('main/default'));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(main);
+    await tester.pumpAndSettle();
+    final enqueue = tester
+        .widget<FilledButton>(find.widgetWithText(FilledButton, '下载1话'))
+        .onPressed!;
+    // 队列准备和清理需要真实临时目录 I/O，暂停后仅核对入队快照。
+    await tester.runAsync(() async {
+      final downloads = DownloadManager()..pauseDownloads();
+      try {
+        enqueue();
+        await Future<void>.delayed(Duration.zero);
+        final prefs = await SharedPreferences.getInstance();
+        final state = jsonDecode(prefs.getString('download_queue_state_v1')!);
+        final task = DownloadManager.decodeQueueTaskJson(state['tasks'].single);
+        expect(task?.group, 'default');
+        expect(task?.chapter.uuid, 'main');
+      } finally {
+        await downloads.deleteQueuedChapter(_pathWord, 'main');
+        downloads.resumeDownloads();
+      }
+    });
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('请求番外时点回原组取消切换，不重新定位到历史页', (tester) async {
+    screen(tester, const Size(480, 920));
+    final manga = _GroupedManga();
+    await openDetail(tester, manga);
+    await tester.tap(find.text('短篇(101)'));
+    await tester.pump();
+    manga.pending['short']!.complete(
+      Chapter(uuid: 's1', index: 0, name: '短篇第一话'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '2'));
+    await tester.pump();
+    manga.pending['short']!.complete(
+      Chapter(uuid: 's101', index: 100, name: '短篇末话'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('番外(1)'));
+    await tester.pump();
+    expect(selectedGroup(tester), {'short'});
+    await tester.tap(find.text('短篇(101)'));
+    await tester.pump();
+    manga.pending['extra']!.complete(Chapter(uuid: 'e', index: 0, name: '番外篇'));
+    await tester.pumpAndSettle();
+    expect(selectedGroup(tester), {'short'});
+    expect(find.widgetWithText(ChapterCard, '短篇末话'), findsOneWidget);
+  });
+
+  for (final fail in [false, true]) {
+    testWidgets('快速切组只应用最后一组及其历史页，忽略迟到的${fail ? '失败' : '成功'}', (tester) async {
+      screen(tester, const Size(480, 920));
+      final manga = _GroupedManga();
+      await ReadingHistory.save(
+        pathWord: _pathWord,
+        group: 'short',
+        chapterUuid: 's101',
+        chapterName: '短篇末话',
+        chapterListPage: 1,
+      );
+      await openDetail(tester, manga);
+      await tester.tap(find.text('番外(1)'));
+      await tester.pump();
+      await tester.tap(find.text('短篇(101)'));
+      await tester.pump();
+      expect(manga.requests, [('default', 0), ('extra', 0), ('short', 100)]);
+      manga.pending['short']!.complete(
+        Chapter(uuid: 's101', index: 100, name: '短篇末话'),
+      );
+      await tester.pumpAndSettle();
+      expect(selectedGroup(tester), {'short'});
+      if (fail) {
+        manga.pending['extra']!.completeError(StateError('过期的番外错误'));
+      } else {
+        manga.pending['extra']!.complete(
+          Chapter(uuid: 'e', index: 0, name: '番外篇'),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(selectedGroup(tester), {'short'});
+      expect(
+        tester.widget<ChapterCard>(find.byType(ChapterCard)).isLastRead,
+        isTrue,
+      );
+      expect(find.widgetWithText(ChapterCard, '短篇末话'), findsOneWidget);
+      expect(find.textContaining('过期的番外错误'), findsNothing);
+    });
+  }
 
   testWidgets('从阅读器返回定位当前页，跨页则不滚动、不请求', (tester) async {
     screen(tester, const Size(375, 667));

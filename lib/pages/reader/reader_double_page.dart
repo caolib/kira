@@ -263,8 +263,15 @@ extension _ReaderDoublePage on _ReaderPageState {
       showToast(context, l10n.readerLoadingPrevChapter);
       return;
     }
+    final generation = _chainGeneration;
     final prepended = await _prependPrevChapterToChain();
-    if (!mounted || _loading || !_isDoublePageMode || _detail != detail) return;
+    if (!mounted ||
+        generation != _chainGeneration ||
+        _loading ||
+        !_isDoublePageMode ||
+        _detail != detail) {
+      return;
+    }
     if (!prepended) {
       // 拼接失败：降级为整章跳转。
       _goChapter(prevUuid);

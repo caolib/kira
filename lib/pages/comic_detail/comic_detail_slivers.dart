@@ -232,7 +232,7 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
                               child: Text('${i + 1}'),
                             )
                           : FilledButton.tonal(
-                              onPressed: () => _loadChapterPage(i),
+                              onPressed: () => _loadChapterPage(page: i),
                               style: FilledButton.styleFrom(
                                 minimumSize: const Size(38, 38),
                                 maximumSize: const Size(38, 38),

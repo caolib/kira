@@ -1,10 +1,6 @@
 import '../../models/novel.dart';
 import '../../models/novel_reader_rich.dart';
 
-extension<T> on Iterable<T> {
-  T? get _lastOrNull => isEmpty ? null : last;
-}
-
 /// Logical position, independent of widgets and pixel heights. Alignment is the
 /// paragraph's leading edge in viewport units; negative values are intentional.
 class NovelReaderAnchor {
@@ -41,10 +37,12 @@ class NovelReaderParagraph {
     this.entry,
     this.paragraphIndex, {
     this.volumeId = '',
+    this.firstVisibleIndex = 0,
   });
 
   final NovelReaderEntry entry;
   final int paragraphIndex;
+  final int firstVisibleIndex;
 
   /// 所属卷；单卷文档为空串。连续阅读时 entryIndex 会跨卷重复，
   /// 书签与高亮必须带上卷 id 才能定位。
@@ -56,7 +54,9 @@ class NovelReaderParagraph {
   NovelReaderRichParagraph? get rich => entry.richParagraphs[paragraphIndex];
   bool get hasImage => rich?.imagePath != null;
   bool get hasTitle =>
-      entry.showTitle && paragraphIndex == 0 && entry.name.isNotEmpty;
+      entry.showTitle &&
+      paragraphIndex == firstVisibleIndex &&
+      entry.name.isNotEmpty;
 }
 
 /// 阅读视图（滚动 / 翻页 / 分页器）需要的只读正文能力。单卷文档与连续
@@ -247,14 +247,9 @@ class NovelReaderDocument implements NovelTextDocument {
       final end = slot + 1 < _offsets.length ? _offsets[slot + 1] : itemCount;
       return offset + anchor.paragraphIndex.clamp(0, end - offset - 1);
     }
-    // 旧锚点可能落在被隐藏的空行上（如开启开关前的书签）：向前找第一个
-    // 可见段，没有则退回该章最后一个可见段；整章占位时退到首行。
-    final index = visible.indexOf(anchor.paragraphIndex);
-    if (index >= 0) return offset + index;
-    final fallback = visible
-        .where((candidate) => candidate < anchor.paragraphIndex)
-        ._lastOrNull;
-    return offset + visible.indexOf(fallback ?? visible.last);
+    // 隐藏的空行向前吸附；章首没有前一段时，取本章首个可见段或占位。
+    final index = visible.lastIndexWhere((i) => i <= anchor.paragraphIndex);
+    return offset + (index < 0 ? 0 : index);
   }
 
   @override
@@ -266,6 +261,7 @@ class NovelReaderDocument implements NovelTextDocument {
     return NovelReaderParagraph(
       entry,
       visible == null ? local : visible[local.clamp(0, visible.length - 1)],
+      firstVisibleIndex: visible?.first ?? 0,
     );
   }
 
@@ -411,6 +407,7 @@ class NovelReaderStack implements NovelTextDocument {
     return NovelReaderParagraph(
       paragraph.entry,
       paragraph.paragraphIndex,
+      firstVisibleIndex: paragraph.firstVisibleIndex,
       volumeId: volumes[slot].volumeId,
     );
   }

@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +29,7 @@ class _ReaderMangaApi extends Fake implements MangaApi {
 
   final Map<String, ChapterDetail> chapters;
   final requestedChapters = <String>[];
+  final pending = <(String, bool), Completer<ChapterDetail>>{};
 
   @override
   Future<ChapterDetail> getChapterDetail(
@@ -35,6 +38,8 @@ class _ReaderMangaApi extends Fake implements MangaApi {
     bool forceRefresh = false,
   }) async {
     requestedChapters.add(chapterUuid);
+    final response = pending.remove((chapterUuid, forceRefresh));
+    if (response != null) return response.future;
     return chapters[chapterUuid]!;
   }
 }
@@ -225,6 +230,143 @@ void main() {
     BookmarkStore().debugReset();
     ApiClient.setTestInstance(originalApi);
     teardownSecureCredentialStoreForTest();
+  });
+
+  Future<_ReaderMangaApi> openOnlineChapter(WidgetTester tester) async {
+    // 预填原图与视口缩放缓存，走真实在线章的刷新按钮，但不发图片请求。
+    const url = 'https://images.invalid/reader/10.png';
+    const provider = CachedNetworkImageProvider(url);
+    for (final image in <ImageProvider>[
+      provider,
+      ResizeImage(provider, width: tester.view.physicalSize.width.round()),
+    ]) {
+      final key = await image.obtainKey(ImageConfiguration.empty);
+      final frame = (await tester.runAsync(
+        () => createTestImage(width: 30, height: 45),
+      ))!;
+      imageCache.putIfAbsent(
+        key,
+        () =>
+            OneFrameImageStreamCompleter(Future.value(ImageInfo(image: frame))),
+      );
+      addTearDown(() => imageCache.evict(key));
+    }
+    final manga = _ReaderMangaApi({
+      'ch10': _chapter(
+        'ch10',
+        next: 'ch11',
+      ).copyWith(isDownloaded: false, contents: [url, url, url]),
+      'ch11': _chapter('ch11', next: 'ch12', pages: 4),
+      'ch12': _chapter('ch12', prev: 'ch11', pages: 2),
+    });
+    ApiClient.setTestInstance(_ReaderApi(manga));
+    await _openReader(tester, chapterUuid: 'ch10', pageMode: true);
+    await tester.tapAt(tester.getCenter(find.byType(PageView)));
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    return manga;
+  }
+
+  for (final fail in [false, true]) {
+    testWidgets('切章后忽略旧刷新${fail ? '失败' : '结果'}，书签、续读及下一话仍指向新章', (tester) async {
+      final manga = await openOnlineChapter(tester);
+      final refresh = Completer<ChapterDetail>();
+      manga.pending[('ch10', true)] = refresh;
+      await tester.tap(find.widgetWithIcon(IconButton, Icons.refresh));
+      await tester.pump();
+      expect(manga.requestedChapters, ['ch10', 'ch10']);
+      await tester.tap(find.widgetWithIcon(IconButton, Icons.skip_next));
+      await tester.pumpAndSettle();
+      expect(find.text('ch11'), findsOneWidget);
+      if (fail) {
+        refresh.completeError(StateError('过期刷新错误'));
+      } else {
+        refresh.complete(_chapter('ch10', next: 'wrong').copyWith(name: '旧画面'));
+      }
+      await tester.pumpAndSettle();
+      expect(find.textContaining('过期刷新错误'), findsNothing);
+      expect(find.text('ch11'), findsOneWidget);
+      expect(
+        tester
+            .widget<PageView>(find.byType(PageView))
+            .childrenDelegate
+            .estimatedChildCount,
+        4,
+      );
+      await tester.tap(find.byIcon(Icons.bookmark_border));
+      await tester.pumpAndSettle();
+      final bookmark = BookmarkStore().bookmarks.single;
+      expect(bookmark.chapterUuid, 'ch11');
+      expect(bookmark.chapterName, 'ch11');
+      expect(bookmark.page, 1);
+      await tester.tap(find.widgetWithIcon(IconButton, Icons.skip_next));
+      await tester.pumpAndSettle();
+      expect(manga.requestedChapters.last, 'ch12');
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+      await ReadingHistory.flush();
+      final record = await ReadingHistory.get('reader-scroll-test');
+      expect(record?.chapterUuid, 'ch12');
+      expect(record?.chapterName, 'ch12');
+      expect(record?.page, 1);
+    });
+  }
+
+  testWidgets('刷新期间连续翻到下一话再返回同一话，旧刷新仍然失效', (tester) async {
+    final manga = await openOnlineChapter(tester);
+    final refresh = Completer<ChapterDetail>();
+    manga.pending[('ch10', true)] = refresh;
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.refresh));
+    await tester.pump();
+    final controller = tester
+        .widget<PageView>(find.byType(PageView))
+        .controller!;
+    controller.jumpToPage(2);
+    await tester.pump();
+    await tester.pump();
+    expect(manga.requestedChapters.last, 'ch11');
+    controller.jumpToPage(3);
+    await tester.pumpAndSettle();
+    expect(find.text('ch11'), findsOneWidget);
+    controller.jumpToPage(2);
+    await tester.pumpAndSettle();
+    refresh.complete(_chapter('ch10', next: 'wrong').copyWith(name: '过期画面'));
+    await tester.pumpAndSettle();
+    expect(find.text('ch10'), findsOneWidget);
+    expect(controller.page, 2);
+    expect(find.widgetWithIcon(IconButton, Icons.refresh), findsOneWidget);
+    await ReadingHistory.flush();
+    final record = await ReadingHistory.get('reader-scroll-test');
+    expect(record?.chapterUuid, 'ch10');
+    expect(record?.page, 3);
+  });
+
+  testWidgets('同章刷新后迟到的连续阅读追加不能接入新链', (tester) async {
+    final manga = await openOnlineChapter(tester);
+    final append = Completer<ChapterDetail>();
+    manga.pending[('ch11', false)] = append;
+    tester.widget<PageView>(find.byType(PageView)).controller!.jumpToPage(1);
+    await tester.pumpAndSettle();
+    expect(manga.requestedChapters.last, 'ch11');
+    await tester.tapAt(tester.getCenter(find.byType(PageView)));
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    manga.chapters['ch10'] = _chapter('ch10', next: 'ch12', pages: 5);
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.refresh));
+    await tester.pumpAndSettle();
+    expect(manga.requestedChapters.last, 'ch10');
+    append.complete(_chapter('ch11', next: 'ch12', pages: 4));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<PageView>(find.byType(PageView))
+          .childrenDelegate
+          .estimatedChildCount,
+      5,
+    );
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.skip_next));
+    await tester.pumpAndSettle();
+    expect(manga.requestedChapters.last, 'ch12');
   });
 
   testWidgets('子 store 改变滚动方向会即时更新阅读器', (tester) async {

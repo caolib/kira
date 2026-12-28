@@ -631,7 +631,11 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
         }
       }
       if (!_active(session) || request != _request) return;
-      _source = DownloadFirstNovelReaderSource(downloads, _source);
+      _source = DownloadFirstNovelReaderSource(
+        downloads,
+        _source,
+        preferLocalDirectory: widget.preferDownloads,
+      );
     }
     if (!_active(session) || request != _request) return;
     unawaited(_loadVolumes(session, path));
@@ -655,6 +659,8 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
                 _volumes = volumes;
                 _volumesReady = true;
               });
+              // 正文先打开时读者可能已滑到卷界；目录补齐后允许继续滑动触发拼接。
+              _viewportKey.currentState?.rearmSeams();
             }
             return volumes;
           },

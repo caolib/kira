@@ -89,6 +89,7 @@ extension _ComicDetailLastBrowse on _ComicDetailPageState {
       return;
     }
 
+    final group = _selectedGroup;
     _loadingNextBrowseChapter = true;
     _nextBrowseChapterSourceId = nextUuid;
     try {
@@ -104,6 +105,11 @@ extension _ComicDetailLastBrowse on _ComicDetailPageState {
               group: _selectedGroup,
               offset: nextPage * _ComicDetailPageState._pageSize,
             );
+        if (!mounted ||
+            group != _selectedGroup ||
+            _nextBrowseChapterSourceId != nextUuid) {
+          return;
+        }
         if (cached == null) {
           _chapterPageCache[cacheKey] = result;
         }
@@ -136,14 +142,16 @@ extension _ComicDetailLastBrowse on _ComicDetailPageState {
           source: 'comic_detail.next_browse_chapter',
         ),
       );
-      if (mounted && _nextBrowseChapterSourceId == nextUuid) {
+      if (mounted &&
+          group == _selectedGroup &&
+          _nextBrowseChapterSourceId == nextUuid) {
         _setState(() {
           _nextBrowseChapter = null;
           _nextBrowseChapterListPage = null;
         });
       }
     } finally {
-      if (_nextBrowseChapterSourceId == nextUuid) {
+      if (group == _selectedGroup && _nextBrowseChapterSourceId == nextUuid) {
         _loadingNextBrowseChapter = false;
       }
     }

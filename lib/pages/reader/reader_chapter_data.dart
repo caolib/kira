@@ -88,33 +88,36 @@ extension _ReaderChapterData on _ReaderPageState {
     bool saveHistory = true,
   }) async {
     if (forceRefresh && _refreshingChapter) return;
+    final uuid = _currentUuid;
+    final request = ++_chapterRequest;
+    bool isCurrent() => request == _chapterRequest && uuid == _currentUuid;
     final previousPage = _currentPage;
     _setState(() {
-      if (forceRefresh) {
-        _refreshingChapter = true;
-      } else {
+      _refreshingChapter = forceRefresh;
+      if (!forceRefresh) {
         _loading = true;
         _loadError = null;
+        _detail = null;
       }
+      _invalidateChainLoads();
       _scrollTailIndex = -1;
     });
     try {
+      final downloaded = forceRefresh
+          ? null
+          : await _downloads.getDownloadedChapterDetail(widget.pathWord, uuid);
+      if (!mounted || !isCurrent()) return;
       final detail =
-          (forceRefresh
-              ? null
-              : await _downloads.getDownloadedChapterDetail(
-                  widget.pathWord,
-                  _currentUuid,
-                )) ??
+          downloaded ??
           await _api.manga.getChapterDetail(
             widget.pathWord,
-            _currentUuid,
+            uuid,
             forceRefresh: forceRefresh,
           );
+      if (!mounted || !isCurrent()) return;
       if (detail.contents.isEmpty) {
         throw StateError('Chapter has no readable pages');
       }
-      if (!mounted) return;
       // 首次加载或外部同步指定页码时跳到目标页。
       final startPage = initialPage != null
           ? initialPage.clamp(1, detail.contents.length)
@@ -145,8 +148,7 @@ extension _ReaderChapterData on _ReaderPageState {
           ..clear()
           ..add(detail);
         _chainIndex = 0;
-        _loadingNextChainChapter = false;
-        _loadingPrevChainChapter = false;
+        _invalidateChainLoads();
         // 整章重置：丢弃上一章遗留的滚动状态与待裁剪登记。
         _chainPrunePending = false;
         _rebuildChainStructure();
@@ -192,16 +194,15 @@ extension _ReaderChapterData on _ReaderPageState {
         _refreshChapterMetadata(detail);
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
+        if (!mounted || !isCurrent()) return;
         _preloadImages(startPage - 1);
-        // Chapter switches interrupt auto-scroll; resume after rebuild if enabled.
         // Chapter switches interrupt auto-scroll; resume after rebuild if enabled.
         // Wait for first images to load before resuming to avoid scrolling blanks.
         if (_autoScrollEnabled && !_isPageMode) {
           final gen = ++_autoScrollGeneration;
           Future.delayed(const Duration(seconds: 3), () {
             if (gen != _autoScrollGeneration) return;
-            if (mounted && _autoScrollEnabled && !_isPageMode) {
+            if (mounted && isCurrent() && _autoScrollEnabled && !_isPageMode) {
               _continueAutoScroll();
             }
           });
@@ -213,27 +214,27 @@ extension _ReaderChapterData on _ReaderPageState {
           AppLocalizations.of(context)!.readerImageLinksRefreshed,
         );
       }
-    } catch (e) {
-      _autoAdvancingChapter = false;
-      if (mounted) {
-        final message = NetworkError.message(
+    } catch (e, stack) {
+      unawaited(
+        AppLogger.instance.recordWarning(
           e,
-          l10n: AppLocalizations.of(context)!,
-        );
-        _setState(() {
-          if (!forceRefresh || _detail == null) {
-            _loading = false;
-            _loadError = message;
-          }
-          if (forceRefresh) _refreshingChapter = false;
-        });
-        if (forceRefresh) {
-          showToast(
-            context,
-            AppLocalizations.of(context)!.refreshFailedWithError(message),
-            isError: true,
-          );
+          stackTrace: stack,
+          source: 'reader.load_chapter',
+        ),
+      );
+      if (!mounted || !isCurrent()) return;
+      _autoAdvancingChapter = false;
+      final l10n = AppLocalizations.of(context)!;
+      final message = NetworkError.message(e, l10n: l10n);
+      _setState(() {
+        if (!forceRefresh || _detail == null) {
+          _loading = false;
+          _loadError = message;
         }
+        _refreshingChapter = false;
+      });
+      if (forceRefresh) {
+        showToast(context, l10n.refreshFailedWithError(message), isError: true);
       }
     }
   }
@@ -255,10 +256,14 @@ extension _ReaderChapterData on _ReaderPageState {
   /// Only updates UI/cache when navigation changes.
   void _refreshChapterMetadata(ChapterDetail cached) {
     final chapterUuid = cached.uuid;
+    final request = _chapterRequest;
     _api.manga
         .getChapterDetail(widget.pathWord, chapterUuid, forceRefresh: true)
         .then((fresh) {
-          if (!mounted || _currentUuid != chapterUuid || _detail == null) {
+          if (!mounted ||
+              request != _chapterRequest ||
+              _currentUuid != chapterUuid ||
+              !identical(_detail, cached)) {
             return;
           }
           // Update only when navigation changes; content changes require manual refresh.
@@ -278,8 +283,14 @@ extension _ReaderChapterData on _ReaderPageState {
             _rebuildChainStructure();
           });
         })
-        .catchError((Object _) {
-          // Background refresh failures do not affect reading.
+        .catchError((Object error, StackTrace stack) {
+          unawaited(
+            AppLogger.instance.recordWarning(
+              error,
+              stackTrace: stack,
+              source: 'reader.refresh_chapter_metadata',
+            ),
+          );
         });
   }
 
@@ -335,7 +346,7 @@ extension _ReaderChapterData on _ReaderPageState {
   }
 
   /// 从漫画详情本地缓存读取漫画名、封面、标签与分组（纯缓存读取，无网络请求）。
-  /// 分组缺失时回退到 widget.group（详情页入口会传入当前选中分组）。
+  /// 优先使用阅读入口传入的分组，只有缺失时才回退到详情缓存。
   /// 顺带填充 [_statsComicMetaByPath]，供图片加载统计埋点复用。
   Future<({String comicName, String cover, String group, List<String> tags})>
   _comicMetaFromCache() async {
@@ -364,7 +375,7 @@ extension _ReaderChapterData on _ReaderPageState {
       return (
         comicName: name,
         cover: comic?.cover ?? '',
-        group: cachedGroup.isNotEmpty ? cachedGroup : fallbackGroup,
+        group: fallbackGroup.isNotEmpty ? fallbackGroup : cachedGroup,
         tags: tags,
       );
     } catch (e, stack) {
@@ -385,6 +396,7 @@ extension _ReaderChapterData on _ReaderPageState {
   }
 
   void _saveReadingHistory() {
+    if (_loading || _detail == null) return;
     // 书签等入口不传 group：回退到详情缓存中的选中分组，
     // 否则历史会写入默认键，详情页按分组读取时看不到更新。
     var group = widget.group;

@@ -30,8 +30,10 @@ extension _ReaderPageMode on _ReaderPageState {
       showToast(context, l10n.readerLoadingPrevChapter);
       return;
     }
+    final generation = _chainGeneration;
     final prepended = await _prependPrevChapterToChain();
     if (!mounted ||
+        generation != _chainGeneration ||
         _loading ||
         !_isPageMode ||
         _isDoublePageMode ||

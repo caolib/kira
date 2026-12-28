@@ -26,6 +26,7 @@ class _OnlineSource implements NovelReaderSource {
   final calls = <String>[];
   Object? error;
   NovelVolumeContent? cached;
+  List<NovelVolume> volumes = [downloadVolume];
 
   @override
   bool get localOnly => false;
@@ -34,7 +35,7 @@ class _OnlineSource implements NovelReaderSource {
   Future<List<NovelVolume>> loadVolumes(String pathWord) async {
     calls.add('volumes/$pathWord');
     if (error case final error?) throw error;
-    return [downloadVolume];
+    return volumes;
   }
 
   @override
@@ -139,10 +140,43 @@ void main() {
     teardownSecureCredentialStoreForTest();
   });
 
-  test('已下载卷的正文、目录和插图离线读取，不请求在线来源', () async {
+  test('在线分卷目录优先最新名称和顺序，不重复本地已下载卷', () async {
+    online.volumes = const [
+      NovelVolume(id: 'v1', name: '第一卷（新版）'),
+      NovelVolume(id: 'v3', name: '新卷'),
+    ];
+    final volumes = await source.loadVolumes('book');
+    expect(volumes.map((v) => v.id), ['v1', 'v3']);
+    expect(volumes.first.name, '第一卷（新版）');
+    expect(online.calls, ['volumes/book']);
+    expect(store.getLocalNovelInfo('book')!.volumes.first.name, '第一卷');
+  });
+
+  test('远端移除旧卷时保留本地可读卷，仍可顺序读到新卷', () async {
+    online.volumes = const [
+      NovelVolume(id: 'v2', name: '第二卷'),
+      NovelVolume(id: 'v3', name: '新卷'),
+    ];
+    expect((await source.loadVolumes('book')).map((v) => v.id), [
+      'v1',
+      'v2',
+      'v3',
+    ]);
+    expect(await source.loadContent('book', 'v1'), isNotNull);
+    expect(online.calls, ['volumes/book']);
+  });
+
+  test('在线目录失败回退快照，没有快照时保留原始异常', () async {
+    final error = StateError('network unavailable');
+    online.error = error;
+    expect((await source.loadVolumes('book')).map((v) => v.id), ['v1', 'v2']);
+    await expectLater(source.loadVolumes('other'), throwsA(same(error)));
+    expect(online.calls, ['volumes/book', 'volumes/other']);
+  });
+
+  test('已下载卷的正文、卷内目录和插图离线读取，不请求在线来源', () async {
     online.error = StateError('network unavailable');
     expect(source.localOnly, isFalse);
-    expect((await source.loadVolumes('book')).map((v) => v.id), ['v1', 'v2']);
     expect((await source.loadVolumeDetail('book', 'v1')).volume.id, 'v1');
     final content = await source.loadContent('book', 'v1', refresh: true);
     expect(content!.entries.first.paragraphs, ['', '正文', '', '结尾']);
@@ -227,6 +261,7 @@ void main() {
   test('显式本地来源只读永久下载，插图缺失不联网回退', () async {
     final local = DownloadedNovelReaderSource(store);
     expect(local.localOnly, isTrue);
+    expect((await local.loadVolumes('book')).map((v) => v.id), ['v1', 'v2']);
     expect(
       await local.loadImageBytes(
         'book',

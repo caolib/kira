@@ -119,6 +119,7 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
   bool _loadingComic = true;
   bool _refreshingComic = false;
   String? _comicError;
+  int _chapterRequest = 0;
   bool _loadingChapters = false;
   bool _keepShowingCachedChapters = false;
   int _chapterTotal = 0;
@@ -245,10 +246,16 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
 
   Future<void> _initializePage() async {
     final locateOnEntry = _readerSettings.autoLocateLastReadChapter;
+    final chapterRequest = _chapterRequest;
     unawaited(_initializeDownloads());
     await _loadFromCache();
+    if (!mounted) return;
     await _loadLocalHistory();
-    await _loadComic(locateAfterLoad: locateOnEntry);
+    if (!mounted) return;
+    await _loadComic(
+      chapterRequest: chapterRequest,
+      locateAfterLoad: locateOnEntry,
+    );
   }
 
   Future<void> _initializeDownloads() async {
@@ -270,39 +277,36 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _loadLocalHistory({
-    String? group,
-    bool locateAfterLoad = false,
-  }) async {
-    final targetGroup = group ?? _selectedGroup;
-    final record = await ReadingHistory.get(
-      widget.pathWord,
-      group: targetGroup,
-    );
-    if (!mounted || targetGroup != _selectedGroup) return;
-
-    final useOfficialLastBrowse =
-        record == null && targetGroup == ReadingHistory.defaultGroup;
-    setState(() {
-      _usingLocalHistory = record != null;
-      _lastBrowseId =
-          record?.chapterUuid ??
-          (useOfficialLastBrowse ? _officialLastBrowseId : null);
-      _lastBrowseName =
-          record?.chapterName ??
-          (useOfficialLastBrowse ? _officialLastBrowseName : null);
-      _lastBrowseChapterListPage = record?.chapterListPage;
-      _lastBrowsePage = record?.page ?? 1;
-      _lastBrowseTotalPage = record?.totalPage ?? 0;
-      _readChapterUuids = <String>{...?record?.readChapterUuids};
-    });
+  Future<void> _loadLocalHistory({bool locateAfterLoad = false}) async {
+    final group = _selectedGroup;
+    final record = await ReadingHistory.get(widget.pathWord, group: group);
+    if (!mounted || group != _selectedGroup) return;
+    setState(() => _applyHistory(record));
     if (locateAfterLoad) _scheduleLastReadLocation();
     await _syncNextBrowseChapter();
   }
 
+  void _applyHistory(ReadingRecord? record) {
+    final useOfficial = _selectedGroup == ReadingHistory.defaultGroup;
+    _usingLocalHistory = record != null;
+    _lastBrowseId =
+        record?.chapterUuid ?? (useOfficial ? _officialLastBrowseId : null);
+    _lastBrowseName =
+        record?.chapterName ?? (useOfficial ? _officialLastBrowseName : null);
+    _lastBrowseChapterListPage = record?.chapterListPage;
+    _lastBrowsePage = record?.page ?? 1;
+    _lastBrowseTotalPage = record?.totalPage ?? 0;
+    _readChapterUuids = <String>{...?record?.readChapterUuids};
+    _nextBrowseChapter = null;
+    _nextBrowseChapterListPage = null;
+    _nextBrowseChapterSourceId = null;
+    _loadingNextBrowseChapter = false;
+  }
+
   Future<void> _loadFromCache() async {
+    final request = _chapterRequest;
     final cached = await _repo.loadFromCache();
-    if (cached == null) return;
+    if (cached == null || request != _chapterRequest) return;
 
     final comic = cached.comic;
     final cachedGroup = cached.selectedGroup;
@@ -310,8 +314,7 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
       comic,
       preferredGroup: cachedGroup,
     );
-    final canReuseCachedChapters =
-        cachedGroup == 'default' || cachedGroup == selectedGroup;
+    final canReuseCachedChapters = cachedGroup == selectedGroup;
     final cachedChapters = canReuseCachedChapters
         ? cached.chapters
         : <Chapter>[];
@@ -356,7 +359,11 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
     return 'default';
   }
 
-  Future<void> _loadComic({bool locateAfterLoad = false}) async {
+  Future<void> _loadComic({
+    int? chapterRequest,
+    bool locateAfterLoad = false,
+  }) async {
+    chapterRequest ??= _chapterRequest;
     final showRefreshNotice = _comic != null;
     if (mounted) {
       setState(() {
@@ -380,19 +387,27 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
         preferredGroup: _selectedGroup,
       );
 
+      final groupRemoved = _selectedGroup != selectedGroup;
       setState(() {
         _comic = comic;
         _loadingComic = false;
-        _selectedGroup = selectedGroup;
+        if (groupRemoved) {
+          _selectedGroup = selectedGroup;
+          _chapterListGroup = null;
+          _chapters = [];
+          _chapterPage = 0;
+          _chapterTotal = 0;
+          _applyHistory(null);
+        }
       });
 
-      await _loadLocalHistory(group: selectedGroup);
-      await _saveCache();
-      await _loadChapterPageForHistory(
-        comic: comic,
-        group: selectedGroup,
-        locateAfterLoad: locateAfterLoad,
-      );
+      // 后台刷新详情时，不能用旧请求覆盖用户刚选的分组或分页。
+      if (groupRemoved || chapterRequest == _chapterRequest) {
+        await _loadChapterPage(
+          group: selectedGroup,
+          locateAfterLoad: locateAfterLoad,
+        );
+      }
       await _loadCollectState();
       if (mounted && showRefreshNotice) {
         setState(() => _refreshingComic = false);
@@ -438,75 +453,57 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
     }
   }
 
-  Future<void> _loadChapterPage(
-    int page, {
+  /// 指定分页时只换页；入页和切组时按目标组自己的历史定位。
+  Future<void> _loadChapterPage({
+    int? page,
     String? group,
-    bool keepVisibleDuringLoad = false,
-    bool forceRefresh = false,
     bool locateAfterLoad = false,
   }) async {
-    if (!mounted || _loadingChapters) return;
+    if (!mounted) return;
+    final request = ++_chapterRequest;
     final targetGroup = group ?? _selectedGroup;
-    final cacheKey = '$targetGroup:$page';
-    final pageChanged =
-        _chapterListGroup != targetGroup || _chapterPage != page;
-    final previousOffset = pageChanged && _detailScrollController.hasClients
-        ? _detailScrollController.offset
-        : null;
-
-    // 命中会话内缓存：直接复用，避免重复请求
-    if (!forceRefresh) {
-      final cached = _chapterPageCache[cacheKey];
-      if (cached != null) {
-        setState(() {
-          _chapters = cached.list;
-          _chapterListGroup = targetGroup;
-          _chapterTotal = cached.total;
-          _chapterPage = page;
-          _selectedGroup = targetGroup;
-          _loadingChapters = false;
-          _keepShowingCachedChapters = false;
-          _selectionMode = false;
-          _selectedChapterIds.clear();
-        });
-        if (locateAfterLoad) {
-          _scheduleLastReadLocation();
-        } else {
-          _returnToChapterListStart(previousOffset);
-        }
-        await _saveCache();
-        await _syncNextBrowseChapter();
-        return;
-      }
-    }
-
     setState(() {
       _loadingChapters = true;
       _keepShowingCachedChapters =
-          keepVisibleDuringLoad &&
-          _chapters.isNotEmpty &&
-          targetGroup == _selectedGroup &&
-          page == _chapterPage;
+          targetGroup == _chapterListGroup && page == null;
       _selectionMode = false;
       _selectedChapterIds.clear();
     });
 
     try {
-      final result = await _api.manga.getChapterList(
-        widget.pathWord,
-        group: targetGroup,
-        offset: page * _pageSize,
-      );
-      if (!mounted) return;
+      // 切组不能提前改写正在显示的续读按钮、章节列表或下载分组。
+      final record = page == null
+          ? await ReadingHistory.get(widget.pathWord, group: targetGroup)
+          : null;
+      if (!mounted || request != _chapterRequest) return;
+      final targetPage =
+          page ?? _resolveHistoryChapterPage(targetGroup, record);
+      final cacheKey = '$targetGroup:$targetPage';
+      final pageChanged =
+          _chapterListGroup != targetGroup || _chapterPage != targetPage;
+      final previousOffset = pageChanged && _detailScrollController.hasClients
+          ? _detailScrollController.offset
+          : null;
+      final result =
+          _chapterPageCache[cacheKey] ??
+          await _api.manga.getChapterList(
+            widget.pathWord,
+            group: targetGroup,
+            offset: targetPage * _pageSize,
+          );
+      if (!mounted || request != _chapterRequest) return;
       _chapterPageCache[cacheKey] = result;
       setState(() {
         _chapters = result.list;
         _chapterListGroup = targetGroup;
         _chapterTotal = result.total;
-        _chapterPage = page;
+        _chapterPage = targetPage;
         _selectedGroup = targetGroup;
+        if (page == null) _applyHistory(record);
         _loadingChapters = false;
         _keepShowingCachedChapters = false;
+        _selectionMode = false;
+        _selectedChapterIds.clear();
       });
       if (locateAfterLoad) {
         _scheduleLastReadLocation();
@@ -514,7 +511,7 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
         _returnToChapterListStart(previousOffset);
       }
       await _saveCache();
-      await _syncNextBrowseChapter();
+      if (mounted && request == _chapterRequest) await _syncNextBrowseChapter();
     } catch (e, stack) {
       unawaited(
         AppLogger.instance.recordWarning(
@@ -523,50 +520,38 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
           source: 'comic_detail.load_chapters',
         ),
       );
-      if (mounted) {
-        final locateCachedPage = locateAfterLoad && _loadingChapters;
-        setState(() {
-          _loadingChapters = false;
-          _keepShowingCachedChapters = false;
-        });
-        if (locateCachedPage) _scheduleLastReadLocation();
+      if (!mounted || request != _chapterRequest) return;
+      final locateCachedPage = locateAfterLoad && _loadingChapters;
+      setState(() {
+        _loadingChapters = false;
+        _keepShowingCachedChapters = false;
+      });
+      if (targetGroup != _selectedGroup || page != null) {
+        showToast(
+          context,
+          NetworkError.message(e, l10n: AppLocalizations.of(context)!),
+          isError: true,
+        );
       }
+      if (locateCachedPage) _scheduleLastReadLocation();
     }
   }
 
   int get _totalPages => (_chapterTotal / _pageSize).ceil();
 
   /// 优先使用阅读记录中的章节列表页；旧记录再按章节名估算分页。
-  Future<void> _loadChapterPageForHistory({
-    Comic? comic,
-    String? group,
-    bool locateAfterLoad = false,
-  }) async {
-    final targetGroup = group ?? _selectedGroup;
-    final total =
-        comic?.groups?[targetGroup]?.count ??
-        _comic?.groups?[targetGroup]?.count ??
-        0;
-    final page = _resolveHistoryChapterPage(total);
-    await _loadChapterPage(
-      page,
-      group: targetGroup,
-      locateAfterLoad: locateAfterLoad,
-      keepVisibleDuringLoad:
-          targetGroup == _selectedGroup &&
-          page == _chapterPage &&
-          _chapters.isNotEmpty,
-    );
-  }
-
-  int _resolveHistoryChapterPage(int total) {
-    final recordedPage = _lastBrowseChapterListPage;
+  int _resolveHistoryChapterPage(String group, ReadingRecord? record) {
+    final total = _comic?.groups?[group]?.count ?? 0;
+    final recordedPage = record?.chapterListPage;
     if (recordedPage != null) {
       return _normalizeChapterListPage(recordedPage, total);
     }
 
-    if (_lastBrowseName == null || total <= _pageSize) return 0;
-    final match = RegExp(r'第(\d+)[话集章回卷]').firstMatch(_lastBrowseName!);
+    final name =
+        record?.chapterName ??
+        (group == ReadingHistory.defaultGroup ? _officialLastBrowseName : null);
+    if (name == null || total <= _pageSize) return 0;
+    final match = RegExp(r'第(\d+)[话集章回卷]').firstMatch(name);
     if (match == null) return 0;
 
     final num = int.parse(match.group(1)!);

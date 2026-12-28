@@ -7,18 +7,24 @@ part of '../novel_reader_page.dart';
 /// 仍是整卷替换（[_NovelReaderPageState._loadVolume]），不走这里。
 extension _NovelReaderContinuousPart on _NovelReaderPageState {
   /// 与 [NovelReaderPage._adjacentVolume] 同一套判定，但以任意卷为起点：
-  /// 优先卷自身的前后链接，回退到卷列表顺序。
+  /// 在线入口的下载快照可能带有过期链接，目录就绪后按合并后的卷序导航。
   String? _adjacentVolumeOf(String volumeId, int direction) {
+    final index = _volumes.indexWhere((item) => item.id == volumeId);
+    final next = index + direction;
+    final adjacent = index >= 0 && next >= 0 && next < _volumes.length
+        ? _volumes[next].id
+        : null;
+    if (_source case DownloadFirstNovelReaderSource(
+      preferLocalDirectory: false,
+    ) when index >= 0) {
+      return adjacent;
+    }
     final volume = _volumeDetails[volumeId]?.volume;
     final linked = direction < 0 ? volume?.prev : volume?.next;
     if (linked != null && linked.isNotEmpty && linked != volumeId) {
       return linked;
     }
-    final index = _volumes.indexWhere((item) => item.id == volumeId);
-    final next = index + direction;
-    return index >= 0 && next >= 0 && next < _volumes.length
-        ? _volumes[next].id
-        : null;
+    return adjacent;
   }
 
   /// 卷栈末尾之后的下一卷；栈为空时从当前卷算起。

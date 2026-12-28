@@ -70,10 +70,15 @@ class RepositoryNovelReaderSource implements NovelReaderSource {
 
 /// 按卷优先读取永久下载，缺失或损坏时使用在线来源；只读缓存预取不联网。
 class DownloadFirstNovelReaderSource implements NovelReaderSource {
-  const DownloadFirstNovelReaderSource(this.store, this.fallback);
+  const DownloadFirstNovelReaderSource(
+    this.store,
+    this.fallback, {
+    this.preferLocalDirectory = false,
+  });
 
   final NovelDownloadStore store;
   final NovelReaderSource fallback;
+  final bool preferLocalDirectory;
 
   @override
   bool get localOnly => false;
@@ -97,9 +102,49 @@ class DownloadFirstNovelReaderSource implements NovelReaderSource {
 
   @override
   Future<List<NovelVolume>> loadVolumes(String pathWord) async {
-    final volumes = store.getLocalNovelInfo(pathWord)?.volumes;
-    if (volumes != null && volumes.isNotEmpty) return volumes;
-    return fallback.loadVolumes(pathWord);
+    final local = store.getLocalNovelInfo(pathWord);
+    if (local == null) return fallback.loadVolumes(pathWord);
+    if (preferLocalDirectory && local.volumes.isNotEmpty) return local.volumes;
+
+    final List<NovelVolume> online;
+    try {
+      online = await fallback.loadVolumes(pathWord);
+    } catch (error, stack) {
+      if (local.volumes.isEmpty) rethrow;
+      unawaited(
+        AppLogger.instance.recordWarning(
+          error,
+          stackTrace: stack,
+          source: 'novel_reader.volumes_fallback',
+        ),
+      );
+      return local.volumes;
+    }
+
+    // 远端决定卷序和名称。已下架但可读的卷仍放在原先相邻的卷后，
+    // 不能把旧快照中仅有目录、没有正文的卷也补回来。
+    final remote = {for (final volume in online) volume.id: volume};
+    final offline = {
+      for (final info in local.downloaded.values)
+        if (info.isReadable && !remote.containsKey(info.volumeId))
+          info.volumeId: info.volume,
+    };
+    if (offline.isEmpty) return remote.values.toList();
+    final after = <String?, List<NovelVolume>>{};
+    String? previous;
+    for (final volume in local.volumes) {
+      if (remote.containsKey(volume.id)) {
+        previous = volume.id;
+      } else if (offline.remove(volume.id) case final saved?) {
+        (after[previous] ??= []).add(saved);
+      }
+    }
+    return [
+      ...?after[null],
+      for (final volume in remote.values) ...[volume, ...?after[volume.id]],
+      // 更晚下载其他卷时保存的新快照可能已不包含早期下载。
+      ...offline.values,
+    ];
   }
 
   @override
