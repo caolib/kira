@@ -944,6 +944,27 @@ void main() {
     expect(small.manga.offsets, [0]);
   });
 
+  testWidgets('书架分页空页终止且去重不改变服务端偏移', (tester) async {
+    final h = _Harness();
+    h.manga.total = 4;
+    h.manga.pages[0] = [_item('第一页')];
+    h.manga.pages[1] = [_item('第一页'), _item('第二页')];
+    h.manga.pages[3] = [];
+    await h.pump(tester);
+
+    tester.widget<LoadMoreFooter>(find.byType(LoadMoreFooter)).onPressed();
+    await settle(tester);
+    expect(h.manga.offsets, [0, 1]);
+    expect(find.text('第一页'), findsOneWidget);
+    expect(find.text('第二页'), findsOneWidget);
+
+    tester.widget<LoadMoreFooter>(find.byType(LoadMoreFooter)).onPressed();
+    await settle(tester);
+    expect(h.manga.offsets, [0, 1, 3]);
+    expect(find.byType(LoadMoreFooter), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('仅手动刷新跳过自动与详情返回刷新，只同步本地已读', (tester) async {
     final h = _Harness();
     h.user.bookshelfManualRefresh = true;

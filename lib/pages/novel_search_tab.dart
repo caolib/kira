@@ -573,7 +573,7 @@ class _NovelSearchTabState extends ConsumerState<NovelSearchTab>
                               child: Text(
                                 l10n.searchResultSummary(
                                   _query!,
-                                  _results.items.length,
+                                  _results.total,
                                   l10n.novelTitle,
                                 ),
                                 style: tt.bodySmall?.copyWith(

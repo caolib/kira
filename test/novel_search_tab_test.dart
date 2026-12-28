@@ -84,17 +84,8 @@ Future<void> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [novelApiProvider.overrideWithValue(api)],
-      child: MaterialApp(
-        locale: const Locale('zh'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child!,
-        ),
-        home: tabs
+      child: wrapWithApp(
+        tabs
             ? DefaultTabController(
                 length: 2,
                 child: Scaffold(
@@ -112,6 +103,13 @@ Future<void> _pump(
                 ),
               )
             : const Scaffold(body: NovelSearchTab()),
+        wrapInScaffold: false,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
       ),
     ),
   );
@@ -138,6 +136,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SearchBar), findsOneWidget);
     expect(find.byTooltip('本地书库'), findsNothing);
+  });
+
+  testWidgets('搜索摘要显示服务端总数，分页去重不改计数，换关键词后更新', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final api = _Api();
+    final first = [
+      for (var i = 0; i < 18; i++) NovelBook(pathWord: 'hit-$i', name: '结果$i'),
+    ];
+    api.search = (keyword, offset) async {
+      if (keyword == '新词') return _page([_book], total: 9);
+      return _page(
+        offset == 0 ? first : [first.last, _hit],
+        total: 70,
+        offset: offset,
+      );
+    };
+    await _pump(tester, api);
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(NovelSearchTab)),
+    )!;
+    final summary = find.text(
+      l10n.searchResultSummary('test', 70, l10n.novelTitle),
+    );
+
+    await _search(tester, 'test');
+    expect(summary, findsOneWidget);
+    await tester.tap(find.text(l10n.loadMore));
+    await tester.pumpAndSettle();
+    expect(find.text(first.last.name), findsOneWidget);
+    expect(find.text(_hit.name), findsOneWidget);
+    expect(summary, findsOneWidget);
+
+    await _search(tester, '新词');
+    expect(api.searchRequests, [('test', 0), ('test', 18), ('新词', 0)]);
+    expect(summary, findsNothing);
+    expect(
+      find.text(l10n.searchResultSummary('新词', 9, l10n.novelTitle)),
+      findsOneWidget,
+    );
   });
 
   for (final searching in [false, true]) {

@@ -13,10 +13,11 @@ class _BrowseHistoryPageState extends State<_ComicBrowseHistoryPage>
     with AutomaticKeepAliveClientMixin {
   final _api = ApiClient();
   final _user = UserManager();
-  late (String?, String) _identity = (_user.token, _user.loginSource);
+  late (String?, String) _identity;
+  int _generation = 0;
 
   List<BrowseHistoryItem> _comicItems = [];
-  bool _loading = true;
+  bool get _loading => _refreshing && _currentItemsEmpty;
 
   /// 首屏加载失败的原因。此前失败只是把列表留空，用户看到的是「没有记录」，
   /// 完全掩盖了真实错误。
@@ -25,7 +26,7 @@ class _BrowseHistoryPageState extends State<_ComicBrowseHistoryPage>
   bool _loadingMore = false;
   String? _loadMoreError;
   bool _showingLoginPrompt = false;
-  int _offset = 0;
+  int? _nextOffset;
   int _total = 0;
 
   String _modeLabel(AppLocalizations l10n) => l10n.comicLabel;
@@ -38,12 +39,9 @@ class _BrowseHistoryPageState extends State<_ComicBrowseHistoryPage>
   @override
   void initState() {
     super.initState();
+    _identity = (_user.token, _user.loginSource);
     _user.addListener(_onUserChanged);
-    if (_user.isLoggedIn) {
-      _load(silent: true);
-    } else {
-      _loading = false;
-    }
+    if (_user.isLoggedIn) unawaited(_load(silent: true));
   }
 
   @override
@@ -57,23 +55,21 @@ class _BrowseHistoryPageState extends State<_ComicBrowseHistoryPage>
     final identity = (_user.token, _user.loginSource);
     if (identity == _identity) return;
     _identity = identity;
-    if (_user.isLoggedIn) {
-      _load(silent: true, force: true);
-    } else {
-      setState(() {
-        _clearItems();
-        _loading = false;
-      });
-    }
+    setState(_clearItems);
+    if (_user.isLoggedIn) unawaited(_load(silent: true));
   }
 
   void _clearItems() {
+    ++_generation;
     _comicItems = [];
-    _offset = 0;
+    _nextOffset = null;
     _total = 0;
+    _refreshing = _loadingMore = false;
+    _loadError = _loadMoreError = null;
   }
 
   Future<void> _clearHistory() async {
+    final identity = _identity;
     final l10n = AppLocalizations.of(context)!;
     final modeLabel = _modeLabel(l10n);
     final confirmed = await showDialog<bool>(
@@ -93,15 +89,22 @@ class _BrowseHistoryPageState extends State<_ComicBrowseHistoryPage>
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || identity != _identity) return;
 
     try {
       await _api.user.clearBrowseHistory();
-      if (!mounted) return;
+      if (!mounted || identity != _identity) return;
       showToast(context, l10n.browseHistoryCleared(modeLabel));
       setState(_clearItems);
-    } catch (e) {
-      if (!mounted) return;
+    } catch (e, stack) {
+      unawaited(
+        AppLogger.instance.recordWarning(
+          e,
+          stackTrace: stack,
+          source: 'browse_history_page.clear',
+        ),
+      );
+      if (!mounted || identity != _identity) return;
       showToast(
         context,
         l10n.browseHistoryClearFailed(NetworkError.message(e, l10n: l10n)),
@@ -110,98 +113,69 @@ class _BrowseHistoryPageState extends State<_ComicBrowseHistoryPage>
     }
   }
 
-  Future<void> _load({bool silent = false, bool force = false}) async {
-    if (_refreshing && !force) return;
-    _refreshing = true;
-    final isInitial = _currentItemsEmpty;
-    if (isInitial) {
-      setState(() {
-        _loading = true;
-        _loadError = null;
-        _loadMoreError = null;
-      });
-    } else {
-      setState(() {
-        _loadError = null;
-        _loadMoreError = null;
-      });
-    }
-    _offset = 0;
+  Future<void> _loadMore() => _load(more: true);
 
+  Future<void> _load({bool silent = false, bool more = false}) async {
+    final offset = more ? _nextOffset : 0;
+    if (offset == null || _refreshing || (more && _loadingMore)) return;
+
+    // 刷新取代在途分页，但成功前保留当前列表、总数和下一页偏移。
+    final generation = ++_generation;
+    setState(() {
+      _refreshing = !more;
+      _loadingMore = more;
+      _loadError = null;
+      if (more) _loadMoreError = null;
+    });
     try {
-      final data = await _api.user.getBrowseHistory();
-      if (!mounted) return;
+      final data = await _api.user.getBrowseHistory(offset: offset);
+      if (!mounted || generation != _generation) return;
+      final previous = more ? _comicItems : const <BrowseHistoryItem>[];
+      final seen = previous.map((item) => item.comic.pathWord).toSet();
+      final next = offset + data.list.length;
       setState(() {
-        _comicItems = data.list;
+        _comicItems = [
+          ...previous,
+          for (final item in data.list)
+            if (item.comic.pathWord.isEmpty || seen.add(item.comic.pathWord))
+              item,
+        ];
         _total = data.total;
-        _offset = data.list.length;
-        _loading = false;
-        _loadError = null;
+        // 重复项消耗服务端偏移；空页即停止，不能按可见条数推算总数。
+        _nextOffset = data.list.isNotEmpty && next < _total ? next : null;
+        _loadMoreError = null;
       });
-      if (!silent && mounted) {
+      if (!more && !silent) {
         showToast(context, AppLocalizations.of(context)!.refreshSuccess);
       }
     } catch (e, stack) {
+      if (!mounted || generation != _generation) return;
       unawaited(
         AppLogger.instance.recordWarning(
           e,
           stackTrace: stack,
-          source: 'browse_history_page.load',
-        ),
-      );
-      if (isInitial && mounted) {
-        setState(() {
-          _loading = false;
-          _loadError = NetworkError.message(e);
-        });
-      }
-      if (_isUnauthorized(e)) {
-        await _handleUnauthorized();
-      } else if (!silent && mounted) {
-        final l10n = AppLocalizations.of(context)!;
-        showToast(
-          context,
-          l10n.refreshFailedDetail(NetworkError.message(e, l10n: l10n)),
-          isError: true,
-        );
-      }
-    } finally {
-      _refreshing = false;
-      if (mounted) setState(() {});
-    }
-  }
-
-  Future<void> _loadMore() async {
-    if (_loadingMore || _refreshing || _offset >= _total) return;
-    setState(() {
-      _loadingMore = true;
-      _loadMoreError = null;
-    });
-    try {
-      final data = await _api.user.getBrowseHistory(offset: _offset);
-      if (!mounted) return;
-      setState(() {
-        _comicItems.addAll(data.list);
-        _offset = _comicItems.length;
-      });
-    } catch (e, stack) {
-      unawaited(
-        AppLogger.instance.recordWarning(
-          e,
-          stackTrace: stack,
-          source: 'browse_history_page.load_more',
+          source: more
+              ? 'browse_history_page.load_more'
+              : 'browse_history_page.load',
         ),
       );
       if (_isUnauthorized(e)) {
         await _handleUnauthorized();
-      } else if (mounted) {
-        setState(() => _loadMoreError = NetworkError.message(e));
+        return;
       }
-    } finally {
-      if (mounted) {
-        setState(() => _loadingMore = false);
+      final l10n = AppLocalizations.of(context)!;
+      final message = NetworkError.message(e, l10n: l10n);
+      if (more) {
+        setState(() => _loadMoreError = message);
       } else {
-        _loadingMore = false;
+        if (_currentItemsEmpty) setState(() => _loadError = message);
+        if (!silent) {
+          showToast(context, l10n.refreshFailedDetail(message), isError: true);
+        }
+      }
+    } finally {
+      if (mounted && generation == _generation) {
+        setState(() => _refreshing = _loadingMore = false);
       }
     }
   }
@@ -334,7 +308,7 @@ class _BrowseHistoryPageState extends State<_ComicBrowseHistoryPage>
                       hasScrollBody: false,
                       child: ErrorRetryView(
                         message: l10n.browseHistoryLoadFailed(_loadError!),
-                        onRetry: () => _load(force: true),
+                        onRetry: _load,
                       ),
                     )
                   else if (_currentItemsEmpty)
@@ -409,12 +383,12 @@ class _BrowseHistoryPageState extends State<_ComicBrowseHistoryPage>
                             _ComicBrowseHistoryCard(item: _comicItems[index]),
                       ),
                     ),
-                    if (_offset < _total)
+                    if (_nextOffset case final offset?)
                       SliverToBoxAdapter(
                         child: LoadMoreFooter(
                           loading: _loadingMore,
                           onPressed: _loadMore,
-                          label: l10n.loadMoreProgress(_offset, _total),
+                          label: l10n.loadMoreProgress(offset, _total),
                           detail: _loadMoreError,
                           horizontalPadding: hp,
                         ),

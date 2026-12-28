@@ -363,6 +363,14 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
         (_showUnread && state == BookshelfReadState.unread);
   }
 
+  List<BookshelfItem> _unique(Iterable<BookshelfItem> items) {
+    final seen = <String>{};
+    return [
+      for (final item in items)
+        if (seen.add(item.comic.pathWord)) item,
+    ];
+  }
+
   Future<Map<String, Set<String>>> _readLocalChapters(
     Iterable<BookshelfItem> items,
   ) async {
@@ -577,21 +585,28 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
       final ordering = _ordering;
       final first = await _api.manga.getBookshelf(ordering: ordering);
       if (!_isCurrent(generation)) return;
-      final items = [...first.list];
+      var items = _unique(first.list);
       var total = first.total;
+      var offset = first.list.isEmpty ? total : first.list.length;
       final pages = _user.bookshelfRefreshPages;
-      for (var page = 1; page < pages && items.length < total; page++) {
+      for (var page = 1; page < pages && offset < total; page++) {
         await Future<void>.delayed(bookshelfPageRequestInterval);
         if (!_isCurrent(generation)) return;
         try {
           final next = await _api.manga.getBookshelf(
-            offset: items.length,
+            offset: offset,
             ordering: ordering,
           );
           if (!_isCurrent(generation)) return;
-          if (next.list.isEmpty) break;
-          items.addAll(next.list);
           total = next.total;
+          if (next.list.isEmpty) {
+            // 空页表示服务端没有更多可读记录，避免反复请求同一偏移。
+            offset = total;
+            break;
+          }
+          items = _unique([...items, ...next.list]);
+          // 去重只影响展示，分页偏移必须按服务端原始条数推进。
+          offset += next.list.length;
         } catch (e, stack) {
           unawaited(
             AppLogger.instance.recordWarning(
@@ -612,7 +627,7 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
         _readChapters = chapters;
         ++_historyGeneration;
         _total = total;
-        _offset = items.length;
+        _offset = offset;
         _comicCacheTime = now;
         _loading = false;
         _loadError = null;
@@ -669,15 +684,16 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
         ordering: _ordering,
       );
       if (!_isCurrent(generation)) return;
-      final chapters = await _readLocalChapters(data.list);
+      final items = _unique(data.list);
+      final chapters = await _readLocalChapters(items);
       if (!_isCurrent(generation)) return;
       final now = DateTime.now();
       setState(() {
-        _items = data.list;
+        _items = items;
         _readChapters = chapters;
         ++_historyGeneration;
         _total = data.total;
-        _offset = data.list.length;
+        _offset = data.list.isEmpty ? data.total : data.list.length;
         _comicCacheTime = now;
       });
       _notifyTotalChanged();
@@ -716,15 +732,17 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
         ordering: _ordering,
       );
       if (!_isCurrent(generation)) return;
-      final items = [..._items, ...data.list];
+      final items = _unique([..._items, ...data.list]);
       final chapters = await _readLocalChapters(items);
       if (!_isCurrent(generation)) return;
+      final total = data.list.isEmpty ? _total : data.total;
+      final offset = data.list.isEmpty ? total : _offset + data.list.length;
       setState(() {
         _items = items;
         _readChapters = chapters;
         ++_historyGeneration;
-        _total = data.total;
-        _offset = _items.length;
+        _total = total;
+        _offset = offset;
       });
       _notifyTotalChanged();
     } catch (e, stack) {
