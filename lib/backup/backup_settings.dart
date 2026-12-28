@@ -118,6 +118,23 @@ class BackupSettings {
   final BackupPreferences _preferences;
   final SecureCredentialStore _secrets;
 
+  // 备份页与自动同步共用这个实例。写入开始即淘汰旧任务，写入期间不取快照；
+  // 即使开关很快切回原值也不能复用旧任务。设备 ID、同步结果等不是配置变更。
+  int _autoSyncRevision = 0;
+  int _pendingConfigWrites = 0;
+  int? get autoSyncRevision =>
+      _pendingConfigWrites == 0 ? _autoSyncRevision : null;
+
+  Future<void> _changeSyncConfig(Future<void> Function() write) async {
+    ++_autoSyncRevision;
+    ++_pendingConfigWrites;
+    try {
+      await write();
+    } finally {
+      --_pendingConfigWrites;
+    }
+  }
+
   /// 本次运行内确认过的密码。未勾选「记住密码」时不落盘，只在内存里供
   /// 定时备份复用。
   String? _sessionPassword;
@@ -259,7 +276,7 @@ class BackupSettings {
   Future<void> saveConnection(
     WebDavConfig config,
     WebDavCredentials credentials,
-  ) async {
+  ) => _changeSyncConfig(() async {
     if (credentials.username.contains(':') ||
         credentials.username.contains(RegExp(r'[\r\n]'))) {
       throw const WebDavException(WebDavErrorCode.invalidConfiguration);
@@ -279,18 +296,18 @@ class BackupSettings {
         'allowHttp': config.allowHttp,
       }),
     );
-    await saveEnabled(true);
-  }
+    await _preferences.write(enabledKey, true);
+  });
 
   Future<void> saveEnabled(bool enabled) =>
-      _preferences.write(enabledKey, enabled);
+      _changeSyncConfig(() => _preferences.write(enabledKey, enabled));
 
   /// 清除连接设置：地址、账号密码，以及指向它的定时备份与上次运行时刻。
   /// 先删凭据再删地址：中途失败最坏只剩一个没有密码的地址，重填即可。
   ///
   /// 总开关显式写回开启：清空后停在「未设置服务器」的配置流程里（页面不用跳回
   /// 收起状态），也避免显式值缺失时按「没有配置」推断成关闭。
-  Future<void> clearConnection() async {
+  Future<void> clearConnection() => _changeSyncConfig(() async {
     await _secrets.writeWebDavCredentials(null);
     final prefs = await _preferences.readAll();
     for (final key in [
@@ -306,17 +323,17 @@ class BackupSettings {
       if (prefs.containsKey(key)) await _preferences.remove(key);
     }
     await _preferences.write(enabledKey, true);
-  }
+  });
 
   Future<void> saveEncryption({
     required bool encrypted,
     required bool remember,
     required String password,
-  }) async {
+  }) => _changeSyncConfig(() async {
     _sessionPassword = password.isEmpty ? null : password;
     await _secrets.writeBackupPassword(remember ? password : null);
     await _preferences.write(encryptionKey, encrypted);
-  }
+  });
 
   Future<void> saveRetentionLimit(int limit) async {
     RangeError.checkNotNegative(limit, 'limit');
@@ -329,10 +346,12 @@ class BackupSettings {
 
   /// 保存已选备份分类（显式白名单，按枚举顺序持久化，未来新增分类不自动勾选）。
   Future<void> saveSelectedCategories(Set<BackupCategory> categories) =>
-      _writeDurable(selectedCategoriesKey, [
-        for (final category in BackupCategory.values)
-          if (categories.contains(category)) category.name,
-      ], sourcePrefix: 'backup.categories');
+      _changeSyncConfig(
+        () => _writeDurable(selectedCategoriesKey, [
+          for (final category in BackupCategory.values)
+            if (categories.contains(category)) category.name,
+        ], sourcePrefix: 'backup.categories'),
+      );
 
   /// 保存「本机允许定时备份未加密上传敏感分类」的确认状态。
   Future<void> saveAutoAllowUnencryptedSensitive(bool allow) => _writeDurable(
@@ -387,18 +406,19 @@ class BackupSettings {
       _preferences.write(lastAutoBackupKey, at.millisecondsSinceEpoch);
 
   /// 保存自动同步开关与时间窗口。
-  Future<void> saveAutoSync(BackupAutoSyncConfig config) async {
-    await _writeDurable(
-      autoSyncWindowMinutesKey,
-      BackupAutoSyncConfig.clampWindowMinutes(config.windowMinutes),
-      sourcePrefix: 'backup.auto_sync.window',
-    );
-    await _writeDurable(
-      autoSyncEnabledKey,
-      config.enabled,
-      sourcePrefix: 'backup.auto_sync.enabled',
-    );
-  }
+  Future<void> saveAutoSync(BackupAutoSyncConfig config) =>
+      _changeSyncConfig(() async {
+        await _writeDurable(
+          autoSyncWindowMinutesKey,
+          BackupAutoSyncConfig.clampWindowMinutes(config.windowMinutes),
+          sourcePrefix: 'backup.auto_sync.window',
+        );
+        await _writeDurable(
+          autoSyncEnabledKey,
+          config.enabled,
+          sourcePrefix: 'backup.auto_sync.enabled',
+        );
+      });
 
   /// 确保本机存在持久化设备 ID（仅本机存储，不随备份迁移）。
   Future<String> ensureDeviceId() async {

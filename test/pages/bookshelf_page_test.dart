@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import 'package:kira/api/novel/novel_api.dart';
 import 'package:kira/models/api_ordering.dart';
 import 'package:kira/models/comic.dart' hide Theme;
 import 'package:kira/models/novel.dart';
+import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/bookshelf_page.dart';
 import 'package:kira/pages/novel_bookshelf_page.dart';
 import 'package:kira/providers/app_providers.dart';
@@ -41,7 +43,28 @@ class _User extends NovelTestUser {
   bool get isCopyLoggedIn => copyToken?.isNotEmpty == true;
 
   @override
-  String get bookshelfOrdering => ApiOrdering.datetimeUpdated;
+  SavedCredential? get currentCredential => !isLoggedIn
+      ? null
+      : SavedCredential(
+          username: copyToken!,
+          userId: 'id-$copyToken',
+          password: '',
+          token: token,
+          loginSource: 'hotmanga',
+        );
+
+  void switchAccount(String name) {
+    token = 'token-$name';
+    copyToken = name;
+  }
+
+  @override
+  String bookshelfOrdering = ApiOrdering.datetimeUpdated;
+
+  void changeOrder(String value) {
+    bookshelfOrdering = value;
+    notifyListeners();
+  }
 }
 
 class _MangaApi extends Fake implements MangaApi {
@@ -49,6 +72,7 @@ class _MangaApi extends Fake implements MangaApi {
   int calls = 0;
   final offsets = <int>[];
   final pages = <int, List<BookshelfItem>>{};
+  Completer<({List<BookshelfItem> list, int total})>? pending;
 
   @override
   Future<({List<BookshelfItem> list, int total})> getBookshelf({
@@ -58,6 +82,7 @@ class _MangaApi extends Fake implements MangaApi {
   }) async {
     calls++;
     offsets.add(offset);
+    if (pending case final request?) return request.future;
     return (
       list:
           pages[offset] ??
@@ -85,10 +110,16 @@ class _Client extends Fake implements ApiClient {
 }
 
 class _ComicRepo extends ComicBookshelfRepository {
-  ComicBookshelfData? cached;
+  _ComicRepo(this.owner);
+  final _User owner;
+  final _cache = <String?, ComicBookshelfData>{};
+  ComicBookshelfData? get cached => _cache[owner.copyToken];
+  set cached(ComicBookshelfData data) => _cache[owner.copyToken] = data;
+  Completer<ComicBookshelfData?>? pending;
 
   @override
-  Future<ComicBookshelfData?> loadFromCache() async => cached;
+  Future<ComicBookshelfData?> loadFromCache() =>
+      pending?.future ?? Future.value(cached);
 
   @override
   Future<void> saveToCache(ComicBookshelfData data) async => cached = data;
@@ -161,7 +192,7 @@ class _Harness {
   final user = _User()..copyToken = 'account';
   final library = _LocalLibrary();
   final manga = _MangaApi();
-  final comicRepo = _ComicRepo();
+  late final comicRepo = _ComicRepo(user);
   late final novelApi = _NovelApi(user);
   late final novelRepo = _NovelRepo(novelApi);
 
@@ -169,6 +200,8 @@ class _Harness {
     WidgetTester tester, {
     bool dark = false,
     bool withRouter = false,
+    bool waitForLoad = true,
+    bool useStoredCache = false,
   }) async {
     final router = withRouter
         ? GoRouter(
@@ -194,7 +227,8 @@ class _Harness {
           userManagerProvider.overrideWithValue(user),
           epubLibraryProvider.overrideWithValue(library),
           apiClientProvider.overrideWithValue(_Client(manga)),
-          comicBookshelfRepoProvider.overrideWithValue(comicRepo),
+          if (!useStoredCache)
+            comicBookshelfRepoProvider.overrideWithValue(comicRepo),
           novelApiProvider.overrideWithValue(novelApi),
           novelShelfRepoProvider.overrideWithValue(novelRepo),
         ],
@@ -211,7 +245,7 @@ class _Harness {
         ),
       ),
     );
-    await settle(tester);
+    if (waitForLoad) await settle(tester);
   }
 }
 
@@ -289,6 +323,115 @@ void main() {
     await ReadingHistory.flush();
     teardownSecureCredentialStoreForTest();
   });
+
+  testWidgets('页面使用真实缓存按主账号和排序隔离，切回可离线命中', (tester) async {
+    final h = _Harness();
+    h.user.switchAccount('A');
+    h.manga.pages[0] = [_item('A更新顺序')];
+    await h.pump(tester, useStoredCache: true);
+    h.manga.pages[0] = [_item('A阅读顺序')];
+    h.user.changeOrder(ApiOrdering.datetimeBrowse);
+    await settle(tester);
+    expect(find.text('A阅读顺序'), findsOneWidget);
+    final repo = ComicBookshelfRepository(user: h.user, api: h.manga);
+    expect((await repo.loadFromCache())?.items.single.comic.name, 'A阅读顺序');
+    repo.ordering = ApiOrdering.datetimeUpdated;
+    expect((await repo.loadFromCache())?.items.single.comic.name, 'A更新顺序');
+
+    // 令牌字段没有变，仍应按稳定账号标识切换。
+    h.manga.pages[0] = [_item('B阅读顺序')];
+    h.user.copyToken = 'B';
+    await settle(tester);
+    expect(find.text('B阅读顺序'), findsOneWidget);
+    expect(find.text('A阅读顺序'), findsNothing);
+    h.user.copyToken = 'A';
+    await settle(tester);
+    expect(find.text('A阅读顺序'), findsOneWidget);
+    expect(h.manga.calls, 3);
+  });
+
+  testWidgets('换号立即清空原列表和计数，新账号离线也不显示原收藏', (tester) async {
+    final h = _Harness();
+    h.manga.pages[0] = [_item('旧账号收藏')];
+    await h.pump(tester);
+    expect(find.text('旧账号收藏'), findsOneWidget);
+    final request = h.manga.pending = Completer();
+    h.user.switchAccount('B');
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('旧账号收藏'), findsNothing);
+    expect(find.text('漫画 (42)'), findsNothing);
+    request.completeError(StateError('offline'));
+    await settle(tester);
+    expect(find.text('旧账号收藏'), findsNothing);
+    expect(find.textContaining('offline'), findsOneWidget);
+    expect(h.comicRepo.cached, isNull);
+  });
+
+  testWidgets('原账号的首屏缓存迟到，不覆盖新账号结果', (tester) async {
+    final h = _Harness();
+    final old = h.comicRepo.pending = Completer();
+    await h.pump(tester, waitForLoad: false);
+    h.comicRepo.pending = null;
+    h.manga.pages[0] = [_item('新账号收藏')];
+    h.user.switchAccount('B');
+    await settle(tester);
+    old.complete(
+      ComicBookshelfData(
+        items: [_item('旧账号缓存')],
+        total: 7,
+        cacheTime: DateTime.now(),
+      ),
+    );
+    await settle(tester);
+    expect(find.text('旧账号缓存'), findsNothing);
+    expect(find.text('新账号收藏'), findsOneWidget);
+    expect(h.manga.calls, 1);
+  });
+
+  testWidgets('退出登录后未完成的手动刷新不能重新填入列表或写缓存', (tester) async {
+    final h = _Harness();
+    await h.pump(tester);
+    final old = h.manga.pending = Completer();
+    final loading = tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+        .onRefresh();
+    h.user.copyToken = null;
+    old.complete((list: [_item('退出前的收藏')], total: 3));
+    await settle(tester);
+    await loading;
+    expect(find.text('退出前的收藏'), findsNothing);
+    expect(find.text('漫画 (3)'), findsNothing);
+    expect(h.comicRepo.cached, isNull);
+  });
+
+  for (final detail in [false, true]) {
+    testWidgets('换号后忽略迟到的${detail ? '详情刷新' : '分页'}', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, withRouter: detail);
+      final old = h.manga.pending = Completer();
+      if (detail) {
+        await tester.tap(find.text('漫画0'));
+        await settle(tester);
+        GoRouter.of(tester.element(find.text('详情目标'))).pop();
+        await settle(tester);
+      } else {
+        tester.widget<LoadMoreFooter>(find.byType(LoadMoreFooter)).onPressed();
+      }
+      expect(h.manga.calls, 2);
+      h.manga.pending = null;
+      h.manga.pages[0] = [_item('新账号收藏')];
+      h.user.switchAccount('B');
+      await tester.pump();
+      await tester.pump();
+      old.complete((list: [_item('旧账号迟到')], total: 7));
+      await settle(tester);
+      expect(find.text('旧账号迟到'), findsNothing);
+      expect(find.text('新账号收藏'), findsOneWidget);
+      expect(find.text('漫画 (42)'), findsOneWidget);
+      expect(h.comicRepo.cached?.items.single.comic.name, '新账号收藏');
+    });
+  }
 
   testWidgets('缓存书架跨分组按累计已读清除标签，其余使用远端兜底', (tester) async {
     await _readChapter(tester, '已读最新', 'new');

@@ -88,7 +88,7 @@ Future<T> load() async {
 | CopyTopicRepository（专题列表） | `copy_topics_v1_<limit>_<offset>` | 1d | 是 | `cache_copy_topics_v1_*` |
 | CopyTopicRepository（专题介绍） | `copy_topic_info_v1_<pathWord>` | 7d | 是 | `cache_copy_topic_info_v1_*` |
 | CopyTopicRepository（专题漫画） | `copy_topic_comics_v1_<pathWord>_<limit>_<offset>` | 3d | 是 | `cache_copy_topic_comics_v1_*` |
-| ComicBookshelfRepository | `bookshelf_comic` | 动态（书架缓存有效期） | 是 | `cache_bookshelf_comic` |
+| ComicBookshelfRepository | `bookshelf_comic_v2_<scope>_<ordering>` | 动态（书架缓存有效期） | 是 | `cache_bookshelf_comic_v2_*` |
 | NovelBookshelfRepository | `bookshelf_novel_v2_<scope>_<ordering>` | 动态（书架缓存有效期） | 是 | `cache_bookshelf_novel_v2_*` |
 | ComicDetailRepository | `comic_detail_$pathWord` | **无** | 否 | `cache_comic_detail_<pathWord>` |
 | SearchInitRepository | `search_init_v2` | 1h | 否 | `cache_search_init_v2` |
@@ -96,6 +96,8 @@ Future<T> load() async {
 HOT 首页缓存保存列表接口默认的 21 条排行，手机预览仍取 6 条，宽屏最多取三个完整行；`manga_home_v2` 避免沿用旧版仅含 6 条排行的缓存，COPY 缓存不变。
 
 两个书架缓存不写入 `AppStorage` 的 TTL 包装，而由页面/仓库按 `bookshelf_cache_ttl_minutes`（默认 30 分钟、最小 15 分钟）比较数据内的 `cache_time`；`bookshelf_manual_refresh`（bool）、`bookshelf_refresh_pages`（int 1–3）、`bookshelf_cache_ttl_minutes`（int ≥15）以及筛选键 `local_bookshelf_show_update_only` / `local_bookshelf_show_unread` / `local_novel_bookshelf_show_update_only` / `local_novel_bookshelf_show_unread`（bool）均登记进 `BackupSchema` 的设置分类。
+
+漫画书架用 `lib/repositories/bookshelf_repository.dart` 的 `ComicBookshelfRepository.scopeOf` 对漫画主账号来源和稳定标识取摘要，按排序分开缓存，并校验内容中的 `scope` 和 `ordering`。无可用身份时不读写，不迁移归属不明的 `cache_bookshelf_comic`。令牌只用于判断在途请求是否有效，不写入书架缓存，也不参与缓存键计算。切换账号或排序时，页面清空原列表并忽略旧响应；本机阅读历史仍跨账号共用。
 
 ### cacheKey 命名约定（新增 repository 必须遵守）
 - 业务类 cacheKey **不带 `cache_` 前缀**（`AppPersistentCache.fullKey` 自动加）。
@@ -309,6 +311,12 @@ Future<void> deleteAll();
 - 恢复先暂停并排空运行时写入，再保存加密回滚日志、替换分类、重载内存，最后清除日志作为提交点；失败回滚，启动时可恢复未完成事务。`BackupCodec` 的 PBKDF2 / AES-GCM 备份文件加密与加密日志保持不变，`crypto`、`cryptography`、`cryptography_flutter` 仍有用途。
 - 分类替换采用差异写入：只删除所选分类中备份缺失的键，新增/变化值直接覆盖，相同标量或同序字符串列表跳过，未选分类不动。主账号凭据仍经过凭据 writer 清理旧别名、写入退出/清空记录；账号列表使用原始记录替换，不合并被替换账号的兼容条目。回滚与启动恢复强制重写原值，不能把平台缓存中的相同值当成已落盘的证据。
 - `SettingsBackupService.restore` 输出暂停、快照、回滚日志保存、差异写入、重载与日志清除的耗时，以及成功写入/删除和跳过数量；失败时包含回滚阶段耗时。控制台输出分段计时，本地日志 source 为 `backup.restore`，普通恢复为 info，耗时至少 2 秒或失败为 warning，仍遵循用户的日志开关与级别。计时上下文不含偏好值、凭据或路径。
+
+### WebDAV 自动同步失效边界
+
+`lib/backup/backup_settings.dart` 的 `BackupSettings.autoSyncRevision` 由备份页和自动同步服务共享，仅在内存中维护。写入连接、凭据、WebDAV 总开关、自动同步开关或时间窗口、分类、加密设置时立即使旧检查失效；写入期间不启动新检查。设备 ID、上传记录与同步结果的更新不改变版本。
+
+`lib/backup/backup_auto_sync.dart` 的 `BackupAutoSyncService.checkNow` 在各异步阶段核对版本，失效后不再下载、发起恢复或记录同步结果。`lib/backup/backup_controller.dart` 的 `BackupController.restore` 在进入事务前做最后校验；已经开始的恢复仍按原有事务规则完成或回滚，不中途取消。
 
 ### WebDAV 备份保留规则
 

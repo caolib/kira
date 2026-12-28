@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
@@ -23,7 +24,19 @@ class _FakeRemoteController extends BackupController {
   Object? listError;
   int listCalls = 0;
   int downloadCalls = 0;
+  int decodeCalls = 0;
   int restoreCalls = 0;
+  BackupOperation? blockedAt;
+  final entered = Completer<void>();
+  final resume = Completer<void>();
+
+  Future<void> _waitAt(BackupOperation operation) async {
+    if (blockedAt != operation) return;
+    blockedAt = null;
+    entered.complete();
+    await resume.future;
+  }
+
   Set<BackupCategory>? lastRestoredCategories;
 
   _FakeRemoteController({
@@ -40,6 +53,7 @@ class _FakeRemoteController extends BackupController {
     CancelToken? cancel,
   }) async {
     listCalls++;
+    await _waitAt(BackupOperation.listing);
     if (listError != null) throw listError!;
     return List.of(entries);
   }
@@ -51,6 +65,7 @@ class _FakeRemoteController extends BackupController {
     WebDavBackupEntry entry,
   ) async {
     downloadCalls++;
+    await _waitAt(BackupOperation.downloading);
     final bytes = payloads[entry.name];
     if (bytes == null) {
       throw const WebDavException(WebDavErrorCode.notFound, status: 404);
@@ -59,13 +74,21 @@ class _FakeRemoteController extends BackupController {
   }
 
   @override
+  Future<BackupDocument> decode(Uint8List bytes, {String? password}) async {
+    decodeCalls++;
+    await _waitAt(BackupOperation.decoding);
+    return super.decode(bytes, password: password);
+  }
+
+  @override
   Future<void> restore(
     BackupDocument document,
-    Set<BackupCategory> categories,
-  ) async {
+    Set<BackupCategory> categories, {
+    bool Function()? canStart,
+  }) async {
     restoreCalls++;
     lastRestoredCategories = Set.of(categories);
-    await super.restore(document, categories);
+    await super.restore(document, categories, canStart: canStart);
   }
 }
 
@@ -164,6 +187,173 @@ void main() {
       service: service,
     );
   }
+
+  const localHistory =
+      '{"chapterUuid":"ch1","chapterName":"第1话","page":1,"updatedAt":1700000000000}';
+  const remoteHistory =
+      '{"chapterUuid":"ch2","chapterName":"第2话","page":9,"updatedAt":1700000000000}';
+  void testInvalidation(
+    BackupOperation stage,
+    String label,
+    Future<void> Function(BackupSettings) change, {
+    bool retry = false,
+  }) {
+    test('${stage.name} 期间$label，旧任务静默失效且不标记已同步', () async {
+      final name = _generatedName(baseNow, 'a');
+      final h = await createHarness(
+        entries: [WebDavBackupEntry(name: name)],
+        payloads: {},
+      );
+      addTearDown(h.controller.dispose);
+      addTearDown(h.service.dispose);
+      h.controller.payloads[name] = await _encodeRemoteBackup(
+        codec: h.codec,
+        categories: {BackupCategory.readingHistory},
+        values: {'reading_history_demo': remoteHistory},
+      );
+      h.prefs.values['reading_history_demo'] = localHistory;
+      h.controller.blockedAt = stage;
+      final checking = h.service.checkNow();
+      await h.controller.entered.future.timeout(const Duration(seconds: 5));
+      await change(h.settings);
+      h.controller.resume.complete();
+      await checking;
+      expect(
+        h.controller.downloadCalls,
+        stage == BackupOperation.listing ? 0 : 1,
+      );
+      expect(
+        h.controller.decodeCalls,
+        stage == BackupOperation.decoding ? 1 : 0,
+      );
+      expect(h.controller.restoreCalls, 0);
+      expect(h.prefs.values['reading_history_demo'], localHistory);
+      final stored = await h.settings.load();
+      expect(stored.lastSyncedFileName, isNull);
+      expect(stored.lastAutoSyncStatus, isNull);
+      expect(h.events, isEmpty);
+      expect(h.service.checking, isFalse);
+      if (retry) {
+        await h.service.checkNow();
+        expect(h.controller.restoreCalls, 1);
+        expect(h.prefs.values['reading_history_demo'], remoteHistory);
+      }
+    });
+  }
+
+  testInvalidation(
+    BackupOperation.listing,
+    '关闭自动同步',
+    (s) => s.saveAutoSync(const BackupAutoSyncConfig()),
+  );
+  testInvalidation(BackupOperation.listing, '关闭后立即重开', (s) async {
+    await s.saveAutoSync(const BackupAutoSyncConfig());
+    await s.saveAutoSync(const BackupAutoSyncConfig(enabled: true));
+  }, retry: true);
+  testInvalidation(
+    BackupOperation.listing,
+    '关闭 WebDAV',
+    (s) => s.saveEnabled(false),
+  );
+  testInvalidation(BackupOperation.listing, '清除连接', (s) => s.clearConnection());
+  testInvalidation(
+    BackupOperation.listing,
+    '更换凭据',
+    (s) => s.saveConnection(
+      webDavConfig,
+      const WebDavCredentials(username: 'other', password: 'p'),
+    ),
+  );
+  testInvalidation(
+    BackupOperation.downloading,
+    '更换服务器',
+    (s) => s.saveConnection(
+      WebDavConfig(serverUrl: 'https://other.invalid/'),
+      creds,
+    ),
+  );
+  testInvalidation(
+    BackupOperation.decoding,
+    '取消勾选阅读历史',
+    (s) => s.saveSelectedCategories({BackupCategory.settings}),
+  );
+  testInvalidation(
+    BackupOperation.decoding,
+    '修改时间窗口',
+    (s) => s.saveAutoSync(
+      const BackupAutoSyncConfig(enabled: true, windowMinutes: 15),
+    ),
+  );
+  testInvalidation(
+    BackupOperation.decoding,
+    '修改备份密码',
+    (s) =>
+        s.saveEncryption(encrypted: true, remember: false, password: 'changed'),
+  );
+
+  test('清除连接后迟到的错误不回写同步状态，也不弹失败提示', () async {
+    final h = await createHarness(entries: [], payloads: {});
+    addTearDown(h.controller.dispose);
+    addTearDown(h.service.dispose);
+    h.controller
+      ..blockedAt = BackupOperation.listing
+      ..listError = const WebDavException(WebDavErrorCode.connection);
+    final checking = h.service.checkNow();
+    await h.controller.entered.future.timeout(const Duration(seconds: 5));
+    await h.settings.clearConnection();
+    h.controller.resume.complete();
+    await checking;
+    expect((await h.settings.load()).lastAutoSyncStatus, isNull);
+    expect(h.events, isEmpty);
+  });
+
+  test('控制器通知恢复阶段时关闭同步，不进入恢复事务', () async {
+    final name = _generatedName(baseNow, 'a');
+    final h = await createHarness(
+      entries: [WebDavBackupEntry(name: name)],
+      payloads: {},
+    );
+    addTearDown(h.controller.dispose);
+    addTearDown(h.service.dispose);
+    h.controller.payloads[name] = await _encodeRemoteBackup(
+      codec: h.codec,
+      categories: {BackupCategory.readingHistory},
+      values: {'reading_history_demo': remoteHistory},
+    );
+    h.prefs.values['reading_history_demo'] = localHistory;
+    late Future<void> disabling;
+    h.controller.addListener(() {
+      if (h.controller.operation == BackupOperation.restoring) {
+        disabling = h.settings.saveEnabled(false);
+      }
+    });
+    await h.service.checkNow();
+    await disabling;
+    expect(h.prefs.values['reading_history_demo'], localHistory);
+    expect((await h.settings.load()).lastSyncedFileName, isNull);
+    expect(h.controller.busy, isFalse);
+    expect(h.events, isEmpty);
+  });
+
+  test('配置仍在写入时不允许从旧快照启动同步，写入失败后可重新检查', () async {
+    final h = await createHarness(entries: [], payloads: {});
+    addTearDown(h.controller.dispose);
+    addTearDown(h.service.dispose);
+    await h.settings.ensureDeviceId();
+    final gate = Completer<void>();
+    h.prefs.beforeWrite = () async {
+      h.prefs.beforeWrite = null;
+      await gate.future;
+      throw StateError('write failed');
+    };
+    final saving = expectLater(h.settings.saveEnabled(false), throwsStateError);
+    await h.service.checkNow(force: true);
+    gate.complete();
+    await saving;
+    expect(h.controller.listCalls, 0);
+    await h.service.checkNow(force: true);
+    expect(h.controller.listCalls, 1);
+  });
 
   test('其他设备在时间窗内上传的备份会自动恢复并按勾选分类取交集，且同文件只恢复一次', () async {
     final codec = BackupCodec(

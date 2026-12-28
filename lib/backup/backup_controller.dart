@@ -147,8 +147,11 @@ class BackupController extends ChangeNotifier {
 
   Future<void> restore(
     BackupDocument document,
-    Set<BackupCategory> categories,
-  ) => _run(BackupOperation.restoring, (_) async {
+    Set<BackupCategory> categories, {
+    bool Function()? canStart,
+  }) => _run(BackupOperation.restoring, (_) async {
+    // _stage 会同步通知监听者；在进入不可取消的恢复事务前做最后一次校验。
+    if (canStart != null && !canStart()) backupCancelled();
     await service.restore(document, categories);
   });
 

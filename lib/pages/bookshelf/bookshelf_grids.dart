@@ -108,6 +108,7 @@ extension _BookshelfGrids on _BookshelfPageState {
   }
 
   Future<void> _openComicDetail(BookshelfItem item, String heroTagBase) async {
+    final generation = _loadGeneration;
     final pathWord = item.comic.pathWord;
     await context.pushNamed(
       AppRoutes.comicDetail,
@@ -119,7 +120,7 @@ extension _BookshelfGrids on _BookshelfPageState {
         lastBrowseName: item.lastBrowseName,
       ),
     );
-    if (!mounted) return;
+    if (!_isCurrent(generation)) return;
     if (_user.bookshelfManualRefresh) {
       await _reloadLocalChapters();
       return;

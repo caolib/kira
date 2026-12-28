@@ -235,6 +235,8 @@ class _ComicBookshelfPage extends ConsumerStatefulWidget {
   ConsumerState<_ComicBookshelfPage> createState() => _BookshelfPageState();
 }
 
+typedef _ComicIdentity = ({bool loggedIn, String? scope, String? token});
+
 class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
     with WidgetsBindingObserver, BranchDeferredInit {
   ApiClient get _api => ref.read(apiClientProvider);
@@ -259,9 +261,13 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
   String? _loadMoreError;
   bool _refreshing = false;
   bool _showingLoginPrompt = false;
-  late bool _lastIsLoggedIn;
-  late String? _lastToken;
-  late String _ordering = _user.bookshelfOrdering;
+  late _ComicIdentity _identity;
+  _ComicIdentity get _currentIdentity => (
+    loggedIn: _user.isLoggedIn,
+    scope: ComicBookshelfRepository.scopeOf(_user),
+    token: _user.token,
+  );
+  late String _ordering;
   bool _showUpdateOnly = false;
   bool _showUnread = false;
   bool _filterEditedByUser = false;
@@ -271,9 +277,11 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
   static const _legacyShowUpdateOnlyKey = 'bookshelf_show_update_only';
   static const _showUnreadKey = 'local_bookshelf_show_unread';
 
-  /// extension part 文件里的成员不是 State 子类成员，不能直接调用受保护的
-  /// [setState]，统一经由这个转发方法。
-  void _setState(VoidCallback fn) => setState(fn);
+  bool _isCurrent(int generation) =>
+      mounted &&
+      generation == _loadGeneration &&
+      _identity == _currentIdentity &&
+      _ordering == _user.bookshelfOrdering;
 
   void _startCacheTimeTimer() {
     _cacheTimeTimer?.cancel();
@@ -285,8 +293,8 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
   @override
   void initState() {
     super.initState();
-    _lastIsLoggedIn = _user.isLoggedIn;
-    _lastToken = _user.token;
+    _identity = _currentIdentity;
+    _ordering = _user.bookshelfOrdering;
     WidgetsBinding.instance.addObserver(this);
     _user.addListener(_onUserChanged);
     ReadingHistory.changes.addListener(_onReadingHistoryChanged);
@@ -298,9 +306,7 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
   void onBranchFirstActivated() {
     _loadFilterPrefs();
     if (_user.isLoggedIn) {
-      _tryLoadCache().then((_) {
-        if (mounted && _currentItemsEmpty) _load(silent: true);
-      });
+      unawaited(_loadInitial());
     } else {
       _loading = false;
     }
@@ -416,47 +422,31 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
   void _onUserChanged() {
     if (!mounted) return;
 
-    final isLoggedIn = _user.isLoggedIn;
-    final token = _user.token;
-    final loginChanged = isLoggedIn != _lastIsLoggedIn || token != _lastToken;
+    final next = _currentIdentity;
     final nextOrdering = _user.bookshelfOrdering;
     final orderingChanged = _ordering != nextOrdering;
+    if (next == _identity && !orderingChanged) return;
 
-    _lastIsLoggedIn = isLoggedIn;
-    _lastToken = token;
-
-    if (!isLoggedIn) {
-      if (loginChanged) {
-        setState(() {
-          _items = [];
-          _readChapters = {};
-          ++_historyGeneration;
-          _total = 0;
-          _offset = 0;
-          _loading = false;
-          _loadingMore = false;
-          _loadMoreError = null;
-          _loadError = null;
-          _refreshing = false;
-          _ordering = nextOrdering;
-        });
-        _notifyTotalChanged();
-      } else if (orderingChanged) {
-        setState(() {
-          _ordering = nextOrdering;
-        });
-      }
-      return;
-    }
-
+    // 退出、直接换号及排序切换都可能与缓存读取、预取或分页交错。
+    setState(() {
+      ++_loadGeneration;
+      ++_historyGeneration;
+      _identity = next;
+      _ordering = nextOrdering;
+      _items = [];
+      _readChapters = {};
+      _total = _offset = 0;
+      _comicCacheTime = null;
+      _loading = next.loggedIn;
+      _loadingMore = _refreshing = _showBackToTop = false;
+      _loadMoreError = _loadError = null;
+    });
+    widget.onCountChanged?.call(_tabCount);
+    if (!next.loggedIn || !branchInitialLoadStarted) return;
     if (orderingChanged) {
-      setState(() {
-        _ordering = nextOrdering;
-      });
-    }
-
-    if (loginChanged) {
-      _load(silent: true, force: true);
+      unawaited(_load(silent: true, force: true));
+    } else {
+      unawaited(_loadInitial());
     }
   }
 
@@ -513,15 +503,17 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
     await prefs.remove(_legacyShowUpdateOnlyKey);
   }
 
-  Future<void> _tryLoadCache() async {
+  Future<void> _loadInitial() async {
+    final generation = ++_loadGeneration;
     final comicCached = await _comicRepo.loadFromCache();
+    if (!_isCurrent(generation)) return;
     final cacheTime = comicCached?.cacheTime;
     if (comicCached != null &&
         comicCached.items.isNotEmpty &&
         cacheTime != null &&
         DateTime.now().difference(cacheTime) < _user.bookshelfCacheTtl) {
       final chapters = await _readLocalChapters(comicCached.items);
-      if (!mounted) return;
+      if (!_isCurrent(generation)) return;
       setState(() {
         _items = comicCached.items;
         _readChapters = chapters;
@@ -532,6 +524,8 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
         _loading = false;
       });
       _notifyTotalChanged();
+    } else {
+      await _load(silent: true);
     }
   }
 
@@ -540,12 +534,29 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
     int total,
     DateTime cacheTime,
   ) async {
-    await _comicRepo.saveToCache(
-      ComicBookshelfData(items: items, total: total, cacheTime: cacheTime),
-    );
+    try {
+      await _comicRepo.saveToCache(
+        ComicBookshelfData(
+          items: items,
+          total: total,
+          cacheTime: cacheTime,
+          scope: _identity.scope,
+          ordering: _ordering,
+        ),
+      );
+    } catch (error, stack) {
+      unawaited(
+        AppLogger.instance.recordWarning(
+          error,
+          stackTrace: stack,
+          source: 'bookshelf_page.save_cache',
+        ),
+      );
+    }
   }
 
   Future<void> _load({bool silent = false, bool force = false}) async {
+    if (!_user.isLoggedIn || !_isCurrent(_loadGeneration)) return;
     if (!force && !_currentItemsEmpty) {
       final cacheTime = _comicCacheTime;
       if (cacheTime != null &&
@@ -554,32 +565,30 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
       }
     }
     if (_refreshing && !force) return;
-    _refreshing = true;
     final generation = ++_loadGeneration;
     final isInitial = _currentItemsEmpty;
-    if (isInitial) {
-      setState(() {
-        _loading = true;
-        _loadError = null;
-      });
-    } else {
-      setState(() => _loadError = null);
-    }
-    _offset = 0;
+    setState(() {
+      _refreshing = true;
+      _loadingMore = false;
+      _loadMoreError = _loadError = null;
+      _loading = isInitial;
+    });
     try {
       final ordering = _ordering;
       final first = await _api.manga.getBookshelf(ordering: ordering);
+      if (!_isCurrent(generation)) return;
       final items = [...first.list];
       var total = first.total;
       final pages = _user.bookshelfRefreshPages;
       for (var page = 1; page < pages && items.length < total; page++) {
         await Future<void>.delayed(bookshelfPageRequestInterval);
-        if (!mounted || generation != _loadGeneration) return;
+        if (!_isCurrent(generation)) return;
         try {
           final next = await _api.manga.getBookshelf(
             offset: items.length,
             ordering: ordering,
           );
+          if (!_isCurrent(generation)) return;
           if (next.list.isEmpty) break;
           items.addAll(next.list);
           total = next.total;
@@ -594,9 +603,9 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
           break;
         }
       }
-      if (!mounted || generation != _loadGeneration) return;
+      if (!_isCurrent(generation)) return;
       final chapters = await _readLocalChapters(items);
-      if (!mounted || generation != _loadGeneration) return;
+      if (!_isCurrent(generation)) return;
       final now = DateTime.now();
       setState(() {
         _items = items;
@@ -621,7 +630,7 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
           source: 'bookshelf_page.load',
         ),
       );
-      if (generation != _loadGeneration) return;
+      if (!_isCurrent(generation)) return;
       if (isInitial && mounted) {
         setState(() {
           _loading = false;
@@ -639,35 +648,29 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
         );
       }
     } finally {
-      if (generation == _loadGeneration) {
-        _refreshing = false;
-        if (mounted) {
-          setState(() {});
-          if (_scrollController.hasClients) {
-            _scrollController.jumpTo(0);
-          }
-        }
+      if (_isCurrent(generation)) {
+        setState(() => _refreshing = false);
+        if (_scrollController.hasClients) _scrollController.jumpTo(0);
       }
     }
   }
 
   Future<void> _refreshLoaded() async {
-    if (_refreshing) return;
-    _refreshing = true;
-    setState(() {});
+    if (_refreshing || _items.isEmpty || !_isCurrent(_loadGeneration)) return;
+    final generation = ++_loadGeneration;
+    setState(() {
+      _refreshing = true;
+      _loadingMore = false;
+      _loadMoreError = null;
+    });
     try {
-      final currentCount = _items.length;
-      if (currentCount == 0) {
-        _refreshing = false;
-        if (mounted) setState(() {});
-        return;
-      }
       final data = await _api.manga.getBookshelf(
-        limit: currentCount,
+        limit: _items.length,
         ordering: _ordering,
       );
+      if (!_isCurrent(generation)) return;
       final chapters = await _readLocalChapters(data.list);
-      if (!mounted) return;
+      if (!_isCurrent(generation)) return;
       final now = DateTime.now();
       setState(() {
         _items = data.list;
@@ -687,17 +690,22 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
           source: 'bookshelf_page.refresh_loaded',
         ),
       );
-      if (_isUnauthorized(e)) {
+      if (_isCurrent(generation) && _isUnauthorized(e)) {
         await _handleUnauthorized();
       }
     } finally {
-      _refreshing = false;
-      if (mounted) setState(() {});
+      if (_isCurrent(generation)) setState(() => _refreshing = false);
     }
   }
 
   Future<void> _loadMore() async {
-    if (_loadingMore || _refreshing || _offset >= _total) return;
+    final generation = _loadGeneration;
+    if (_loadingMore ||
+        _refreshing ||
+        _offset >= _total ||
+        !_isCurrent(generation)) {
+      return;
+    }
     setState(() {
       _loadingMore = true;
       _loadMoreError = null;
@@ -707,9 +715,10 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
         offset: _offset,
         ordering: _ordering,
       );
+      if (!_isCurrent(generation)) return;
       final items = [..._items, ...data.list];
       final chapters = await _readLocalChapters(items);
-      if (!mounted) return;
+      if (!_isCurrent(generation)) return;
       setState(() {
         _items = items;
         _readChapters = chapters;
@@ -726,17 +735,14 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
           source: 'bookshelf_page.load_more',
         ),
       );
+      if (!_isCurrent(generation)) return;
       if (_isUnauthorized(e)) {
         await _handleUnauthorized();
-      } else if (mounted) {
+      } else {
         setState(() => _loadMoreError = NetworkError.message(e));
       }
     } finally {
-      if (mounted) {
-        setState(() => _loadingMore = false);
-      } else {
-        _loadingMore = false;
-      }
+      if (_isCurrent(generation)) setState(() => _loadingMore = false);
     }
   }
 

@@ -84,7 +84,10 @@ class BackupAutoSyncService extends ChangeNotifier {
   /// 检查一次 WebDAV 最新备份并在满足条件时静默恢复。
   /// [force] 为 true 时跳过切回前台冷却（用于冷启动与主动验证）。
   Future<void> checkNow({bool force = false}) async {
-    if (_disposed || _checking) return;
+    final revision = settings.autoSyncRevision;
+    if (_disposed || _checking || revision == null) return;
+    bool isCurrent() => !_disposed && settings.autoSyncRevision == revision;
+
     final BackupSettingsData data;
     try {
       data = await settings.load();
@@ -98,6 +101,7 @@ class BackupAutoSyncService extends ChangeNotifier {
       );
       return;
     }
+    if (!isCurrent() || _checking) return;
     final config = data.connection;
     if (!data.webDavEnabled ||
         !data.autoSync.enabled ||
@@ -118,8 +122,9 @@ class BackupAutoSyncService extends ChangeNotifier {
     _notify();
     try {
       final deviceId = data.deviceId ?? await settings.ensureDeviceId();
+      if (!isCurrent()) return;
       final entries = await controller.list(config, data.credentials);
-      if (_disposed) return;
+      if (!isCurrent()) return;
       final latest = _pickLatestEntry(entries);
       if (latest == null) {
         await _recordStatus(
@@ -163,8 +168,10 @@ class BackupAutoSyncService extends ChangeNotifier {
       String? password;
       if (latest.encrypted) {
         password = await settings.activePassword();
+        if (!isCurrent()) return;
         if (password == null || password.isEmpty) {
           await _handleEncryptedSkipped(
+            isCurrent: isCurrent,
             data: data,
             latest: latest,
             uploadedAt: uploadedAt,
@@ -174,15 +181,17 @@ class BackupAutoSyncService extends ChangeNotifier {
         }
       }
 
-      if (controller.busy) return;
+      if (!isCurrent() || controller.busy) return;
       final bytes = await controller.download(config, data.credentials, latest);
-      if (_disposed) return;
+      if (!isCurrent()) return;
 
       final encryptedPayload = BackupCodec.isEncrypted(bytes);
       if (encryptedPayload && (password == null || password.isEmpty)) {
         password = await settings.activePassword();
+        if (!isCurrent()) return;
         if (password == null || password.isEmpty) {
           await _handleEncryptedSkipped(
+            isCurrent: isCurrent,
             data: data,
             latest: latest,
             uploadedAt: uploadedAt,
@@ -199,8 +208,10 @@ class BackupAutoSyncService extends ChangeNotifier {
           password: encryptedPayload ? password : null,
         );
       } on SettingsBackupException catch (error) {
+        if (!isCurrent()) return;
         if (error.code == SettingsBackupErrorCode.authenticationFailed) {
           await _handleEncryptedSkipped(
+            isCurrent: isCurrent,
             data: data,
             latest: latest,
             uploadedAt: uploadedAt,
@@ -210,11 +221,12 @@ class BackupAutoSyncService extends ChangeNotifier {
         }
         rethrow;
       }
-      if (_disposed) return;
+      if (!isCurrent()) return;
 
       // 二次校验文档内 device_id，避免环形表淘汰后误恢复本机旧上传。
       if (document.deviceId != null && document.deviceId == deviceId) {
         await settings.recordUploadedFileName(latest.name);
+        if (!isCurrent()) return;
         await _recordStatus(
           BackupAutoSyncStatus(
             at: now(),
@@ -229,29 +241,23 @@ class BackupAutoSyncService extends ChangeNotifier {
       final categories = document.categories.intersection(
         data.selectedCategories,
       );
-      if (categories.isEmpty) {
-        await settings.recordLastSyncedFileName(latest.name);
-        await _recordStatus(
-          BackupAutoSyncStatus(
-            at: now(),
-            outcome: BackupAutoSyncOutcome.upToDate,
-            fileName: latest.name,
-            backupTime: uploadedAt,
-          ),
-        );
-        return;
+      if (categories.isNotEmpty) {
+        await controller.restore(document, categories, canStart: isCurrent);
+        if (!isCurrent()) return;
       }
-
-      await controller.restore(document, categories);
       await settings.recordLastSyncedFileName(latest.name);
+      if (!isCurrent()) return;
       await _recordStatus(
         BackupAutoSyncStatus(
           at: now(),
-          outcome: BackupAutoSyncOutcome.restored,
+          outcome: categories.isEmpty
+              ? BackupAutoSyncOutcome.upToDate
+              : BackupAutoSyncOutcome.restored,
           fileName: latest.name,
           backupTime: uploadedAt,
         ),
       );
+      if (!isCurrent() || categories.isEmpty) return;
       _emit(
         BackupAutoSyncEvent(
           kind: BackupAutoSyncEventKind.restored,
@@ -272,19 +278,23 @@ class BackupAutoSyncService extends ChangeNotifier {
           source: 'backup.auto_sync',
         ),
       );
+      if (!isCurrent()) return;
       await _recordStatus(
         BackupAutoSyncStatus(at: now(), outcome: BackupAutoSyncOutcome.failed),
       );
+      if (!isCurrent()) return;
       _emit(
         BackupAutoSyncEvent(kind: BackupAutoSyncEventKind.failed, error: error),
       );
     } finally {
+      if (!isCurrent()) _lastCheckAt = null;
       _checking = false;
       _notify();
     }
   }
 
   Future<void> _handleEncryptedSkipped({
+    required bool Function() isCurrent,
     required BackupSettingsData data,
     required WebDavBackupEntry latest,
     required DateTime uploadedAt,
@@ -300,8 +310,11 @@ class BackupAutoSyncService extends ChangeNotifier {
         backupTime: uploadedAt,
       ),
     );
-    if (data.lastEncryptedNotifiedFileName == latest.name) return;
+    if (!isCurrent() || data.lastEncryptedNotifiedFileName == latest.name) {
+      return;
+    }
     await settings.recordEncryptedNotifiedFileName(latest.name);
+    if (!isCurrent()) return;
     _emit(
       BackupAutoSyncEvent(
         kind: missingPassword

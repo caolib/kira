@@ -3,9 +3,12 @@ part of '../bookshelf_page.dart';
 extension _BookshelfToolbar on _BookshelfPageState {
   void _setOrdering(BuildContext context, String ordering) {
     Navigator.pop(context);
-    _setState(() => _ordering = ordering);
-    _user.setBookshelfOrdering(ordering);
-    _load(silent: true, force: true);
+    if (ordering == _ordering) {
+      unawaited(_load(silent: true, force: true));
+      return;
+    }
+    // 排序和换号统一由 _onUserChanged 淘汰旧请求。
+    unawaited(_user.setBookshelfOrdering(ordering));
   }
 
   double _toolbarContentHeight(BuildContext context) {
