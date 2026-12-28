@@ -631,6 +631,21 @@ void main() {
         manager.setSaveDirectory(parent.path),
         throwsArgumentError,
       );
+      final comicRoot = await Directory(comic).create();
+      final alias = await Link(
+        p.join(parent.path, 'comic-alias'),
+      ).create(comic);
+      await expectLater(
+        manager.setSaveDirectory(p.join(alias.path, 'nested')),
+        throwsArgumentError,
+      );
+      if (Platform.isWindows) {
+        await expectLater(
+          manager.setSaveDirectory(comic.toUpperCase()),
+          throwsArgumentError,
+        );
+      }
+      expect(await comicRoot.list().isEmpty, isTrue);
       final entered = Completer<void>();
       final late = Completer<NovelVolumeSnapshot>();
       snapshotLoader = (_, _, {required cancelToken}) {

@@ -5424,10 +5424,28 @@ abstract class AppLocalizations {
   /// **'迁移已有下载？'**
   String get downloadMigrateConfirmTitle;
 
+  /// No description provided for @downloadTargetNotEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'目标目录不为空，请选择空目录。已有文件不会被覆盖。'**
+  String get downloadTargetNotEmpty;
+
+  /// No description provided for @downloadRootOverlap.
+  ///
+  /// In zh, this message translates to:
+  /// **'新旧下载目录不能互相包含，请选择其他目录'**
+  String get downloadRootOverlap;
+
+  /// No description provided for @downloadDirectoryWriteFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存目录设置失败，原下载文件已保留'**
+  String get downloadDirectoryWriteFailed;
+
   /// No description provided for @downloadMigrateConfirmContent.
   ///
   /// In zh, this message translates to:
-  /// **'将把已下载的 {count} 部漫画移动到新目录，迁移期间请勿退出应用。'**
+  /// **'将把 {count} 部漫画迁移到空目录。请预留一份副本所需的空间，迁移期间请勿退出应用。'**
   String downloadMigrateConfirmContent(int count);
 
   /// No description provided for @downloadMigratingTitle.

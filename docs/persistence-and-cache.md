@@ -286,7 +286,8 @@ Future<void> deleteAll();
 **自定义下载保存目录**（`DownloadManager.setSaveDirectory`，`download_manager.dart`）：
 - 偏好键 `download_save_directory`（`download_` 前缀族），存绝对路径；缺省/置空 = 应用内部默认目录。
 - 启动解析：自定义目录存在、可创建且可写探测通过才使用，否则回退默认（如换机恢复备份后路径失效）。
-- 切换目录时逐漫画迁移（同卷 rename / 跨卷 copy+delete），并重写 `chapter.json` 的 `contents` 与 `comic.json` 的 `cover_path`/`comic.cover` 绝对路径前缀；manifest 只含相对标识无需改写。
+- 显式切换目录不回退默认位置。漫画、小说通过 `lib/utils/download_root.dart` 的 `DownloadRoot` 串行迁移，只接受空目标；解析已有祖先的真实路径，排除与另一类下载的默认、实际及已配置目录相同或互相包含的目标。可写探测使用独立临时目录。
+- `lib/utils/download_manager_parts/comic_migration.dart` 的 `_ComicMigration` 逐部复制清单和元数据引用的文件，改写 `chapter.json` 的 `contents` 与 `comic.json` 的 `cover_path`/`comic.cover`，校验后再提交偏好。即使同卷迁移也需预留一份副本的空间。成功后仅清理已迁移的原文件及空目录；失败时保留旧库，仅回收本次新建的内容。偏好写入返回 `false` 或抛错时补偿写回旧值，补偿也失败时保留两份完整库。
 - iOS 固定使用应用私有 Documents 目录，两类下载设置只读；启动忽略旧自定义目录偏好但保留键值，管理器拒绝非空外部目录。不实现外部目录长期授权；备份、日志与字体仍可通过系统文件选择器导入导出。
 - iOS 容器位置改变时，`lib/utils/downloaded_file_path.dart` 的 `DownloadedFilePath.resolve` 在读取漫画页、封面与重试复用页时做受限重定位：旧容器的完整 `Documents/comic_downloads/<作品>/<章节>` 后缀必须对应当前归属目录，目标文件须存在；不按文件名搜索，不接受 URI 或目录穿越。原元数据不批量重写，真正缺失的成功页仍按损坏处理，部分失败页保持可补全。小说沿用根目录加相对路径。
 - Android 侧授权:API 30+ 走 `MANAGE_EXTERNAL_STORAGE`("所有文件访问"系统开关页,**不是**应用内运行时弹窗);API ≤29 期望退化到 `WRITE_EXTERNAL_STORAGE` 的运行时授权。两者都**必须**声明在 `android/app/src/main/AndroidManifest.xml` 的 `<uses-permission>` —— `permission_handler` 的 `determinePermissionStatus`/`requestPermissions` 会先查 manifest,缺声明时直接判定 `denied` 并 `continue`,不会调用 `launchSpecialPermission`,表现为点"保存位置"立刻提示"未授予存储权限"、无任何系统页或弹窗。选目录用 `file_picker`(`lib/utils/download_directory.dart`)。

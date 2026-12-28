@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_client.dart';
@@ -18,6 +17,7 @@ import '../repositories/novel_repository.dart';
 import 'app_logger.dart';
 import 'app_platform.dart';
 import 'download_manager.dart';
+import 'download_root.dart';
 import 'json_helpers.dart';
 import 'network_error.dart';
 import 'novel_download_store.dart';
@@ -100,7 +100,7 @@ class NovelDownloadManager extends ChangeNotifier {
 
   static const queueStateKey = 'download_novel_queue_state_v1';
   static const concurrencyKey = 'download_novel_concurrency';
-  static const saveDirectoryKey = 'download_novel_save_directory';
+  static const saveDirectoryKey = DownloadRoot.novelKey;
   final NovelDownloadStore store;
   final NovelSnapshotLoader? _snapshotLoader;
   final NovelImageLoader? _imageLoader;
@@ -211,30 +211,10 @@ class NovelDownloadManager extends ChangeNotifier {
           ? (UserManager().copyAccount.revision, UserManager().copyToken)
           : _identityProvider());
 
-  static Future<String> defaultRootPath() async => p.join(
-    (await getApplicationDocumentsDirectory()).path,
-    NovelDownloadStore.directoryName,
-  );
+  static Future<String> defaultRootPath() => DownloadRoot.novel.defaultPath();
 
-  static Future<List<String>> _comicRoots() async {
-    final prefs = await SharedPreferences.getInstance();
-    return [
-      p.join(
-        (await getApplicationDocumentsDirectory()).path,
-        'comic_downloads',
-      ),
-      ?DownloadManager().rootPath,
-      if (prefs.getString('download_save_directory') case final path?)
-        if (path.trim().isNotEmpty) path,
-    ];
-  }
-
-  /// Default and effective roots for the comic directory's reciprocal protection.
-  Future<List<String>> protectedRootPaths() async => [
-    await _defaultRoot(),
-    ?rootPath,
-    ?_customSaveDirectory,
-  ];
+  static Future<List<String>> _comicRoots() =>
+      DownloadRoot.comic.protectedPaths(DownloadManager().rootPath);
 
   Future<void> init() {
     if (_initialized) return Future.value();
@@ -554,23 +534,13 @@ class NovelDownloadManager extends ChangeNotifier {
     return next;
   }
 
-  Future<String> _validateRoot(String path) async {
-    final target = await NovelDownloadStore.canonicalDirectory(path);
-    for (final root in await _protectedRoots()) {
-      if (NovelDownloadStore.pathsOverlap(
-        target,
-        await NovelDownloadStore.canonicalDirectory(root),
-      )) {
-        throw ArgumentError('小说与漫画下载目录不能相同或互相包含');
-      }
-    }
-    return target;
-  }
+  Future<String> _validateRoot(String path) async =>
+      DownloadRoot.validate(path, await _protectedRoots());
 
   Future<void> setSaveDirectory(
     String? path, {
     void Function(NovelDownloadMigrationProgress progress)? onProgress,
-  }) async {
+  }) => DownloadRoot.migrate(() async {
     if (!AppPlatform.supportsCustomDownloadDirectory &&
         path?.trim().nullIfEmpty() != null) {
       throw UnsupportedError('iOS downloads use the application directory');
@@ -581,7 +551,7 @@ class NovelDownloadManager extends ChangeNotifier {
         _deleting.isNotEmpty ||
         _deletingBooks.isNotEmpty ||
         queuedCount > 0) {
-      throw StateError('请暂停下载并等待当前写入完成后再迁移目录');
+      throw DownloadDirectoryBusy();
     }
     _relocating = true;
     _notify();
@@ -594,7 +564,7 @@ class NovelDownloadManager extends ChangeNotifier {
           final saved = custom == null
               ? await _prefs!.remove(saveDirectoryKey)
               : await _prefs!.setString(saveDirectoryKey, canonical);
-          if (!saved) throw StateError('小说下载目录设置保存失败');
+          if (!saved) throw const DownloadDirectoryWriteFailed();
         } catch (error, stack) {
           try {
             final restored = previous == null
@@ -609,10 +579,7 @@ class NovelDownloadManager extends ChangeNotifier {
       }
 
       if (rootPath != null &&
-          p.equals(
-            await NovelDownloadStore.canonicalDirectory(rootPath!),
-            destination,
-          )) {
+          p.equals(await DownloadRoot.canonical(rootPath!), destination)) {
         await commit(destination);
       } else {
         await store.migrateTo(
@@ -628,7 +595,7 @@ class NovelDownloadManager extends ChangeNotifier {
       _notify();
       _pump();
     }
-  }
+  });
 
   @visibleForTesting
   Future<void> waitForIdle() async {

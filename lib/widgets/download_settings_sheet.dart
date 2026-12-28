@@ -7,9 +7,11 @@ import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_status_colors.dart';
+import '../utils/app_logger.dart';
 import '../utils/app_platform.dart';
 import '../utils/download_directory.dart';
 import '../utils/download_manager.dart';
+import '../utils/download_root.dart';
 import '../utils/novel_download_manager.dart';
 import '../utils/toast.dart';
 import 'app_sheet.dart';
@@ -163,7 +165,7 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
                           : PopupMenuButton<String>(
                               onSelected: (value) {
                                 if (value == 'reset') {
-                                  unawaited(_resetSaveLocation(l10n));
+                                  unawaited(_changeSaveLocation(reset: true));
                                 }
                               },
                               itemBuilder: (ctx) => [
@@ -255,7 +257,10 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
                               onSelected: (value) {
                                 if (value == 'reset') {
                                   unawaited(
-                                    _resetNovelSaveLocation(l10n, novels),
+                                    _changeSaveLocation(
+                                      novels: novels,
+                                      reset: true,
+                                    ),
                                   );
                                 }
                               },
@@ -267,7 +272,7 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
                               ],
                             ),
                       onTap: AppPlatform.supportsCustomDownloadDirectory
-                          ? () => _changeNovelSaveLocation(novels)
+                          ? () => _changeSaveLocation(novels: novels)
                           : null,
                     ),
                   ),
@@ -280,56 +285,43 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
     );
   }
 
-  /// 小说保存位置：与漫画同款确认迁移流程，但检查小说队列空闲。
-  Future<void> _changeNovelSaveLocation(NovelDownloadManager novels) async {
+  Future<void> _changeSaveLocation({
+    NovelDownloadManager? novels,
+    bool reset = false,
+  }) async {
     final l10n = AppLocalizations.of(context)!;
     try {
-      final path = await pickDownloadDirectory(
-        dialogTitle: l10n.downloadSaveLocationPickerTitle,
-      );
-      if (path == null || !mounted) return;
-      await _applyNovelSaveDirectory(novels, path, l10n);
-    } on DownloadDirectoryException catch (e) {
+      final path = reset
+          ? null
+          : await pickDownloadDirectory(
+              dialogTitle: l10n.downloadSaveLocationPickerTitle,
+            );
+      if ((!reset && path == null) || !mounted) return;
+      if (novels == null) {
+        await _applySaveDirectory(path, l10n);
+      } else {
+        await _applyNovelSaveDirectory(novels, path, l10n);
+      }
+    } catch (error, stack) {
+      unawaited(AppLogger.instance.recordWarning(error, stackTrace: stack));
       if (!mounted) return;
-      showToast(context, switch (e.reason) {
-        DownloadDirectoryError.permissionDenied =>
-          l10n.downloadSaveLocationPermissionDenied,
-        DownloadDirectoryError.notWritable =>
-          l10n.downloadSaveLocationNotWritable,
-      }, isError: true);
-    } on ArgumentError {
-      // 小说目录与漫画目录相同或互相包含时由管理器拒绝。
-      if (!mounted) return;
-      showToast(context, l10n.novelDownloadDirectoryOverlap, isError: true);
-    } on StateError {
-      if (!mounted) return;
-      showToast(context, l10n.downloadQueueBusy, isError: true);
-    } catch (e) {
-      if (!mounted) return;
-      showToast(
-        context,
-        l10n.downloadSaveLocationFailed(e.toString()),
-        isError: true,
-      );
-    }
-  }
-
-  Future<void> _resetNovelSaveLocation(
-    AppLocalizations l10n,
-    NovelDownloadManager novels,
-  ) async {
-    try {
-      await _applyNovelSaveDirectory(novels, null, l10n);
-    } on StateError {
-      if (!mounted) return;
-      showToast(context, l10n.downloadQueueBusy, isError: true);
-    } catch (e) {
-      if (!mounted) return;
-      showToast(
-        context,
-        l10n.downloadSaveLocationFailed(e.toString()),
-        isError: true,
-      );
+      final message = switch (error) {
+        DownloadDirectoryException(:final reason) => switch (reason) {
+          DownloadDirectoryError.permissionDenied =>
+            l10n.downloadSaveLocationPermissionDenied,
+          DownloadDirectoryError.notWritable =>
+            l10n.downloadSaveLocationNotWritable,
+        },
+        DownloadRootOverlap(:final crossLibrary) =>
+          crossLibrary
+              ? l10n.novelDownloadDirectoryOverlap
+              : l10n.downloadRootOverlap,
+        DownloadTargetNotEmpty() => l10n.downloadTargetNotEmpty,
+        DownloadDirectoryWriteFailed() => l10n.downloadDirectoryWriteFailed,
+        DownloadDirectoryBusy() => l10n.downloadQueueBusy,
+        _ => l10n.downloadSaveLocationFailed(error.toString()),
+      };
+      showToast(context, message, isError: true);
     }
   }
 
@@ -406,53 +398,6 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
     if (!mounted) return;
     setState(() {});
     showToast(context, l10n.downloadSaveLocationChanged);
-  }
-
-  /// 保存位置条目点击：选目录 →（有下载时）确认迁移 → 进度弹窗 → 结果提示。
-  Future<void> _changeSaveLocation() async {
-    final l10n = AppLocalizations.of(context)!;
-    try {
-      final path = await pickDownloadDirectory(
-        dialogTitle: l10n.downloadSaveLocationPickerTitle,
-      );
-      if (path == null || !mounted) return;
-      await _applySaveDirectory(path, l10n);
-    } on DownloadDirectoryException catch (e) {
-      if (!mounted) return;
-      showToast(context, switch (e.reason) {
-        DownloadDirectoryError.permissionDenied =>
-          l10n.downloadSaveLocationPermissionDenied,
-        DownloadDirectoryError.notWritable =>
-          l10n.downloadSaveLocationNotWritable,
-      }, isError: true);
-    } on StateError {
-      if (!mounted) return;
-      showToast(context, l10n.downloadQueueBusy, isError: true);
-    } catch (e) {
-      if (!mounted) return;
-      showToast(
-        context,
-        l10n.downloadSaveLocationFailed(e.toString()),
-        isError: true,
-      );
-    }
-  }
-
-  /// 恢复默认内部目录（trailing 菜单触发），同样走确认迁移流程。
-  Future<void> _resetSaveLocation(AppLocalizations l10n) async {
-    try {
-      await _applySaveDirectory(null, l10n);
-    } on StateError {
-      if (!mounted) return;
-      showToast(context, l10n.downloadQueueBusy, isError: true);
-    } catch (e) {
-      if (!mounted) return;
-      showToast(
-        context,
-        l10n.downloadSaveLocationFailed(e.toString()),
-        isError: true,
-      );
-    }
   }
 
   /// 切换保存目录的共用流程：（有下载时）确认迁移 → 进度弹窗 → 结果提示。

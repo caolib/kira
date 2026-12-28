@@ -95,37 +95,37 @@ extension DownloadManagerQueriesPart on DownloadManager {
   /// 重试补全已部分下载章节的失败页：仅下载失败的那几页，成功页直接复用。
   ///
   /// 返回 true 表示已入队；false 表示无记录、已是完整下载或在队列中。
-  Future<bool> retryChapter(String pathWord, String chapterUuid) async {
-    await init();
-    final summary = _manifest[pathWord]?[chapterUuid];
-    if (summary == null || !summary.isPartial) return false;
+  Future<bool> retryChapter(String pathWord, String chapterUuid) =>
+      _useLibrary(() async {
+        final summary = _manifest[pathWord]?[chapterUuid];
+        if (summary == null || !summary.isPartial) return false;
 
-    final key = _taskKey(pathWord, chapterUuid);
-    if (_queuedKeys.contains(key) || _deletingTaskKeys.contains(key)) {
-      return false;
-    }
+        final key = _taskKey(pathWord, chapterUuid);
+        if (_queuedKeys.contains(key) || _deletingTaskKeys.contains(key)) {
+          return false;
+        }
 
-    final chapter = Chapter(
-      uuid: summary.chapterUuid,
-      index: summary.chapterIndex,
-      name: summary.chapterName,
-      ordered: summary.chapterOrder,
-    );
-    _queue.add(
-      _DownloadTask(
-        pathWord: pathWord,
-        group: summary.chapterGroup,
-        chapter: chapter,
-        isRetry: true,
-      ),
-    );
-    _queuedKeys.add(key);
-    _notifyListeners();
-    unawaited(_persistQueueState());
-    _signalScheduler();
-    _ensureProcessing();
-    return true;
-  }
+        final chapter = Chapter(
+          uuid: summary.chapterUuid,
+          index: summary.chapterIndex,
+          name: summary.chapterName,
+          ordered: summary.chapterOrder,
+        );
+        _queue.add(
+          _DownloadTask(
+            pathWord: pathWord,
+            group: summary.chapterGroup,
+            chapter: chapter,
+            isRetry: true,
+          ),
+        );
+        _queuedKeys.add(key);
+        _notifyListeners();
+        unawaited(_persistQueueState());
+        _signalScheduler();
+        _ensureProcessing();
+        return true;
+      });
 
   int pendingCountForComic(String pathWord) {
     var count = 0;
@@ -162,8 +162,7 @@ extension DownloadManagerQueriesPart on DownloadManager {
   /// 一键重试上一批次的失败章节：全部重新入队并重置尝试次数。
   ///
   /// 返回成功入队的数量；原失败汇总随之清除。
-  Future<int> retryFailedBatch() async {
-    await init();
+  Future<int> retryFailedBatch() => _useLibrary(() async {
     if (_batchFailures.isEmpty) return 0;
 
     var added = 0;
@@ -198,16 +197,14 @@ extension DownloadManagerQueriesPart on DownloadManager {
       _ensureProcessing();
     }
     return added;
-  }
+  });
 
   Future<int> enqueueChapters({
     required String pathWord,
     required Comic comic,
     required Iterable<Chapter> chapters,
     String group = 'default',
-  }) async {
-    await init();
-
+  }) => _useLibrary(() async {
     // 按话数升序入队：无论列表当前正序还是逆序展示，先下载靠前的章节。
     final ordered = chapters.toList()
       ..sort(DownloadManager.chapterDownloadOrder);
@@ -243,13 +240,12 @@ extension DownloadManagerQueriesPart on DownloadManager {
     }
 
     return added;
-  }
+  });
 
   Future<ChapterDetail?> getDownloadedChapterDetail(
     String pathWord,
     String chapterUuid,
-  ) async {
-    await init();
+  ) => _useLibrary(() async {
     if (!isDownloaded(pathWord, chapterUuid)) return null;
 
     final metadataFile = _chapterMetadataFile(pathWord, chapterUuid);
@@ -313,5 +309,5 @@ extension DownloadManagerQueriesPart on DownloadManager {
       await _removeDownloadedChapter(pathWord, chapterUuid, deleteFiles: true);
       return null;
     }
-  }
+  });
 }

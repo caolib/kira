@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,8 +14,10 @@ import '../models/chapter_comment.dart';
 import '../models/comic.dart';
 import 'app_logger.dart';
 import 'app_platform.dart';
+import 'download_root.dart';
 import 'downloaded_file_path.dart';
 import 'json_helpers.dart';
+import 'novel_download_store.dart';
 
 part 'download_manager_parts/models.dart';
 part 'download_manager_parts/task_control.dart';
@@ -24,6 +28,7 @@ part 'download_manager_parts/image_pipeline.dart';
 part 'download_manager_parts/comic_store.dart';
 part 'download_manager_parts/content_download.dart';
 part 'download_manager_parts/delete_migrate.dart';
+part 'download_manager_parts/comic_migration.dart';
 part 'download_manager_parts/queries.dart';
 
 class DownloadManager extends ChangeNotifier {
@@ -32,6 +37,7 @@ class DownloadManager extends ChangeNotifier {
 
   DownloadManager._({
     Future<Directory> Function()? rootDirectoryProvider,
+    Future<void> Function(File source, File target)? migrationCopy,
     Future<ChapterDetail> Function(String pathWord, String chapterUuid)?
     chapterDetailLoader,
     Future<({List<ChapterComment> list, int total})> Function(
@@ -41,6 +47,7 @@ class DownloadManager extends ChangeNotifier {
     Future<File> Function(String imageUrl, Directory chapterDir, int index)?
     imageDownloader,
   }) : _rootDirectoryProvider = rootDirectoryProvider,
+       _migrationCopy = migrationCopy,
        _chapterDetailLoader = chapterDetailLoader,
        _chapterCommentsLoader = chapterCommentsLoader,
        _imageDownloader = imageDownloader,
@@ -50,7 +57,8 @@ class DownloadManager extends ChangeNotifier {
   /// Creates an isolated manager with injectable I/O for state-machine tests.
   @visibleForTesting
   DownloadManager.forTesting({
-    required Directory rootDirectory,
+    Directory? rootDirectory,
+    Future<void> Function(File source, File target)? migrationCopy,
     Future<ChapterDetail> Function(String pathWord, String chapterUuid)?
     chapterDetailLoader,
     Future<({List<ChapterComment> list, int total})> Function(
@@ -60,14 +68,16 @@ class DownloadManager extends ChangeNotifier {
     Future<File> Function(String imageUrl, Directory chapterDir, int index)?
     imageDownloader,
   }) : this._(
-         rootDirectoryProvider: () async => rootDirectory,
+         rootDirectoryProvider: rootDirectory == null
+             ? null
+             : () async => rootDirectory,
+         migrationCopy: migrationCopy,
          chapterDetailLoader: chapterDetailLoader,
          chapterCommentsLoader: chapterCommentsLoader,
          imageDownloader: imageDownloader,
        );
 
   static const _manifestVersion = 1;
-  static const _rootFolderName = 'comic_downloads';
   static const _manifestFileName = 'manifest.json';
   static const _chapterMetaFileName = 'chapter.json';
   static const _comicMetaFileName = 'comic.json';
@@ -112,7 +122,7 @@ class DownloadManager extends ChangeNotifier {
   static const _keyDownloadComments = 'download_chapter_comments';
 
   /// 自定义下载根目录的持久化键；缺省/置空表示使用应用内部默认目录。
-  static const _keySaveDirectory = 'download_save_directory';
+  static String get _keySaveDirectory => DownloadRoot.comic.preferenceKey;
 
   /// 下载队列的持久化键：重启后恢复队列继续下载（含暂停状态与批次失败）。
   static const _keyQueueState = 'download_queue_state_v1';
@@ -137,6 +147,7 @@ class DownloadManager extends ChangeNotifier {
   final ApiClient _api;
   final HttpClient _httpClient;
   final Future<Directory> Function()? _rootDirectoryProvider;
+  final Future<void> Function(File source, File target)? _migrationCopy;
   final Future<ChapterDetail> Function(String pathWord, String chapterUuid)?
   _chapterDetailLoader;
   final Future<({List<ChapterComment> list, int total})> Function(
@@ -153,6 +164,8 @@ class DownloadManager extends ChangeNotifier {
   bool _processing = false;
   Future<void>? _initFuture;
   Directory? _rootDirectory;
+  Completer<void>? _migration;
+  int _libraryUsers = 0;
 
   // 正在下载（详情拉取中或图片在飞）的章节任务 key。
   final Set<String> _activeKeys = {};
@@ -209,6 +222,7 @@ class DownloadManager extends ChangeNotifier {
   void _notifyListeners() => notifyListeners();
 
   bool get isBusy =>
+      _migration != null ||
       _queuedKeys.isNotEmpty ||
       _activeRuns.isNotEmpty ||
       _comicPrepares.isNotEmpty ||
@@ -374,6 +388,7 @@ class DownloadManager extends ChangeNotifier {
   /// 仅清理对应记录。
   Future<void> deleteQueuedChapter(String pathWord, String chapterUuid) async {
     if (!_initialized) await init();
+    if (_migration case final pending?) await pending.future;
     final key = _taskKey(pathWord, chapterUuid);
     if (!_deletingTaskKeys.add(key)) return;
     final previous = _deleteWriteTail;
@@ -447,6 +462,18 @@ class DownloadManager extends ChangeNotifier {
     await _initFuture;
   }
 
+  /// 迁移等不到在途读写时直接拒绝；迁移开始后的新操作只使用提交后的根目录。
+  Future<T> _useLibrary<T>(Future<T> Function() operation) async {
+    if (!_initialized) await init();
+    if (_migration case final pending?) await pending.future;
+    _libraryUsers++;
+    try {
+      return await operation();
+    } finally {
+      _libraryUsers--;
+    }
+  }
+
   /// 图片并发下载数量（全局 worker 池，跨章节共享），
   /// 范围 [_minImageConcurrency]~[_maxImageConcurrency]。
   int get imageDownloadConcurrency => _imageDownloadConcurrency;
@@ -468,7 +495,7 @@ class DownloadManager extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    await _loadFromPrefs(prefs);
+    await _useLibrary(() => _loadFromPrefs(prefs));
     notifyListeners();
     _ensureProcessing();
   }
@@ -775,27 +802,24 @@ class DownloadManager extends ChangeNotifier {
   }
 
   static String _stripTrailingSeparators(String path) {
-    var p = path.trim();
-    while (p.length > 1 && (p.endsWith('/') || p.endsWith('\\'))) {
-      p = p.substring(0, p.length - 1);
+    var value = path.trim();
+    final minLength = value.length >= 3 && value[1] == ':' ? 3 : 1;
+    while (value.length > minLength &&
+        (value.endsWith('/') || value.endsWith('\\'))) {
+      value = value.substring(0, value.length - 1);
     }
-    return p;
+    return value;
   }
 
   /// 可写探测：在 [dir] 内创建并删除一个临时探针文件。
   static Future<bool> isDirectoryWritable(Directory dir) async {
-    final probe = File(_joinPath([dir.path, '.kira_write_probe']));
     try {
-      await probe.writeAsString('');
+      if (!await dir.exists()) return false;
+      await DownloadRoot.probe(dir);
       return true;
-    } catch (_) {
+    } catch (error, stack) {
+      unawaited(AppLogger.instance.recordWarning(error, stackTrace: stack));
       return false;
-    } finally {
-      try {
-        if (await probe.exists()) await probe.delete();
-      } catch (e, st) {
-        unawaited(AppLogger.instance.recordWarning(e, stackTrace: st));
-      }
     }
   }
 
@@ -806,7 +830,7 @@ class DownloadManager extends ChangeNotifier {
     required String defaultParentPath,
   }) async {
     final defaultDir = Directory(
-      _joinPath([defaultParentPath, _rootFolderName]),
+      _joinPath([defaultParentPath, DownloadRoot.comic.folder]),
     );
     if (customPath == null || customPath.isEmpty) return defaultDir;
 
@@ -830,133 +854,6 @@ class DownloadManager extends ChangeNotifier {
       );
     }
     return defaultDir;
-  }
-
-  /// 将 [from] 目录整体搬到 [to]。同卷直接 rename；跨卷退化为复制+删除。
-  /// [from] 不存在时静默返回（manifest 记录可能已被外部清理）。
-  static Future<void> moveDirectory(Directory from, Directory to) async {
-    if (!await from.exists()) return;
-    if (await to.exists()) {
-      await to.delete(recursive: true);
-    }
-    try {
-      await from.rename(to.path);
-    } on FileSystemException {
-      await to.create(recursive: true);
-      try {
-        await _copyDirectoryContents(from, to);
-      } catch (e) {
-        // 清理复制到一半的目标目录，避免残留半成品。
-        try {
-          if (await to.exists()) await to.delete(recursive: true);
-        } catch (cleanupError, cleanupSt) {
-          unawaited(
-            AppLogger.instance.recordWarning(
-              cleanupError,
-              stackTrace: cleanupSt,
-            ),
-          );
-        }
-        rethrow;
-      }
-      await from.delete(recursive: true);
-    }
-  }
-
-  static Future<void> _copyDirectoryContents(
-    Directory from,
-    Directory to,
-  ) async {
-    await for (final entity in from.list()) {
-      final name = entity.path.split(Platform.pathSeparator).last;
-      final targetPath = _joinPath([to.path, name]);
-      if (entity is Directory) {
-        final target = Directory(targetPath);
-        await target.create(recursive: true);
-        await _copyDirectoryContents(entity, target);
-      } else if (entity is File) {
-        await entity.copy(targetPath);
-      }
-    }
-  }
-
-  /// 重写 [comicDir] 内持久化元数据中的绝对路径前缀：chapter.json 的
-  /// `contents` 与 comic.json 的 `cover_path`/`comic.cover`，从 [fromRoot]
-  /// 改写到 [toRoot]。仅处理确实位于旧根下的路径；comicDir 不存在时跳过。
-  static Future<void> rewriteStoredPaths(
-    Directory comicDir, {
-    required String fromRoot,
-    required String toRoot,
-  }) async {
-    if (!await comicDir.exists()) return;
-
-    final comicFile = File(_joinPath([comicDir.path, _comicMetaFileName]));
-    if (await comicFile.exists()) {
-      try {
-        final decoded = jsonDecode(await comicFile.readAsString());
-        if (decoded is Map) {
-          final map = Map<String, dynamic>.from(decoded);
-          var changed = false;
-
-          final coverPath = map['cover_path'];
-          if (coverPath is String) {
-            final rewritten = rewritePathPrefix(coverPath, fromRoot, toRoot);
-            if (rewritten != null) {
-              map['cover_path'] = rewritten;
-              changed = true;
-            }
-          }
-          final comic = map['comic'];
-          if (comic is Map) {
-            final comicMap = Map<String, dynamic>.from(comic);
-            final cover = comicMap['cover'];
-            if (cover is String) {
-              final rewritten = rewritePathPrefix(cover, fromRoot, toRoot);
-              if (rewritten != null) {
-                comicMap['cover'] = rewritten;
-                changed = true;
-              }
-            }
-            map['comic'] = comicMap;
-          }
-          if (changed) {
-            await comicFile.writeAsString(jsonEncode(map));
-          }
-        }
-      } catch (e, st) {
-        unawaited(AppLogger.instance.recordWarning(e, stackTrace: st));
-      }
-    }
-
-    await for (final entity in comicDir.list()) {
-      if (entity is! Directory) continue;
-      final chapterFile = File(_joinPath([entity.path, _chapterMetaFileName]));
-      if (!await chapterFile.exists()) continue;
-      try {
-        final decoded = jsonDecode(await chapterFile.readAsString());
-        if (decoded is! Map) continue;
-        final contents = decoded['contents'];
-        if (contents is! List) continue;
-        var changed = false;
-        final rewrittenContents = <String>[];
-        for (final item in contents) {
-          var value = item?.toString() ?? '';
-          final rewritten = rewritePathPrefix(value, fromRoot, toRoot);
-          if (rewritten != null) {
-            value = rewritten;
-            changed = true;
-          }
-          rewrittenContents.add(value);
-        }
-        if (changed) {
-          final map = Map<String, dynamic>.from(decoded);
-          map['contents'] = rewrittenContents;
-          await chapterFile.writeAsString(jsonEncode(map));
-        }
-      } catch (e, st) {
-        unawaited(AppLogger.instance.recordWarning(e, stackTrace: st));
-      }
-    }
   }
 
   /// 若 [path] 位于 [fromRoot] 之下，把前缀替换为 [toRoot] 后返回新路径；

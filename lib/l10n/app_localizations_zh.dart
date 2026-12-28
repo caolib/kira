@@ -2965,8 +2965,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get downloadMigrateConfirmTitle => '迁移已有下载？';
 
   @override
+  String get downloadTargetNotEmpty => '目标目录不为空，请选择空目录。已有文件不会被覆盖。';
+
+  @override
+  String get downloadRootOverlap => '新旧下载目录不能互相包含，请选择其他目录';
+
+  @override
+  String get downloadDirectoryWriteFailed => '保存目录设置失败，原下载文件已保留';
+
+  @override
   String downloadMigrateConfirmContent(int count) {
-    return '将把已下载的 $count 部漫画移动到新目录，迁移期间请勿退出应用。';
+    return '将把 $count 部漫画迁移到空目录。请预留一份副本所需的空间，迁移期间请勿退出应用。';
   }
 
   @override
@@ -7853,8 +7862,17 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get downloadMigrateConfirmTitle => '遷移已有下載？';
 
   @override
+  String get downloadTargetNotEmpty => '目標目錄不為空，請選擇空目錄。已有檔案不會被覆寫。';
+
+  @override
+  String get downloadRootOverlap => '新舊下載目錄不能互相包含，請選擇其他目錄';
+
+  @override
+  String get downloadDirectoryWriteFailed => '儲存目錄設定失敗，原下載檔案已保留';
+
+  @override
   String downloadMigrateConfirmContent(int count) {
-    return '將把已下載的 $count 部漫畫移動到新目錄，遷移期間請勿退出應用。';
+    return '將把 $count 部漫畫遷移到空目錄。請預留一份副本所需的空間，遷移期間請勿退出應用。';
   }
 
   @override

@@ -698,8 +698,9 @@ void main() {
       expect(DownloadManager.normalizeDirectoryPath('  /a/b\\  '), '/a/b');
     });
 
-    test('keeps single-character root intact', () {
+    test('keeps filesystem roots intact', () {
       expect(DownloadManager.normalizeDirectoryPath('/'), '/');
+      expect(DownloadManager.normalizeDirectoryPath('D:\\'), 'D:\\');
     });
   });
 
@@ -751,52 +752,6 @@ void main() {
         DownloadManager.rewritePathPrefix('/old/a.jpg', '/old', ''),
         isNull,
       );
-    });
-  });
-
-  group('moveDirectory', () {
-    late Directory sandbox;
-
-    setUp(() async {
-      sandbox = await Directory.systemTemp.createTemp('kira_move_test');
-    });
-
-    tearDown(() async {
-      if (await sandbox.exists()) await sandbox.delete(recursive: true);
-    });
-
-    test('renames directory to target and removes source', () async {
-      final from = Directory('${sandbox.path}${sep}a')..createSync();
-      File('${from.path}${sep}001.jpg').writeAsStringSync('img');
-
-      await DownloadManager.moveDirectory(
-        from,
-        Directory('${sandbox.path}${sep}b'),
-      );
-
-      expect(from.existsSync(), isFalse);
-      expect(File('${sandbox.path}${sep}b${sep}001.jpg').existsSync(), isTrue);
-    });
-
-    test('missing source is a no-op', () async {
-      final target = Directory('${sandbox.path}${sep}t');
-      await DownloadManager.moveDirectory(
-        Directory('${sandbox.path}${sep}gone'),
-        target,
-      );
-      expect(target.existsSync(), isFalse);
-    });
-
-    test('replaces an existing target directory', () async {
-      final from = Directory('${sandbox.path}${sep}a')..createSync();
-      File('${from.path}${sep}new.jpg').writeAsStringSync('n');
-      final to = Directory('${sandbox.path}${sep}b')..createSync();
-      File('${to.path}${sep}stale.jpg').writeAsStringSync('old');
-
-      await DownloadManager.moveDirectory(from, to);
-
-      expect(File('${to.path}${sep}new.jpg').existsSync(), isTrue);
-      expect(File('${to.path}${sep}stale.jpg').existsSync(), isFalse);
     });
   });
 
@@ -871,100 +826,6 @@ void main() {
         defaultParentPath: sandbox.path,
       );
       expect(root.path, defaultRoot().path);
-    });
-  });
-
-  group('rewriteStoredPaths', () {
-    late Directory sandbox;
-    late Directory oldRoot;
-    late Directory newRoot;
-    final sep = Platform.pathSeparator;
-
-    setUp(() async {
-      sandbox = await Directory.systemTemp.createTemp('kira_rewrite_test');
-      oldRoot = Directory('${sandbox.path}${sep}old')..createSync();
-      newRoot = Directory('${sandbox.path}${sep}new')..createSync();
-    });
-
-    tearDown(() async {
-      if (await sandbox.exists()) await sandbox.delete(recursive: true);
-    });
-
-    test('rewrites comic cover fields and chapter contents', () async {
-      final comicDir = Directory('${oldRoot.path}${sep}comicA')..createSync();
-      final chapterDir = Directory('${comicDir.path}${sep}ch1')..createSync();
-      final coverPath = '${oldRoot.path}${sep}comicA${sep}cover.jpg';
-      final imagePath = '${oldRoot.path}${sep}comicA${sep}ch1${sep}001.jpg';
-      File('${comicDir.path}${sep}comic.json').writeAsStringSync(
-        jsonEncode({
-          'comic': {'name': 'A', 'cover': coverPath},
-          'cover_path': coverPath,
-          'updated_at': '2024-01-01T00:00:00.000',
-        }),
-      );
-      File('${chapterDir.path}${sep}chapter.json').writeAsStringSync(
-        jsonEncode({
-          'uuid': 'u1',
-          'contents': [imagePath, ''],
-          'comments': <String>[],
-          'comment_total': 0,
-        }),
-      );
-
-      await DownloadManager.rewriteStoredPaths(
-        comicDir,
-        fromRoot: oldRoot.path,
-        toRoot: newRoot.path,
-      );
-
-      final newCoverPath = '${newRoot.path}${sep}comicA${sep}cover.jpg';
-      final newImagePath = '${newRoot.path}${sep}comicA${sep}ch1${sep}001.jpg';
-      final comic =
-          jsonDecode(
-                File('${comicDir.path}${sep}comic.json').readAsStringSync(),
-              )
-              as Map<String, dynamic>;
-      expect(comic['cover_path'], newCoverPath);
-      expect((comic['comic'] as Map<String, dynamic>)['cover'], newCoverPath);
-
-      final chapter =
-          jsonDecode(
-                File('${chapterDir.path}${sep}chapter.json').readAsStringSync(),
-              )
-              as Map<String, dynamic>;
-      expect(chapter['contents'], [newImagePath, '']);
-    });
-
-    test('leaves paths outside the old root untouched', () async {
-      final comicDir = Directory('${oldRoot.path}${sep}comicB')..createSync();
-      File('${comicDir.path}${sep}comic.json').writeAsStringSync(
-        '{"comic":{"name":"B","cover":"/elsewhere/c.jpg"},'
-        '"cover_path":"/elsewhere/c.jpg",'
-        '"updated_at":"2024-01-01T00:00:00.000"}',
-      );
-
-      await DownloadManager.rewriteStoredPaths(
-        comicDir,
-        fromRoot: oldRoot.path,
-        toRoot: newRoot.path,
-      );
-
-      final comic =
-          jsonDecode(
-                File('${comicDir.path}${sep}comic.json').readAsStringSync(),
-              )
-              as Map<String, dynamic>;
-      expect(comic['cover_path'], '/elsewhere/c.jpg');
-    });
-
-    test('skips a missing comic directory', () async {
-      final missing = Directory('${newRoot.path}${sep}ghost');
-      await DownloadManager.rewriteStoredPaths(
-        missing,
-        fromRoot: oldRoot.path,
-        toRoot: newRoot.path,
-      );
-      expect(missing.existsSync(), isFalse);
     });
   });
 }

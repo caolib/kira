@@ -1857,7 +1857,10 @@
   "downloadSaveLocationReset": "恢复默认目录",
   "downloadSaveLocationChanged": "保存目录已更新",
   "downloadMigrateConfirmTitle": "迁移已有下载？",
-  "downloadMigrateConfirmContent": "将把已下载的 {count} 部漫画移动到新目录，迁移期间请勿退出应用。",
+  "downloadTargetNotEmpty": "目标目录不为空，请选择空目录。已有文件不会被覆盖。",
+  "downloadRootOverlap": "新旧下载目录不能互相包含，请选择其他目录",
+  "downloadDirectoryWriteFailed": "保存目录设置失败，原下载文件已保留",
+  "downloadMigrateConfirmContent": "将把 {count} 部漫画迁移到空目录。请预留一份副本所需的空间，迁移期间请勿退出应用。",
   "@downloadMigrateConfirmContent": {
     "placeholders": {
       "count": {

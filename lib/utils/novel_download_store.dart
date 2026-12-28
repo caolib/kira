@@ -11,6 +11,7 @@ import '../models/novel.dart';
 import '../models/novel_download.dart';
 import '../models/novel_volume_snapshot.dart';
 import 'app_logger.dart';
+import 'download_root.dart';
 import 'json_helpers.dart';
 
 /// Durable, account-independent local books. Nothing under this root is a cache.
@@ -34,7 +35,7 @@ class NovelDownloadStore {
          copyFile: copyFile,
        );
 
-  static const directoryName = 'novel_downloads';
+  static const directoryName = DownloadRoot.novelFolder;
   static const manifestName = 'manifest_v1.json';
   static const version = 1;
   final Future<Directory> Function() _directory;
@@ -682,42 +683,9 @@ class NovelDownloadStore {
     }
   }
 
-  /// Resolve existing ancestors too, so a not-yet-created path through a symlink
-  /// cannot bypass overlap protection.
-  static Future<String> canonicalDirectory(String value) async {
-    var directory = Directory(p.normalize(p.absolute(value)));
-    final missing = <String>[];
-    while (!await directory.exists()) {
-      final parent = directory.parent;
-      if (parent.path == directory.path) break;
-      missing.add(p.basename(directory.path));
-      directory = parent;
-    }
-    final base = await directory.resolveSymbolicLinks();
-    return p.normalize(p.joinAll([base, ...missing.reversed]));
-  }
-
-  static bool pathsOverlap(String first, String second) {
-    var a = p.normalize(p.absolute(first));
-    var b = p.normalize(p.absolute(second));
-    if (Platform.isWindows) {
-      a = a.toLowerCase();
-      b = b.toLowerCase();
-    }
-    return p.equals(a, b) || p.isWithin(a, b) || p.isWithin(b, a);
-  }
-
   static Future<void> probeDirectory(String path) async {
-    final directory = Directory(path);
-    await directory.create(recursive: true);
-    final file = File(
-      p.join(path, '.novel_probe_${DateTime.now().microsecondsSinceEpoch}'),
-    );
-    try {
-      await file.writeAsString('probe', flush: true);
-    } finally {
-      if (await file.exists()) await file.delete();
-    }
+    final directory = await Directory(path).create(recursive: true);
+    await DownloadRoot.probe(directory);
   }
 
   Future<void> migrateTo(
@@ -727,11 +695,12 @@ class NovelDownloadStore {
   }) async {
     await init();
     _checkWritable();
-    final destination = await canonicalDirectory(target);
+    final destination = await DownloadRoot.canonical(target);
     final source = _root!;
-    if (p.equals(source.path, destination)) return;
-    if (pathsOverlap(source.path, destination)) {
-      throw ArgumentError('小说下载目录不能互相包含');
+    final current = await DownloadRoot.canonical(source.path);
+    if (p.equals(current, destination)) return;
+    if (DownloadRoot.overlaps(current, destination)) {
+      throw DownloadRootOverlap();
     }
     _migrating = true;
     final created = <File>[];
@@ -742,7 +711,7 @@ class NovelDownloadStore {
       final targetDirectory = Directory(destination);
       if (await targetDirectory.exists()) {
         if (!await targetDirectory.list(followLinks: false).isEmpty) {
-          throw StateError('目标目录必须为空，不能覆盖已有数据');
+          throw DownloadTargetNotEmpty();
         }
       } else {
         await targetDirectory.create(recursive: true);
