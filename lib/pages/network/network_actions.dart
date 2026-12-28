@@ -332,21 +332,35 @@ extension _NetworkActions on _NetworkPageState {
 
     _setState(() => _autoFillingCopySettings = true);
 
+    final l10n = AppLocalizations.of(context)!;
     try {
-      final apiHost = await ApiClient().network.fetchCopyApiHost();
-      final version = await ApiClient().manga.fetchCopyLatestAppVersion();
-      final versionCode = await _fetchRemoteVersionCode();
+      // 两个来源独立填入草稿，单项失败时仍可保存另一项。
+      final results = await Future.wait([
+        _fillCopyHosts(),
+        _fillCopyVersions(),
+      ]);
       if (!mounted) return;
-      _copyApiHostController.text = apiHost;
-      _copyAppVersionController.text = version;
-      if (versionCode != null) _copyVersionCodeController.text = versionCode;
+      if (results.contains(false)) {
+        _showToast(l10n.networkCopyFillIncomplete, isError: true);
+        return;
+      }
       _showToast(
-        AppLocalizations.of(context)!.networkCopyAutoFilled(apiHost, version),
+        l10n.networkCopyAutoFilled(
+          _copyApiHostController.text,
+          _copyAppVersionController.text,
+        ),
       );
-    } catch (e) {
+    } catch (e, stack) {
+      unawaited(
+        AppLogger.instance.recordWarning(
+          e,
+          stackTrace: stack,
+          source: 'copy_settings.fill',
+        ),
+      );
       if (!mounted) return;
       _showToast(
-        AppLocalizations.of(context)!.networkAutoFillFailed(_errorMessage(e)),
+        l10n.networkAutoFillFailed(NetworkError.message(e, l10n: l10n)),
         isError: true,
       );
     } finally {
@@ -356,34 +370,29 @@ extension _NetworkActions on _NetworkPageState {
     }
   }
 
-  /// 官网配置只提供 versionCode；失败时返回 null，保留当前输入值。
-  Future<String?> _fetchRemoteVersionCode() async {
-    try {
-      return await CopySettingsRemote().fetchVersionCode();
-    } catch (e, stack) {
-      unawaited(
-        AppLogger.instance.recordWarning(
-          '拉取 COPY versionCode 失败: $e',
-          stackTrace: stack,
-          source: 'copy_settings_remote',
-        ),
-      );
-      return null;
-    }
+  Future<bool> _fillCopyHosts() async {
+    final hosts = await _networkApi.fetchCopyApiHosts();
+    if (!mounted || hosts.isEmpty) return false;
+    final current = UserManager.tryNormalizeCopyApiHost(
+      _copyApiHostController.text,
+    );
+    _copyApiHostController.text = hosts.contains(current)
+        ? current!
+        : hosts.first;
+    await _user.cacheCopyApiHosts(hosts);
+    return true;
   }
 
-  String _errorMessage(Object error) {
-    if (error is DioException) {
-      final message = error.message;
-      if (message != null && message.isNotEmpty) return message;
-
-      final statusCode = error.response?.statusCode;
-      if (statusCode != null) return 'HTTP $statusCode';
-
-      final rawError = error.error?.toString();
-      if (rawError != null && rawError.isNotEmpty) return rawError;
+  Future<bool> _fillCopyVersions() async {
+    final versions = await _networkApi.fetchCopyVersions();
+    if (!mounted || versions == null) return false;
+    if (versions.versionName case final name?) {
+      _copyAppVersionController.text = name;
     }
-    return error.toString();
+    if (versions.versionCode case final code?) {
+      _copyVersionCodeController.text = code;
+    }
+    return versions.versionName != null && versions.versionCode != null;
   }
 
   Future<void> _saveManualProxy() async {

@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/api/api_client.dart';
 import 'package:kira/api/api_transport.dart';
-import 'package:kira/api/manga/manga_api.dart';
+import 'package:kira/api/copy_settings_remote.dart';
 import 'package:kira/api/network/network_api.dart';
 import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/user_manager.dart';
@@ -16,7 +16,10 @@ import '../test_helpers.dart';
 
 class _NetworkApi implements NetworkApi {
   final connectivityCalls = <List<String>>[];
-  Completer<String>? fillHost;
+  Completer<List<String>>? fillHosts;
+  List<String> hosts = ['api.filled.test'];
+  CopyVersions? versions = (versionName: '3.1.2', versionCode: '86');
+  int versionRequests = 0;
 
   @override
   List<String> getRouteHosts(int routeIndex) => const ['route.test'];
@@ -51,16 +54,14 @@ class _NetworkApi implements NetworkApi {
   }
 
   @override
-  Future<String> fetchCopyApiHost() async =>
-      fillHost?.future ?? Future.value('api.filled.test');
+  Future<List<String>> fetchCopyApiHosts() async =>
+      fillHosts?.future ?? Future.value(hosts);
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _MangaApi implements MangaApi {
-  @override
-  Future<String> fetchCopyLatestAppVersion() async => '4.0.0';
+  Future<CopyVersions?> fetchCopyVersions() async {
+    versionRequests++;
+    return versions;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -69,8 +70,6 @@ class _MangaApi implements MangaApi {
 class _Client implements ApiClient {
   @override
   final _NetworkApi network = _NetworkApi();
-  @override
-  final manga = _MangaApi();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -403,26 +402,92 @@ void main() {
     tester,
   ) async {
     await pumpPage(tester);
-    client.network.fillHost = Completer<String>();
+    client.network.fillHosts = Completer<List<String>>();
     await tap(tester, button('填充'));
     expect(tester.widget<TextButton>(button('填充')).onPressed, isNull);
     expect(tester.widget<TextButton>(button('重置')).onPressed, isNull);
     expect(tester.widget<FilledButton>(button('保存')).onPressed, isNotNull);
-    client.network.fillHost!.complete('api.filled.test');
+    client.network.fillHosts!.complete(['api.filled.test']);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(
       tester.widget<TextField>(field('API URL')).controller!.text,
       'api.filled.test',
     );
+    expect(tester.widget<TextField>(field('请求版本号')).controller!.text, '3.1.2');
+    expect(
+      tester.widget<TextField>(field('versionCode')).controller!.text,
+      '86',
+    );
+    expect(client.network.versionRequests, 1);
+    expect(find.byType(RadioListTile<String>), findsNothing);
+    expect(UserManager().copyApiHost, defaultCopyApiHost);
+    expect(UserManager().copyAppVersion, defaultCopyAppVersion);
+    expect(UserManager().copyVersionCode, defaultCopyVersionCode);
+    expect(tester.widget<TextButton>(button('填充')).onPressed, isNotNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('multiple hosts can be selected or edited before saving', (
+    tester,
+  ) async {
+    client.network.hosts = ['first.test', 'second.test'];
+    await pumpPage(tester);
+    await tap(tester, button('填充'));
+    expect(find.byType(RadioListTile<String>), findsNWidgets(2));
+    final api = tester.widget<TextField>(field('API URL')).controller!;
+    expect(api.text, 'first.test');
+    await tap(tester, find.text('second.test'));
+    expect(api.text, 'second.test');
+    expect(UserManager().copyApiHost, defaultCopyApiHost);
+    await tap(tester, button('保存'));
+    expect(UserManager().copyApiHost, 'second.test');
+    expect(UserManager().copyAppVersion, '3.1.2');
+    expect(UserManager().copyVersionCode, '86');
+    await tap(tester, button('填充'));
+    expect(api.text, 'second.test');
+    await tester.enterText(field('API URL'), 'custom.test');
+    await tap(tester, button('保存'));
+    expect(UserManager().copyApiHost, 'custom.test');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('partial remote versions preserve the other draft field', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    await tester.enterText(field('请求版本号'), '3.0.9');
+    client.network.versions = (versionName: null, versionCode: '87');
+    await tap(tester, button('填充'));
+    expect(tester.widget<TextField>(field('请求版本号')).controller!.text, '3.0.9');
+    expect(
+      tester.widget<TextField>(field('versionCode')).controller!.text,
+      '87',
+    );
+    expect(UserManager().copyVersionCode, defaultCopyVersionCode);
+  });
+
+  testWidgets('startup refresh updates untouched fields and preserves edits', (
+    tester,
+  ) async {
+    await pumpPage(tester, width: 320);
+    await tester.enterText(field('请求版本号'), '4.0.0');
+    final user = UserManager();
+    await user.cacheCopyApiHosts(['first.test', 'second.test']);
+    await user.setCopyApiHost('second.test');
+    await user.setCopyAppVersion('3.1.2');
+    await user.setCopyVersionCode('86');
+    await tester.pump();
+    expect(find.byType(RadioListTile<String>), findsNWidgets(2));
+    expect(
+      tester.widget<TextField>(field('API URL')).controller!.text,
+      'second.test',
+    );
     expect(tester.widget<TextField>(field('请求版本号')).controller!.text, '4.0.0');
     expect(
       tester.widget<TextField>(field('versionCode')).controller!.text,
-      defaultCopyVersionCode,
+      '86',
     );
-    expect(UserManager().copyApiHost, defaultCopyApiHost);
-    expect(UserManager().copyAppVersion, defaultCopyAppVersion);
-    expect(tester.widget<TextButton>(button('填充')).onPressed, isNotNull);
     expect(tester.takeException(), isNull);
   });
 }

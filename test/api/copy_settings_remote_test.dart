@@ -41,11 +41,20 @@ CopySettingsRemote _remote(Object? payload) {
 }
 
 void main() {
-  test('reads version_code with cache busting headers', () async {
-    final adapter = _TestAdapter((_) => _json({'version_code': '85'}));
+  test('reads both versions from one uncached notice request', () async {
+    final adapter = _TestAdapter(
+      (_) => _json({
+        'schema_version': 1,
+        'version_name': '3.1.2',
+        'version_code': '86',
+      }),
+    );
     final remote = CopySettingsRemote(dio: Dio()..httpClientAdapter = adapter);
 
-    expect(await remote.fetchVersionCode(), '85');
+    expect(await remote.fetchVersions(), (
+      versionName: '3.1.2',
+      versionCode: '86',
+    ));
     final request = adapter.requests.single;
     expect(request.uri.host, 'cdn.caolib.qzz.io');
     expect(request.uri.path, '/kira/copy-settings.json');
@@ -54,20 +63,53 @@ void main() {
     expect(request.headers['Pragma'], 'no-cache');
   });
 
-  test('accepts versionCode alias and numeric JSON values', () async {
-    expect(await _remote({'versionCode': '86'}).fetchVersionCode(), '86');
-    expect(await _remote({'version_code': 87}).fetchVersionCode(), '87');
+  test('accepts aliases, whitespace, numeric codes and legacy files', () async {
+    expect(
+      await _remote({
+        'versionName': ' 3.1.2 ',
+        'versionCode': 86,
+      }).fetchVersions(),
+      (versionName: '3.1.2', versionCode: '86'),
+    );
+    expect(await _remote({'version_code': 87}).fetchVersions(), (
+      versionName: null,
+      versionCode: '87',
+    ));
+  });
+
+  test('a missing or invalid field does not discard the other field', () async {
+    for (final invalid in [
+      null,
+      '',
+      '  ',
+      false,
+      {},
+      'latest',
+      '3.1.2\nheader',
+    ]) {
+      expect(
+        await _remote({
+          'version_name': invalid,
+          'version_code': '86',
+        }).fetchVersions(),
+        (versionName: null, versionCode: '86'),
+      );
+    }
+    expect(
+      await _remote({
+        'version_name': '3.1.2',
+        'version_code': 'abc',
+      }).fetchVersions(),
+      (versionName: '3.1.2', versionCode: null),
+    );
   });
 
   test('returns null when the field is missing or not digits', () async {
+    expect(await _remote({'updated_at': '2026-11-13'}).fetchVersions(), isNull);
+    expect(await _remote({'version_code': ''}).fetchVersions(), isNull);
+    expect(await _remote({'version_code': 'abc'}).fetchVersions(), isNull);
     expect(
-      await _remote({'updated_at': '2026-11-13'}).fetchVersionCode(),
-      isNull,
-    );
-    expect(await _remote({'version_code': ''}).fetchVersionCode(), isNull);
-    expect(await _remote({'version_code': 'abc'}).fetchVersionCode(), isNull);
-    expect(
-      await _remote({'version_code': '12345678901'}).fetchVersionCode(),
+      await _remote({'version_code': '12345678901'}).fetchVersions(),
       isNull,
     );
   });
@@ -85,8 +127,8 @@ void main() {
     expect(
       await CopySettingsRemote(
         dio: Dio()..httpClientAdapter = body,
-      ).fetchVersionCode(),
-      '88',
+      ).fetchVersions(),
+      (versionName: null, versionCode: '88'),
     );
 
     final invalid = _TestAdapter(
@@ -95,7 +137,7 @@ void main() {
     expect(
       await CopySettingsRemote(
         dio: Dio()..httpClientAdapter = invalid,
-      ).fetchVersionCode(),
+      ).fetchVersions(),
       isNull,
     );
   });
@@ -110,7 +152,7 @@ void main() {
     expect(
       CopySettingsRemote(
         dio: Dio()..httpClientAdapter = adapter,
-      ).fetchVersionCode(),
+      ).fetchVersions(),
       throwsA(isA<DioException>()),
     );
   });

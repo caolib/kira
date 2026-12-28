@@ -145,6 +145,30 @@ extension UserManagerInitPart on UserManager {
     _copyApiHost = UserManager.normalizeCopyApiHost(
       prefs.getString(UserManager._keyCopyApiHost),
     );
+    _copyApiHostChoices = const [];
+    try {
+      final cached = await AppStorage.cache.getAs<List>(
+        UserManager._copyApiHostsCacheKey,
+      );
+      if (revision != _accountRevision) return;
+      if (cached != null) {
+        _copyApiHostChoices = List.unmodifiable(
+          cached
+              .whereType<String>()
+              .map(UserManager.tryNormalizeCopyApiHost)
+              .whereType<String>()
+              .toSet(),
+        );
+      }
+    } catch (error, stack) {
+      unawaited(
+        AppLogger.instance.recordWarning(
+          error,
+          stackTrace: stack,
+          source: 'copy_api_hosts.read',
+        ),
+      );
+    }
     final storedCopyLoginHost = prefs.getString(UserManager._keyCopyLoginHost);
     _copyLoginHost = UserManager.normalizeCopyLoginHost(storedCopyLoginHost);
     if (deprecatedCopyLoginHosts.contains(storedCopyLoginHost?.trim())) {

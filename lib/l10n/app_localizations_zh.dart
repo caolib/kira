@@ -1114,6 +1114,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get networkCopyFillIncomplete => '远程配置不完整，缺失或无效的字段已保留原值';
+
+  @override
   String networkAutoFillFailed(String error) {
     return '自动填充失败：$error';
   }
@@ -6030,6 +6033,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String networkCopyAutoFilled(String apiHost, String version) {
     return '已自動填入 COPY API 地址：$apiHost，版本號：$version';
   }
+
+  @override
+  String get networkCopyFillIncomplete => '遠端設定不完整，缺少或無效的欄位已保留原值';
 
   @override
   String networkAutoFillFailed(String error) {

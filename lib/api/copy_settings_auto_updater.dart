@@ -1,9 +1,8 @@
 import 'dart:async';
 
-import '../api/api_client.dart';
-import '../api/copy_settings_remote.dart';
 import '../models/user_manager.dart';
 import '../utils/app_logger.dart';
+import 'api_client.dart';
 
 /// 自动更新 COPY 高级设置（API host + app version + versionCode）。
 ///
@@ -15,8 +14,8 @@ class CopySettingsAutoUpdater {
 
   static const staleThreshold = Duration(days: 1);
 
-  /// 应用启动时调用一次。fire-and-forget，失败不抛出。
-  static void maybeUpdateOnStartup() {
+  /// 应用启动时在后台调用一次。地址和版本来自不同站点，互不阻塞。
+  static Future<void> maybeUpdateOnStartup() async {
     final user = UserManager();
     if (!user.copyAutoUpdate) return;
 
@@ -26,41 +25,49 @@ class CopySettingsAutoUpdater {
       return; // 未过时，跳过
     }
 
-    unawaited(_update(user));
+    await Future.wait([_updateHosts(user), _updateVersions(user)]);
+
+    // 即使请求失败也记录本次尝试，避免启动时反复请求。
+    await user.markCopySettingsUpdated();
   }
 
-  static Future<void> _update(UserManager user) async {
+  static Future<void> _updateHosts(UserManager user) async {
     try {
-      final apiHost = await ApiClient().network.fetchCopyApiHost();
-      final version = await ApiClient().manga.fetchCopyLatestAppVersion();
-
-      await user.setCopyApiHost(apiHost);
-      await user.setCopyAppVersion(version);
+      final hosts = await ApiClient().network.fetchCopyApiHosts();
+      if (hosts.isEmpty) return;
+      await user.cacheCopyApiHosts(hosts);
+      // 已选地址仍在列表中时保留选择，失效后才切换到首个地址。
+      if (!hosts.contains(user.copyApiHost)) {
+        await user.setCopyApiHost(hosts.first);
+      }
     } catch (e, stack) {
       unawaited(
         AppLogger.instance.recordWarning(
-          'COPY 设置自动更新失败: $e',
+          e,
           stackTrace: stack,
-          source: 'copy_auto_update',
+          source: 'copy_auto_update.hosts',
         ),
       );
     }
+  }
 
-    // versionCode 来自官网静态配置；失败或字段缺失时保留旧值。
+  static Future<void> _updateVersions(UserManager user) async {
     try {
-      final versionCode = await CopySettingsRemote().fetchVersionCode();
-      if (versionCode != null) await user.setCopyVersionCode(versionCode);
+      final versions = await ApiClient().network.fetchCopyVersions();
+      if (versions == null) return;
+      await Future.wait([
+        if (versions.versionName case final name?) user.setCopyAppVersion(name),
+        if (versions.versionCode case final code?)
+          user.setCopyVersionCode(code),
+      ]);
     } catch (e, stack) {
       unawaited(
         AppLogger.instance.recordWarning(
-          'COPY versionCode 自动更新失败: $e',
+          e,
           stackTrace: stack,
-          source: 'copy_auto_update',
+          source: 'copy_auto_update.versions',
         ),
       );
     }
-
-    // 无论成功与否都记录本次尝试，避免启动时因网络问题反复请求。
-    await user.markCopySettingsUpdated();
   }
 }

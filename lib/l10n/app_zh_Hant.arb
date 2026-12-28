@@ -669,6 +669,7 @@
       }
     }
   },
+  "networkCopyFillIncomplete": "遠端設定不完整，缺少或無效的欄位已保留原值",
   "networkAutoFillFailed": "自動填入失敗：{error}",
   "@networkAutoFillFailed": {
     "placeholders": {

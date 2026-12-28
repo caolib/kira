@@ -21,6 +21,66 @@ void main() {
 
   tearDown(teardownSecureCredentialStoreForTest);
 
+  test('network2 merges routes, normalizes and deduplicates in order', () {
+    expect(
+      NetworkApi.parseCopyApiHosts({
+        'code': 200,
+        'results': {
+          'api': [
+            [],
+            ['  API.first.test ', 'https://api.second.test:8443/path', null],
+            [
+              'api.first.test',
+              '  ',
+              'bad host',
+              'https://',
+              42,
+              {},
+              'api.third.test',
+            ],
+            'api.fourth.test',
+          ],
+        },
+      }),
+      [
+        'api.first.test',
+        'api.second.test:8443',
+        'api.third.test',
+        'api.fourth.test',
+      ],
+    );
+  });
+
+  test(
+    'network2 rejects failed or malformed replies without adding defaults',
+    () {
+      for (final payload in [
+        null,
+        {'code': 200},
+        {
+          'code': 200,
+          'results': {
+            'api': [
+              null,
+              [],
+              [' ', 'https://'],
+            ],
+          },
+        },
+        {
+          'code': 500,
+          'results': {
+            'api': [
+              ['unused.test'],
+            ],
+          },
+        },
+      ]) {
+        expect(NetworkApi.parseCopyApiHosts(payload), isEmpty);
+      }
+    },
+  );
+
   test('getExtraApiHosts includes copy API, copy web, and hot web hosts', () {
     final user = UserManager();
     final api = NetworkApi(

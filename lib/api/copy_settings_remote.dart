@@ -5,7 +5,10 @@ import 'package:dio/dio.dart';
 import '../utils/app_dio.dart';
 import '../utils/json_helpers.dart';
 
-/// Kira 远程高级设置配置（当前只提供 COPY versionCode）。
+/// 同一份配置里的两个版本字段，缺失或无效的字段保留本地值。
+typedef CopyVersions = ({String? versionName, String? versionCode});
+
+/// COPY 请求版本号与 versionCode。
 ///
 /// 文件由 notice 仓库维护，发布在 CDN 静态路径上；请求带时间戳与
 /// no-cache 头，避免 CDN 缓存导致发布后长时间不生效。
@@ -28,8 +31,8 @@ class CopySettingsRemote {
   final Dio _dio;
   final String settingsUrl;
 
-  /// 拉取远端 versionCode；字段缺失或非法时返回 null，调用方保留旧值。
-  Future<String?> fetchVersionCode() async {
+  /// 一次请求读取两个字段，兼容只有 version_code 的旧配置。
+  Future<CopyVersions?> fetchVersions() async {
     final uri = Uri.tryParse(settingsUrl.trim());
     if (uri == null || !uri.hasScheme || !uri.hasAuthority) return null;
 
@@ -47,14 +50,20 @@ class CopySettingsRemote {
     final data = _decode(response.data);
     if (data == null) return null;
 
+    final name = data['version_name'] ?? data['versionName'];
+    final version = name is String ? name.trim() : '';
+    final versionName = RegExp(r'^[0-9]+(?:\.[0-9]+)+$').hasMatch(version)
+        ? version
+        : null;
     final raw = jsonString(
       data,
       'version_code',
       fallback: jsonString(data, 'versionCode'),
     ).trim();
     final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.isEmpty || digits.length > 10) return null;
-    return digits;
+    final versionCode = digits.isEmpty || digits.length > 10 ? null : digits;
+    if (versionName == null && versionCode == null) return null;
+    return (versionName: versionName, versionCode: versionCode);
   }
 
   Map<String, dynamic>? _decode(Object? data) {

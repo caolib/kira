@@ -217,8 +217,10 @@ Future<void> _bootstrap() async {
       channelName: (l10n) => l10n.downloadForegroundGenericChannel,
     ).attach(),
   );
-  // 启动时若 COPY 高级设置过时（>1天），后台自动更新；失败静默。
-  CopySettingsAutoUpdater.maybeUpdateOnStartup();
+  // 距上次尝试满一天才在后台更新 COPY 高级设置。
+  unawaited(
+    _startupStep('copy_settings', CopySettingsAutoUpdater.maybeUpdateOnStartup),
+  );
   unawaited(_clearExpiredCacheInBackground());
   if (Platform.isAndroid || Platform.isWindows) {
     unawaited(UpdatePackageCache.instance.initialize());

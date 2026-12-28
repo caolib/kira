@@ -2089,6 +2089,12 @@ abstract class AppLocalizations {
   /// **'已自动填充 COPY API 地址：{apiHost}，版本号：{version}'**
   String networkCopyAutoFilled(String apiHost, String version);
 
+  /// No description provided for @networkCopyFillIncomplete.
+  ///
+  /// In zh, this message translates to:
+  /// **'远程配置不完整，缺失或无效的字段已保留原值'**
+  String get networkCopyFillIncomplete;
+
   /// No description provided for @networkAutoFillFailed.
   ///
   /// In zh, this message translates to:

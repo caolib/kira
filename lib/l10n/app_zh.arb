@@ -669,6 +669,7 @@
       }
     }
   },
+  "networkCopyFillIncomplete": "远程配置不完整，缺失或无效的字段已保留原值",
   "networkAutoFillFailed": "自动填充失败：{error}",
   "@networkAutoFillFailed": {
     "placeholders": {

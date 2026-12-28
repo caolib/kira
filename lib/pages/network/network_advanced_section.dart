@@ -111,11 +111,41 @@ extension _NetworkAdvancedSection on _NetworkPageState {
             textInputAction: TextInputAction.next,
           ),
         ),
+        if (_user.copyApiHostChoices.length > 1)
+          _buildCopyApiHostChoices(_user.copyApiHostChoices, tt),
         const SizedBox(height: AppSpacing.md),
         _buildCopyVersionFields(l10n),
         const SizedBox(height: AppSpacing.md),
         _buildAdvancedActions(cs),
       ],
+    );
+  }
+
+  Widget _buildCopyApiHostChoices(List<String> hosts, TextTheme tt) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _copyApiHostController,
+      builder: (context, value, _) => RadioGroup<String>(
+        groupValue: UserManager.tryNormalizeCopyApiHost(value.text),
+        onChanged: (host) {
+          if (host == null) return;
+          FocusScope.of(context).unfocus();
+          _copyApiHostController.text = host;
+        },
+        child: Column(
+          children: [
+            for (final host in hosts)
+              RadioListTile<String>(
+                value: host,
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  host,
+                  style: tt.bodyMedium,
+                  textDirection: TextDirection.ltr,
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 

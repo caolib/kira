@@ -218,6 +218,24 @@ extension UserManagerAppSettingsPart on UserManager {
     _notifyListeners();
   }
 
+  /// 候选列表可重新获取，只进缓存。当前生效的地址仍由 setCopyApiHost 保存。
+  Future<void> cacheCopyApiHosts(List<String> hosts) async {
+    if (hosts.isEmpty) return;
+    _copyApiHostChoices = List.unmodifiable(hosts);
+    _notifyListeners();
+    try {
+      await AppStorage.cache.put(UserManager._copyApiHostsCacheKey, hosts);
+    } catch (error, stack) {
+      unawaited(
+        AppLogger.instance.recordWarning(
+          error,
+          stackTrace: stack,
+          source: 'copy_api_hosts.write',
+        ),
+      );
+    }
+  }
+
   Future<void> setCopyLoginHost(String value) async {
     final normalized = UserManager.normalizeCopyLoginHost(value);
     if (_copyLoginHost == normalized) return;

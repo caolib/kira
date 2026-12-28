@@ -135,6 +135,7 @@ class UserManager extends ChangeNotifier {
   static const _keyDiscoverSource = 'discover_source';
   static const _keySearchTabIndex = 'search_tab_index';
   static const _keyCopyApiHost = 'copy_api_host';
+  static const _copyApiHostsCacheKey = 'copy_api_hosts';
   static const _keyCopyLoginHost = 'copy_login_host';
   static const _keyCustomCopyLoginHosts = 'copy_login_custom_hosts';
   static const _keyHotWebHost = 'hot_web_host';
@@ -190,6 +191,7 @@ class UserManager extends ChangeNotifier {
   /// 搜索页当前标签：0 = 搜索，1 = 发现。与 [lastNavKey] 同理，冷启动恢复。
   int _searchTabIndex = 0;
   String _copyApiHost = defaultCopyApiHost;
+  List<String> _copyApiHostChoices = const [];
   String _copyLoginHost = defaultCopyLoginHost;
 
   /// 用户自定义的拷贝网页域名（内置 [copyLoginHostOptions] 之外）。
@@ -353,6 +355,7 @@ class UserManager extends ChangeNotifier {
   /// 搜索页上次停留的标签（0 = 搜索，1 = 发现）。
   int get searchTabIndex => _searchTabIndex;
   String get copyApiHost => _copyApiHost;
+  List<String> get copyApiHostChoices => _copyApiHostChoices;
   String get copyLoginHost => _copyLoginHost;
   List<String> get customCopyLoginHosts =>
       List.unmodifiable(_customCopyLoginHosts);
@@ -464,7 +467,7 @@ class UserManager extends ChangeNotifier {
   }
 
   static String normalizeCopyApiHost(String? value) =>
-      _normalizeHost(value, defaultCopyApiHost);
+      tryNormalizeCopyApiHost(value) ?? defaultCopyApiHost;
 
   /// 登录域名不做合法性校验（填什么由用户自己负责），仅去两端空白；
   /// 空值回落内置默认。
@@ -481,17 +484,21 @@ class UserManager extends ChangeNotifier {
     return trimmed.isEmpty ? defaultHotWebHost : trimmed;
   }
 
-  static String _normalizeHost(String? value, String fallback) {
+  /// 解析远程候选时跳过无效项，避免把默认地址当作接口返回值。
+  static String? tryNormalizeCopyApiHost(String? value) {
     final trimmed = value?.trim() ?? '';
-    if (trimmed.isEmpty) return fallback;
+    if (trimmed.isEmpty || trimmed.contains(RegExp(r'\s'))) return null;
 
     final rawUri = trimmed.contains('://') ? trimmed : 'https://$trimmed';
     final uri = Uri.tryParse(rawUri);
-    if (uri == null || uri.host.isEmpty) return fallback;
+    if (uri == null ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        (uri.scheme != 'http' && uri.scheme != 'https')) {
+      return null;
+    }
 
     final host = uri.host.trim().toLowerCase();
-    if (host.isEmpty || host.contains(' ')) return fallback;
-
     final authorityHost = host.contains(':') && !host.startsWith('[')
         ? '[$host]'
         : host;

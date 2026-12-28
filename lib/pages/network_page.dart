@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,7 +12,6 @@ import '../api/api_transport.dart'
         defaultCopyVersionCode,
         copyLoginHostOptions,
         hotWebHostOptions;
-import '../api/copy_settings_remote.dart';
 import '../l10n/app_localizations.dart';
 import '../models/network_settings.dart';
 import '../models/user_manager.dart';
@@ -66,6 +64,7 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
   final _copyApiHostController = TextEditingController();
   final _copyAppVersionController = TextEditingController();
   final _copyVersionCodeController = TextEditingController();
+  final _savedCopyValues = <TextEditingController, String>{};
   final _customLoginHostController = TextEditingController();
   final _customHotWebHostController = TextEditingController();
 
@@ -97,9 +96,7 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
   void initState() {
     super.initState();
     _proxyAddressController.text = _manualProxyAddress;
-    _copyApiHostController.text = _user.copyApiHost;
-    _copyAppVersionController.text = _user.copyAppVersion;
-    _copyVersionCodeController.text = _user.copyVersionCode;
+    _syncCopyFields();
     _manualProxyType = _user.networkProxyType;
     _user.addListener(_onChanged);
     _latencyTester.addListener(_onLatencyChanged);
@@ -175,7 +172,23 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
   }
 
   void _onChanged() {
-    if (mounted) setState(() {});
+    if (mounted) setState(_syncCopyFields);
+  }
+
+  // 启动时的远程更新可能晚于页面打开，只同步尚未编辑的输入框。
+  void _syncCopyFields() {
+    void sync(TextEditingController controller, String value) {
+      final previous = _savedCopyValues[controller];
+      if (previous == value) return;
+      if (previous == null || controller.text == previous) {
+        controller.text = value;
+      }
+      _savedCopyValues[controller] = value;
+    }
+
+    sync(_copyApiHostController, _user.copyApiHost);
+    sync(_copyAppVersionController, _user.copyAppVersion);
+    sync(_copyVersionCodeController, _user.copyVersionCode);
   }
 
   // ─────────────────────────────────────────────────────────────────────
