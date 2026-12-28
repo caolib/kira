@@ -70,7 +70,7 @@ Do **not** "fix" this by giving `MainActivity` a LAUNCHER intent-filter: that ad
 
 ### 功能与验收边界
 
-- iOS 两类下载固定使用私有目录，仅保证前台下载与持久队列重启续传；容器路径移动的离线读取策略见 [存储指南](persistence-and-cache.md)。系统挂起、强杀期间不保证下载或定时备份运行；回前台重新触发备份调度检查。
+- iOS 两类下载固定使用私有目录，仅保证前台下载与持久队列重启续传；容器路径变化后，漫画通过 `lib/utils/downloaded_file_path.dart` 的 `DownloadedFilePath.resolve` 在当前下载目录内重定位，小说按当前根目录和相对路径读取。系统挂起、强杀期间不保证下载或定时备份运行；回前台重新触发备份调度检查。
 - 阅读器保留触摸翻页、常亮与安全区，不展示 Android 音量拦截或 Monet 设置。WebP 保存先转 PNG，普通图片保存系统照片库而非命名相册；iPad 分享传有效 popover 锚点。
 - 注册 `kira` URL scheme，使用 Flutter/GoRouter 默认深链处理。HTTPS 落地页是否直接拉起应用还取决于网站；未配置 AASA/Associated Domains，不承诺 Universal Links。
 - EPUB 系统打开需分别验收冷启动和后台唤醒：Android 文件管理器传入带读取授权的 `application/epub+zip` 文档，iOS「文件」传入 EPUB URL。另用测试文件检查链接授权跨冷启动，以及仅在勾选后删除原件；平台插件模拟测试不替代该验收。

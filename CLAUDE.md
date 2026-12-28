@@ -84,7 +84,7 @@ git diff --exit-code -- pubspec.lock
 
 ## 持久化、备份与安全
 
-- 涉及用户偏好、缓存、凭据、阅读历史等存储改动，先读 `docs/persistence-and-cache.md`，按 `AppStorage.memory/cache/preferences`、键名前缀与排除边界选择后端。
+- 涉及用户偏好、缓存、凭据、阅读历史等存储改动，先核对所属 store 的读写和清理逻辑，按 `AppStorage.memory/cache/preferences`、键名前缀与备份排除边界选择后端。
 - 新增/修改可备份偏好或 `BackupSchema` 时，逐项核对所属 store 的实际 `get*/set*` 类型与备份分类；ARGB 颜色登记为 `int`，单项类型错配会阻断整个备份。
 - 备份回归通过真实 store setter 写入非默认值，再验证导出→解析→恢复→重载；可空字段同时覆盖未设置/清除，避免默认值未落盘掩盖类型错配。
 - 凭据统一经 `SecureCredentialStore` 存入应用私有 SharedPreferences **明文**；类名与 `secure_mirror_*` 是兼容名称，不代表加密。已不使用运行时 Keystore/Keychain 或 `flutter_secure_storage`。
@@ -98,7 +98,7 @@ git diff --exit-code -- pubspec.lock
 | 修改 API、缓存仓库、模型序列化、UserManager 偏好归属/通知，或拷贝登录与签名密钥注入 | `docs/architecture.md` |
 | 修改轻小说功能、本地 EPUB、阅读/鉴权/下载交互 | `docs/novel.md` |
 | 新建/抽取复用组件 | `docs/widgets.md` |
-| 修改存储、备份或恢复 | `docs/persistence-and-cache.md` |
+| 修改存储、备份或恢复 | `lib/utils/app_storage.dart` 的 `AppStorage`、`lib/backup/backup_category.dart` 的 `BackupSchema` |
 | Windows/Android/iOS 构建报错、修改 iOS 工程或构建流程、改 `windows/CMakeLists.txt`、添加媒体依赖 | `docs/platform-build.md` |
 | 修改 `.github/workflows/`、发布脚本或 `release.json` 协议 | `docs/release-manifest.md`、`docs/platform-build.md` |
 
