@@ -16,6 +16,7 @@ import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/comic_detail_page.dart';
 import 'package:kira/repositories/comic_detail_repository.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/utils/app_storage.dart';
 import 'package:kira/utils/download_manager.dart';
 import 'package:kira/utils/reading_history.dart';
 import 'package:kira/widgets/app_sheet.dart';
@@ -44,7 +45,7 @@ class _Paths extends PathProviderPlatform {
 class _Manga extends Fake implements MangaApi {
   _Manga({this.total = 200, this.hasGroup = true, this.brief});
 
-  final int total;
+  int total;
   final bool hasGroup;
   final String? brief;
   final offsets = <int>[];
@@ -79,8 +80,12 @@ class _Manga extends Fake implements MangaApi {
     );
   }
 
-  Chapter chapter(int i) =>
-      Chapter(uuid: 'chapter-$i', index: i, name: '章节 $i');
+  Chapter chapter(int i) => Chapter(
+    uuid: 'chapter-$i',
+    index: i,
+    name: '章节 $i',
+    next: i + 1 < total ? 'chapter-${i + 1}' : null,
+  );
 }
 
 class _TimelineManga extends _Manga {
@@ -676,6 +681,116 @@ void main() {
     await tester.pump();
   }
 
+  Future<void> goToPage(WidgetTester tester, int page) async {
+    await tester.tap(find.widgetWithText(FilledButton, '$page'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('下拉只强刷详情和眼前的历史页，不跳到阅读进度或清空其他页', (tester) async {
+    screen(tester, const Size(480, 920));
+    final manga = _TimelineManga();
+    await readChapter(201, listPage: 2);
+    await openDetail(tester, manga);
+    await goToPage(tester, 2);
+    await goToPage(tester, 1);
+    expect(manga.offsets, [200, 100, 0]);
+    await refresh(tester);
+    await tester.pumpAndSettle();
+    expect(card(0), findsOneWidget);
+    expect(manga.details, 2);
+    expect(manga.offsets, [200, 100, 0, 0]);
+    await goToPage(tester, 2);
+    await goToPage(tester, 3);
+    expect(manga.offsets, [200, 100, 0, 0]);
+    await tester.pumpWidget(const SizedBox());
+    await openDetail(tester, manga);
+    expect(manga.details, 2);
+    expect(manga.offsets, [200, 100, 0, 0, 200]);
+  });
+
+  testWidgets('末页查到第 301 话后翻回历史页不会丢掉第 4 页，缩减时下拉回退到可用末页', (tester) async {
+    screen(tester, const Size(480, 920));
+    final manga = _Manga(total: 300);
+    await openDetail(tester, manga);
+    manga.total = 301;
+    await goToPage(tester, 3);
+    await goToPage(tester, 1);
+    expect(find.text('默认(301)'), findsOneWidget);
+    await goToPage(tester, 4);
+    expect(card(300), findsOneWidget);
+    manga.total = 190;
+    await refresh(tester);
+    await tester.pumpAndSettle();
+    expect(card(100), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '3'), findsNothing);
+    await goToPage(tester, 1);
+    expect(manga.offsets, [0, 200, 300, 100, 0]);
+  });
+
+  testWidgets('重进、翻页和收藏查询不续期，详情过期后仍复用历史页', (tester) async {
+    screen(tester, const Size(480, 920));
+    final manga = _TimelineManga();
+    await openDetail(tester, manga);
+    final repo = ComicDetailRepository(_pathWord);
+    final key = AppStorage.cache.fullKey(repo.cacheKey);
+    final snapshot = (await repo.loadFromCache())!.toJson();
+    await AppStorage.cache.put(
+      repo.cacheKey,
+      snapshot,
+      ttl: const Duration(hours: 1),
+    );
+    final before = await AppStorage.preferences.getJson(key);
+    await goToPage(tester, 2);
+    await tester.pumpWidget(const SizedBox());
+    await openDetail(tester, manga);
+    expect(card(0), findsOneWidget);
+    expect(manga.details, 1);
+    expect(manga.queries, 2);
+    expect(manga.offsets, [0, 100]);
+    final after = await AppStorage.preferences.getJson(key);
+    expect(
+      after[AppPersistentCache.expiresAtKey],
+      before[AppPersistentCache.expiresAtKey],
+    );
+    await AppStorage.cache.put(
+      repo.cacheKey,
+      snapshot,
+      ttl: const Duration(seconds: -1),
+    );
+    await goToPage(tester, 2);
+    expect(await repo.loadFromCache(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await openDetail(tester, manga);
+    expect(manga.details, 2);
+    expect(manga.offsets, [0, 100]);
+    expect(card(0), findsOneWidget);
+  });
+
+  testWidgets('读到历史页最后一话时重进和下拉不偷拉末页，保留下一话入口', (tester) async {
+    screen(tester, const Size(480, 920));
+    final manga = _Manga(total: 250);
+    await openDetail(tester, manga);
+    await goToPage(tester, 2);
+    await tester.pumpWidget(const SizedBox());
+    await ReadingHistory.save(
+      pathWord: _pathWord,
+      chapterUuid: 'chapter-199',
+      chapterName: '章节 199',
+      chapterListPage: 1,
+      page: 10,
+      totalPage: 10,
+    );
+    await openDetail(tester, manga);
+    expect(manga.offsets, [0, 100]);
+    expect(find.byKey(const ValueKey('comic_next_action')), findsOneWidget);
+    await refresh(tester);
+    await tester.pumpAndSettle();
+    expect(manga.offsets, [0, 100, 100]);
+    expect(find.byKey(const ValueKey('comic_next_action')), findsOneWidget);
+    await goToPage(tester, 3);
+    expect(manga.offsets, [0, 100, 100, 200]);
+  });
+
   FilledButton collectButton(WidgetTester tester) =>
       tester.widget<FilledButton>(
         find.ancestor(
@@ -1156,7 +1271,7 @@ void main() {
     expect(find.text('2022-02-01 – 2022-02-08，历经 7 天'), findsOneWidget);
     expect(find.text('至今'), findsNothing);
     expect(find.text('0.07 天/话'), findsOneWidget);
-    expect(find.textContaining('距上次更新'), findsNothing);
+    expect(find.textContaining(RegExp(r'已 \d+ 天未更新')), findsNothing);
     expect(find.byKey(const ValueKey('timeline-bar-2022-02-01')), findsNothing);
     expect(find.text('全部记录'), findsNothing);
     await tester.scrollUntilVisible(
@@ -1193,7 +1308,7 @@ void main() {
     expect(find.text('2022-03-01 – 2022-03-08，历经 7 天'), findsOneWidget);
     expect(find.text('至今'), findsOneWidget);
     expect(find.text('3.5 天/话'), findsOneWidget);
-    expect(find.textContaining('距上次更新'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'已 \d+ 天未更新')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('timeline-bar-2022-03-08')));
     await tester.pumpAndSettle();
     final day = find.byKey(const ValueKey('timeline-day-2022-03-08'));
@@ -1215,7 +1330,7 @@ void main() {
     final manga = _TimelineManga(latestId: 'chapter-202', status: '已完結');
     await openDetail(tester, manga);
     await openTimeline(tester);
-    expect(find.textContaining('距上次更新'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'已 \d+ 天未更新')), findsOneWidget);
     expect(find.text('至今'), findsOneWidget);
     expect(find.textContaining('预计'), findsNothing);
     expect(manga.offsets, [200]);
@@ -1240,7 +1355,7 @@ void main() {
         verified ? findsOneWidget : findsNothing,
       );
       expect(
-        find.textContaining('距上次更新'),
+        find.textContaining(RegExp(r'已 \d+ 天未更新')),
         verified ? findsOneWidget : findsNothing,
       );
       expect(manga.offsets, [200]);

@@ -2,7 +2,9 @@ import '../api/api_client.dart';
 import '../models/cached_repository.dart';
 import '../models/chapter.dart';
 import '../models/comic.dart' hide Theme;
+import '../utils/app_storage.dart';
 import '../utils/json_helpers.dart';
+import 'comic_chapter_pages.dart';
 
 /// Wraps the comic detail data for cache storage.
 class ComicDetailData {
@@ -27,27 +29,27 @@ class ComicDetailData {
 
   factory ComicDetailData.fromJson(Map<String, dynamic> json) =>
       ComicDetailData(
-        comic: Comic.fromJson(Map<String, dynamic>.from(json['comic'])),
-        chapters:
-            (json['chapters'] as List?)
-                ?.map((j) => Chapter.fromJson(Map<String, dynamic>.from(j)))
-                .toList() ??
-            [],
-        selectedGroup: json['selectedGroup']?.toString() ?? 'default',
-        chapterPage: json['chapterPage'] as int? ?? 0,
-        chapterTotal: json['chapterTotal'] as int? ?? 0,
-        isCollected: json['isCollected'] == true,
+        comic: Comic.fromJson(jsonMap(json, 'comic') ?? {}),
+        chapters: jsonList(
+          json,
+          'chapters',
+        ).whereType<Map<String, dynamic>>().map(Chapter.fromJson).toList(),
+        selectedGroup: jsonString(json, 'selectedGroup', fallback: 'default'),
+        chapterPage: jsonInt(json, 'chapterPage'),
+        chapterTotal: jsonInt(json, 'chapterTotal'),
+        isCollected: jsonBool(json, 'isCollected'),
         collectScope: jsonString(json, 'collectScope').nullIfEmpty(),
       );
 
-  Map<String, dynamic> toJson() => {
-    'comic': comic.toJson(),
+  Map<String, dynamic> toJson() => {'comic': comic.toJson(), ..._viewJson()};
+
+  Map<String, dynamic> _viewJson() => {
     'chapters': chapters.map((c) => c.toJson()).toList(),
     'selectedGroup': selectedGroup,
     'chapterPage': chapterPage,
     'chapterTotal': chapterTotal,
     'isCollected': isCollected,
-    if (collectScope != null) 'collectScope': collectScope,
+    'collectScope': collectScope,
   };
 }
 
@@ -55,14 +57,10 @@ class ComicDetailData {
 ///
 /// Takes [pathWord] as a constructor parameter to build a per-comic cache key.
 class ComicDetailRepository extends CachedRepository<ComicDetailData> {
-  /// TTL 门控窗口：6h 内再进同一本漫画，详情接口静默跳过、直接读缓存。
-  ///
-  /// 章节列表与收藏态不受门控影响，页面每次仍会单独拉新。本条目同时承载
-  /// 章节页快照（页面 `_saveCache` 回写），任何一次回写都会刷新 TTL；6h
-  /// 未被打开的条目由 TTL 清理，避免每本开过的漫画永久占存储。
+  /// 只从详情接口成功返回时计时，翻页和收藏回写不续期。
   static const cacheTtl = Duration(hours: 6);
 
-  ComicDetailRepository(String pathWord)
+  ComicDetailRepository(this.pathWord)
     : super(
         cacheKey: 'comic_detail_$pathWord',
         ttl: cacheTtl,
@@ -71,14 +69,25 @@ class ComicDetailRepository extends CachedRepository<ComicDetailData> {
         serialize: (d) => d.toJson(),
       );
 
+  final String pathWord;
   final _api = ApiClient();
+  final _groups = <String, ComicChapterPages>{};
+
+  ComicChapterPages chapters(String group) =>
+      _groups.putIfAbsent(group, () => ComicChapterPages(pathWord, group));
+
+  Future<void> saveView(ComicDetailData data) =>
+      AppStorage.cache.updateFields(cacheKey, data._viewJson());
 
   @override
   Future<ComicDetailData> fetchFromApi() async {
-    // Only fetches the comic detail; chapters and collect state are loaded
-    // separately by the page. The page will call saveToCache after assembling
-    // the full data.
-    final comic = await _api.manga.getComicDetail(_pathWord);
+    final comic = await _api.manga.getComicDetail(pathWord);
+    final groups = comic.groups;
+    if (groups != null) {
+      for (final entry in groups.entries) {
+        await chapters(entry.key).updateTotal(entry.value.count);
+      }
+    }
     return ComicDetailData(
       comic: comic,
       chapters: [],
@@ -88,6 +97,4 @@ class ComicDetailRepository extends CachedRepository<ComicDetailData> {
       isCollected: false,
     );
   }
-
-  String get _pathWord => cacheKey.replaceFirst('comic_detail_', '');
 }

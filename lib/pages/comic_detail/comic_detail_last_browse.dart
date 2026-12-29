@@ -35,6 +35,9 @@ extension _ComicDetailLastBrowse on _ComicDetailPageState {
   }
 
   String _truncateNextChapterName(String name) {
+    if (name.isEmpty) {
+      return AppLocalizations.of(context)!.readerTapActionNextChapter;
+    }
     return _truncateChapterName(
       name,
       maxLength: _ComicDetailPageState._nextChapterNameMaxLength,
@@ -52,7 +55,7 @@ extension _ComicDetailLastBrowse on _ComicDetailPageState {
     return '${chars.take(maxLength).toString()}...';
   }
 
-  Future<void> _syncNextBrowseChapter() async {
+  Future<void> _syncNextBrowseChapter({required bool cacheOnly}) async {
     if (!mounted) return;
 
     // 切组再切回时分组和 UUID 都可能相同，预取只能更新它所属的那次目录。
@@ -62,24 +65,33 @@ extension _ComicDetailLastBrowse on _ComicDetailPageState {
         : null;
     var nextChapter = _chapterByUuid(nextUuid);
     var nextPage = _chapterPage;
-    if (nextUuid != null && nextChapter == null && nextPage + 1 < _totalPages) {
+    if (nextUuid != null &&
+        nextUuid.isNotEmpty &&
+        nextChapter == null &&
+        nextPage + 1 < _totalPages) {
       nextPage++;
-      final group = _selectedGroup;
-      final cacheKey = '$group:$nextPage';
       try {
-        final result =
-            _chapterPageCache[cacheKey] ??
-            await _api.manga.getChapterList(
-              widget.pathWord,
-              group: group,
-              offset: nextPage * _ComicDetailPageState._pageSize,
+        final result = await _repo
+            .chapters(_selectedGroup)
+            .load(
+              nextPage,
+              isCurrent: () => mounted && request == _nextBrowseRequest,
+              cacheOnly: cacheOnly,
             );
         if (!mounted || request != _nextBrowseRequest) return;
-        _chapterPageCache[cacheKey] = result;
-        for (final chapter in result.list) {
-          if (chapter.uuid == nextUuid) {
-            nextChapter = chapter;
-            break;
+        if (result == null) {
+          // 有明确的下一话 ID 时无需为按钮标题额外拉取末页。
+          nextChapter = Chapter(
+            uuid: nextUuid,
+            index: nextPage * ComicChapterPages.pageSize,
+            name: '',
+          );
+        } else {
+          for (final chapter in result.list) {
+            if (chapter.uuid == nextUuid) {
+              nextChapter = chapter;
+              break;
+            }
           }
         }
       } catch (e, stack) {

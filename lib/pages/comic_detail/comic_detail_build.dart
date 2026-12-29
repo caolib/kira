@@ -3,12 +3,11 @@ part of '../comic_detail_page.dart';
 extension _ComicDetailUiBuilders on _ComicDetailPageState {
   Future<void> _refresh() async {
     _exitSelectionMode();
-    // 清缓存的同时作废旧目录和预取，避免详情返回前缓存被旧请求重新填满。
+    // 只作废在途请求，其他页仍可复用。
     ++_chapterRequest;
     ++_nextBrowseRequest;
     _loadingChapters = _keepShowingCachedChapters = false;
-    _chapterPageCache.clear();
-    await _loadComic();
+    await _loadComic(forceRefresh: true);
   }
 
   Widget _buildGroupSegments(Comic comic) {
@@ -19,7 +18,7 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
             (e) => ButtonSegment(
               value: e.key,
               label: Text(
-                '${e.value.name}(${e.value.count})',
+                '${e.value.name}(${_repo.chapters(e.key).knownTotal ?? e.value.count})',
                 style: const TextStyle(fontSize: 13),
               ),
             ),

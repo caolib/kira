@@ -116,6 +116,27 @@ class AppPersistentCache {
     return put(key, data, ttl: ttl);
   }
 
+  /// Patch a live, TTL-backed object without extending its original lifetime.
+  /// Do not recreate an entry that expired or was cleared while a page was open.
+  Future<void> updateFields(String key, Map<String, dynamic> fields) async {
+    final prefs = await AppStorage.sharedPreferences();
+    final cacheKey = fullKey(key);
+    final raw = prefs.getString(cacheKey);
+    if (raw == null) return;
+    final entry = jsonDecode(raw);
+    if (entry is! Map<String, dynamic>) return;
+    final expiresAt = entry[expiresAtKey];
+    final data = entry[dataKey];
+    if (expiresAt is! int ||
+        expiresAt <= DateTime.now().millisecondsSinceEpoch ||
+        data is! Map<String, dynamic>) {
+      return;
+    }
+    data.addAll(fields);
+    final updated = jsonEncode(entry);
+    if (updated != raw) await prefs.setString(cacheKey, updated);
+  }
+
   Future<dynamic> get(String key) async {
     final prefs = await AppStorage.sharedPreferences();
     final cacheKey = fullKey(key);
