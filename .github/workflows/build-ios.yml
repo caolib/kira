@@ -81,6 +81,11 @@ jobs:
           VERIFY_SCRIPTS: ${{ needs.package-ios.outputs.scripts }}
         run: |
           set -euo pipefail
+          # Tag releases share the Android changelog; manual builds retain their supplied note.
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/tags/v*-beta* && -s docs/CHANGELOG-beta.md ]]; then
+            NOTE="$(<docs/CHANGELOG-beta.md)"
+            export NOTE
+          fi
           GITHUB_SHA="$(git rev-parse HEAD)" bash scripts/publish_ios_release.sh artifacts/ios-release \
             artifacts/ios-provenance-download/toolchain.txt \
             artifacts/ios-provenance-download/native-lock.txt
