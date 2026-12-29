@@ -1,3 +1,4 @@
+import '../utils/json_helpers.dart';
 import 'chapter_comment.dart';
 
 class Chapter {
@@ -26,7 +27,7 @@ class Chapter {
     index: json['index'] ?? 0,
     name: json['name'] ?? '',
     size: json['size'] ?? 0,
-    datetimeCreated: json['datetime_created'],
+    datetimeCreated: jsonString(json, 'datetime_created').nullIfEmpty(),
     prev: json['prev'],
     next: json['next'],
     ordered: json['ordered'] ?? 0,
@@ -79,7 +80,7 @@ class ChapterDetail extends Chapter {
       index: chapter['index'] ?? 0,
       name: chapter['name'] ?? '',
       size: chapter['size'] ?? 0,
-      datetimeCreated: chapter['datetime_created'],
+      datetimeCreated: jsonString(chapter, 'datetime_created').nullIfEmpty(),
       prev: chapter['prev'],
       next: chapter['next'],
       ordered: chapter['ordered'] ?? 0,
@@ -94,7 +95,7 @@ class ChapterDetail extends Chapter {
         index: json['index'] ?? 0,
         name: json['name'] ?? '',
         size: json['size'] ?? 0,
-        datetimeCreated: json['datetime_created'],
+        datetimeCreated: jsonString(json, 'datetime_created').nullIfEmpty(),
         prev: json['prev'],
         next: json['next'],
         ordered: json['ordered'] ?? 0,

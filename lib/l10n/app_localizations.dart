@@ -5274,6 +5274,108 @@ abstract class AppLocalizations {
   /// **'{years}年前'**
   String relativeTimeYearsAgo(int years);
 
+  /// No description provided for @timelineTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新时间线'**
+  String get timelineTitle;
+
+  /// No description provided for @timelineChapterRange.
+  ///
+  /// In zh, this message translates to:
+  /// **'{first} – {last}，共 {count} 话'**
+  String timelineChapterRange(String first, String last, int count);
+
+  /// No description provided for @timelineDateRange.
+  ///
+  /// In zh, this message translates to:
+  /// **'{start} – {end}，历经 {days} 天'**
+  String timelineDateRange(String start, String end, int days);
+
+  /// No description provided for @timelineUnnamed.
+  ///
+  /// In zh, this message translates to:
+  /// **'未命名章节'**
+  String get timelineUnnamed;
+
+  /// No description provided for @timelineChapters.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 话'**
+  String timelineChapters(int count);
+
+  /// No description provided for @timelineSinceLatest.
+  ///
+  /// In zh, this message translates to:
+  /// **'已 {days} 天未更新'**
+  String timelineSinceLatest(int days);
+
+  /// No description provided for @timelineInterval.
+  ///
+  /// In zh, this message translates to:
+  /// **'间隔 {days} 天'**
+  String timelineInterval(int days);
+
+  /// No description provided for @timelineUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'日期暂不可用'**
+  String get timelineUnavailable;
+
+  /// No description provided for @timelineNoDates.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前来源未提供可用日期'**
+  String get timelineNoDates;
+
+  /// No description provided for @timelineUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'日期未知'**
+  String get timelineUnknown;
+
+  /// No description provided for @timelinePageAverage.
+  ///
+  /// In zh, this message translates to:
+  /// **'本页平均'**
+  String get timelinePageAverage;
+
+  /// No description provided for @timelineDaysPerChapter.
+  ///
+  /// In zh, this message translates to:
+  /// **'{days} 天/话'**
+  String timelineDaysPerChapter(String days);
+
+  /// No description provided for @timelineIntervalAxis.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新间隔（天）'**
+  String get timelineIntervalAxis;
+
+  /// No description provided for @timelineUntilNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'至今'**
+  String get timelineUntilNow;
+
+  /// No description provided for @timelineExpected.
+  ///
+  /// In zh, this message translates to:
+  /// **'预计下次更新 {date}（还有 {days} 天）'**
+  String timelineExpected(String date, int days);
+
+  /// No description provided for @timelineExpectedToday.
+  ///
+  /// In zh, this message translates to:
+  /// **'预计今天更新（{date}）'**
+  String timelineExpectedToday(String date);
+
+  /// No description provided for @timelineOverdue.
+  ///
+  /// In zh, this message translates to:
+  /// **'原预计 {date} 更新，已过 {days} 天'**
+  String timelineOverdue(String date, int days);
+
   /// No description provided for @comicDetailCommentsUnavailable.
   ///
   /// In zh, this message translates to:

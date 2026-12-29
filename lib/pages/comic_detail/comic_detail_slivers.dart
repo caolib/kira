@@ -163,47 +163,33 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
   );
 
   List<Widget> _buildChapterControls(ColorScheme cs, Comic comic) {
+    final paged = _totalPages > 1;
+    final groups = comic.groups?.isNotEmpty == true
+        ? _buildGroupSegments(comic)
+        : null;
+    const groupPadding = EdgeInsets.fromLTRB(
+      AppSpacing.lg,
+      AppSpacing.md,
+      AppSpacing.lg,
+      0,
+    );
     return [
-      // ── 分组切换 ──
-      if (comic.groups != null && comic.groups!.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: _totalPages <= 1
-              // 无分页时把排序按钮放到分组按钮后面，节省空间
-              ? Row(
-                  children: [
-                    Expanded(child: _buildGroupSegments(comic)),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 160),
-                      child: _refreshingComic
-                          ? const Padding(
-                              key: ValueKey('comic_detail_refreshing'),
-                              padding: EdgeInsets.only(left: 8),
-                              child: SizedBox.square(
-                                dimension: 38,
-                                child: Center(
-                                  child: SizedBox.square(
-                                    dimension: 22,
-                                    child: ExpressiveLoadingIndicator(),
-                                  ),
-                                ),
-                              ),
-                            )
-                          : const SizedBox.shrink(
-                              key: ValueKey('comic_detail_not_refreshing'),
-                            ),
-                    ),
-                    _buildChapterListActions(cs),
-                  ],
-                )
-              : _buildGroupSegments(comic),
-        ),
-      // ── 分页 + 排序 ──
-      if (_totalPages > 1)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
-          child: Row(
-            children: [
+      if (paged && groups != null)
+        Padding(padding: groupPadding, child: groups),
+      Padding(
+        padding: paged
+            ? const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.sm,
+              )
+            : groupPadding,
+        child: Row(
+          children: [
+            if (!paged)
+              Expanded(child: groups ?? const SizedBox.shrink())
+            else
               Expanded(
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -254,30 +240,30 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
                   ),
                 ),
               ),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 160),
-                child: _refreshingComic
-                    ? const Padding(
-                        key: ValueKey('comic_detail_refreshing'),
-                        padding: EdgeInsets.only(left: 8),
-                        child: SizedBox.square(
-                          dimension: 38,
-                          child: Center(
-                            child: SizedBox.square(
-                              dimension: 22,
-                              child: ExpressiveLoadingIndicator(),
-                            ),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 160),
+              child: _refreshingComic
+                  ? const Padding(
+                      key: ValueKey('comic_detail_refreshing'),
+                      padding: EdgeInsets.only(left: 8),
+                      child: SizedBox.square(
+                        dimension: 38,
+                        child: Center(
+                          child: SizedBox.square(
+                            dimension: 22,
+                            child: ExpressiveLoadingIndicator(),
                           ),
                         ),
-                      )
-                    : const SizedBox.shrink(
-                        key: ValueKey('comic_detail_not_refreshing'),
                       ),
-              ),
-              _buildChapterListActions(cs),
-            ],
-          ),
+                    )
+                  : const SizedBox.shrink(
+                      key: ValueKey('comic_detail_not_refreshing'),
+                    ),
+            ),
+            _buildChapterListActions(cs),
+          ],
         ),
+      ),
       _buildDownloadToolbar(),
     ];
   }

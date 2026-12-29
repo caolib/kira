@@ -18,6 +18,7 @@ import 'package:kira/repositories/comic_detail_repository.dart';
 import 'package:kira/routing/app_router.dart';
 import 'package:kira/utils/download_manager.dart';
 import 'package:kira/utils/reading_history.dart';
+import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/book_brief.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,6 +28,7 @@ import '../search_page_test_support.dart' show installSearchImageCache;
 
 const _pathWord = 'test-comic';
 const _downloadedPathWord = 'downloaded-test-comic';
+const _timeline = '更新时间线';
 const _enable = '开启自动定位上次阅读章节';
 const _backToTop = '回到顶部';
 
@@ -71,12 +73,49 @@ class _Manga extends Fake implements MangaApi {
     offsets.add(offset);
     return (
       list: [
-        for (var i = offset; i < total && i < offset + limit; i++)
-          Chapter(uuid: 'chapter-$i', index: i, name: '章节 $i'),
+        for (var i = offset; i < total && i < offset + limit; i++) chapter(i),
       ],
       total: total,
     );
   }
+
+  Chapter chapter(int i) =>
+      Chapter(uuid: 'chapter-$i', index: i, name: '章节 $i');
+}
+
+class _TimelineManga extends _Manga {
+  _TimelineManga({this.latestId, this.latest, this.status}) : super(total: 203);
+
+  final String? latestId;
+  final Map<String, dynamic>? latest;
+  final String? status;
+  int details = 0;
+  int queries = 0;
+
+  @override
+  Future<Comic> getComicDetail(String pathWord) async {
+    details++;
+    return (await super.getComicDetail(pathWord)).copyWith(
+      status: status == null ? null : {'display': status},
+      lastChapterId: latestId,
+      lastChapter: latest,
+      lastChapterName: '章节 202',
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> getComicQuery(String pathWord) async {
+    queries++;
+    return {};
+  }
+
+  @override
+  Chapter chapter(int i) => Chapter(
+    uuid: 'chapter-$i',
+    index: i,
+    name: '章节 $i',
+    datetimeCreated: '2022-0${i ~/ 100 + 1}-${i % 100 == 0 ? '01' : '08'}',
+  );
 }
 
 class _GroupedManga extends _Manga {
@@ -276,6 +315,7 @@ void main() {
     _Manga manga, {
     bool reduceMotion = false,
     bool settle = true,
+    double textScale = 1,
     Brightness brightness = Brightness.light,
     Widget child = const ComicDetailPage(pathWord: _pathWord),
   }) async {
@@ -286,9 +326,10 @@ void main() {
         wrapInScaffold: false,
         theme: ThemeData(brightness: brightness),
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(disableAnimations: reduceMotion),
+          data: MediaQuery.of(context).copyWith(
+            disableAnimations: reduceMotion,
+            textScaler: TextScaler.linear(textScale),
+          ),
           child: child!,
         ),
       ),
@@ -298,6 +339,26 @@ void main() {
     } else {
       await tester.pump();
     }
+  }
+
+  final calendar = find.widgetWithIcon(
+    FilledButton,
+    Icons.calendar_month_outlined,
+  );
+
+  Future<void> openTimeline(WidgetTester tester) async {
+    await tester.tap(
+      find.byTooltip(_timeline),
+      kind: tester.view.physicalSize.aspectRatio > 1
+          ? PointerDeviceKind.mouse
+          : PointerDeviceKind.touch,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> closeTimeline(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
+    await tester.pumpAndSettle();
   }
 
   for (final size in [const Size(375, 667), const Size(840, 420)]) {
@@ -344,8 +405,13 @@ void main() {
             }
           }
 
+          expectButton(calendar);
           expectButton(sortButton);
           expectButton(locateButton);
+          expect(
+            visibleRect(sortButton).left - visibleRect(calendar).right,
+            10,
+          );
           expect(
             visibleRect(locateButton).left - visibleRect(sortButton).right,
             10,
@@ -672,7 +738,9 @@ void main() {
     final delayed = manga.delayNextPage = Completer<void>();
     await refresh(tester);
     expect(manga.delayNextPage, isNull);
+    expect(tester.widget<FilledButton>(calendar).onPressed, isNull);
     await refresh(tester);
+    expect(tester.widget<FilledButton>(calendar).onPressed, isNotNull);
     manga.queries.last.complete({'collect': 1});
     await tester.pumpAndSettle();
     final count = manga.queries.length;
@@ -1054,7 +1122,7 @@ void main() {
     expect(find.text('下载中心测试页'), findsOneWidget);
   });
 
-  testWidgets('短目录不产生额外滚动，无分组且不分页时隐藏两种按钮', (tester) async {
+  testWidgets('无分组单页保留时间线、排序和定位，短目录不产生额外滚动', (tester) async {
     screen(tester, const Size(375, 667));
     await openDetail(tester, _Manga(total: 1, hasGroup: false));
     final position = tester
@@ -1063,7 +1131,172 @@ void main() {
     expect(position.maxScrollExtent, 0);
     expect(tester.getSize(card(0)).height, chapterTileExtent(1));
     expect(find.byTooltip(_backToTop), findsNothing);
-    expect(find.byTooltip('正序（旧→新）'), findsNothing);
-    expect(find.byTooltip(_enable), findsNothing);
+    expect(find.byTooltip('正序（旧→新）').hitTestable(), findsOneWidget);
+    expect(find.byTooltip(_enable).hitTestable(), findsOneWidget);
+    await openTimeline(tester);
+    expect(find.text('章节 0'), findsWidgets);
+    expect(find.text('日期暂不可用'), findsOneWidget);
+    expect(find.text('日期未知'), findsOneWidget);
+    await closeTimeline(tester);
+    expect(position.maxScrollExtent, 0);
   });
+
+  testWidgets('时间线按自动定位的历史页统计，翻页和倒序不串数据、不请求、不改变目录位置', (tester) async {
+    screen(tester, const Size(375, 812));
+    final manga = _TimelineManga(latestId: 'chapter-202');
+    await settings.setAutoLocateLastReadChapter(true);
+    await readChapter(175, listPage: 1);
+    await openDetail(tester, manga);
+    expectHighlight(tester, 175);
+    final position = Scrollable.of(tester.element(card(175))).position;
+    final before = position.pixels;
+    expect(before, greaterThan(0));
+    await openTimeline(tester);
+    expect(find.text('章节 100 – 章节 199，共 100 话'), findsOneWidget);
+    expect(find.text('2022-02-01 – 2022-02-08，历经 7 天'), findsOneWidget);
+    expect(find.text('至今'), findsNothing);
+    expect(find.text('0.07 天/话'), findsOneWidget);
+    expect(find.textContaining('距上次更新'), findsNothing);
+    expect(find.byKey(const ValueKey('timeline-bar-2022-02-01')), findsNothing);
+    expect(find.text('全部记录'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('章节 100'),
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byType(AppSheet),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            ),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('章节 100').hitTestable(), findsOneWidget);
+    await closeTimeline(tester);
+    expect(position.pixels, before);
+    expect(card(175).hitTestable(), findsOneWidget);
+    expect(manga.offsets, [100]);
+
+    await tester.tap(find.widgetWithText(FilledButton, '3'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('正序（旧→新）'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(card(202)).dx,
+      lessThan(tester.getTopLeft(card(201)).dx),
+    );
+    await openTimeline(tester);
+    expect(find.text('章节 200 – 章节 202，共 3 话'), findsOneWidget);
+    expect(find.text('2022-03-01 – 2022-03-08，历经 7 天'), findsOneWidget);
+    expect(find.text('至今'), findsOneWidget);
+    expect(find.text('3.5 天/话'), findsOneWidget);
+    expect(find.textContaining('距上次更新'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('timeline-bar-2022-03-08')));
+    await tester.pumpAndSettle();
+    final day = find.byKey(const ValueKey('timeline-day-2022-03-08'));
+    double top(int i) => tester
+        .getTopLeft(find.descendant(of: day, matching: find.text('章节 $i')))
+        .dy;
+    expect(top(201), lessThan(top(202)));
+    await closeTimeline(tester);
+    expect(find.byIcon(Icons.arrow_downward), findsOneWidget);
+    expect(card(202).hitTestable(), findsOneWidget);
+    expect(manga.offsets, [100, 200]);
+    expect(manga.details, 1);
+    expect(manga.queries, 1);
+  });
+
+  testWidgets('完结漫画保留已等待天数，但不预计下一话', (tester) async {
+    screen(tester, const Size(375, 812));
+    await readChapter(202, listPage: 2);
+    final manga = _TimelineManga(latestId: 'chapter-202', status: '已完結');
+    await openDetail(tester, manga);
+    await openTimeline(tester);
+    expect(find.textContaining('距上次更新'), findsOneWidget);
+    expect(find.text('至今'), findsOneWidget);
+    expect(find.textContaining('预计'), findsNothing);
+    expect(manga.offsets, [200]);
+  });
+
+  for (final (source, id, nested, verified) in [
+    ('仅同名和阅读记录', null, null, false),
+    ('详情 UUID', null, {'uuid': 'chapter-202'}, true),
+    ('详情 ID', null, {'id': 'chapter-202'}, true),
+    ('详情 ID 冲突', 'chapter-202', {'uuid': 'chapter-100'}, false),
+  ]) {
+    testWidgets('末页时间线仅在最新章身份明确时展示距今天数：$source', (tester) async {
+      screen(tester, const Size(375, 812));
+      await readChapter(202, listPage: 2);
+      final manga = _TimelineManga(latestId: id, latest: nested);
+      await openDetail(tester, manga);
+      await openTimeline(tester);
+      expect(find.text('章节 200 – 章节 202，共 3 话'), findsOneWidget);
+      expect(find.text('至今'), verified ? findsOneWidget : findsNothing);
+      expect(
+        find.textContaining('预计'),
+        verified ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.textContaining('距上次更新'),
+        verified ? findsOneWidget : findsNothing,
+      );
+      expect(manga.offsets, [200]);
+    });
+  }
+
+  for (final size in [const Size(320, 700), const Size(640, 360)]) {
+    testWidgets('双倍字号分组可横滑，切组与翻页期间时间线禁用（$size）', (tester) async {
+      screen(tester, size);
+      final manga = _GroupedManga();
+      await openDetail(tester, manga, textScale: 2, reduceMotion: true);
+      final left = tester.getTopLeft(calendar);
+      final short = find.text('短篇(101)');
+      expect(short.hitTestable(), findsNothing);
+      await tester.drag(find.text('正篇(1)'), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+      expect(short.hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(calendar), left);
+      expect(calendar.hitTestable(), findsOneWidget);
+      expect(find.byTooltip('正序（旧→新）').hitTestable(), findsOneWidget);
+      expect(find.byTooltip(_enable).hitTestable(), findsOneWidget);
+      await tester.tap(short);
+      await tester.pump();
+      expect(tester.widget<FilledButton>(calendar).onPressed, isNull);
+      manga.pending['short']!.complete(
+        Chapter(
+          uuid: 's1',
+          index: 0,
+          name: '短篇第一话',
+          datetimeCreated: '2022-04-01',
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openTimeline(tester);
+      expect(find.textContaining('2022-04-01'), findsOneWidget);
+      await closeTimeline(tester);
+      await tester.tap(find.widgetWithText(FilledButton, '2'));
+      await tester.pump();
+      expect(tester.widget<FilledButton>(calendar).onPressed, isNull);
+      manga.pending['short']!.complete(
+        Chapter(
+          uuid: 's101',
+          index: 100,
+          name: '短篇末话',
+          datetimeCreated: '2022-04-08',
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openTimeline(tester);
+      expect(find.textContaining('2022-04-08'), findsOneWidget);
+      expect(find.textContaining('2022-04-01'), findsNothing);
+      await closeTimeline(tester);
+      expect(selectedGroup(tester), {'short'});
+      expect(short.hitTestable(), findsOneWidget);
+      expect(manga.requests, [('default', 0), ('short', 0), ('short', 100)]);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

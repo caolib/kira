@@ -12,7 +12,7 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
   }
 
   Widget _buildGroupSegments(Comic comic) {
-    return SegmentedButton<String>(
+    final segments = SegmentedButton<String>(
       showSelectedIcon: false,
       segments: comic.groups!.entries
           .map(
@@ -44,15 +44,66 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
     );
+    // 宽度足够时仍铺满分组区，窄栏和大字号只横滑分组，不挤压操作按钮。
+    return LayoutBuilder(
+      builder: (_, constraints) => SingleChildScrollView(
+        // 切到多页分组时该控件会换行，保留刚刚横滑到的分组。
+        key: PageStorageKey('comic-groups-${widget.pathWord}'),
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: constraints.maxWidth),
+          child: segments,
+        ),
+      ),
+    );
   }
 
   Widget _buildChapterListActions(ColorScheme cs) => Padding(
     padding: const EdgeInsets.only(left: AppSpacing.sm),
     child: Row(
       mainAxisSize: MainAxisSize.min,
-      children: [_buildSortButton(cs), _buildAutoLocateButton(cs)],
+      children: [
+        Tooltip(
+          message: AppLocalizations.of(context)!.timelineTitle,
+          child: FilledButton.tonal(
+            onPressed: _loadingChapters || _chapterListGroup != _selectedGroup
+                ? null
+                : _showChapterTimeline,
+            style: chapterListActionStyle(cs),
+            child: const Icon(
+              Icons.calendar_month_outlined,
+              size: AppIconSize.lg,
+            ),
+          ),
+        ),
+        _buildSortButton(cs),
+        _buildAutoLocateButton(cs),
+      ],
     ),
   );
+
+  Future<void> _showChapterTimeline() {
+    final comic = _comic!;
+    // 仅采用详情明确给出且不冲突的 ID，是否在本页最后更新日由时间线核对。
+    final latestIds = {
+      comic.lastChapterId?.trim() ?? '',
+      jsonString(comic.lastChapter, 'uuid').trim(),
+      jsonString(comic.lastChapter, 'id').trim(),
+    }..remove('');
+    return showUpdateTimelineSheet(
+      context,
+      timeline: UpdateTimeline.chapters(
+        _chapters,
+        latestChapterId: latestIds.length == 1 ? latestIds.single : null,
+        isFinished: const {
+          '已完结',
+          '已完結',
+          '完结',
+          '完結',
+        }.contains(jsonString(comic.status, 'display').trim()),
+      ),
+    );
+  }
 
   Widget _buildAutoLocateButton(ColorScheme cs) => ListenableBuilder(
     listenable: _readerSettings,
