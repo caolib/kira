@@ -39,7 +39,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('拷贝网页'), findsNothing);
+    expect(find.text('拷贝链接'), findsNothing);
     expect(find.text('mapi.login.test'), findsOneWidget);
     expect(find.text('节点 1'), findsNothing);
     expect(find.text('120 ms'), findsOneWidget);
@@ -56,7 +56,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('拷贝网页'), findsOneWidget);
+    expect(find.text('拷贝链接'), findsOneWidget);
     expect(find.text('120 ms'), findsOneWidget);
   });
 

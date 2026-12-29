@@ -1840,19 +1840,19 @@ abstract class AppLocalizations {
   /// No description provided for @networkCopyLoginHost.
   ///
   /// In zh, this message translates to:
-  /// **'拷贝网页'**
+  /// **'拷贝链接'**
   String get networkCopyLoginHost;
 
   /// No description provided for @networkCopyApiHost.
   ///
   /// In zh, this message translates to:
-  /// **'拷贝节点'**
+  /// **'拷贝 API 链接'**
   String get networkCopyApiHost;
 
   /// No description provided for @networkHotWebHost.
   ///
   /// In zh, this message translates to:
-  /// **'热辣网页'**
+  /// **'热辣链接'**
   String get networkHotWebHost;
 
   /// No description provided for @networkSystemProxyNotDetected.

@@ -114,9 +114,9 @@ void main() {
       );
       final l10n = await AppLocalizations.delegate.load(const Locale('zh'));
 
-      expect(api.getExtraApiHostLabel(user.copyApiHost, l10n), '拷贝节点');
-      expect(api.getExtraApiHostLabel(user.copyLoginHost, l10n), '拷贝网页');
-      expect(api.getExtraApiHostLabel(defaultHotWebHost, l10n), '热辣网页');
+      expect(api.getExtraApiHostLabel(user.copyApiHost, l10n), '拷贝 API 链接');
+      expect(api.getExtraApiHostLabel(user.copyLoginHost, l10n), '拷贝链接');
+      expect(api.getExtraApiHostLabel(defaultHotWebHost, l10n), '热辣链接');
 
       await user.addCustomHotWebHost('hot.custom.test');
       await user.setHotWebHost('hot.custom.test');
@@ -126,7 +126,7 @@ void main() {
         user.copyLoginHost,
         'hot.custom.test',
       ]);
-      expect(api.getExtraApiHostLabel('hot.custom.test', l10n), '热辣网页');
+      expect(api.getExtraApiHostLabel('hot.custom.test', l10n), '热辣链接');
     },
   );
 }

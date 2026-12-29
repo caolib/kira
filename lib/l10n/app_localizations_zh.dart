@@ -977,13 +977,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get networkCopyLoginHost => '拷贝网页';
+  String get networkCopyLoginHost => '拷贝链接';
 
   @override
-  String get networkCopyApiHost => '拷贝节点';
+  String get networkCopyApiHost => '拷贝 API 链接';
 
   @override
-  String get networkHotWebHost => '热辣网页';
+  String get networkHotWebHost => '热辣链接';
 
   @override
   String get networkSystemProxyNotDetected => '系统代理：未检测到';
@@ -5898,13 +5898,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get networkCopyLoginHost => '拷貝網頁';
+  String get networkCopyLoginHost => '拷貝連結';
 
   @override
-  String get networkCopyApiHost => '拷貝節點';
+  String get networkCopyApiHost => '拷貝 API 連結';
 
   @override
-  String get networkHotWebHost => '熱辣網頁';
+  String get networkHotWebHost => '熱辣連結';
 
   @override
   String get networkSystemProxyNotDetected => '系統代理：未檢測到';

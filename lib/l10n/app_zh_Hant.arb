@@ -589,9 +589,9 @@
       }
     }
   },
-  "networkCopyLoginHost": "拷貝網頁",
-  "networkCopyApiHost": "拷貝節點",
-  "networkHotWebHost": "熱辣網頁",
+  "networkCopyLoginHost": "拷貝連結",
+  "networkCopyApiHost": "拷貝 API 連結",
+  "networkHotWebHost": "熱辣連結",
   "networkSystemProxyNotDetected": "系統代理：未檢測到",
   "networkManualProxyNotConfigured": "手動代理：未設定",
   "networkOtherRouteGroup": "其他",

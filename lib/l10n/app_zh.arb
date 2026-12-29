@@ -589,9 +589,9 @@
       }
     }
   },
-  "networkCopyLoginHost": "拷贝网页",
-  "networkCopyApiHost": "拷贝节点",
-  "networkHotWebHost": "热辣网页",
+  "networkCopyLoginHost": "拷贝链接",
+  "networkCopyApiHost": "拷贝 API 链接",
+  "networkHotWebHost": "热辣链接",
   "networkSystemProxyNotDetected": "系统代理：未检测到",
   "networkManualProxyNotConfigured": "手动代理：未配置",
   "networkOtherRouteGroup": "其他",
