@@ -44,8 +44,13 @@ class _SummaryMetrics extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final metrics = <Widget>[
       if (average case final value?)
-        _Metric(label: l10n.timelinePageAverage, value: value, accent: true),
-      if (elapsed case final value?) _Metric(value: value),
+        _Metric(
+          label: l10n.timelinePageAverage,
+          value: value,
+          highlight: RegExp(r'\d+(?:\.\d+)?'),
+        ),
+      if (elapsed case final value?)
+        _Metric(value: value, highlight: RegExp(r'\d+')),
     ];
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -76,26 +81,39 @@ class _SummaryMetrics extends StatelessWidget {
 }
 
 class _Metric extends StatelessWidget {
-  const _Metric({this.label, required this.value, this.accent = false});
+  const _Metric({this.label, required this.value, required this.highlight});
 
   final String? label;
   final String value;
-  final bool accent;
+  final Pattern highlight;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final tt = theme.textTheme;
-    final valueWidget = Text(
-      value,
-      style: accent
-          ? tt.titleMedium?.copyWith(
-              color: cs.primary,
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-            )
-          : AppTypography.meta(tt)?.copyWith(color: cs.onSurfaceVariant),
+    final highlightStyle = tt.titleMedium?.copyWith(
+      color: cs.primary,
+      fontSize: 18,
+      fontWeight: FontWeight.w600,
+    );
+    final spans = <TextSpan>[];
+    var start = 0;
+    for (final match in highlight.allMatches(value)) {
+      if (match.start > start) {
+        spans.add(TextSpan(text: value.substring(start, match.start)));
+      }
+      spans.add(TextSpan(text: match[0], style: highlightStyle));
+      start = match.end;
+    }
+    if (start < value.length) {
+      spans.add(TextSpan(text: value.substring(start)));
+    }
+    final valueWidget = Text.rich(
+      TextSpan(
+        style: AppTypography.meta(tt)?.copyWith(color: cs.onSurfaceVariant),
+        children: spans,
+      ),
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
     );

@@ -110,12 +110,7 @@ class _IntervalChartState extends State<_IntervalChart> {
               behavior: ScrollConfiguration.of(
                 context,
               ).copyWith(scrollbars: false),
-              child: Scrollbar(
-                controller: _scroll,
-                thumbVisibility: visible < count,
-                thickness: 3,
-                child: columns,
-              ),
+              child: columns,
             ),
           ),
         );
@@ -204,8 +199,9 @@ class _IntervalChartState extends State<_IntervalChart> {
                   child: Text(
                     day == null
                         ? l10n.timelineUntilNow
-                        : '${day.date.month}/${day.date.day}',
+                        : '${day.date.month.toString().padLeft(2, '0')}-${day.date.day.toString().padLeft(2, '0')}',
                     style: AppTypography.meta(tt)?.copyWith(
+                      fontSize: 11,
                       color: selected ? cs.onSurface : cs.onSurfaceVariant,
                       fontWeight: selected
                           ? FontWeight.bold
