@@ -5337,8 +5337,14 @@ abstract class AppLocalizations {
   /// No description provided for @timelinePageAverage.
   ///
   /// In zh, this message translates to:
-  /// **'本页平均'**
+  /// **'平均'**
   String get timelinePageAverage;
+
+  /// No description provided for @timelineFinishedAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'已完结于 {date}'**
+  String timelineFinishedAt(String date);
 
   /// No description provided for @timelineDaysPerChapter.
   ///

@@ -72,7 +72,7 @@ void main() {
       isFinished: true,
     );
     expect(done.estimateNextUpdate(DateTime(2024, 3)), isNull);
-    expect(done.daysSinceLatest(DateTime(2024, 2, 15)), 3);
+    expect(done.daysSinceLatest(DateTime(2024, 2, 15)), isNull);
     final single = UpdateTimeline.chapters([
       chapters.last,
     ], latestChapterId: '3');

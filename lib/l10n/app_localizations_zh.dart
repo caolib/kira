@@ -2922,7 +2922,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get timelineUnknown => '日期未知';
 
   @override
-  String get timelinePageAverage => '本页平均';
+  String get timelinePageAverage => '平均';
+
+  @override
+  String timelineFinishedAt(String date) {
+    return '已完结于 $date';
+  }
 
   @override
   String timelineDaysPerChapter(String days) {
@@ -7912,7 +7917,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get timelineUnknown => '日期未知';
 
   @override
-  String get timelinePageAverage => '本頁平均';
+  String get timelinePageAverage => '平均';
+
+  @override
+  String timelineFinishedAt(String date) {
+    return '已完結於 $date';
+  }
 
   @override
   String timelineDaysPerChapter(String days) {

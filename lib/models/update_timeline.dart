@@ -128,7 +128,7 @@ class UpdateTimeline {
   }
 
   int? daysSinceLatest(DateTime today) {
-    if (!coversLatestChapter) return null;
+    if (isFinished || !coversLatestChapter) return null;
     final now = DateTime.utc(today.year, today.month, today.day);
     final elapsed = now.difference(days.last.date).inDays;
     return elapsed < 0 ? null : elapsed;

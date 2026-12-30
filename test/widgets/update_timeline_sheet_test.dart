@@ -83,7 +83,7 @@ void main() {
     expect(find.text('2022-04-27 – 2022-06-08，历经 42 天'), findsOneWidget);
     expect(find.textContaining('更新日'), findsNothing);
     expect(find.textContaining('第 1 页'), findsNothing);
-    expect(find.text('本页平均'), findsOneWidget);
+    expect(find.text('平均'), findsOneWidget);
     expect(find.text('8.4 天/话'), findsOneWidget);
     expect(find.text('更新间隔（天）'), findsOneWidget);
     expect(find.textContaining('未更新'), findsNothing);
@@ -230,6 +230,57 @@ void main() {
     });
   }
 
+  testWidgets('已完结：显示完结日期，隐藏未更新天数与至今柱，保留速度和历史柱', (tester) async {
+    final chapters = [
+      _chapter('01', '2022-04-27'),
+      _chapter('02', '2022-05-04'),
+      _chapter('03', '2022-06-08'),
+    ];
+    await _open(
+      tester,
+      UpdateTimeline.chapters(
+        chapters,
+        latestChapterId: '03',
+        isFinished: true,
+      ),
+    );
+    expect(find.textContaining('未更新'), findsNothing);
+    expect(find.text('至今'), findsNothing);
+    expect(_bar('elapsed'), findsNothing);
+    expect(find.textContaining('预计'), findsNothing);
+    expect(find.text('已完结于 2022-06-08'), findsOneWidget);
+    expect(find.text('平均'), findsOneWidget);
+    expect(find.text('21 天/话'), findsOneWidget);
+    expect(find.text('更新间隔（天）'), findsOneWidget);
+    expect(_bar('2022-05-04'), findsOneWidget);
+    expect(_bar('2022-06-08'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
+    await tester.pumpAndSettle();
+    await _open(
+      tester,
+      UpdateTimeline.chapters(
+        chapters.sublist(2),
+        latestChapterId: '03',
+        isFinished: true,
+      ),
+    );
+    expect(find.textContaining('未更新'), findsNothing);
+    expect(find.text('已完结于 2022-06-08'), findsOneWidget);
+    expect(find.text('平均'), findsNothing);
+    expect(_chart, findsNothing);
+    expect(find.text('第 03 话'), findsWidgets);
+
+    await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
+    await tester.pumpAndSettle();
+    await _open(
+      tester,
+      UpdateTimeline.chapters(chapters, isFinished: true),
+      traditional: true,
+    );
+    expect(find.textContaining('已完結於'), findsNothing);
+  });
+
   testWidgets('单一更新日有距今天数，但没有可预测的间隔', (tester) async {
     final timeline = UpdateTimeline.chapters([
       _chapter('01', '2024-01-01'),
@@ -345,7 +396,7 @@ void main() {
       expect(find.text('第 01 话 – 第 06 话，共 6 話'), findsOneWidget);
       expect(find.text('2022-04-27 – 2022-06-08，歷經 42 天'), findsOneWidget);
       expect(find.textContaining('原預計 2022-06-16'), findsOneWidget);
-      expect(find.text('本頁平均'), findsOneWidget);
+      expect(find.text('平均'), findsOneWidget);
       expect(find.text('8.4 天/話'), findsOneWidget);
       expect(
         find.text('已 ${timeline.daysSinceLatest(DateTime.now())} 天未更新'),

@@ -85,23 +85,29 @@ class _Metric extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     final tt = theme.textTheme;
     final valueWidget = Text(
       value,
-      style: tt.titleMedium?.copyWith(
-        color: accent ? theme.colorScheme.primary : null,
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
-      ),
+      style: accent
+          ? tt.titleMedium?.copyWith(
+              color: cs.primary,
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+            )
+          : AppTypography.meta(tt)?.copyWith(color: cs.onSurfaceVariant),
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
     );
     if (label case final text?) {
       return Wrap(
-        spacing: AppSpacing.xs,
+        spacing: AppSpacing.sm,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Text(text, style: tt.bodyMedium),
+          Text(
+            text,
+            style: AppTypography.meta(tt)?.copyWith(color: cs.onSurfaceVariant),
+          ),
           valueWidget,
         ],
       );
@@ -194,6 +200,15 @@ class _TimelineBodyState extends State<_TimelineBody> {
     )?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final average = timeline.averageDaysPerChapter;
     final elapsed = timeline.daysSinceLatest(_today);
+    final finishedDate =
+        timeline.isFinished && timeline.coversLatestChapter && days.isNotEmpty
+        ? _date(days.last.date)
+        : null;
+    final secondary = finishedDate != null
+        ? l10n.timelineFinishedAt(finishedDate)
+        : elapsed == null
+        ? null
+        : l10n.timelineSinceLatest(elapsed);
     final estimate = timeline.estimateNextUpdate(_today);
     final range = timeline.chapterRange;
     String title(String name) {
@@ -210,15 +225,13 @@ class _TimelineBodyState extends State<_TimelineBody> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (average != null || elapsed != null) ...[
+          if (average != null || secondary != null) ...[
             const SizedBox(height: AppSpacing.sm),
             _SummaryMetrics(
               average: average == null
                   ? null
                   : l10n.timelineDaysPerChapter(_formatAverage(average)),
-              elapsed: elapsed == null
-                  ? null
-                  : l10n.timelineSinceLatest(elapsed),
+              elapsed: secondary,
             ),
           ],
           if (estimate != null) ...[
