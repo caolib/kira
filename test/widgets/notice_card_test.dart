@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/models/remote_notice.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/notice_card.dart';
 
 import '../test_helpers.dart';
@@ -17,6 +18,33 @@ TextSpan _bodySpan(WidgetTester tester) {
 void main() {
   setUp(setupSecureCredentialStoreForTest);
   tearDown(teardownSecureCredentialStoreForTest);
+
+  testWidgets('墨线通知类型保留独立图标和统一前景', (tester) async {
+    final theme = InkTheme.apply(ThemeData.dark());
+    await tester.pumpWidget(
+      wrapWithApp(
+        const NoticeCard(
+          type: RemoteNoticeType.warning,
+          child: SizedBox.shrink(),
+        ),
+        theme: theme,
+      ),
+    );
+    final context = tester.element(find.byType(NoticeCard));
+    final ink = InkTheme.maybeOf(context)!;
+    final styles = RemoteNoticeType.values.map(
+      (type) => NoticeVisualStyle.of(context, type),
+    );
+    expect(
+      styles.map((s) => s.icon).toSet(),
+      hasLength(RemoteNoticeType.values.length),
+    );
+    expect(styles.map((s) => s.accent), everyElement(ink.ink));
+    final shape =
+        tester.widget<Card>(find.byType(Card)).shape! as RoundedRectangleBorder;
+    expect(shape.borderRadius, BorderRadius.zero);
+    expect(shape.side.color, ink.border);
+  });
 
   for (final brightness in Brightness.values) {
     testWidgets('$brightness：重点加粗并跟随警告框前景色，隐藏标记保留换行', (tester) async {

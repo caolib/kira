@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 import 'package:system_fonts/system_fonts.dart';
 
@@ -196,6 +197,28 @@ class _AppearancePageState extends State<AppearancePage>
     BottomNavLabelMode.hidden => l10n.appearanceBottomNavLabelModeHidden,
     BottomNavLabelMode.always => l10n.appearanceBottomNavLabelModeAlways,
   };
+
+  Future<void> _selectInterfaceStyle(InterfaceStyle value) async {
+    try {
+      await _user.theme.setInterfaceStyle(value);
+    } catch (error) {
+      // ThemeSettings 已记录原始异常和堆栈，保留当前选中项。
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context)!;
+      final reason = switch (error) {
+        InterfaceStyleWriteError() => '',
+        PlatformException(:final message, :final code) => message ?? code,
+        _ => error.toString(),
+      };
+      showToast(
+        context,
+        reason.trim().isEmpty
+            ? l10n.appearanceInterfaceStyleSaveFailed
+            : l10n.appearanceInterfaceStyleSaveFailedDetail(reason),
+        isError: true,
+      );
+    }
+  }
 
   Future<void> _selectBottomNavLabelMode(BottomNavLabelMode mode) async {
     await _user.setBottomNavLabelMode(mode);
@@ -534,8 +557,31 @@ class _AppearancePageState extends State<AppearancePage>
           )
         : null;
 
+    final standardStyle = _user.theme.interfaceStyle == InterfaceStyle.standard;
     final themeModeSection = SettingTileGroup(
       children: [
+        SettingAnchor(
+          id: 'appearance.appearanceInterfaceStyle',
+          child: ListTile(
+            leading: const Icon(Icons.style_outlined),
+            title: Text(l10n.appearanceInterfaceStyle),
+            trailing: SelectTile<InterfaceStyle>(
+              value: _user.theme.interfaceStyle,
+              menuMaxCharacters: 4,
+              items: [
+                SelectItem(
+                  InterfaceStyle.standard,
+                  l10n.appearanceInterfaceStyleDefault,
+                ),
+                SelectItem(
+                  InterfaceStyle.ink,
+                  l10n.appearanceInterfaceStyleInk,
+                ),
+              ],
+              onChanged: _selectInterfaceStyle,
+            ),
+          ),
+        ),
         SettingAnchor(
           id: 'appearance.appearanceThemeMode',
           child: ListTile(
@@ -722,6 +768,22 @@ class _AppearancePageState extends State<AppearancePage>
       ],
     ];
 
+    final appearanceCards = [
+      themeModeSection,
+      if (standardStyle) ...[
+        colorOptionsSection,
+        if (!useDynamicColor) themeStyleSection,
+      ],
+      appFontCard,
+      ?desktopFontCard,
+      motionSection,
+    ];
+    final navigationCards = [
+      navCard,
+      if (standardStyle) shadowSection,
+      iconSection,
+      ?refreshRateCard,
+    ];
     final Widget body;
     if (isWide) {
       // 常用外观在左、导航和设备选项在右；大字号回到单列。
@@ -734,26 +796,14 @@ class _AppearancePageState extends State<AppearancePage>
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: spaced([
-                    themeModeSection,
-                    colorOptionsSection,
-                    if (!useDynamicColor) themeStyleSection,
-                    appFontCard,
-                    ?desktopFontCard,
-                    motionSection,
-                  ]),
+                  children: spaced(appearanceCards),
                 ),
               ),
               const SizedBox(width: AppSpacing.lg),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: spaced([
-                    navCard,
-                    shadowSection,
-                    iconSection,
-                    ?refreshRateCard,
-                  ]),
+                  children: spaced(navigationCards),
                 ),
               ),
             ],
@@ -763,18 +813,7 @@ class _AppearancePageState extends State<AppearancePage>
     } else {
       body = SettingsListView(
         padding: EdgeInsets.fromLTRB(hp, AppSpacing.sm, hp, AppSpacing.sm),
-        children: spaced([
-          themeModeSection,
-          colorOptionsSection,
-          if (!useDynamicColor) themeStyleSection,
-          appFontCard,
-          ?desktopFontCard,
-          motionSection,
-          navCard,
-          shadowSection,
-          iconSection,
-          ?refreshRateCard,
-        ]),
+        children: spaced([...appearanceCards, ...navigationCards]),
       );
     }
 

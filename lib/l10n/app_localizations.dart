@@ -1447,6 +1447,36 @@ abstract class AppLocalizations {
   /// **'屏幕刷新率'**
   String get appearanceRefreshRateTitle;
 
+  /// No description provided for @appearanceInterfaceStyle.
+  ///
+  /// In zh, this message translates to:
+  /// **'界面风格'**
+  String get appearanceInterfaceStyle;
+
+  /// No description provided for @appearanceInterfaceStyleDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认'**
+  String get appearanceInterfaceStyleDefault;
+
+  /// No description provided for @appearanceInterfaceStyleInk.
+  ///
+  /// In zh, this message translates to:
+  /// **'墨线分镜'**
+  String get appearanceInterfaceStyleInk;
+
+  /// No description provided for @appearanceInterfaceStyleSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法保存界面风格：写入本地设置失败'**
+  String get appearanceInterfaceStyleSaveFailed;
+
+  /// No description provided for @appearanceInterfaceStyleSaveFailedDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法保存界面风格：{reason}'**
+  String appearanceInterfaceStyleSaveFailedDetail(String reason);
+
   /// No description provided for @appearanceThemeMode.
   ///
   /// In zh, this message translates to:

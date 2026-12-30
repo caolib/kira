@@ -46,8 +46,6 @@ bool _isHotMergedComment(int count) => count >= 10;
 
 const _commentCardCornerRadius = 10.0;
 
-const _hotCommentAccentColor = AppStatusColors.hotAccent;
-
 /// 评论卡片底色。
 ///
 /// 评论区容器是 [ColorScheme.surfaceContainerLow]（也是弹层底色），卡片必须
@@ -61,8 +59,6 @@ Color _commentCardInsetColor(ColorScheme cs) => cs.surfaceContainerHighest;
 
 double _hotCommentTagIconSize({required bool compact}) => compact ? 14.0 : 16.0;
 
-double _mergedCountTagHeight({required bool compact}) => compact ? 24.0 : 28.0;
-
 double _mergedCountTagMinWidth({required bool compact, required bool isHot}) {
   if (!isHot) return compact ? 24.0 : 28.0;
   return compact ? 34.0 : 40.0;
@@ -70,93 +66,6 @@ double _mergedCountTagMinWidth({required bool compact, required bool isHot}) {
 
 double _mergedCountTagHorizontalPadding({required bool compact}) =>
     compact ? 12.0 : 16.0;
-
-_MergedCountTagColors _mergedCountTagColors(
-  ColorScheme colorScheme, {
-  required bool isHot,
-}) {
-  if (!isHot) {
-    return _MergedCountTagColors(foreground: colorScheme.onPrimary);
-  }
-  return const _MergedCountTagColors(foreground: _hotCommentAccentColor);
-}
-
-BoxDecoration _buildMergedCountTagDecoration(
-  ColorScheme colorScheme, {
-  required bool isHot,
-}) {
-  if (!isHot) {
-    return BoxDecoration(
-      color: colorScheme.primary,
-      borderRadius: AppRadius.fullR,
-    );
-  }
-
-  return BoxDecoration(
-    color: Color.lerp(
-      colorScheme.surfaceContainerLow,
-      _hotCommentAccentColor,
-      0.08,
-    ),
-    borderRadius: AppRadius.fullR,
-    border: Border.all(color: _hotCommentAccentColor.withValues(alpha: 0.58)),
-  );
-}
-
-BoxDecoration _buildCommentCardDecoration(
-  ColorScheme colorScheme, {
-  required bool highlightAsHot,
-  bool withShadow = true,
-  Color? backgroundColor,
-}) {
-  final borderRadius = BorderRadius.circular(_commentCardCornerRadius);
-  final shadows = withShadow
-      ? _buildCommentCardShadows(highlightAsHot: highlightAsHot)
-      : null;
-  final surface = backgroundColor ?? _commentCardColor(colorScheme);
-  if (!highlightAsHot) {
-    return BoxDecoration(
-      color: surface,
-      borderRadius: borderRadius,
-      border: Border.all(
-        color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-        width: 0.8,
-      ),
-      boxShadow: shadows,
-    );
-  }
-
-  return BoxDecoration(
-    color: surface,
-    borderRadius: borderRadius,
-    border: Border.all(color: _hotCommentAccentColor.withValues(alpha: 0.56)),
-    boxShadow: shadows,
-  );
-}
-
-List<BoxShadow> _buildCommentCardShadows({required bool highlightAsHot}) {
-  final shadows = <BoxShadow>[
-    BoxShadow(
-      color: Colors.black.withValues(alpha: 0.14),
-      blurRadius: 14,
-      spreadRadius: -1,
-      offset: const Offset(0, 4),
-    ),
-  ];
-
-  if (highlightAsHot) {
-    shadows.add(
-      BoxShadow(
-        color: _hotCommentAccentColor.withValues(alpha: 0.16),
-        blurRadius: 16,
-        spreadRadius: -2,
-        offset: const Offset(0, 4),
-      ),
-    );
-  }
-
-  return shadows;
-}
 
 TextStyle? _buildCommentUserStyle(
   TextTheme textTheme,

@@ -17,11 +17,9 @@ import '../providers/novel_providers.dart';
 import '../repositories/novel_reader_source.dart';
 import '../routing/app_router.dart';
 import '../theme/app_icon_sizes.dart';
-import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/app_logger.dart';
-import '../utils/cover_brightness_filter.dart';
 import '../utils/download_manager.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
@@ -37,7 +35,12 @@ import '../widgets/novel_hero_tags.dart';
 import '../widgets/novel_volume_catalog.dart';
 import '../widgets/novel_widgets.dart';
 import 'comic_detail_page.dart'
-    show ChapterCard, comicDetailUsesTwoPane, comicDetailInfoPaneWidth;
+    show
+        ChapterCard,
+        DetailCover,
+        DetailTitle,
+        comicDetailUsesTwoPane,
+        comicDetailInfoPaneWidth;
 import 'novel_filter_page.dart';
 
 part 'novel_detail_page_parts/read_button.dart';

@@ -10,6 +10,7 @@ import '../theme/app_radius.dart';
 import '../theme/app_shadows.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_status_colors.dart';
+import '../theme/ink_theme.dart';
 
 /// 一批登录节点的探测函数：返回 {host: 延迟毫秒}，超时为 null。
 /// 探测遵循应用代理设置（见 NetworkApi.testHostsConnectivity）。
@@ -172,6 +173,7 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
     final cs = Theme.of(context).colorScheme;
     final row = _displayRow(l10n);
     final tone = _toneFor(row.$2, cs);
+    final ink = InkTheme.maybeOf(context);
 
     return Container(
       decoration: BoxDecoration(
@@ -180,13 +182,15 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
           cs.surfaceContainerHighest.withValues(alpha: 0.35),
           cs.surface,
         ),
-        borderRadius: AppRadius.mdR,
+        borderRadius: ink == null ? AppRadius.mdR : BorderRadius.zero,
         // 严重级别时给整卡加一道状态色描边，卡片本身就是警示信号。
         border: tone.alert
             ? Border.all(color: tone.color.withValues(alpha: 0.7), width: 1.5)
-            : null,
+            : ink == null
+            ? null
+            : Border.all(color: ink.border),
         // 与登录页其余卡片（已保存账号卡）同款阴影。
-        boxShadow: AppShadows.md(cs),
+        boxShadow: AppShadows.md(cs, ink: ink),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -236,14 +240,14 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
     }
     if (latency <= 800) {
       return (
-        color: AppStatusColors.success(cs),
+        color: AppStatusColors.successOf(context),
         emphasize: false,
         alert: false,
       );
     }
     if (latency <= 2000) {
       return (
-        color: AppStatusColors.warning(cs),
+        color: AppStatusColors.warningOf(context),
         emphasize: true,
         alert: false,
       );
@@ -274,6 +278,16 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
             style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
         ),
+        if (!pending && InkTheme.maybeOf(context) != null)
+          Icon(
+            tone.alert
+                ? Icons.error_outline_rounded
+                : tone.emphasize
+                ? Icons.warning_amber_rounded
+                : Icons.check_circle_outline_rounded,
+            color: tone.color,
+            size: 16,
+          ),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           decoration: BoxDecoration(

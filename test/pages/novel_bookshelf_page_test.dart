@@ -14,12 +14,16 @@ import 'package:kira/providers/app_providers.dart';
 import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/repositories/novel_bookshelf_repository.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/app_storage.dart';
 import 'package:kira/utils/novel_reading_store.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/bookshelf_filter_button.dart';
 import 'package:kira/widgets/comic_card_skeleton.dart';
 import 'package:kira/widgets/filter_chip_row.dart';
+import 'package:kira/widgets/ink_heading.dart';
+import 'package:kira/widgets/ink_illustration.dart';
+import 'package:kira/widgets/ink_sort_button.dart';
 import 'package:kira/widgets/load_more_footer.dart';
 import 'package:kira/widgets/novel_widgets.dart';
 import 'package:kira/widgets/ordering_tile.dart';
@@ -104,6 +108,7 @@ class _Harness {
     WidgetTester tester, {
     double textScale = 1,
     bool dark = false,
+    bool ink = false,
   }) async {
     router = GoRouter(
       routes: [
@@ -136,6 +141,9 @@ class _Harness {
       user.dispose();
       active.dispose();
     });
+    final theme = ThemeData(
+      brightness: dark ? Brightness.dark : Brightness.light,
+    );
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -146,9 +154,7 @@ class _Harness {
         child: wrapWithApp(
           Builder(
             builder: (context) => Theme(
-              data: ThemeData(
-                brightness: dark ? Brightness.dark : Brightness.light,
-              ),
+              data: ink ? InkTheme.apply(theme) : theme,
               child: MediaQuery(
                 data: MediaQuery.of(
                   context,
@@ -250,6 +256,45 @@ void main() {
     await (await AppStorage.sharedPreferences()).clear();
   });
   tearDown(teardownSecureCredentialStoreForTest);
+
+  testWidgets('墨线窄屏深色大字可改小说排序，同序不刷新，筛选空态可清除', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 800);
+    addTearDown(tester.view.reset);
+    final h = _Harness();
+    h.api.respond = (_, _, _) async => _page([_entry('已追平')]);
+    await h.pump(tester, ink: true, dark: true, textScale: 1.7);
+    await _settle(tester);
+    final sort = find.byType(InkSortButton);
+    expect(find.widgetWithText(InkSortButton, '收藏'), findsOneWidget);
+    final count = h.api.calls.length;
+    await tester.tap(sort);
+    await _settle(tester);
+    expect(find.widgetWithText(InkHeading, '排序方式'), findsOneWidget);
+    expect(find.text('按轻小说最新章节的更新时间排序'), findsOneWidget);
+    expect(find.byIcon(Icons.check), findsOneWidget);
+    await tester.tap(find.text('收藏时间'));
+    await _settle(tester);
+    expect(h.api.calls, hasLength(count));
+    await tester.tap(sort);
+    await _settle(tester);
+    await tester.tap(find.text('作品更新时间'));
+    await _settle(tester);
+    expect(h.api.calls.last.$2, ApiOrdering.datetimeUpdated);
+    expect(find.widgetWithText(InkSortButton, '更新'), findsOneWidget);
+    await _toggleFilter(tester, '有更新');
+    expect(find.text('没有轻小说更新'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is InkIllustration &&
+            widget.slot == 'bookshelf.novel.filtered',
+      ),
+      findsOneWidget,
+    );
+    await _toggleFilter(tester, '有更新');
+    expect(find.text('已追平'), findsOneWidget);
+  });
 
   testWidgets('本地已读最新卷后回看，缓存书架与筛选都不误标', (tester) async {
     await _readVolume(tester, '读过最新', 'new');

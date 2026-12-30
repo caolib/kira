@@ -5,6 +5,7 @@ import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_status_colors.dart';
+import '../theme/ink_theme.dart';
 
 /// 通知中心与启动通知共用的类型配色、底纹和边框。
 class NoticeVisualStyle {
@@ -16,9 +17,20 @@ class NoticeVisualStyle {
     required this.icon,
   });
 
-  factory NoticeVisualStyle.forType(ColorScheme cs, RemoteNoticeType type) {
+  factory NoticeVisualStyle.of(BuildContext context, RemoteNoticeType type) =>
+      NoticeVisualStyle.forType(
+        Theme.of(context).colorScheme,
+        type,
+        ink: InkTheme.maybeOf(context),
+      );
+
+  factory NoticeVisualStyle.forType(
+    ColorScheme cs,
+    RemoteNoticeType type, {
+    InkTheme? ink,
+  }) {
     final dark = cs.brightness == Brightness.dark;
-    final (accent, icon) = switch (type) {
+    final (defaultAccent, icon) = switch (type) {
       RemoteNoticeType.tip => (
         AppStatusColors.success(cs),
         Icons.lightbulb_outline,
@@ -37,6 +49,7 @@ class NoticeVisualStyle {
       ),
       RemoteNoticeType.note => (cs.primary, Icons.info_outline_rounded),
     };
+    final accent = ink?.ink ?? defaultAccent;
     return NoticeVisualStyle(
       accent: accent,
       surface: Color.alphaBlend(
@@ -71,16 +84,14 @@ class NoticeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = NoticeVisualStyle.forType(
-      Theme.of(context).colorScheme,
-      type,
-    );
+    final style = NoticeVisualStyle.of(context, type);
+    final ink = InkTheme.maybeOf(context);
     return Card(
       margin: margin,
       color: style.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.lgR,
-        side: BorderSide(color: style.border, width: 2),
+        borderRadius: ink == null ? AppRadius.lgR : BorderRadius.zero,
+        side: BorderSide(color: ink?.border ?? style.border, width: 2),
       ),
       clipBehavior: Clip.antiAlias,
       child: child,
@@ -100,7 +111,7 @@ class NoticeBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final style = NoticeVisualStyle.forType(theme.colorScheme, type);
+    final style = NoticeVisualStyle.of(context, type);
     final spans = <TextSpan>[];
     var offset = 0;
     for (final match in _emphasisPattern.allMatches(data)) {
@@ -145,7 +156,7 @@ class NoticeHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final style = NoticeVisualStyle.forType(theme.colorScheme, type);
+    final style = NoticeVisualStyle.of(context, type);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

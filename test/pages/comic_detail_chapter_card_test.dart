@@ -1,10 +1,76 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/pages/comic_detail_page.dart';
+import 'package:kira/theme/ink_theme.dart';
+import 'package:kira/utils/cover_brightness_filter.dart';
+import 'package:kira/widgets/comic_card_surface.dart';
+import 'package:kira/widgets/ink_illustration.dart';
 
 import '../test_helpers.dart';
 
 void main() {
+  for (final enabled in [true, false]) {
+    testWidgets('墨线 $enabled 详情图框不改变尺寸，窄标题优先显示文本', (tester) async {
+      await tester.pumpWidget(
+        wrapWithApp(
+          const Column(
+            children: [
+              DetailCover(child: SizedBox.expand()),
+              SizedBox(
+                width: 85,
+                child: DetailTitle(
+                  name: '长书名长书名长书名长书名长书名',
+                  slot: 'comic.detail.title',
+                ),
+              ),
+              SizedBox(
+                width: 150,
+                height: 52,
+                child: ChapterCard(
+                  name: '第 1 章',
+                  isSelected: false,
+                  isLastRead: false,
+                  isRead: false,
+                  isDownloaded: true,
+                  onTap: null,
+                ),
+              ),
+            ],
+          ),
+          theme: enabled ? InkTheme.apply(ThemeData.dark()) : ThemeData.light(),
+        ),
+      );
+      expect(tester.getSize(find.byType(DetailCover)), const Size(120, 160));
+      expect(find.byType(CoverBrightnessFilter), findsOneWidget);
+      expect(
+        find.byType(ComicCardSurface),
+        enabled ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.byType(InkIllustration),
+        enabled ? findsOneWidget : findsNothing,
+      );
+      expect(tester.getSize(find.textContaining('长书名')).width, 85);
+      final icon = tester.widget<Icon>(find.byIcon(Icons.check));
+      final ink = InkTheme.maybeOf(tester.element(find.byType(ChapterCard)));
+      expect(icon.color, ink?.onSolid ?? Colors.white);
+      final decoration =
+          tester
+                  .widget<AnimatedContainer>(
+                    find
+                        .descendant(
+                          of: find.byType(ChapterCard),
+                          matching: find.byType(AnimatedContainer),
+                        )
+                        .first,
+                  )
+                  .decoration!
+              as BoxDecoration;
+      expect(decoration.boxShadow!.single.blurRadius, enabled ? 0 : 14);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   test('chapterTileExtent 默认与缩小字号时保持 52 下限', () {
     expect(chapterTileExtent(1.0), 52);
     expect(chapterTileExtent(0.85), 52);

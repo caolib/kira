@@ -1,39 +1,18 @@
 part of '../chapter_comments_sheet.dart';
 
-class _CommentSkeleton extends StatefulWidget {
+class _CommentSkeleton extends StatelessWidget {
   final bool compact;
   const _CommentSkeleton({required this.compact});
 
   @override
-  State<_CommentSkeleton> createState() => _CommentSkeletonState();
-}
-
-class _CommentSkeletonState extends State<_CommentSkeleton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _anim = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1000),
-  )..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _anim.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final horizontalPadding = widget.compact ? 10.0 : 12.0;
-    final topPadding = widget.compact ? 8.0 : 12.0;
-    final bottomPadding = widget.compact ? 4.0 : 12.0;
-    final avatarSize = widget.compact ? 20.0 : 28.0;
+    final horizontalPadding = compact ? 10.0 : 12.0;
+    final topPadding = compact ? 8.0 : 12.0;
+    final bottomPadding = compact ? 4.0 : 12.0;
+    final avatarSize = compact ? 20.0 : 28.0;
 
-    return FadeTransition(
-      opacity: Tween<double>(
-        begin: 0.3,
-        end: 0.7,
-      ).animate(CurvedAnimation(parent: _anim, curve: Curves.easeInOut)),
+    return ShimmerShell(
       child: Container(
         padding: EdgeInsets.fromLTRB(
           horizontalPadding,
@@ -73,7 +52,7 @@ class _CommentSkeletonState extends State<_CommentSkeleton>
             const SizedBox(height: AppSpacing.md),
             Container(
               width: double.infinity,
-              height: widget.compact ? 14 : 16,
+              height: compact ? 14 : 16,
               decoration: BoxDecoration(
                 color: _commentCardInsetColor(cs).withValues(alpha: 0.2),
                 borderRadius: AppRadius.xsR,
@@ -82,7 +61,7 @@ class _CommentSkeletonState extends State<_CommentSkeleton>
             const SizedBox(height: 6),
             Container(
               width: MediaQuery.sizeOf(context).width * 0.6,
-              height: widget.compact ? 14 : 16,
+              height: compact ? 14 : 16,
               decoration: BoxDecoration(
                 color: _commentCardInsetColor(cs).withValues(alpha: 0.2),
                 borderRadius: AppRadius.xsR,
@@ -264,10 +243,9 @@ class _CommentCardState extends State<_CommentCard> {
     final showMetaRow = showAvatar || showUserName || showCommentTime;
     final isHotMergedComment =
         entry.isMerged && _isHotMergedComment(entry.count);
-    final bodyStyle = buildCommentBodyStyle(
-      tt,
-      compact: compact,
-    )?.copyWith(color: isHotMergedComment ? _hotCommentAccentColor : null);
+    final bodyStyle = buildCommentBodyStyle(tt, compact: compact)?.copyWith(
+      color: isHotMergedComment ? AppStatusColors.hotOf(context) : null,
+    );
     // 仅合并评论响应点击：弹出所有发表该评论的用户列表。
     final tapMerged = entry.isMerged && widget.onTapMerged != null
         ? () => widget.onTapMerged!(entry)
@@ -283,7 +261,12 @@ class _CommentCardState extends State<_CommentCard> {
           ? null
           : (details) => widget.onLongPress!(entry, details.globalPosition),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(_commentCardCornerRadius),
+        borderRadius: InkTheme.maybeOf(context) == null
+            ? BorderRadius.circular(_commentCardCornerRadius)
+            : BorderRadius.zero,
+        clipBehavior: InkTheme.maybeOf(context) == null
+            ? Clip.antiAlias
+            : Clip.none,
         child: Stack(
           fit: compact ? StackFit.expand : StackFit.loose,
           children: [
@@ -294,8 +277,8 @@ class _CommentCardState extends State<_CommentCard> {
                 horizontalPadding,
                 bottomPadding,
               ),
-              decoration: _buildCommentCardDecoration(
-                cs,
+              decoration: commentCardDecoration(
+                context,
                 highlightAsHot: isHotMergedComment,
               ),
               child: entry.isMerged
@@ -541,7 +524,7 @@ class _MergedCommentContentState extends State<_MergedCommentContent> {
                 else
                   const Spacer(),
                 SizedBox(width: compact ? 6 : AppSpacing.sm),
-                _MergedCommentCountTag(count: entry.count, compact: compact),
+                MergedCommentCountTag(count: entry.count, compact: compact),
               ],
             ),
             SizedBox(height: compact ? 4 : 6),
@@ -570,7 +553,7 @@ class _MergedCommentContentState extends State<_MergedCommentContent> {
             const Spacer(),
             if (showCountTag) ...[
               const SizedBox(width: AppSpacing.sm),
-              _MergedCommentCountTag(count: entry.count, compact: compact),
+              MergedCommentCountTag(count: entry.count, compact: compact),
             ],
           ],
         ),
@@ -674,68 +657,6 @@ class _RotatingUserNameState extends State<_RotatingUserName> {
             overflow: TextOverflow.ellipsis,
             style: widget.style,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MergedCommentCountTag extends StatelessWidget {
-  final int count;
-  final bool compact;
-
-  const _MergedCommentCountTag({required this.count, required this.compact});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final isHot = _isHotMergedComment(count);
-    final tagHeight = _mergedCountTagHeight(compact: compact);
-    final minWidth = _mergedCountTagMinWidth(compact: compact, isHot: isHot);
-    final horizontalPadding = _mergedCountTagHorizontalPadding(
-      compact: compact,
-    );
-    final colors = _mergedCountTagColors(cs, isHot: isHot);
-    final decoration = _buildMergedCountTagDecoration(cs, isHot: isHot);
-    final label = _formatMergedCount(count);
-    final iconSize = _hotCommentTagIconSize(compact: compact);
-
-    return Container(
-      constraints: BoxConstraints(minWidth: minWidth, minHeight: tagHeight),
-      padding: EdgeInsets.symmetric(horizontal: horizontalPadding / 2),
-      decoration: decoration,
-      child: Center(
-        widthFactor: 1,
-        heightFactor: 1,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (isHot) ...[
-              Icon(
-                Icons.local_fire_department_rounded,
-                size: iconSize,
-                color: colors.foreground,
-              ),
-              const SizedBox(width: AppSpacing.xs),
-            ],
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              textHeightBehavior: const TextHeightBehavior(
-                applyHeightToFirstAscent: false,
-                applyHeightToLastDescent: false,
-              ),
-              strutStyle: const StrutStyle(height: 1, forceStrutHeight: true),
-              style: tt.labelSmall?.copyWith(
-                color: colors.foreground,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0,
-                height: 1,
-              ),
-            ),
-          ],
         ),
       ),
     );

@@ -19,14 +19,18 @@ class EpubImportFab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
     return FloatingActionButton.extended(
       heroTag: 'epub_import',
       onPressed: onPressed,
       tooltip: importing ? l10n.epubImporting : l10n.epubImportBook,
       icon: importing
-          ? const SizedBox.square(
+          ? SizedBox.square(
               dimension: AppIconSize.lg,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: theme.floatingActionButtonTheme.foregroundColor,
+              ),
             )
           : const Icon(Icons.library_add_outlined, size: AppIconSize.lg),
       label: ConstrainedBox(
@@ -37,7 +41,7 @@ class EpubImportFab extends StatelessWidget {
           l10n.epubImportBook,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppTypography.fabLabel(Theme.of(context).textTheme),
+          style: AppTypography.themedFabLabel(theme),
         ),
       ),
     );

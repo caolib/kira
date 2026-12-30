@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/copy_account_store.dart';
 import 'package:kira/models/novel.dart';
@@ -14,11 +16,14 @@ import 'package:kira/pages/about_page.dart' show AboutPage;
 import 'package:kira/pages/profile_page.dart';
 import 'package:kira/providers/epub_providers.dart';
 import 'package:kira/repositories/epub_library.dart';
+import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/app_update.dart';
 import 'package:kira/utils/novel_reading_store.dart';
 import 'package:kira/utils/reading_history.dart';
 import 'package:kira/utils/remote_notice_service.dart';
 import 'package:kira/widgets/account_avatar.dart';
+import 'package:kira/widgets/setting_tile_group.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -39,6 +44,10 @@ void main() {
 
   Future<void> pumpProfilePage(
     WidgetTester tester, {
+    ThemeData? theme,
+    double textScale = 1,
+    String nickname = 'Alice',
+    bool withRoutes = false,
     NovelVolumeDetail? epubIndex,
     Map<String, EpubBookGroup> epubGroups = const {},
   }) async {
@@ -47,7 +56,7 @@ void main() {
       'user_token': 'current-token',
       'user_user_id': '1',
       'user_username': 'alice',
-      'user_nickname': 'Alice',
+      'user_nickname': nickname,
       'user_avatar': '',
       'saved_username': 'alice',
       'saved_password': 'alice-pass',
@@ -57,7 +66,7 @@ void main() {
           'password': 'alice-pass',
           'token': 'current-token',
           'user_id': '1',
-          'nickname': 'Alice',
+          'nickname': nickname,
           'avatar': '',
         },
         {
@@ -78,11 +87,218 @@ void main() {
           epubHistoryIndexProvider.overrideWith((ref, id) async => epubIndex),
           epubGroupsByBookProvider.overrideWithValue(epubGroups),
         ],
-        child: wrapWithApp(const ProfilePage(), wrapInScaffold: false),
+        child: wrapWithApp(
+          withRoutes ? _routedProfile(tester) : const ProfilePage(),
+          wrapInScaffold: false,
+          theme: theme,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
   }
+
+  for (final brightness in Brightness.values) {
+    testWidgets('墨线 $brightness 账号独立，分镜保留插画、分隔、通知和双栏', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1040, 720);
+      addTearDown(tester.view.reset);
+      final theme = InkTheme.apply(ThemeData(brightness: brightness));
+      final ink = theme.extension<InkTheme>()!;
+      await pumpProfilePage(tester, theme: theme);
+      final account = find.byKey(const ValueKey('profile-account-entry'));
+      expect(
+        find.descendant(of: account, matching: find.text('Alice')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: account, matching: find.byType(AccountAvatar)),
+        findsOneWidget,
+      );
+      expect(
+        find.ancestor(of: account, matching: find.byType(SettingTileGroup)),
+        findsNothing,
+      );
+      expect(
+        tester
+            .widget<InkWell>(
+              find.descendant(of: account, matching: find.byType(InkWell)),
+            )
+            .onTap,
+        isNotNull,
+      );
+      expect(find.byType(SvgPicture), findsNWidgets(4));
+      for (final label in ['01', '02', '03', '墨线分镜']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      final groups = find.byType(SettingTileGroup);
+      expect(groups, findsNWidgets(3));
+      for (final group in tester.widgetList<SettingTileGroup>(groups)) {
+        expect(group.showFrame, isFalse);
+        final dividers = find.descendant(
+          of: find.byWidget(group),
+          matching: find.byType(Divider),
+        );
+        expect(dividers, findsNWidgets(group.children.length - 1));
+        for (final divider in tester.widgetList<Divider>(dividers)) {
+          expect(divider.color, isNot(ink.paper));
+          expect(divider.thickness, 1);
+        }
+      }
+      final data = find.ancestor(of: find.text('下载中心'), matching: groups);
+      for (final title in ['阅读统计', '备份与同步']) {
+        expect(
+          find.descendant(of: data, matching: find.text(title)),
+          findsOneWidget,
+        );
+      }
+      expect(
+        tester.getTopLeft(find.text('下载中心')).dx,
+        greaterThan(tester.getTopLeft(find.text('通用')).dx),
+      );
+      expect(
+        tester.getTopLeft(find.text('关于')).dx,
+        tester.getTopLeft(find.text('通用')).dx,
+      );
+      final dot = find.descendant(
+        of: find.widgetWithText(ListTile, '通知中心'),
+        matching: find.byWidgetPredicate((widget) {
+          final d = widget is Container ? widget.decoration : null;
+          return d is BoxDecoration &&
+              d.shape == BoxShape.circle &&
+              d.color == ink.solid;
+        }),
+      );
+      expect(dot, findsNothing);
+      RemoteNoticeService.unreadActiveCount.value = 1;
+      await tester.pump();
+      expect(dot, findsOneWidget);
+      RemoteNoticeService.unreadActiveCount.value = 0;
+      await tester.pump();
+      expect(dot, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('墨线窄屏大字截断长昵称后仍能打开账号和通知中心', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 730);
+    addTearDown(tester.view.reset);
+    const nickname = '正在读很长很长一部漫画的读者 Alice';
+    await pumpProfilePage(
+      tester,
+      theme: InkTheme.apply(ThemeData.light()),
+      textScale: 2.5,
+      nickname: nickname,
+      withRoutes: true,
+    );
+    final label = find.text(nickname);
+    expect(
+      tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
+      isTrue,
+    );
+    expect(tester.widget<Text>(label).overflow, TextOverflow.ellipsis);
+    final account = await _openAndReturn(tester, label);
+    expect(account.name, AppRoutes.accountCenter);
+    final notices = await _openAndReturn(tester, find.text('通知中心'));
+    expect(notices.name, AppRoutes.noticeCenter);
+    expect(find.text('通知中心').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('墨线 320 大字让续读进度换行，仍能滚到关于', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 730);
+    addTearDown(tester.view.reset);
+    await pumpProfilePage(
+      tester,
+      theme: InkTheme.apply(ThemeData.dark()),
+      textScale: 2.5,
+      withRoutes: true,
+    );
+    await UserManager().logout();
+    await tester.pumpAndSettle();
+    expect(
+      tester.renderObject<RenderParagraph>(find.text('未登录')).didExceedMaxLines,
+      isFalse,
+    );
+    await ReadingHistory.save(
+      pathWord: 'ink-comic',
+      comicName: '长夜尽头',
+      group: 'main',
+      chapterUuid: 'ch1',
+      chapterName: '第一话 星星的轨迹',
+      chapterListPage: 3,
+      page: 122,
+      totalPage: 302,
+    );
+    await ReadingHistory.flush();
+    await NovelReadingStore().saveProgress(
+      NovelReadingProgress(
+        pathWord: 'ink-novel',
+        name: '测试轻小说',
+        cover: '',
+        volumeId: 'vol1',
+        volumeName: '第一卷',
+        chapterName: '第四章',
+        entryIndex: 3,
+        paragraphIndex: 12,
+        updatedAt: DateTime.now(),
+        progress: .42,
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final (title, name, value) in [
+      ('继续阅读漫画', '长夜尽头', '122/302'),
+      ('继续阅读轻小说', '测试轻小说', '42%'),
+    ]) {
+      final tile = find.widgetWithText(ListTile, title);
+      final progress = find.descendant(of: tile, matching: find.text(value));
+      final label = find.descendant(
+        of: tile,
+        matching: find.textContaining(name),
+      );
+      expect(
+        tester.getBottomLeft(label).dy,
+        lessThanOrEqualTo(tester.getTopLeft(progress).dy),
+      );
+      expect(
+        tester.renderObject<RenderParagraph>(progress).didExceedMaxLines,
+        isFalse,
+      );
+      expect(
+        tester.getBottomRight(progress).dx,
+        lessThan(tester.getBottomRight(tile).dx),
+      );
+    }
+    final comic = await _openAndReturn(tester, find.text('继续阅读漫画'));
+    expect(comic.name, AppRoutes.reader);
+    expect(comic.pathParameters, {
+      'pathWord': 'ink-comic',
+      'chapterUuid': 'ch1',
+    });
+    final reader = comic.extra! as ReaderExtra;
+    expect(reader.group, 'main');
+    expect(reader.chapterListPage, 3);
+    expect(reader.initialPage, 122);
+    expect(reader.noCatalogBelow, isTrue);
+    final novel = await _openAndReturn(tester, find.text('继续阅读轻小说'));
+    expect(novel.name, AppRoutes.novelReader);
+    expect(novel.pathParameters, {'pathWord': 'ink-novel', 'volumeId': 'vol1'});
+    final resume = novel.extra! as NovelReaderExtra;
+    expect(resume.entryIndex, 3);
+    expect(resume.resume, isTrue);
+    expect(resume.noDetailBelow, isTrue);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(find.text('关于').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('account entry shows nickname and avatar', (tester) async {
     await pumpProfilePage(tester);
@@ -466,6 +682,44 @@ void main() {
       ]);
     });
   }
+}
+
+/// 只替换目的页，保留「我的」入口的命名路由、参数和返回流程。
+Widget _routedProfile(WidgetTester tester) {
+  final router = GoRouter(
+    routes: [
+      GoRoute(path: '/', builder: (_, _) => const ProfilePage()),
+      for (final (name, path) in [
+        (AppRoutes.accountCenter, '/accounts'),
+        (AppRoutes.noticeCenter, '/notices'),
+        (AppRoutes.reader, '/reader/:pathWord/:chapterUuid'),
+        (AppRoutes.novelReader, '/novel-reader/:pathWord/:volumeId'),
+      ])
+        GoRoute(
+          name: name,
+          path: path,
+          builder: (_, _) => const Scaffold(body: BackButton()),
+        ),
+    ],
+  );
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox());
+    router.dispose();
+  });
+  return Router.withConfig(config: router);
+}
+
+Future<GoRouterState> _openAndReturn(WidgetTester tester, Finder entry) async {
+  await tester.ensureVisible(entry);
+  await tester.pumpAndSettle();
+  await tester.tap(entry);
+  await tester.pumpAndSettle();
+  final back = find.byType(BackButton);
+  final state = GoRouterState.of(tester.element(back));
+  await tester.tap(back);
+  await tester.pumpAndSettle();
+  expect(find.byType(ProfilePage), findsOneWidget);
+  return state;
 }
 
 /// 360 逻辑宽：单列布局，且副标题宽度不足以放下长名称，能压出省略号。

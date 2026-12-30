@@ -15,6 +15,7 @@ import '../pages/novel_reader/novel_reader_illustrations.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 import '../utils/adaptive_motion.dart';
 import '../utils/app_logger.dart';
 import '../utils/novel_chapter_display.dart';
@@ -262,10 +263,14 @@ class _NovelVolumeCatalogState extends State<NovelVolumeCatalog> {
     await showDialog<void>(
       context: context,
       useSafeArea: false,
-      builder: (_) => NovelReaderIllustrations(
-        volumeName: volume.name,
-        illustrations: detail.volume.contents.where((e) => e.isImage).toList(),
-        loadBytes: (url) => loader(volume.id, url),
+      builder: (_) => ReaderTheme(
+        child: NovelReaderIllustrations(
+          volumeName: volume.name,
+          illustrations: detail.volume.contents
+              .where((e) => e.isImage)
+              .toList(),
+          loadBytes: (url) => loader(volume.id, url),
+        ),
       ),
     );
   }

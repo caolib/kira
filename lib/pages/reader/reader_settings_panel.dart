@@ -45,14 +45,15 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
     if (mounted) setState(() {});
   }
 
-  Widget _details({required bool expanded, required Widget child}) =>
-      CollapsibleContent(
-        expanded: expanded,
-        child: Padding(
-          padding: const EdgeInsets.only(top: AppSpacing.sm),
-          child: child,
-        ),
-      );
+  Widget _details({required bool expanded, required Widget child}) {
+    return CollapsibleContent(
+      expanded: expanded,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [const ReaderSettingsDivider(), child],
+      ),
+    );
+  }
 
   Widget _slider({
     required String title,
@@ -66,24 +67,10 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
     ValueChanged<double>? onChangeEnd,
     String Function(double)? semanticFormatterCallback,
   }) {
-    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.xs,
-          children: [
-            Text(title, style: theme.textTheme.bodyMedium),
-            Text(
-              valueText,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
+        ReaderSettingsControlLabel(title: title, valueText: valueText),
         Semantics(
           label: title,
           child: Slider(
@@ -364,6 +351,7 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
         : _user.readerScrollDirection;
     final isHorizontalScroll = !isPageMode && _user.readerScrollDirection != 2;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ink = InkTheme.maybeOf(context);
 
     return SingleChildScrollView(
       child: Column(
@@ -376,7 +364,7 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SegmentedButton<int>(
-                  showSelectedIcon: false,
+                  showSelectedIcon: ink != null,
                   segments: [
                     ButtonSegment(
                       value: 0,
@@ -403,7 +391,7 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 SegmentedButton<int>(
-                  showSelectedIcon: false,
+                  showSelectedIcon: ink != null,
                   segments: [
                     ButtonSegment(
                       value: 0,

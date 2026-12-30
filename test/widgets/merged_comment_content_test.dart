@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/theme/app_radius.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/merged_comment_content.dart';
+import 'package:kira/widgets/update_badge.dart';
 
 import '../test_helpers.dart';
 
@@ -83,4 +86,72 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('墨线下合并人数角标复用更新角标的爆炸形', (tester) async {
+    await tester.pumpWidget(
+      wrapWithApp(
+        Theme(
+          data: InkTheme.apply(ThemeData.light()),
+          child: const SizedBox(
+            width: 280,
+            child: MergedCommentContent(
+              count: 10,
+              names: ['读者'],
+              avatars: [],
+              body: Text('正文'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final tag = find.byType(MergedCommentCountTag);
+    final burst = tester.widget<InkBurstBadge>(
+      find.byKey(const ValueKey('merged-comment-count-tag-surface')),
+    );
+    final ink = InkTheme.maybeOf(tester.element(tag))!;
+    expect(burst.outline, ink.paper);
+    expect(burst.fill, ink.solid);
+    expect(burst.width, 64);
+    expect(tester.getSize(tag).height, 28);
+    expect(
+      find.descendant(of: tag, matching: find.byType(CustomPaint)),
+      findsOneWidget,
+    );
+    expect(tester.widget<Text>(find.text('10')).style!.color, ink.paper);
+    expect(find.byIcon(Icons.local_fire_department_rounded), findsNothing);
+  });
+
+  testWidgets('墨线下普通合并人数角标保留圆形标识', (tester) async {
+    await tester.pumpWidget(
+      wrapWithApp(
+        Theme(
+          data: InkTheme.apply(ThemeData.light()),
+          child: const MergedCommentContent(
+            count: 2,
+            names: ['读者'],
+            avatars: [],
+            body: Text('正文'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final tag = find.byType(MergedCommentCountTag);
+    expect(find.byType(InkBurstBadge), findsNothing);
+    final decoration =
+        tester
+                .widget<Container>(
+                  find.byKey(
+                    const ValueKey('merged-comment-count-tag-surface'),
+                  ),
+                )
+                .decoration!
+            as BoxDecoration;
+    expect(decoration.borderRadius, AppRadius.fullR);
+    expect(decoration.color, InkTheme.maybeOf(tester.element(tag))!.solid);
+    expect(find.byIcon(Icons.local_fire_department_rounded), findsNothing);
+  });
 }

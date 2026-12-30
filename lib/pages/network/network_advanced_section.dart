@@ -398,7 +398,7 @@ extension _NetworkAdvancedSection on _NetworkPageState {
       isPending: isPending,
       untested: !isPending && !_loginHostLatency.containsKey(host),
       latency: latency,
-      color: tone.color(cs),
+      color: tone.color(context),
       tt: tt,
       l10n: l10n,
     );

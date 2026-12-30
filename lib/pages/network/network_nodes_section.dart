@@ -266,7 +266,7 @@ extension _NetworkNodesSection on _NetworkPageState {
     final isPending = _isLatencyPending(routeIndex, host);
     final untested = !_testingLatency && _latencyResults[routeIndex] == null;
     final tone = _nodeTone(isPending, latency);
-    final color = untested ? cs.onSurfaceVariant : tone.color(cs);
+    final color = untested ? cs.onSurfaceVariant : tone.color(context);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
@@ -306,7 +306,7 @@ extension _NetworkNodesSection on _NetworkPageState {
     final untested = !_testingLatency && _latencyResults[routeIndex] == null;
     final isSelected = _user.fixedNodeHost == host;
     final tone = _nodeTone(isPending, latency);
-    final color = untested ? cs.onSurfaceVariant : tone.color(cs);
+    final color = untested ? cs.onSurfaceVariant : tone.color(context);
     final title = host;
 
     return Material(
@@ -445,7 +445,7 @@ extension _NetworkNodesSection on _NetworkPageState {
   }) {
     final isPending = _isLatencyPending(-1, host);
     final tone = _nodeTone(isPending, latency);
-    final color = untested ? cs.onSurfaceVariant : tone.color(cs);
+    final color = untested ? cs.onSurfaceVariant : tone.color(context);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),

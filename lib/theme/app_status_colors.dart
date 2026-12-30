@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'ink_theme.dart';
+
 /// Semantic status color tokens (success / warning / danger / neutral).
 ///
 /// Material 3's [ColorScheme] has no success or warning role, so pages used to
@@ -19,6 +21,17 @@ class AppStatusColors {
   static const Color _warningDark = Color(0xFFFFB74D); // orange 300
 
   static bool _isDark(ColorScheme cs) => cs.brightness == Brightness.dark;
+
+  /// 浏览界面从当前位置取色。仅有 ColorScheme 的阅读器沿用原状态色。
+  /// 墨线下由调用方的图标、标签或描边表达不同状态。
+  static Color successOf(BuildContext context) =>
+      InkTheme.maybeOf(context)?.ink ?? success(Theme.of(context).colorScheme);
+
+  static Color warningOf(BuildContext context) =>
+      InkTheme.maybeOf(context)?.ink ?? warning(Theme.of(context).colorScheme);
+
+  static Color hotOf(BuildContext context) =>
+      InkTheme.maybeOf(context)?.ink ?? hotAccent;
 
   /// Healthy / connected / low latency.
   static Color success(ColorScheme cs) =>

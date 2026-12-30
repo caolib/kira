@@ -63,7 +63,7 @@ class _BackupScheduleControlsState extends State<BackupScheduleControls> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final schedule = widget.schedule;
-    final warningColor = AppStatusColors.warning(Theme.of(context).colorScheme);
+    final warningColor = AppStatusColors.warningOf(context);
     return SettingTileGroup(
       children: [
         SettingAnchor(

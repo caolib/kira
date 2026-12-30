@@ -57,7 +57,7 @@ extension _NovelDetailReadButtonPart on _NovelDetailPageState {
                   ].join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.fabLabel(theme.textTheme),
+                  style: AppTypography.themedFabLabel(theme),
                 ),
               ),
             ),

@@ -4,6 +4,7 @@ import 'package:kira/models/chapter_comment.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/chapter_comments/comment_toolbar.dart';
 import 'package:kira/pages/chapter_comments_sheet.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/load_more_footer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -50,6 +51,7 @@ void main() {
     int initialPages = 2,
     Size viewSize = const Size(593, 279),
     bool reducedMotion = false,
+    ThemeData? theme,
     double textScale = 1,
     bool hasNextChapter = false,
   }) async {
@@ -98,10 +100,35 @@ void main() {
             ),
           ),
         ),
+        theme: theme,
       ),
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('墨线下热评卡片保留粗边、无模糊硬影与合并数', (tester) async {
+    await pumpCommentsSheet(
+      tester,
+      reducedMotion: true,
+      theme: InkTheme.apply(ThemeData.light()),
+    );
+    final body = find.text('会赢的', findRichText: true);
+    expect(body, findsWidgets);
+    final ink = InkTheme.maybeOf(tester.element(body.first))!;
+    final decorations = tester
+        .widgetList<Container>(
+          find.ancestor(of: body.first, matching: find.byType(Container)),
+        )
+        .map((c) => c.decoration)
+        .whereType<BoxDecoration>();
+    final hot = decorations.firstWhere(
+      (d) =>
+          d.boxShadow?.length == 1 && d.boxShadow!.single.color == ink.shadow,
+    );
+    expect(hot.border!.top.width, 2);
+    expect(hot.boxShadow!.single.blurRadius, 0);
+    expect(find.text('101'), findsOneWidget);
+  });
 
   test('comment body style uses theme body size as base', () {
     const textTheme = TextTheme(

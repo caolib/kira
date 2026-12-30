@@ -22,8 +22,13 @@ import 'package:kira/repositories/bookshelf_repository.dart';
 import 'package:kira/repositories/epub_library.dart';
 import 'package:kira/repositories/novel_bookshelf_repository.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/reading_history.dart';
+import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/bookshelf_filter_button.dart';
+import 'package:kira/widgets/ink_heading.dart';
+import 'package:kira/widgets/ink_illustration.dart';
+import 'package:kira/widgets/ink_sort_button.dart';
 import 'package:kira/widgets/load_more_footer.dart';
 import 'package:kira/widgets/update_badge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -199,6 +204,7 @@ class _Harness {
   Future<void> pump(
     WidgetTester tester, {
     bool dark = false,
+    bool ink = false,
     bool withRouter = false,
     bool waitForLoad = true,
     bool useStoredCache = false,
@@ -221,6 +227,9 @@ class _Harness {
       novelRepo.dispose();
       user.dispose();
     });
+    final theme = ThemeData(
+      brightness: dark ? Brightness.dark : Brightness.light,
+    );
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -234,9 +243,7 @@ class _Harness {
         ],
         child: wrapWithApp(
           Theme(
-            data: ThemeData(
-              brightness: dark ? Brightness.dark : Brightness.light,
-            ),
+            data: ink ? InkTheme.apply(theme) : theme,
             child: router == null
                 ? const BookshelfPage()
                 : Router.withConfig(config: router),
@@ -322,6 +329,69 @@ void main() {
   tearDown(() async {
     await ReadingHistory.flush();
     teardownSecureCredentialStoreForTest();
+  });
+
+  testWidgets('墨线书架切换章标和计数，漫画同序刷新，筛选与角标正常', (tester) async {
+    final h = _Harness();
+    h.manga.total = 2;
+    h.manga.pages[0] = [_item('更新漫画'), _item('待看漫画', browse: null)];
+    await h.pump(tester, ink: true);
+    expect(find.widgetWithText(InkStamp, '漫画 (2)'), findsOneWidget);
+    expect(find.byType(UpdateBadge), findsOneWidget);
+    expect(find.byType(UnreadBadge), findsOneWidget);
+    expect(find.byType(InkSortButton), findsOneWidget);
+    final sketch = find.byType(InkIllustration);
+    expect(tester.getSize(sketch).width, greaterThan(0));
+    expect(
+      tester.getRect(sketch).right,
+      lessThanOrEqualTo(tester.getRect(find.byType(InkSortButton)).left),
+    );
+
+    final calls = h.manga.calls;
+    await tester.tap(find.byType(InkSortButton));
+    await settle(tester);
+    expect(find.widgetWithText(InkHeading, '排序方式'), findsOneWidget);
+    expect(find.text('按漫画最新章节的更新时间排序'), findsOneWidget);
+    await tester.tap(find.text('作品更新时间'));
+    await settle(tester);
+    expect(find.byType(AppSheet), findsNothing);
+    expect(h.manga.calls, calls + 1);
+
+    await _toggleFilter(tester, '未读');
+    expect(find.byType(UpdateBadge), findsNothing);
+    expect(find.byType(UnreadBadge), findsOneWidget);
+    await tester.tap(find.text('轻小说'));
+    await settle(tester);
+    expect(find.widgetWithText(InkStamp, '轻小说 (73)'), findsOneWidget);
+    await tester.tap(find.text('本地'));
+    await settle(tester);
+    expect(find.widgetWithText(InkStamp, '本地'), findsOneWidget);
+    await tester.tap(find.byType(Tab).first);
+    await settle(tester);
+    expect(find.byType(UnreadBadge), findsOneWidget);
+    expect(find.byType(UpdateBadge), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('墨线深色窄屏漫画空书架保留刷新按钮和手绘', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 720);
+    addTearDown(tester.view.reset);
+    final h = _Harness();
+    h.manga.total = 0;
+    await h.pump(tester, ink: true, dark: true);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is InkIllustration && widget.slot == 'bookshelf.comic.empty',
+      ),
+      findsOneWidget,
+    );
+    h.manga.total = 1;
+    await tester.tap(find.byIcon(Icons.refresh));
+    await settle(tester);
+    expect(find.text('漫画0'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('页面使用真实缓存按主账号和排序隔离，切回可离线命中', (tester) async {

@@ -24,6 +24,7 @@ import '../repositories/novel_repository.dart';
 import '../routing/app_router.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import '../theme/ink_theme.dart';
 import '../theme/novel_reader_theme.dart';
 import '../theme/reader_chrome.dart';
 import '../utils/adaptive_motion.dart';
@@ -1072,14 +1073,16 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
         .toList(growable: false);
     if (illustrations.isEmpty) return;
     await showDialog<void>(
-      context: context,
+      context: ReaderTheme.panelContextOf(context),
       useSafeArea: false,
-      builder: (_) => NovelReaderIllustrations(
-        volumeName: detail.volume.name,
-        illustrations: illustrations,
-        loadBytes: (url) =>
-            _source.loadImageBytes(_pathWord, detail.volume.id, url),
-        onClosed: _syncSystemUi,
+      builder: (_) => ReaderTheme(
+        child: NovelReaderIllustrations(
+          volumeName: detail.volume.name,
+          illustrations: illustrations,
+          loadBytes: (url) =>
+              _source.loadImageBytes(_pathWord, detail.volume.id, url),
+          onClosed: _syncSystemUi,
+        ),
       ),
     );
   }
@@ -1380,13 +1383,14 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     // 菜单打开期间给目标段落挂选中态（同书签高亮卡片，但由菜单生命
     // 周期控制）：长按到「操作哪个段落」一目了然。
     _selectParagraph(anchor);
+    final panelContext = ReaderTheme.panelContextOf(context);
     final action = await showMenu<_ParagraphAction>(
-      context: context,
+      context: panelContext,
       position: RelativeRect.fromRect(
         Rect.fromPoints(position, position.translate(0.01, 0.01)),
         Offset.zero & overlay.size,
       ),
-      items: _paragraphMenuItems(paragraph, bookmarked),
+      items: _paragraphMenuItems(panelContext, paragraph, bookmarked),
     );
     final stillHere = _active(session) && request == _request;
     if (stillHere) _selectParagraph(null);
@@ -1408,6 +1412,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
   }
 
   List<PopupMenuEntry<_ParagraphAction>> _paragraphMenuItems(
+    BuildContext panelContext,
     NovelReaderParagraph paragraph,
     bool bookmarked,
   ) {
@@ -1433,11 +1438,12 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // 与阅读页书签按钮一致：书签色不随正文配色改变，已收藏
-            // 状态由图标颜色表达，文案统一为「书签」。
+            // 墨线菜单用实心/空心区分书签状态，工具栏仍保留原高亮色。
             Icon(
               bookmarked ? Icons.bookmark : Icons.bookmark_border,
-              color: bookmarked ? Colors.amberAccent : null,
+              color: bookmarked
+                  ? InkTheme.maybeOf(panelContext)?.ink ?? Colors.amberAccent
+                  : null,
             ),
             const SizedBox(width: AppSpacing.md),
             Text(l10n.novelReaderBookmark),

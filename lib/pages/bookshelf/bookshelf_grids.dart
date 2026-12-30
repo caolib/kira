@@ -9,7 +9,18 @@ extension _BookshelfGrids on _BookshelfPageState {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.favorite_border, size: 64, color: cs.onSurfaceVariant),
+          if (InkTheme.maybeOf(context) != null)
+            const SizedBox(
+              width: 96,
+              height: 64,
+              child: InkIllustration(
+                slot: 'bookshelf.comic.empty',
+                width: 96,
+                height: 64,
+              ),
+            )
+          else
+            Icon(Icons.favorite_border, size: 64, color: cs.onSurfaceVariant),
           const SizedBox(height: AppSpacing.lg),
           Text(
             l10n.bookshelfEmpty,
@@ -46,11 +57,22 @@ extension _BookshelfGrids on _BookshelfPageState {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.check_circle_outline,
-            size: 48,
-            color: cs.onSurfaceVariant,
-          ),
+          if (InkTheme.maybeOf(context) != null)
+            const SizedBox(
+              width: 80,
+              height: 48,
+              child: InkIllustration(
+                slot: 'bookshelf.comic.filtered',
+                width: 80,
+                height: 48,
+              ),
+            )
+          else
+            Icon(
+              Icons.check_circle_outline,
+              size: 48,
+              color: cs.onSurfaceVariant,
+            ),
           const SizedBox(height: AppSpacing.md),
           Text(
             _noFilteredMessage(l10n),

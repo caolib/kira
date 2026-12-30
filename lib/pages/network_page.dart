@@ -20,6 +20,8 @@ import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_status_colors.dart';
+import '../theme/ink_theme.dart';
+import '../utils/adaptive_motion.dart';
 import '../utils/app_logger.dart';
 import '../utils/network_error.dart';
 import '../utils/network_latency_tester.dart';
@@ -90,7 +92,7 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
   late final AnimationController _breathController = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 2200),
-  )..repeat(reverse: true);
+  );
 
   @override
   void initState() {
@@ -106,6 +108,11 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (prefersReducedMotion(context)) {
+      _breathController.stop();
+    } else if (!_breathController.isAnimating) {
+      _breathController.repeat(reverse: true);
+    }
     if (_searchTargetHandled) return;
     _searchTargetHandled = true;
     final target = SettingSearchScope.targetOf(context);
@@ -266,7 +273,7 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
     ColorScheme cs,
   ) {
     final health = _deriveHealth();
-    final color = health.color(cs);
+    final color = health.color(context);
 
     String primary;
     String secondary;

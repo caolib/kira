@@ -9,6 +9,13 @@ import '../utils/font_manager.dart';
 import 'app_theme_option.dart';
 import 'prefs_store.dart';
 
+enum InterfaceStyle { standard, ink }
+
+/// 偏好后端返回 false，未提供具体的异常信息。
+class InterfaceStyleWriteError extends StateError {
+  InterfaceStyleWriteError() : super('Failed to save interface_style');
+}
+
 /// Theme and appearance settings, extracted from UserManager.
 class ThemeSettings extends PrefsStore {
   static final ThemeSettings _instance = ThemeSettings._();
@@ -46,6 +53,7 @@ class ThemeSettings extends PrefsStore {
 
   // ── Preference keys ────────────────────────────────────────────────
 
+  static const _keyInterfaceStyle = 'interface_style';
   static const _keyThemeMode = 'theme_mode';
   static const _keyThemeColor = 'theme_color';
   static const _keyThemeVariant = 'theme_variant';
@@ -72,6 +80,8 @@ class ThemeSettings extends PrefsStore {
 
   // ── Fields ─────────────────────────────────────────────────────────
 
+  InterfaceStyle _interfaceStyle = InterfaceStyle.standard;
+  Future<void>? _interfaceStyleWrites;
   ThemeMode _themeMode = ThemeMode.system;
   String _themeColor = defaultThemeOptionId;
   DynamicSchemeVariant _themeVariant = defaultThemeVariant;
@@ -98,6 +108,7 @@ class ThemeSettings extends PrefsStore {
 
   // ── Getters ────────────────────────────────────────────────────────
 
+  InterfaceStyle get interfaceStyle => _interfaceStyle;
   ThemeMode get themeMode => _themeMode;
   String get themeColor => _themeColor;
   DynamicSchemeVariant get themeVariant => _themeVariant;
@@ -168,6 +179,9 @@ class ThemeSettings extends PrefsStore {
     bool persistMigrations = true,
   }) async {
     syncPrefs(prefs);
+    _interfaceStyle = prefs.get(_keyInterfaceStyle) == 'ink'
+        ? InterfaceStyle.ink
+        : InterfaceStyle.standard;
     _themeMode = ThemeMode.values[prefs.getInt(_keyThemeMode) ?? 0];
     final savedThemeColor = prefs.getString(_keyThemeColor);
     _themeColor = savedThemeColor == customThemeOptionId
@@ -249,6 +263,61 @@ class ThemeSettings extends PrefsStore {
   }
 
   // ── Setters ────────────────────────────────────────────────────────
+
+  Future<void> setInterfaceStyle(InterfaceStyle value) async {
+    // 串行检查并写入，避免快速切回时把尚未落盘的切换当作没有变化。
+    final pending = _interfaceStyleWrites;
+    final current = Completer<void>();
+    _interfaceStyleWrites = current.future;
+    try {
+      if (pending != null) await pending;
+      if (_interfaceStyle == value) return;
+      final storage = await prefs;
+      final previous = storage.get(_keyInterfaceStyle);
+      final name = switch (value) {
+        InterfaceStyle.standard => 'default',
+        InterfaceStyle.ink => 'ink',
+      };
+      try {
+        if (!await storage.setString(_keyInterfaceStyle, name)) {
+          throw InterfaceStyleWriteError();
+        }
+      } catch (error, stack) {
+        // SharedPreferences 会先修改缓存，写入失败时还原原始值（包括未设置）。
+        try {
+          final restored = previous is String
+              ? await storage.setString(_keyInterfaceStyle, previous)
+              : await storage.remove(_keyInterfaceStyle);
+          if (!restored) await storage.reload();
+        } catch (rollbackError, rollbackStack) {
+          unawaited(
+            AppLogger.instance.recordWarning(
+              rollbackError,
+              stackTrace: rollbackStack,
+              source: 'theme_settings.interface_style_rollback',
+            ),
+          );
+        }
+        Error.throwWithStackTrace(error, stack);
+      }
+      _interfaceStyle = value;
+      notifyListeners();
+    } catch (error, stack) {
+      unawaited(
+        AppLogger.instance.recordWarning(
+          error,
+          stackTrace: stack,
+          source: 'theme_settings.interface_style',
+        ),
+      );
+      rethrow;
+    } finally {
+      if (identical(_interfaceStyleWrites, current.future)) {
+        _interfaceStyleWrites = null;
+      }
+      current.complete();
+    }
+  }
 
   Future<void> setThemeMode(ThemeMode mode) async {
     _themeMode = mode;

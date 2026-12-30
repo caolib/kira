@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/reader_settings.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/reader_status_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,6 +11,38 @@ import '../test_helpers.dart';
 void main() {
   setUp(setupSecureCredentialStoreForTest);
   tearDown(teardownSecureCredentialStoreForTest);
+
+  for (final brightness in Brightness.values) {
+    testWidgets('$brightness 墨线状态栏设置只改变色块边框，保留用户原色', (tester) async {
+      const sample = Color(0xFF237ACD);
+      SharedPreferences.setMockInitialValues({
+        'reader_status_overlay': true,
+        'reader_status_overlay_foreground': sample.toARGB32(),
+      });
+      final reader = ReaderSettings()..resetPrefsCache();
+      await reader.initFromPrefs(await SharedPreferences.getInstance());
+      final theme = InkTheme.apply(ThemeData(brightness: brightness));
+      await tester.pumpWidget(
+        wrapWithApp(
+          SingleChildScrollView(
+            child: ReaderStatusSettingsSection(onChanged: () {}),
+          ),
+          theme: theme,
+        ),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('reader-status-details-toggle')),
+      );
+      await tester.pumpAndSettle();
+      final swatch = tester
+          .widgetList<Container>(find.byType(Container))
+          .map((widget) => widget.decoration)
+          .whereType<BoxDecoration>()
+          .singleWhere((decoration) => decoration.color == sample);
+      expect(swatch.borderRadius, BorderRadius.zero);
+      expect(swatch.border!.top.color, theme.extension<InkTheme>()!.border);
+    });
+  }
 
   testWidgets(
     'dragging the first status segment to the end persists its final index',

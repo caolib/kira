@@ -15,6 +15,7 @@ import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_status_colors.dart';
+import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/app_platform.dart';
 import '../utils/app_update.dart';
@@ -188,8 +189,9 @@ class _AboutPageState extends State<AboutPage> {
                             'assets/qq.svg',
                             width: AppIconSize.xl,
                             height: AppIconSize.xl,
-                            colorFilter: const ColorFilter.mode(
-                              Color(0xFF1EBAFC),
+                            colorFilter: ColorFilter.mode(
+                              InkTheme.maybeOf(context)?.ink ??
+                                  const Color(0xFF1EBAFC),
                               BlendMode.srcIn,
                             ),
                           ),

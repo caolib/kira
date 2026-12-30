@@ -13,7 +13,9 @@ import '../models/reader_settings.dart';
 import '../routing/app_router.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
+import '../theme/app_shadows.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 import '../utils/adaptive_motion.dart';
 import '../utils/app_logger.dart';
 import '../utils/cover_brightness_filter.dart';
@@ -1085,6 +1087,8 @@ class _LocalChapterCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final brightness = Theme.of(context).brightness;
+    final ink = InkTheme.maybeOf(context);
+    final radius = ink == null ? AppRadius.mdR : BorderRadius.zero;
     final background = selected
         ? cs.secondaryContainer
         : isLastRead
@@ -1132,7 +1136,7 @@ class _LocalChapterCard extends StatelessWidget {
             const Duration(milliseconds: 160),
           ),
           foregroundDecoration: BoxDecoration(
-            borderRadius: AppRadius.mdR,
+            borderRadius: radius,
             border: Border.all(
               color: cs.primary.withValues(alpha: isLocateHighlighted ? 1 : 0),
               width: 2,
@@ -1140,31 +1144,25 @@ class _LocalChapterCard extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             color: background,
-            borderRadius: AppRadius.mdR,
+            borderRadius: radius,
             border: Border.all(
               color: selected
                   ? cs.primary
-                  : cs.outlineVariant.withValues(
-                      alpha: brightness == Brightness.dark ? 0.22 : 0.45,
-                    ),
-              width: selected ? 1.4 : 0.6,
+                  : ink?.border ??
+                        cs.outlineVariant.withValues(
+                          alpha: brightness == Brightness.dark ? 0.22 : 0.45,
+                        ),
+              width: selected
+                  ? (ink == null ? 1.4 : 2)
+                  : (ink == null ? 0.6 : 1),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(
-                  alpha: brightness == Brightness.dark ? 0.30 : 0.14,
-                ),
-                blurRadius: brightness == Brightness.dark ? 12 : 14,
-                spreadRadius: brightness == Brightness.dark ? 0 : -1,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            boxShadow: AppShadows.chapter(context),
           ),
           child: Material(
             color: Colors.transparent,
-            borderRadius: AppRadius.mdR,
+            borderRadius: radius,
             child: InkWell(
-              borderRadius: AppRadius.mdR,
+              borderRadius: radius,
               onTap: onTap,
               onLongPress: onLongPress,
               child: Center(

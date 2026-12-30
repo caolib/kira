@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
+import 'ink_heading.dart';
 
 /// Shared card section used by settings-style pages.
 ///
@@ -36,16 +38,28 @@ class SettingsSection extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final hasHeader = title != null || icon != null || description != null;
+    final ink = InkTheme.maybeOf(context);
+    final stamped = title != null && ink != null;
 
     return Card(
-      color: color ?? cs.surfaceBright,
+      color: color ?? ink?.paper ?? cs.surfaceBright,
       child: Padding(
         padding: padding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (hasHeader) ...[
-              if (title != null || icon != null)
+              if (stamped)
+                InkHeading(
+                  title: title!,
+                  slot:
+                      '${ModalRoute.settingsOf(context)?.name}/settings/${icon?.codePoint ?? title}',
+                  icon: icon,
+                  titleStyle: tt.titleSmall ?? tt.titleMedium,
+                  trailing: trailing,
+                  optional: true,
+                )
+              else if (title != null || icon != null)
                 Row(
                   children: [
                     if (icon != null) ...[
@@ -65,7 +79,9 @@ class SettingsSection extends StatelessWidget {
               if (description != null) ...[
                 const SizedBox(height: AppSpacing.xs),
                 Padding(
-                  padding: EdgeInsets.only(left: icon != null ? 40.0 : 0),
+                  padding: EdgeInsets.only(
+                    left: icon != null && !stamped ? 40.0 : 0,
+                  ),
                   child: Text(
                     description!,
                     style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/theme/app_status_colors.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/login_node_status.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -127,6 +128,35 @@ void main() {
       wrapWithApp(const LoginNodeStatusCard(useCopyLogin: false)),
     );
     await tester.pumpAndSettle();
+  }
+
+  for (final (latency, icon) in [
+    (100, Icons.check_circle_outline_rounded),
+    (1000, Icons.warning_amber_rounded),
+    (null, Icons.error_outline_rounded),
+  ]) {
+    testWidgets('墨线节点延迟 $latency 用图标区分状态并保留刷新', (tester) async {
+      probeWith(latency);
+      SharedPreferences.setMockInitialValues({});
+      await UserManager().init();
+      await tester.pumpWidget(
+        wrapWithApp(
+          const LoginNodeStatusCard(useCopyLogin: false),
+          theme: InkTheme.apply(ThemeData.dark()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final card = find.byType(LoginNodeStatusCard);
+      expect(find.byIcon(icon), findsOneWidget);
+      expect(find.byIcon(Icons.refresh), findsOneWidget);
+      final container = tester.widget<Container>(
+        find.descendant(of: card, matching: find.byType(Container)).first,
+      );
+      final decoration = container.decoration! as BoxDecoration;
+      expect(decoration.borderRadius, BorderRadius.zero);
+      expect(decoration.boxShadow!.single.blurRadius, 0);
+      expect(decoration.boxShadow!.single.offset, const Offset(3, 3));
+    });
   }
 
   for (final (latency, color, outlined) in [

@@ -7,12 +7,13 @@ part of '../network_page.dart';
 enum _HealthLevel { good, warn, bad, busy, unknown }
 
 extension _HealthLevelX on _HealthLevel {
-  Color color(ColorScheme cs) {
+  Color color(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     switch (this) {
       case _HealthLevel.good:
-        return AppStatusColors.success(cs);
+        return AppStatusColors.successOf(context);
       case _HealthLevel.warn:
-        return AppStatusColors.warning(cs);
+        return AppStatusColors.warningOf(context);
       case _HealthLevel.bad:
         return AppStatusColors.danger(cs);
       case _HealthLevel.busy:
@@ -26,12 +27,13 @@ extension _HealthLevelX on _HealthLevel {
 enum _Tone { good, warn, bad, timeout, pending }
 
 extension _ToneX on _Tone {
-  Color color(ColorScheme cs) {
+  Color color(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     switch (this) {
       case _Tone.good:
-        return AppStatusColors.success(cs);
+        return AppStatusColors.successOf(context);
       case _Tone.warn:
-        return AppStatusColors.warning(cs);
+        return AppStatusColors.warningOf(context);
       case _Tone.bad:
       case _Tone.timeout:
         return AppStatusColors.danger(cs);
@@ -63,6 +65,7 @@ class _BreathingDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = InkTheme.maybeOf(context);
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
@@ -94,12 +97,14 @@ class _BreathingDot extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: color,
                     shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: color.withValues(alpha: 0.4),
-                        blurRadius: 8,
-                      ),
-                    ],
+                    boxShadow: ink != null
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: color.withValues(alpha: 0.4),
+                              blurRadius: 8,
+                            ),
+                          ],
                   ),
                 ),
               ),

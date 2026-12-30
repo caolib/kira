@@ -125,8 +125,8 @@ extension _ChapterCommentActions on _ChapterCommentsSheetState {
         child: IntrinsicWidth(
           child: Container(
             padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
-            decoration: _buildCommentCardDecoration(
-              cs,
+            decoration: commentCardDecoration(
+              context,
               highlightAsHot: false,
               withShadow: false,
               backgroundColor: _commentCardInsetColor(cs),

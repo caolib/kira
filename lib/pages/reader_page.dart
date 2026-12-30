@@ -30,6 +30,7 @@ import '../models/user_manager.dart';
 import '../repositories/comic_detail_repository.dart';
 import '../routing/app_router.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 import '../theme/reader_chrome.dart';
 import '../utils/adaptive_motion.dart';
 import '../utils/app_logger.dart';
@@ -60,6 +61,7 @@ import 'chapter_comments_sheet.dart';
 import 'reader/chain_scroll_layout.dart';
 import 'reader/reader_image_viewer.dart';
 import 'reader/reader_long_press_zoom.dart';
+import 'reader/reader_settings_controls.dart';
 
 part 'reader/reader_auto_scroll.dart';
 part 'reader/reader_bottom_bar.dart';

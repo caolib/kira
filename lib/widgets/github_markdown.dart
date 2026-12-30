@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 
 class GitHubMarkdown extends StatelessWidget {
   const GitHubMarkdown({
@@ -123,16 +124,17 @@ class _HighlightBuilder extends MarkdownElementBuilder {
     TextStyle? parentStyle,
   ) {
     final base = parentStyle ?? preferredStyle;
+    final foreground = InkTheme.maybeOf(context)?.onSolid ?? Colors.white;
     final style =
         base?.copyWith(
-          color: Colors.white,
+          color: foreground,
           fontWeight: FontWeight.w500,
           height: 1.3,
           // 比正文小一号，避免白字加粗在色块上显得偏大。
           fontSize: (base.fontSize ?? 14) - 1,
         ) ??
-        const TextStyle(
-          color: Colors.white,
+        TextStyle(
+          color: foreground,
           fontWeight: FontWeight.w500,
           height: 1.3,
           fontSize: 13,
@@ -253,6 +255,7 @@ class _GitHubAlertBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final meta = _alertMetas[type] ?? _alertMetas['NOTE']!;
+    final accent = InkTheme.maybeOf(context)?.ink ?? meta.color;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
 
@@ -260,9 +263,9 @@ class _GitHubAlertBox extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: meta.color.withValues(alpha: 0.15),
+        color: accent.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: meta.color, width: 2),
+        border: Border.all(color: accent, width: 2),
       ),
       // 与 GitHub 网页版一致：图标 + 标题占一行，内容在标题下整行铺开，
       // 这样圆点距左边框 ≈ 容器内边距，而不是被图标列顶到 38px 处。
@@ -272,12 +275,12 @@ class _GitHubAlertBox extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(meta.icon, size: 18, color: meta.color),
+              Icon(meta.icon, size: 18, color: accent),
               const SizedBox(width: AppSpacing.sm),
               Text(
                 meta.label,
                 style: tt.labelMedium?.copyWith(
-                  color: meta.color,
+                  color: accent,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -292,11 +295,11 @@ class _GitHubAlertBox extends StatelessWidget {
                 p: styleSheet.p?.copyWith(color: cs.onSurface),
                 // Bold text inside the alert keeps normal weight and
                 // adopts the alert color instead of the outer strong.
-                strong: styleSheet.p?.copyWith(color: meta.color),
-                a: styleSheet.a?.copyWith(color: meta.color),
+                strong: styleSheet.p?.copyWith(color: accent),
+                a: styleSheet.a?.copyWith(color: accent),
               ),
               inlineSyntaxes: [_HighlightSyntax()],
-              builders: {_HighlightSyntax.tag: _HighlightBuilder(meta.color)},
+              builders: {_HighlightSyntax.tag: _HighlightBuilder(accent)},
             ),
           ],
         ],

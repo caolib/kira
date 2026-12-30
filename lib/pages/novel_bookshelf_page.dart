@@ -19,6 +19,7 @@ import '../routing/branch_activation.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_status_colors.dart';
+import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/bookshelf_read_state.dart';
 import '../utils/bookshelf_refresh.dart';
@@ -34,13 +35,13 @@ import '../widgets/bookshelf_refresh_sheet.dart';
 import '../widgets/comic_card_skeleton.dart';
 import '../widgets/error_retry_view.dart';
 import '../widgets/filter_chip_row.dart';
+import '../widgets/ink_illustration.dart';
 import '../widgets/load_more_footer.dart';
 import '../widgets/login_expired_dialog.dart';
 import '../widgets/novel_hero_tags.dart';
 import '../widgets/novel_widgets.dart';
-import '../widgets/ordering_tile.dart';
-import '../widgets/shimmer_skeleton.dart';
 import '../widgets/update_badge.dart';
+import 'bookshelf/bookshelf_toolbar.dart';
 
 /// 与漫画书架同款：封面网格 + 30 分钟缓存 + tab 激活/回前台时静默刷新。
 class NovelBookshelfPage extends ConsumerStatefulWidget {
@@ -624,14 +625,7 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     }
   }
 
-  String _orderingLabel(AppLocalizations l10n) => switch (_ordering) {
-    ApiOrdering.datetimeUpdated => l10n.sortByUpdate,
-    ApiOrdering.datetimeBrowse => l10n.sortByRead,
-    _ => l10n.sortByFavorite,
-  };
-
   void _setOrdering(String ordering) {
-    Navigator.pop(context);
     if (_ordering == ordering) return;
     setState(() {
       _ordering = ordering;
@@ -640,94 +634,11 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     unawaited(_load());
   }
 
-  void _showOrderingSheet(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    showAppSheet<void>(
-      context,
-      title: l10n.sortMethod,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            OrderingTile(
-              icon: Icons.update,
-              title: l10n.sortByUpdateTime,
-              subtitle: l10n.sortByUpdateTimeDesc(l10n.novelTitle),
-              selected: _ordering == ApiOrdering.datetimeUpdated,
-              onTap: () => _setOrdering(ApiOrdering.datetimeUpdated),
-            ),
-            OrderingTile(
-              icon: Icons.favorite_border,
-              title: l10n.sortByFavoriteTime,
-              subtitle: l10n.sortByFavoriteTimeDesc,
-              selected: _ordering == ApiOrdering.datetimeModifier,
-              onTap: () => _setOrdering(ApiOrdering.datetimeModifier),
-            ),
-            OrderingTile(
-              icon: Icons.history,
-              title: l10n.sortByBrowseTime,
-              subtitle: l10n.sortByBrowseTimeDesc,
-              selected: _ordering == ApiOrdering.datetimeBrowse,
-              onTap: () => _setOrdering(ApiOrdering.datetimeBrowse),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-        ),
-      ),
-    );
-  }
-
   String get _cacheTimeLabel {
     final cacheTime = _cacheTime;
     if (cacheTime == null) return '';
     final l10n = AppLocalizations.of(context)!;
     return l10n.refreshedAt(TimeFormat.relative(cacheTime, l10n));
-  }
-
-  Widget _buildToolbar(BuildContext context, double hp) {
-    final l10n = AppLocalizations.of(context)!;
-    final cs = Theme.of(context).colorScheme;
-    final cacheLabel = _cacheTimeLabel;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(hp, AppSpacing.xs, hp, AppSpacing.sm),
-      child: Row(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  BookshelfFilterButton(
-                    showUpdateOnly: _showUpdateOnly,
-                    showUnread: _showUnread,
-                    onUpdateOnlyChanged: _setShowUpdateOnly,
-                    onUnreadChanged: _setShowUnread,
-                    onOpenRefreshSettings: () =>
-                        showBookshelfRefreshSheet(context, _user),
-                  ),
-                  if (cacheLabel.isNotEmpty) ...[
-                    const SizedBox(width: AppSpacing.sm),
-                    Text(
-                      cacheLabel,
-                      maxLines: 1,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          ActionChip(
-            avatar: const Icon(Icons.swap_vert, size: AppIconSize.md),
-            label: Text(_orderingLabel(l10n)),
-            onPressed: () => _showOrderingSheet(context),
-          ),
-        ],
-      ),
-    );
   }
 
   String _noFilteredMessage(AppLocalizations l10n) {
@@ -745,11 +656,24 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            noFiltered ? Icons.check_circle_outline : Icons.favorite_border,
-            size: noFiltered ? AppIconSize.empty : AppIconSize.display,
-            color: cs.onSurfaceVariant,
-          ),
+          if (InkTheme.maybeOf(context) != null)
+            SizedBox(
+              width: 96,
+              height: AppIconSize.display,
+              child: InkIllustration(
+                slot: noFiltered
+                    ? 'bookshelf.novel.filtered'
+                    : 'bookshelf.novel.empty',
+                width: 96,
+                height: AppIconSize.display,
+              ),
+            )
+          else
+            Icon(
+              noFiltered ? Icons.check_circle_outline : Icons.favorite_border,
+              size: noFiltered ? AppIconSize.empty : AppIconSize.display,
+              color: cs.onSurfaceVariant,
+            ),
           const SizedBox(height: AppSpacing.lg),
           Text(
             noFiltered ? _noFilteredMessage(l10n) : l10n.novelEmptyShelf,
@@ -861,9 +785,21 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
                       snap: true,
                       automaticallyImplyLeading: false,
                       toolbarHeight: 0,
-                      bottom: PreferredSize(
-                        preferredSize: const Size.fromHeight(60),
-                        child: _buildToolbar(context, hp),
+                      bottom: BookshelfToolbar(
+                        context: context,
+                        horizontalPadding: hp,
+                        filter: BookshelfFilterButton(
+                          showUpdateOnly: _showUpdateOnly,
+                          showUnread: _showUnread,
+                          onUpdateOnlyChanged: _setShowUpdateOnly,
+                          onUnreadChanged: _setShowUnread,
+                          onOpenRefreshSettings: () =>
+                              showBookshelfRefreshSheet(context, _user),
+                        ),
+                        cacheLabel: _cacheTimeLabel,
+                        ordering: _ordering,
+                        onOrderingChanged: _setOrdering,
+                        novel: true,
                       ),
                     ),
                     if (_refreshing && !_loading)
@@ -885,8 +821,7 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
                         padding: EdgeInsets.symmetric(horizontal: hp),
                         sliver: SliverGrid(
                           delegate: SliverChildBuilderDelegate(
-                            (_, _) =>
-                                const ShimmerShell(child: ComicCardSkeleton()),
+                            (_, _) => const ComicCardSkeleton(),
                             childCount: 12,
                           ),
                           gridDelegate: novelBookshelfGridDelegate(cardExtent),

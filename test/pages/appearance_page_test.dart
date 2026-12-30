@@ -10,10 +10,29 @@ import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/appearance_page.dart';
 import 'package:kira/utils/font_manager.dart';
 import 'package:kira/widgets/select_tile.dart';
+import 'package:kira/widgets/setting_search_target.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import '../test_helpers.dart';
+
+class _RejectStyle extends InMemorySharedPreferencesStore {
+  _RejectStyle() : super.empty();
+
+  bool throwError = false;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (key != 'flutter.interface_style') {
+      return super.setValue(valueType, key, value);
+    }
+    if (throwError) {
+      throw PlatformException(code: 'write_error', message: '磁盘空间不足');
+    }
+    return false;
+  }
+}
 
 class _Paths extends PathProviderPlatform {
   _Paths(this.path);
@@ -132,6 +151,13 @@ Future<void> _openMenu(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _selectStyle(WidgetTester tester, String label) async {
+  await tester.tap(find.byType(SelectTile<InterfaceStyle>));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label).last);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _tick(WidgetTester tester, [int seconds = 1]) async {
   await tester.pump(Duration(seconds: seconds));
   await tester.pump();
@@ -175,6 +201,138 @@ void main() {
   });
 
   for (final size in [const Size(420, 900), const Size(1024, 850)]) {
+    for (final dynamicColor in [false, true]) {
+      testWidgets('界面风格保留原配色和其他外观设置 $size dynamic=$dynamicColor', (
+        tester,
+      ) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final theme = UserManager().theme;
+        await theme.setUseDynamicColor(dynamicColor);
+        await theme.setAmoledDark(true);
+        await theme.setThemeVariant(DynamicSchemeVariant.vibrant);
+        await theme.setCustomThemeColor(const Color(0xff9142a9));
+        await theme.setCardShadowElevation(3.5);
+        final prefs = await SharedPreferences.getInstance();
+        final previous = {
+          for (final key in prefs.getKeys()) key: prefs.get(key),
+        };
+        await tester.pumpWidget(
+          wrapWithApp(
+            const SettingSearchScope(
+              targetId: 'appearance.appearanceInterfaceStyle',
+              child: AppearancePage(),
+            ),
+            wrapInScaffold: false,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.runAsync(() => FontManager().listDownloadedFonts());
+        Finder anchor(String key) => find.byWidgetPredicate(
+          (widget) =>
+              widget is SettingAnchor &&
+              widget.id == 'appearance.appearance$key',
+        );
+        expect(
+          find.byKey(
+            const ValueKey(
+              'setting-highlight-appearance.appearanceInterfaceStyle',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          tester.getTopLeft(find.text('界面风格')).dy,
+          lessThan(tester.getTopLeft(find.text('主题模式')).dy),
+        );
+        expect(find.text('默认'), findsOneWidget);
+        void expectStandard() {
+          for (final key in ['DynamicColor', 'AmoledDark', 'CardShadowSize']) {
+            expect(anchor(key), findsOneWidget, reason: key);
+          }
+          for (final key in ['ThemeStyle', 'ThemeColor']) {
+            expect(
+              anchor(key),
+              dynamicColor ? findsNothing : findsOneWidget,
+              reason: key,
+            );
+          }
+          expect(
+            tester
+                .widget<SwitchListTile>(
+                  find.widgetWithText(SwitchListTile, '动态颜色'),
+                )
+                .value,
+            dynamicColor,
+          );
+          expect(
+            tester
+                .widget<SwitchListTile>(
+                  find.widgetWithText(SwitchListTile, 'AMOLED 纯黑模式'),
+                )
+                .value,
+            isTrue,
+          );
+        }
+
+        expectStandard();
+        await _selectStyle(tester, '墨线分镜');
+        expect(theme.interfaceStyle, InterfaceStyle.ink);
+        expect(find.text('墨线分镜'), findsOneWidget);
+        expect(prefs.getString('interface_style'), 'ink');
+        for (final key in [
+          'ThemeStyle',
+          'ThemeColor',
+          'DynamicColor',
+          'AmoledDark',
+          'CardShadowSize',
+        ]) {
+          expect(anchor(key), findsNothing, reason: key);
+        }
+        for (final key in [
+          'InterfaceStyle',
+          'ThemeMode',
+          'DarkCoverBrightness',
+          'AppFont',
+          'TextScale',
+          'ReduceMotionTitle',
+          'BottomNavLabelMode',
+        ]) {
+          expect(anchor(key), findsOneWidget, reason: key);
+        }
+        for (final mode in [
+          ThemeMode.light,
+          ThemeMode.dark,
+          ThemeMode.system,
+        ]) {
+          await theme.setThemeMode(mode);
+          await tester.pumpAndSettle();
+          expect(
+            tester
+                .widget<SelectTile<ThemeMode>>(
+                  find.byType(SelectTile<ThemeMode>),
+                )
+                .value,
+            mode,
+          );
+          expect(theme.interfaceStyle, InterfaceStyle.ink);
+        }
+        await _selectStyle(tester, '默认');
+        expectStandard();
+        expect(theme.interfaceStyle, InterfaceStyle.standard);
+        expect(theme.themeVariant, DynamicSchemeVariant.vibrant);
+        expect(theme.customThemeColor, const Color(0xff9142a9));
+        expect(theme.cardShadowElevation, 3.5);
+        expect(prefs.getString('interface_style'), 'default');
+        for (final entry in previous.entries) {
+          expect(prefs.get(entry.key), entry.value, reason: entry.key);
+        }
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+    }
+
     testWidgets(
       'iOS keeps manual themes visible with a restored dynamic-color preference at $size',
       (tester) async {
@@ -217,6 +375,56 @@ void main() {
       variant: const TargetPlatformVariant({TargetPlatform.iOS}),
     );
   }
+
+  testWidgets('界面风格写入失败后保持原选择并显示实际原因', (tester) async {
+    final platform = _RejectStyle();
+    SharedPreferencesStorePlatform.instance = platform;
+    await tester.pumpWidget(
+      wrapWithApp(const AppearancePage(), wrapInScaffold: false),
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => FontManager().listDownloadedFonts());
+    await _selectStyle(tester, '墨线分镜');
+    expect(find.text('无法保存界面风格：写入本地设置失败'), findsOneWidget);
+    expect(find.text('默认'), findsOneWidget);
+    expect(UserManager().theme.interfaceStyle, InterfaceStyle.standard);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    platform.throwError = true;
+    await _selectStyle(tester, '墨线分镜');
+    expect(find.text('无法保存界面风格：磁盘空间不足'), findsOneWidget);
+    expect(find.text('默认'), findsOneWidget);
+    expect(
+      (await SharedPreferences.getInstance()).containsKey('interface_style'),
+      isFalse,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('繁体界面可在独立的 widget 测试中切换和重载', (tester) async {
+    final theme = UserManager().theme;
+    await theme.setInterfaceStyle(InterfaceStyle.ink);
+    await tester.pumpWidget(
+      wrapWithApp(
+        const AppearancePage(),
+        locale: const Locale.fromSubtags(
+          languageCode: 'zh',
+          scriptCode: 'Hant',
+        ),
+        wrapInScaffold: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => FontManager().listDownloadedFonts());
+    expect(find.text('介面風格'), findsOneWidget);
+    expect(find.text('墨線分鏡'), findsOneWidget);
+    await _selectStyle(tester, '預設');
+    expect(theme.interfaceStyle, InterfaceStyle.standard);
+    expect(find.text('預設'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('全局文字缩放以百分比显示，保留原范围与步长', (tester) async {
     final semantics = tester.ensureSemantics();

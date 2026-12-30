@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/select_tile.dart';
 
 import '../test_helpers.dart';
@@ -9,6 +10,40 @@ import '../test_helpers.dart';
 void main() {
   setUp(setupSecureCredentialStoreForTest);
   tearDown(teardownSecureCredentialStoreForTest);
+
+  for (final brightness in Brightness.values) {
+    testWidgets('$brightness 墨线下选择框使用纸面直角描边，仍可展开和选择', (tester) async {
+      final theme = InkTheme.apply(ThemeData(brightness: brightness));
+      final ink = theme.extension<InkTheme>()!;
+      var selected = 0;
+      await tester.pumpWidget(
+        wrapWithApp(
+          Center(
+            child: SelectTile<int>(
+              value: selected,
+              items: const [SelectItem(0, '默认'), SelectItem(1, '中文')],
+              onChanged: (value) => selected = value,
+            ),
+          ),
+          theme: theme,
+        ),
+      );
+      final trigger = find.byType(SelectTile<int>);
+      final surface = tester.widget<Material>(
+        find.descendant(of: trigger, matching: find.byType(Material)).first,
+      );
+      final frame = surface.shape! as RoundedRectangleBorder;
+      expect(surface.color, ink.paper);
+      expect(frame.borderRadius, BorderRadius.zero);
+      expect(frame.side.color, ink.border);
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('中文'));
+      await tester.pumpAndSettle();
+      expect(selected, 1);
+    });
+  }
+
   testWidgets('open menu updates labels, selection and capsule width', (
     tester,
   ) async {
@@ -292,9 +327,7 @@ void main() {
         Center(
           child: SelectTile<int>(
             value: 0,
-            items: [
-              for (var i = 0; i < 30; i++) SelectItem(i, '选项 $i'),
-            ],
+            items: [for (var i = 0; i < 30; i++) SelectItem(i, '选项 $i')],
             onChanged: (_) {},
           ),
         ),

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 
 /// GitHub 风格的阅读活跃度热力图。
 ///
@@ -295,15 +296,18 @@ class _HeatmapGridState extends State<HeatmapGrid> {
         );
         final theme = Theme.of(context);
         final tooltipTheme = theme.tooltipTheme;
+        final ink = InkTheme.maybeOf(context);
         final isDark = theme.brightness == Brightness.dark;
         final defaultTextStyle = theme.textTheme.bodyMedium!.copyWith(
-          color: isDark ? Colors.black : Colors.white,
+          color: ink?.onSolid ?? (isDark ? Colors.black : Colors.white),
           fontSize: 12,
         );
         final defaultDecoration = BoxDecoration(
-          color: (isDark ? Colors.white : Colors.grey[700]!).withValues(
-            alpha: 0.9,
-          ),
+          color:
+              ink?.solid ??
+              (isDark ? Colors.white : Colors.grey[700]!).withValues(
+                alpha: 0.9,
+              ),
           borderRadius: const BorderRadius.all(Radius.circular(4)),
         );
         return Positioned.fill(

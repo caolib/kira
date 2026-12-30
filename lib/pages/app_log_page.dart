@@ -9,6 +9,7 @@ import 'package:material3_expressive_loading_indicator/material3_expressive_load
 import '../l10n/app_localizations.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/toast.dart';
 import '../widgets/app_sheet.dart';
@@ -412,10 +413,7 @@ class _LogSettingsPanelState extends State<_LogSettingsPanel> {
                     title: Text(l10n.appLogLevel),
                     trailing: SelectTile<AppLogLevel>(
                       value: _minimumLevel,
-                      foregroundColor: _levelColor(
-                        Theme.of(context).colorScheme,
-                        _minimumLevel,
-                      ),
+                      foregroundColor: _levelColor(context, _minimumLevel),
                       leadingIcon: _levelIcon(_minimumLevel),
                       items: [
                         for (final level in AppLogLevel.values)
@@ -423,10 +421,7 @@ class _LogSettingsPanelState extends State<_LogSettingsPanel> {
                             level,
                             level.displayName(l10n),
                             icon: _levelIcon(level),
-                            color: _levelColor(
-                              Theme.of(context).colorScheme,
-                              level,
-                            ),
+                            color: _levelColor(context, level),
                           ),
                       ],
                       onChanged: (level) {
@@ -540,7 +535,7 @@ class _LogFilterPanel extends StatelessWidget {
                   value: levelFilter,
                   foregroundColor: levelFilter == null
                       ? cs.onSurfaceVariant
-                      : _levelColor(cs, levelFilter!),
+                      : _levelColor(context, levelFilter!),
                   leadingIcon: levelFilter == null
                       ? Icons.layers_rounded
                       : _levelIcon(levelFilter!),
@@ -555,7 +550,7 @@ class _LogFilterPanel extends StatelessWidget {
                         level,
                         level.displayName(l10n),
                         icon: _levelIcon(level),
-                        color: _levelColor(cs, level),
+                        color: _levelColor(context, level),
                       ),
                   ],
                   onChanged: onLevelChanged,
@@ -688,7 +683,7 @@ class _LogEntryCardState extends State<_LogEntryCard> {
       child: ExpansionTile(
         leading: Icon(
           _levelIcon(entry.level),
-          color: _levelColor(cs, entry.level),
+          color: _levelColor(context, entry.level),
         ),
         onExpansionChanged: (expanded) => setState(() => _expanded = expanded),
         title: Text(
@@ -700,7 +695,7 @@ class _LogEntryCardState extends State<_LogEntryCard> {
             color:
                 (entry.level == AppLogLevel.warning ||
                     entry.level == AppLogLevel.error)
-                ? _levelColor(cs, entry.level)
+                ? _levelColor(context, entry.level)
                 : null,
           ),
         ),
@@ -791,11 +786,13 @@ IconData _levelIcon(AppLogLevel level) {
   };
 }
 
-Color _levelColor(ColorScheme cs, AppLogLevel level) {
+Color _levelColor(BuildContext context, AppLogLevel level) {
+  final cs = Theme.of(context).colorScheme;
   return switch (level) {
     AppLogLevel.debug => cs.onSurfaceVariant,
     AppLogLevel.info => cs.primary,
-    AppLogLevel.warning => Colors.amber.shade700,
+    AppLogLevel.warning =>
+      InkTheme.maybeOf(context)?.ink ?? Colors.amber.shade700,
     AppLogLevel.error => cs.error,
   };
 }

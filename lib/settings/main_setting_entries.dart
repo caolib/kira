@@ -33,20 +33,31 @@ List<SettingSearchEntry> mainSettingEntries() {
 
   final theme = ThemeSettings();
 
-  SettingSearchPrerequisite? needsDynamicColorOff() => theme.useDynamicColor
+  SettingSearchPrerequisite? needsStandardStyle() =>
+      theme.interfaceStyle == InterfaceStyle.ink
       ? SettingSearchPrerequisite(
-          targetId: 'appearance.appearanceDynamicColor',
-          reason: (l10n) => l10n.appearanceDynamicColor,
-        )
-      : null;
-  SettingSearchPrerequisite? needsThemeStyle() => theme.useDynamicColor
-      ? SettingSearchPrerequisite(
-          targetId: 'appearance.appearanceDynamicColor',
-          reason: (l10n) => l10n.appearanceDynamicColor,
+          targetId: 'appearance.appearanceInterfaceStyle',
+          reason: (l10n) => l10n.appearanceInterfaceStyle,
         )
       : null;
 
+  SettingSearchPrerequisite? needsManualColors() =>
+      needsStandardStyle() ??
+      (AppPlatform.supportsDynamicColor && theme.useDynamicColor
+          ? SettingSearchPrerequisite(
+              targetId: 'appearance.appearanceDynamicColor',
+              reason: (l10n) => l10n.appearanceDynamicColor,
+            )
+          : null);
+
   return [
+    entry(
+      'appearance',
+      'appearanceInterfaceStyle',
+      (l) => l.appearanceInterfaceStyle,
+      (l) => l.appearanceTitle,
+      aliases: const ['墨线分镜', '墨線分鏡', '漫画风', '漫畫風', '墨水屏', '墨水螢幕', 'e-ink'],
+    ),
     entry(
       'appearance',
       'appearanceThemeMode',
@@ -67,7 +78,7 @@ List<SettingSearchEntry> mainSettingEntries() {
       (l) => l.appearanceThemeStyle,
       (l) => l.appearanceTitle,
       aliases: const ['配色方案', '主題樣式', '主题风格', '主题样式'],
-      prerequisite: needsThemeStyle,
+      prerequisite: needsManualColors,
     ),
     entry(
       'appearance',
@@ -75,7 +86,7 @@ List<SettingSearchEntry> mainSettingEntries() {
       (l) => l.appearanceThemeColor,
       (l) => l.appearanceTitle,
       aliases: const ['配色', '主题色', '主題色', '颜色', '色彩'],
-      prerequisite: needsDynamicColorOff,
+      prerequisite: needsManualColors,
     ),
     entry(
       'appearance',
@@ -84,6 +95,7 @@ List<SettingSearchEntry> mainSettingEntries() {
       (l) => l.appearanceTitle,
       aliases: const ['莫奈', '动态取色', '動態取色', 'material you'],
       isSupported: () => AppPlatform.supportsDynamicColor,
+      prerequisite: needsStandardStyle,
     ),
     entry(
       'appearance',
@@ -91,6 +103,7 @@ List<SettingSearchEntry> mainSettingEntries() {
       (l) => l.appearanceAmoledDark,
       (l) => l.appearanceTitle,
       aliases: const ['amoled', '纯黑', '純黑', '黑色主题', '省电'],
+      prerequisite: needsStandardStyle,
     ),
     entry(
       'appearance',
@@ -155,6 +168,7 @@ List<SettingSearchEntry> mainSettingEntries() {
       (l) => l.appearanceCardShadowSize,
       (l) => l.appearanceTitle,
       aliases: const ['阴影', '陰影', '卡片阴影', '卡片陰影', 'elevation'],
+      prerequisite: needsStandardStyle,
     ),
     entry(
       'appearance',

@@ -430,7 +430,7 @@ extension _ChapterAiSummary on _ChapterCommentsSheetState {
   }) {
     final isError = _summaryError != null;
     final isComplete = !_summarizing && !isError && hasContent;
-    if (_summarizing) return Colors.amber;
+    if (_summarizing) return InkTheme.maybeOf(context)?.ink ?? Colors.amber;
     if (isError) return cs.error;
     if (isComplete) return cs.primary;
     if (hasReasoning) return cs.tertiary;

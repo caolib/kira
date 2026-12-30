@@ -14,12 +14,14 @@ import '../routing/app_router.dart';
 import '../routing/branch_activation.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/screen_layout.dart';
 import '../widgets/back_to_top_button.dart';
 import '../widgets/branch_bottom_slack.dart';
 import '../widgets/error_retry_view.dart';
 import '../widgets/filter_chip_row.dart';
+import '../widgets/ink_illustration.dart';
 import '../widgets/load_more_footer.dart';
 import '../widgets/nav_bar_inset.dart';
 import '../widgets/novel_hero_tags.dart';
@@ -514,11 +516,21 @@ class _NovelSearchTabState extends ConsumerState<NovelSearchTab>
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(
-                                  Icons.search_off_rounded,
-                                  size: AppIconSize.empty,
-                                  color: cs.onSurfaceVariant,
-                                ),
+                                if (InkTheme.maybeOf(context) != null)
+                                  const SizedBox.square(
+                                    dimension: AppIconSize.empty,
+                                    child: InkIllustration(
+                                      slot: 'novel.search.empty',
+                                      width: AppIconSize.empty,
+                                      height: AppIconSize.empty * 0.6,
+                                    ),
+                                  )
+                                else
+                                  Icon(
+                                    Icons.search_off_rounded,
+                                    size: AppIconSize.empty,
+                                    color: cs.onSurfaceVariant,
+                                  ),
                                 const SizedBox(height: AppSpacing.lg),
                                 Text(
                                   _idle

@@ -69,7 +69,6 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -82,7 +81,7 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
             width: double.infinity,
             padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
-              color: AppStatusColors.warning(cs).withValues(alpha: 0.12),
+              color: AppStatusColors.fill(AppStatusColors.warningOf(context)),
               borderRadius: AppRadius.mdR,
             ),
             child: Row(
@@ -91,14 +90,14 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
                 Icon(
                   Icons.warning_amber_outlined,
                   size: AppIconSize.lg,
-                  color: AppStatusColors.warning(cs),
+                  color: AppStatusColors.warningOf(context),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
                     l10n.downloadImageConcurrencyDesc,
                     style: tt.bodySmall?.copyWith(
-                      color: AppStatusColors.warning(cs),
+                      color: AppStatusColors.warningOf(context),
                     ),
                   ),
                 ),

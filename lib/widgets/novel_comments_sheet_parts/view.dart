@@ -96,18 +96,24 @@ extension _NovelCommentsViewPart on _NovelCommentsSheetState {
 
   /// 向下滚动隐藏，向上滚动或抵达底部时恢复。
   Widget _buildFloatingButtons(BuildContext context) {
+    final ink = InkTheme.maybeOf(context);
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final squareStyle = FilledButton.styleFrom(
       backgroundColor: cs.secondaryContainer,
       foregroundColor: cs.onSecondaryContainer,
-      elevation: 6,
-      shadowColor: AppShadows.floatingTint(0.22),
+      elevation: ink == null ? 6 : 0,
+      shadowColor: ink == null
+          ? AppShadows.floatingTint(0.22)
+          : Colors.transparent,
+      side: ink == null ? null : BorderSide(color: ink.border, width: 1.5),
       minimumSize: const Size.square(52),
       maximumSize: const Size.square(52),
       fixedSize: const Size.square(52),
       padding: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.smR),
+      shape: RoundedRectangleBorder(
+        borderRadius: ink == null ? AppRadius.smR : BorderRadius.zero,
+      ),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
     return Positioned(

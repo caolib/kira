@@ -1,7 +1,10 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/app_sheet.dart';
+import 'package:kira/widgets/ink_heading.dart';
+import 'package:kira/widgets/ink_illustration.dart';
 
 import '../test_helpers.dart';
 
@@ -15,6 +18,9 @@ Future<void> _openSheet(
   bool avoidKeyboard = false,
   EdgeInsets padding = EdgeInsets.zero,
   bool reducedMotion = false,
+  ThemeData? theme,
+  double textScale = 1,
+  String? illustrationSlot,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(400, 800);
@@ -26,6 +32,7 @@ Future<void> _openSheet(
           onPressed: () => showAppSheet<void>(
             context,
             title: title,
+            illustrationSlot: illustrationSlot,
             showCloseButton: showCloseButton,
             heightFactor: heightFactor,
             maxHeightFactor: maxHeightFactor,
@@ -35,10 +42,13 @@ Future<void> _openSheet(
           child: const Text('打开'),
         ),
       ),
+      theme: theme,
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(padding: padding, disableAnimations: reducedMotion),
+        data: MediaQuery.of(context).copyWith(
+          padding: padding,
+          disableAnimations: reducedMotion,
+          textScaler: TextScaler.linear(textScale),
+        ),
         child: child!,
       ),
     ),
@@ -50,6 +60,81 @@ Future<void> _openSheet(
 void main() {
   setUp(setupSecureCredentialStoreForTest);
   tearDown(teardownSecureCredentialStoreForTest);
+
+  testWidgets('墨线排序章标随拖拽保持固定，窄屏大字不遮正文及关闭按钮', (tester) async {
+    await _openSheet(
+      tester,
+      theme: InkTheme.apply(ThemeData.dark()),
+      title: '排序方式',
+      illustrationSlot: 'bookshelf.comic.sort',
+      textScale: 2,
+      child: const SingleChildScrollView(
+        child: SizedBox(
+          height: 1800,
+          width: double.infinity,
+          child: Text('正文'),
+        ),
+      ),
+    );
+    final heading = find.byType(InkHeading);
+    final handle = find.byType(AppSheetHandle);
+    final sheet = find.byType(AppSheet);
+    final close = find.byKey(const ValueKey('app-sheet-close'));
+    expect(
+      tester.widget<InkIllustration>(find.byType(InkIllustration)).slot,
+      'bookshelf.comic.sort',
+    );
+    tester.view.physicalSize = const Size(300, 800);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.text('排序方式')).right,
+      lessThanOrEqualTo(tester.getRect(close).left),
+    );
+    expect(
+      tester.getRect(heading).bottom,
+      lessThanOrEqualTo(tester.getRect(find.text('正文')).top),
+    );
+    expect(tester.getSize(sheet).height, closeTo(560, 0.01));
+    await tester.dragFrom(tester.getCenter(handle), const Offset(0, -80));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(sheet).height, closeTo(720, 0.01));
+    final titleTop = tester.getTopLeft(heading);
+    await tester.dragFrom(tester.getCenter(sheet), const Offset(0, -150));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(heading), titleTop);
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(sheet, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('墨线通用弹层保留头部前后操作区，未指定点位时不插图', (tester) async {
+    await tester.pumpWidget(
+      wrapWithApp(
+        const SizedBox(
+          width: 300,
+          child: AppSheetHeader(
+            title: '长标题长标题长标题',
+            leading: Icon(Icons.arrow_back),
+            trailingActions: [Icon(Icons.settings), Icon(Icons.share)],
+          ),
+        ),
+        theme: InkTheme.apply(ThemeData.light()),
+      ),
+    );
+    expect(find.byType(InkIllustration), findsNothing);
+    final title = tester.getRect(find.text('长标题长标题长标题'));
+    expect(
+      title.left,
+      greaterThanOrEqualTo(tester.getRect(find.byIcon(Icons.arrow_back)).right),
+    );
+    expect(
+      title.right,
+      lessThanOrEqualTo(tester.getRect(find.byIcon(Icons.settings)).left),
+    );
+    expect(find.byIcon(Icons.close), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('弹层打开后随窗口调整宽度，宽屏限宽并居中', (tester) async {
     await _openSheet(

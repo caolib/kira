@@ -9,6 +9,7 @@ import 'package:google_nav_bar/google_nav_bar.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/routing/app_router.dart';
 import 'package:kira/routing/main_shell.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/app_update.dart';
 import 'package:kira/utils/remote_notice_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -149,6 +150,8 @@ Future<GoRouter> _pumpShell(
   WidgetTester tester, {
   double textScale = 1,
   Locale locale = const Locale('zh'),
+  ThemeData? theme,
+  bool reducedMotion = false,
 }) async {
   final router = _buildRouter();
   addTearDown(() async {
@@ -157,21 +160,37 @@ Future<GoRouter> _pumpShell(
     await tester.pump(const Duration(seconds: 2));
   });
   await tester.pumpWidget(
-    wrapWithApp(
-      Router.withConfig(config: router),
-      wrapInScaffold: false,
+    _shellApp(
+      router,
       locale: locale,
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(textScale)),
-        child: child!,
-      ),
+      theme: theme,
+      textScale: textScale,
+      reducedMotion: reducedMotion,
     ),
   );
   await tester.pumpAndSettle();
   return router;
 }
+
+Widget _shellApp(
+  GoRouter router, {
+  double textScale = 1,
+  Locale locale = const Locale('zh'),
+  ThemeData? theme,
+  bool reducedMotion = false,
+}) => wrapWithApp(
+  Router.withConfig(config: router),
+  wrapInScaffold: false,
+  locale: locale,
+  theme: theme,
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(
+      textScaler: TextScaler.linear(textScale),
+      disableAnimations: reducedMotion,
+    ),
+    child: child!,
+  ),
+);
 
 Future<GoRouter> _pumpFirstLaunch(
   WidgetTester tester, {
@@ -473,6 +492,211 @@ void main() {
       );
     }
   }
+
+  testWidgets('原地切换墨线和默认配色，保留分支、计数与导航状态', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 800);
+    addTearDown(tester.view.reset);
+    final theme = ThemeData(colorSchemeSeed: Colors.teal);
+    final router = await _pumpShell(tester, theme: theme);
+    await _pumpThroughWarmUp(tester);
+    router.go('/search');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('count:0'));
+    await tester.pump();
+    final original = tester.state(find.byType(GNav));
+    for (final current in [InkTheme.apply(theme), theme]) {
+      await tester.pumpWidget(_shellApp(router, theme: current));
+      await tester.pumpAndSettle();
+      final ink = current.extension<InkTheme>();
+      final bar = tester.widget<GNav>(find.byType(GNav));
+      expect(tester.state(find.byType(GNav)), same(original));
+      expect(bar.selectedIndex, 2);
+      expect(
+        bar.tabBackgroundColor,
+        ink == null ? theme.colorScheme.secondaryContainer : Colors.transparent,
+      );
+      expect(
+        bar.activeColor,
+        ink?.ink ?? theme.colorScheme.onSecondaryContainer,
+      );
+      expect(find.text('count:1'), findsOneWidget);
+    }
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('墨线 $brightness 悬浮胶囊保留硬影，方形气泡跟随窄屏滑切', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 800);
+      addTearDown(tester.view.reset);
+      final theme = InkTheme.apply(ThemeData(brightness: brightness));
+      final ink = theme.extension<InkTheme>()!;
+      await _pumpShell(tester, textScale: 2, theme: theme);
+      await _pumpThroughWarmUp(tester);
+      final nav = find.byType(GNav);
+      final bar = tester.widget<GNav>(nav);
+      expect(bar.tabBackgroundColor, Colors.transparent);
+      expect(bar.activeColor, ink.ink);
+      final bubble = find.byKey(const ValueKey('ink-nav-speech'));
+      expect(bubble, findsOneWidget);
+      expect(
+        find.descendant(of: bubble, matching: find.text('漫画')),
+        findsOneWidget,
+      );
+      expect(bar.color, ink.ink);
+      expect(bar.duration, greaterThan(Duration.zero));
+      final shell = tester
+          .widgetList<DecoratedBox>(
+            find.ancestor(of: nav, matching: find.byType(DecoratedBox)),
+          )
+          .map((box) => box.decoration)
+          .whereType<BoxDecoration>()
+          .firstWhere((decoration) => decoration.boxShadow != null);
+      expect(shell.color, ink.paper);
+      expect(shell.border?.top.color, ink.border);
+      expect(shell.boxShadow!.single.blurRadius, 0);
+      expect(shell.boxShadow!.single.offset, const Offset(3, 3));
+      expect(shell.boxShadow!.single.color, ink.shadow);
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.favorite_border)).color,
+        ink.ink,
+      );
+
+      await tester.drag(find.text('page-comic'), const Offset(-200, 0));
+      await tester.pumpAndSettle();
+      expect(tester.widget<GNav>(nav).selectedIndex, 1);
+      expect(find.text('page-novel'), findsOneWidget);
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.auto_stories)).color,
+        ink.ink,
+      );
+      expect(tester.widget<Text>(find.text('轻小说')).style?.color, ink.ink);
+      expect(
+        find.descendant(of: bubble, matching: find.text('轻小说')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('墨线窄屏首尾切换和隐藏标签时，方形气泡的三条强调线和尖角均可见', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 730);
+    addTearDown(tester.view.reset);
+    await _pumpShell(
+      tester,
+      theme: InkTheme.apply(ThemeData.light()),
+      textScale: 2.5,
+    );
+    await _pumpThroughWarmUp(tester);
+    Future<void> checkBubble({required bool last}) async {
+      final bubble = tester.renderObject<RenderBox>(
+        find.byKey(const ValueKey('ink-nav-speech')),
+      );
+      final w = bubble.size.width + 14;
+      final h = bubble.size.height + 15;
+      // 按绘制时的局部坐标选取线条内部，保留实际的旋转、偏移和祖先裁剪。
+      final points =
+          [
+                Offset(w - 4.7, -10),
+                Offset(w + 5, -9),
+                Offset(w + 10, -2),
+                // 尖角内部是纸色，沿两边分别取距底框 6dp 的描边。
+                Offset(.24 * w, h + 6),
+                Offset(.308 * w, h + 6),
+              ]
+              .map(
+                (p) => bubble.localToGlobal(
+                  Offset((last ? w - p.dx : p.dx) - 7, p.dy - 7.5),
+                ),
+              )
+              .toList();
+      final root = tester.binding.renderViews.first;
+      await tester.runAsync(() async {
+        final image = await (root.debugLayer! as OffsetLayer).toImage(
+          Offset.zero & root.size,
+        );
+        final pixels = (await image.toByteData())!;
+        final width = image.width;
+        image.dispose();
+        for (final point in points) {
+          final x = point.dx.floor();
+          final y = point.dy.floor();
+          expect((Offset.zero & root.size).contains(point), isTrue);
+          expect(
+            pixels.getUint8((y * width + x) * 4),
+            lessThan(160),
+            reason: '气泡在 $point 被裁剪',
+          );
+        }
+      });
+    }
+
+    await checkBubble(last: false);
+    await tester.tap(find.byType(GButton).last);
+    await tester.pumpAndSettle();
+    expect(find.text('page-profile'), findsOneWidget);
+    await checkBubble(last: true);
+    await UserManager().setBottomNavLabelMode(BottomNavLabelMode.hidden);
+    await tester.pumpAndSettle();
+    expect(find.text('我的'), findsNothing);
+    await checkBubble(last: true);
+    await tester.tap(find.byType(GButton).first);
+    await tester.pumpAndSettle();
+    expect(find.text('page-comic'), findsOneWidget);
+    await checkBubble(last: false);
+  });
+
+  testWidgets('墨线固定栏在隐藏文字和经典模式间切换，横屏侧栏保留反白与选中分支', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 800);
+    addTearDown(tester.view.reset);
+    final user = UserManager();
+    await user.theme.setFloatingNavEnabled(false);
+    await user.setBottomNavLabelMode(BottomNavLabelMode.hidden);
+    final theme = InkTheme.apply(ThemeData.dark());
+    final ink = theme.extension<InkTheme>()!;
+    await _pumpShell(tester, theme: theme, reducedMotion: true);
+    await _pumpThroughWarmUp(tester);
+    final nav = tester.widget<GNav>(find.byType(GNav));
+    expect(nav.duration, Duration.zero);
+    expect(nav.tabBackgroundColor, ink.solid);
+    expect(find.byKey(const ValueKey('ink-nav-speech')), findsNothing);
+    expect(find.text('漫画'), findsNothing);
+    final search = find.byType(GButton).at(2);
+    expect(tester.getSemantics(search).label, '搜索');
+    await tester.tap(search);
+    await tester.pumpAndSettle();
+    expect(find.text('page-search'), findsOneWidget);
+    expect(
+      tester.getSemantics(search).getSemanticsData().flagsCollection.isSelected,
+      Tristate.isTrue,
+    );
+
+    await user.setBottomNavLabelMode(BottomNavLabelMode.always);
+    await tester.pumpAndSettle();
+    final classic = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    expect(classic.selectedIndex, 2);
+    expect(classic.animationDuration, Duration.zero);
+    expect(classic.indicatorColor, ink.solid);
+    final destination = tester.widget<NavigationDestination>(
+      find.byType(NavigationDestination).at(2),
+    );
+    expect((destination.selectedIcon as Icon).color, ink.onSolid);
+    expect((destination.icon as Icon).color, ink.ink);
+    await tester.tap(find.text('书架'));
+    await tester.pumpAndSettle();
+    expect(find.text('page-bookshelf'), findsOneWidget);
+
+    tester.view.physicalSize = const Size(1000, 650);
+    await tester.pumpAndSettle();
+    final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+    expect(rail.selectedIndex, 3);
+    expect(rail.indicatorColor, ink.solid);
+    expect(rail.selectedIconTheme?.color, ink.onSolid);
+    expect(rail.unselectedIconTheme?.color, ink.ink);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('隐藏导航文字仍保留本地化名称、按钮角色和选中状态', (tester) async {
     tester.view.devicePixelRatio = 1;

@@ -7,6 +7,7 @@ import '../models/reader_status_prefs.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 import 'collapsible_content.dart';
 import 'collapsible_switch_tile.dart';
 import 'settings_section.dart';
@@ -290,6 +291,7 @@ class _ReaderStatusSettingsSectionState
   }) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
+    final ink = InkTheme.maybeOf(context);
     return Row(
       children: [
         Expanded(child: Text(label)),
@@ -318,8 +320,11 @@ class _ReaderStatusSettingsSectionState
                       colors: [Colors.grey, Colors.white70],
                     )
                   : null,
-              borderRadius: AppRadius.smR,
-              border: Border.all(color: theme.colorScheme.outlineVariant),
+              borderRadius: ink == null ? AppRadius.smR : BorderRadius.zero,
+              border: Border.all(
+                color: ink?.border ?? theme.colorScheme.outlineVariant,
+                width: ink == null ? 1 : 1.5,
+              ),
             ),
           ),
         ),

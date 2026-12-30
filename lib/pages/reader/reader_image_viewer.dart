@@ -13,6 +13,7 @@ import '../../l10n/app_localizations.dart';
 import '../../models/user_manager.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/ink_theme.dart';
 import '../../theme/reader_chrome.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/network_error.dart';
@@ -20,6 +21,7 @@ import '../../utils/reader_image_saver.dart';
 import '../../utils/toast.dart';
 import '../../widgets/app_sheet.dart';
 import '../../widgets/settings_section.dart';
+import 'reader_settings_controls.dart';
 
 /// Full-screen single-image viewer shared by the manga reader and the novel
 /// illustration gallery. Accepts a network URL, a downloaded file path, or
@@ -44,6 +46,11 @@ class ReaderImageViewer extends StatefulWidget {
          imageBytes != null || isDownloaded || cacheManager != null,
          'Network images need a cache manager',
        );
+
+  // PageRouteBuilder 不像 showDialog 会自动捕获调用处的阅读主题。
+  Route<void> asRoute() => PageRouteBuilder<void>(
+    pageBuilder: (_, _, _) => ReaderTheme(child: this),
+  );
 
   @override
   State<ReaderImageViewer> createState() => _ReaderImageViewerState();
@@ -559,7 +566,6 @@ class _ReaderImageViewerSettingsPanelState
 
   @override
   Widget build(BuildContext context) {
-    final tt = Theme.of(context).textTheme;
     return SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -593,10 +599,11 @@ class _ReaderImageViewerSettingsPanelState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          AppLocalizations.of(context)!.readerRotationDirection,
-                          style: tt.bodyMedium,
+                        const ReaderSettingsDivider(),
+                        ReaderSettingsControlLabel(
+                          title: AppLocalizations.of(
+                            context,
+                          )!.readerRotationDirection,
                         ),
                         const SizedBox(height: AppSpacing.sm),
                         SizedBox(

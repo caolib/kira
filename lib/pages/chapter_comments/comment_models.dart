@@ -24,9 +24,3 @@ class _CommentLayoutItem {
 
   const _CommentLayoutItem({required this.entry, required this.width});
 }
-
-class _MergedCountTagColors {
-  final Color foreground;
-
-  const _MergedCountTagColors({required this.foreground});
-}

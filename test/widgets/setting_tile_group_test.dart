@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/setting_action_tile.dart';
 import 'package:kira/widgets/setting_tile_group.dart';
 
@@ -8,12 +9,15 @@ import '../test_helpers.dart';
 /// [SettingTileGroup] 的横向布局:导出/导入、仓库/反馈/日志 这类并排动作行。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(setupSecureCredentialStoreForTest);
+  tearDown(teardownSecureCredentialStoreForTest);
 
   Future<void> pumpGroup(
     WidgetTester tester, {
     required Axis axis,
     int count = 2,
     double width = 400,
+    ThemeData? theme,
   }) {
     return tester.pumpWidget(
       wrapWithApp(
@@ -33,8 +37,45 @@ void main() {
             ),
           ),
         ),
+        theme: theme,
       ),
     );
+  }
+
+  for (final brightness in Brightness.values) {
+    testWidgets('墨线 $brightness 在原有间隙内分隔相邻设置项，默认主题仍留白', (tester) async {
+      final base = ThemeData(brightness: brightness);
+      final ink = InkTheme.apply(base);
+      for (final axis in Axis.values) {
+        final vertical = axis == Axis.vertical;
+        final lines = find.byType(vertical ? Divider : VerticalDivider);
+        final items = find.byType(SettingActionTile);
+        await pumpGroup(tester, axis: axis, count: 3, theme: ink);
+        await tester.pumpAndSettle();
+        expect(lines, findsNWidgets(2));
+        final first = tester.getRect(items.first);
+        final second = tester.getRect(items.at(1));
+        final line = tester.getRect(lines.first);
+        if (vertical) {
+          expect(line.top, first.bottom);
+          expect(line.bottom, second.top);
+          expect(tester.widget<Divider>(lines.first).color, ink.dividerColor);
+        } else {
+          expect(line.left, first.right);
+          expect(line.right, second.left);
+          expect(
+            tester.widget<VerticalDivider>(lines.first).color,
+            ink.dividerColor,
+          );
+        }
+
+        await pumpGroup(tester, axis: axis, count: 3, theme: base);
+        await tester.pumpAndSettle();
+        expect(lines, findsNothing);
+        expect(tester.getRect(items.first), first);
+        expect(tester.getRect(items.at(1)), second);
+      }
+    });
   }
 
   testWidgets('horizontal tiles sit side by side at equal widths', (

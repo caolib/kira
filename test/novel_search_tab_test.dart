@@ -8,8 +8,10 @@ import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/novel.dart';
 import 'package:kira/pages/novel_search_tab.dart';
 import 'package:kira/providers/novel_providers.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/app_storage.dart';
 import 'package:kira/widgets/filter_chip_row.dart';
+import 'package:kira/widgets/ink_illustration.dart';
 import 'package:kira/widgets/load_more_footer.dart';
 import 'package:kira/widgets/shimmer_skeleton.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -80,6 +82,7 @@ Future<void> _pump(
   _Api api, {
   bool tabs = false,
   double textScale = 1,
+  ThemeData? theme,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -104,6 +107,7 @@ Future<void> _pump(
               )
             : const Scaffold(body: NovelSearchTab()),
         wrapInScaffold: false,
+        theme: theme,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
             context,
@@ -130,6 +134,24 @@ void main() {
     await (await AppStorage.sharedPreferences()).clear();
   });
   tearDown(teardownSecureCredentialStoreForTest);
+
+  testWidgets('墨线小说空搜索显示手绘并保留空结果文字', (tester) async {
+    final api = _Api()..search = (_, _) async => _page([]);
+    await _pump(tester, api, theme: InkTheme.apply(ThemeData.dark()));
+    await _search(tester, '不存在');
+    final illustration = find.byType(InkIllustration);
+    expect(
+      tester.widget<InkIllustration>(illustration).slot,
+      'novel.search.empty',
+    );
+    expect(
+      find.text(
+        AppLocalizations.of(tester.element(illustration))!.novelSearchEmpty,
+      ),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.search_off_rounded), findsNothing);
+  });
 
   testWidgets('轻小说浏览页不再显示本地书库入口', (tester) async {
     await _pump(tester, _Api());

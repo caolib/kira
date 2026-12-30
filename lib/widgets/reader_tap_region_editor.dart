@@ -9,6 +9,7 @@ import '../l10n/app_localizations.dart';
 import '../models/reader_tap_layout.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import 'app_sheet.dart';
 import 'reader_tap_region_canvas.dart';
@@ -294,7 +295,7 @@ class ReaderTapRegionEditorState extends State<ReaderTapRegionEditor> {
   Future<bool> _confirm(String question) async {
     final l10n = AppLocalizations.of(context)!;
     return await showDialog<bool>(
-          context: context,
+          context: ReaderTheme.panelContextOf(context),
           builder: (dialogContext) => AlertDialog(
             content: Text(question),
             actions: [

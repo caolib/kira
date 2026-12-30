@@ -1,11 +1,96 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/l10n/app_localizations_zh.dart';
+import 'package:kira/models/theme_settings.dart';
 import 'package:kira/settings/feature_setting_entries.dart';
 import 'package:kira/settings/general_setting_entries.dart';
 import 'package:kira/settings/main_setting_entries.dart';
 import 'package:kira/settings/setting_search_entry.dart';
 import 'package:kira/settings/setting_search_index.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('both scripts and ink aliases lead to the interface style control', () {
+    final index = SettingSearchIndex(mainSettingEntries());
+    for (final query in [
+      '界面风格',
+      '介面風格',
+      '墨线分镜',
+      '墨線分鏡',
+      '漫画风',
+      '漫畫風',
+      '墨水屏',
+      '墨水螢幕',
+      'e-ink',
+    ]) {
+      final match = index.search(query).first.entry;
+      expect(match.id, 'appearance.appearanceInterfaceStyle', reason: query);
+      expect(match.route, 'appearance');
+      expect(match.prerequisite, isNull);
+    }
+  });
+
+  test(
+    'ink takes priority over dynamic colors only for hidden settings',
+    () async {
+      final theme = ThemeSettings();
+      SharedPreferences.setMockInitialValues({'use_dynamic_color': true});
+      await theme.initFromPrefs(await SharedPreferences.getInstance());
+      final entries = {
+        for (final entry in mainSettingEntries()) entry.id: entry,
+      };
+      Future<SettingSearchPrerequisite?> prerequisite(String key) async =>
+          entries['appearance.appearance$key']!.prerequisite?.call();
+      const manual = ['ThemeStyle', 'ThemeColor'];
+      const other = ['DynamicColor', 'AmoledDark', 'CardShadowSize'];
+      await theme.setInterfaceStyle(InterfaceStyle.ink);
+      for (final name in [...manual, ...other]) {
+        final required = await prerequisite(name);
+        expect(
+          required?.targetId,
+          'appearance.appearanceInterfaceStyle',
+          reason: name,
+        );
+        expect(required?.reason(AppLocalizationsZh()), '界面风格');
+        expect(required?.reason(AppLocalizationsZhHant()), '介面風格');
+      }
+      for (final name in [
+        'ThemeMode',
+        'DarkCoverBrightness',
+        'ReduceMotion',
+        'AppFont',
+        'TextScale',
+      ]) {
+        expect(await prerequisite(name), isNull, reason: name);
+      }
+
+      await theme.setInterfaceStyle(InterfaceStyle.standard);
+      for (final name in manual) {
+        expect(
+          (await prerequisite(name))?.targetId,
+          'appearance.appearanceDynamicColor',
+        );
+      }
+      for (final name in other) {
+        expect(await prerequisite(name), isNull);
+      }
+      final original = debugDefaultTargetPlatformOverride;
+      addTearDown(() => debugDefaultTargetPlatformOverride = original);
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      expect(entries['appearance.appearanceDynamicColor']!.supported, isFalse);
+      for (final name in manual) {
+        expect(await prerequisite(name), isNull);
+      }
+      debugDefaultTargetPlatformOverride = original;
+      await theme.setUseDynamicColor(false);
+      for (final name in manual) {
+        expect(await prerequisite(name), isNull);
+      }
+    },
+  );
+
   test('empty queries do not list every preference', () {
     final index = SettingSearchIndex(generalSettingEntries());
     expect(index.search(''), isEmpty);

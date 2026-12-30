@@ -752,6 +752,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appearanceRefreshRateTitle => '屏幕刷新率';
 
   @override
+  String get appearanceInterfaceStyle => '界面风格';
+
+  @override
+  String get appearanceInterfaceStyleDefault => '默认';
+
+  @override
+  String get appearanceInterfaceStyleInk => '墨线分镜';
+
+  @override
+  String get appearanceInterfaceStyleSaveFailed => '无法保存界面风格：写入本地设置失败';
+
+  @override
+  String appearanceInterfaceStyleSaveFailedDetail(String reason) {
+    return '无法保存界面风格：$reason';
+  }
+
+  @override
   String get appearanceThemeMode => '主题模式';
 
   @override
@@ -5745,6 +5762,23 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get appearanceRefreshRateTitle => '螢幕重新整理率';
+
+  @override
+  String get appearanceInterfaceStyle => '介面風格';
+
+  @override
+  String get appearanceInterfaceStyleDefault => '預設';
+
+  @override
+  String get appearanceInterfaceStyleInk => '墨線分鏡';
+
+  @override
+  String get appearanceInterfaceStyleSaveFailed => '無法儲存介面風格：寫入本機設定失敗';
+
+  @override
+  String appearanceInterfaceStyleSaveFailedDetail(String reason) {
+    return '無法儲存介面風格：$reason';
+  }
 
   @override
   String get appearanceThemeMode => '主題模式';

@@ -6,8 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/api/novel/novel_api.dart';
 import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/novel.dart';
+import 'package:kira/models/novel_reader_rich.dart';
 import 'package:kira/models/novel_reading_progress.dart';
 import 'package:kira/pages/novel_reader/novel_reader_contents_sheet.dart';
+import 'package:kira/pages/novel_reader/novel_reader_document.dart';
+import 'package:kira/pages/novel_reader/novel_reader_epub_contents.dart';
 import 'package:kira/pages/novel_reader/novel_reader_illustrations.dart';
 import 'package:kira/pages/novel_reader/novel_reader_viewport.dart';
 import 'package:kira/pages/novel_reader_page.dart';
@@ -16,6 +19,7 @@ import 'package:kira/pages/reader/reader_long_press_zoom.dart';
 import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/repositories/novel_reader_source.dart';
 import 'package:kira/repositories/novel_repository.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/novel_illustration_cache.dart';
 import 'package:kira/utils/novel_reading_store.dart';
 import 'package:kira/widgets/app_sheet.dart';
@@ -214,20 +218,12 @@ Future<_SheetResult> _openSheet(
   int entryIndex = 0,
   double textScale = 1,
   String volumeId = 'v1',
+  ThemeData? theme,
 }) async {
   final result = _SheetResult();
   await tester.pumpWidget(
-    MaterialApp(
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(textScale)),
-        child: child!,
-      ),
-      locale: const Locale('zh'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: Builder(
+    wrapWithApp(
+      Builder(
         builder: (context) => Scaffold(
           body: TextButton(
             onPressed: () async {
@@ -250,6 +246,14 @@ Future<_SheetResult> _openSheet(
             child: const Text('打开目录'),
           ),
         ),
+      ),
+      theme: theme,
+      wrapInScaffold: false,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
       ),
     ),
   );
@@ -334,6 +338,129 @@ void main() {
     teardownSecureCredentialStoreForTest();
     PaintingBinding.instance.imageCache.clear();
     PaintingBinding.instance.imageCache.clearLiveImages();
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('墨线目录在窄屏标出当前章，插图恢复原主题，选章保留原始索引 ${brightness.name}', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 720);
+      addTearDown(tester.view.reset);
+      final theme = InkTheme.apply(ThemeData(brightness: brightness));
+      final ink = theme.extension<InkTheme>()!;
+      final repository = _Repository({
+        'v1': _detail([
+          _text,
+          _imageA,
+          const NovelContentEntry(name: '第二章 这是一个会被截断的长章节标题', contentType: 1),
+        ]),
+      });
+      final result = await _openSheet(
+        tester,
+        repository,
+        entryIndex: 2,
+        theme: theme,
+        textScale: 2,
+      );
+      final selected = find.byKey(const ValueKey('novel-toc-entry-2'));
+      final tile = tester.widget<ListTile>(selected);
+      expect(tile.selected, isTrue);
+      expect(tile.selectedColor, ink.onSolid);
+      expect((tile.title! as Text).maxLines, 1);
+      expect((tile.title! as Text).style?.color, ink.onSolid);
+      expect(
+        find.descendant(of: selected, matching: find.byIcon(Icons.check)),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<Material>(
+              find
+                  .ancestor(of: selected, matching: find.byType(Material))
+                  .first,
+            )
+            .color,
+        ink.solid,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('novel-toc-illustrations-v1')),
+      );
+      await _settle(tester);
+      final viewer = tester.element(find.byType(NovelReaderIllustrations));
+      expect(InkTheme.maybeOf(viewer), isNull);
+      expect(
+        Theme.of(viewer).colorScheme.primary,
+        ink.original.colorScheme.primary,
+      );
+      await _returnFromIllustrations(tester);
+      await _settle(tester);
+      expect(InkTheme.maybeOf(tester.element(selected)), isNotNull);
+      await tester.tap(selected);
+      await _settle(tester);
+      expect(result.selection, ('v1', 2));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('墨线 EPUB 保留缩进、当前段落和目标锚点', (tester) async {
+    const items = [
+      NovelReaderTocItem(title: '卷首', target: NovelReaderTarget(entryIndex: 0)),
+      NovelReaderTocItem(
+        title: '节选',
+        target: NovelReaderTarget(entryIndex: 0, paragraphIndex: 1),
+        depth: 2,
+      ),
+    ];
+    final document = NovelReaderDocument(const [
+      NovelReaderEntry(
+        entryIndex: 0,
+        entry: _text,
+        paragraphs: ['甲', '乙', '丙'],
+      ),
+    ]);
+    final theme = InkTheme.apply(ThemeData.dark());
+    NovelReaderTarget? result;
+    await tester.pumpWidget(
+      wrapWithApp(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              result = await showAppSheet<NovelReaderTarget>(
+                context,
+                heightFactor: .7,
+                child: NovelReaderEpubContents(
+                  items: items,
+                  document: document,
+                  position: const NovelReaderAnchor(
+                    entryIndex: 0,
+                    paragraphIndex: 2,
+                  ),
+                ),
+              );
+            },
+            child: const Text('打开目录'),
+          ),
+        ),
+        theme: theme,
+      ),
+    );
+    await tester.tap(find.text('打开目录'));
+    await tester.pumpAndSettle();
+    final selected = find.byKey(const ValueKey('epub-toc-1'));
+    expect(tester.widget<ListTile>(selected).selected, isTrue);
+    expect(
+      tester.getTopLeft(find.text('节选')).dx,
+      greaterThan(tester.getTopLeft(find.text('卷首')).dx),
+    );
+    expect(
+      find.descendant(of: selected, matching: find.byIcon(Icons.check)),
+      findsOneWidget,
+    );
+    await tester.tap(selected);
+    await tester.pumpAndSettle();
+    expect(result, same(items.last.target));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('groups images without changing original chapter indices', (

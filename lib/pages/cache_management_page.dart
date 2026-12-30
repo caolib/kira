@@ -423,9 +423,9 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(AppSpacing.md),
                     decoration: BoxDecoration(
-                      color: AppStatusColors.warning(
-                        cs,
-                      ).withValues(alpha: 0.12),
+                      color: AppStatusColors.fill(
+                        AppStatusColors.warningOf(context),
+                      ),
                       borderRadius: AppRadius.mdR,
                     ),
                     child: Row(
@@ -434,14 +434,14 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
                         Icon(
                           Icons.warning_amber_outlined,
                           size: AppIconSize.lg,
-                          color: AppStatusColors.warning(cs),
+                          color: AppStatusColors.warningOf(context),
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: Text(
                             l10n.cacheDataCacheWarning,
                             style: tt.bodySmall?.copyWith(
-                              color: AppStatusColors.warning(cs),
+                              color: AppStatusColors.warningOf(context),
                             ),
                           ),
                         ),

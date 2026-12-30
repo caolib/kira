@@ -13,6 +13,7 @@ import '../theme/app_radius.dart';
 import '../theme/app_shadows.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_status_colors.dart';
+import '../theme/ink_theme.dart';
 import '../utils/comment_text.dart';
 import '../utils/network_error.dart';
 import '../utils/time_format.dart';
@@ -196,17 +197,25 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
                   child: ValueListenableBuilder<bool>(
                     valueListenable: showFloatingButtons,
                     builder: (context, showFloatingButtons, child) {
+                      final ink = InkTheme.maybeOf(context);
                       final buttonStyle = FilledButton.styleFrom(
                         backgroundColor: cs.secondaryContainer,
                         foregroundColor: cs.onSecondaryContainer,
-                        elevation: 6,
-                        shadowColor: AppShadows.floatingTint(0.22),
+                        elevation: ink == null ? 6 : 0,
+                        shadowColor: ink == null
+                            ? AppShadows.floatingTint(0.22)
+                            : Colors.transparent,
+                        side: ink == null
+                            ? null
+                            : BorderSide(color: ink.border, width: 1.5),
                         minimumSize: const Size(0, 52),
                         maximumSize: const Size.fromHeight(52),
                         fixedSize: const Size.fromHeight(52),
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         shape: RoundedRectangleBorder(
-                          borderRadius: AppRadius.smR,
+                          borderRadius: ink == null
+                              ? AppRadius.smR
+                              : BorderRadius.zero,
                         ),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       );
@@ -443,7 +452,7 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
     final bodyStyle = buildCommentBodyStyle(
       tt,
       compact: false,
-    )?.copyWith(color: isHotMerged ? _hotMergedCommentColor : null);
+    )?.copyWith(color: isHotMerged ? AppStatusColors.hotOf(context) : null);
     final userStyle = _buildMergedCommentUserStyle(tt, cs, compact: false);
     final timeStyle = tt.labelSmall?.copyWith(
       color: cs.onSurfaceVariant.withValues(alpha: 0.72),
@@ -457,11 +466,16 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
           : () => _showPostCommentDialog(replyTo: comment),
       onLongPress: () => _showCommentActionMenuForEntry(entry),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(_mergedCardCornerRadius),
+        borderRadius: InkTheme.maybeOf(context) == null
+            ? BorderRadius.circular(_mergedCardCornerRadius)
+            : BorderRadius.zero,
+        clipBehavior: InkTheme.maybeOf(context) == null
+            ? Clip.antiAlias
+            : Clip.none,
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-          decoration: _buildMergedCommentCardDecoration(
-            cs,
+          decoration: commentCardDecoration(
+            context,
             highlightAsHot: isHotMerged,
           ),
           child: Column(

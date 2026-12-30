@@ -9,9 +9,11 @@ import 'package:kira/models/reader_settings.dart';
 import 'package:kira/pages/novel_reader/novel_reader_dialogue.dart';
 import 'package:kira/pages/novel_reader/novel_reader_settings_sheet.dart';
 import 'package:kira/theme/app_icon_sizes.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/theme/novel_reader_theme.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/collapsible_content.dart';
+import 'package:kira/widgets/ink_heading.dart';
 import 'package:kira/widgets/reader_settings_fold.dart';
 import 'package:kira/widgets/reader_status_settings.dart';
 import 'package:kira/widgets/select_tile.dart';
@@ -28,6 +30,7 @@ Future<void> _mount(
   double textScale = 1,
   Locale locale = const Locale('zh'),
   Brightness systemBrightness = Brightness.light,
+  ThemeData? theme,
   bool reduceMotion = false,
   ValueNotifier<bool>? dragPreview,
 }) async {
@@ -55,6 +58,7 @@ Future<void> _mount(
         ),
       ),
       locale: locale,
+      theme: theme,
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
           textScaler: TextScaler.linear(textScale),
@@ -159,6 +163,108 @@ void main() {
   });
 
   tearDown(teardownSecureCredentialStoreForTest);
+
+  for (final brightness in Brightness.values) {
+    testWidgets('墨线阅读设置在窄屏保留分组交互、真实纸色与对白色 ${brightness.name}', (tester) async {
+      const custom = NovelReaderCustomTheme(
+        id: 'ocean',
+        name: '海蓝',
+        backgroundColor: 0xFF102945,
+        textColor: 0xFFFFEFC4,
+      );
+      const style = NovelDialogueStyle(
+        colorMode: NovelDialogueColorMode.custom,
+        textColor: 0xFFFF963D,
+      );
+      var latest = NovelReaderSettings(
+        lightThemeId: custom.id,
+        darkThemeId: custom.id,
+        lightDialogueStyle: style,
+        darkDialogueStyle: style,
+      ).upsertCustomTheme(custom);
+      final theme = InkTheme.apply(ThemeData(brightness: brightness));
+      final ink = theme.extension<InkTheme>()!;
+      await _mount(
+        tester,
+        settings: latest,
+        onChanged: (settings) => latest = settings,
+        size: const Size(320, 720),
+        textScale: 2,
+        systemBrightness: brightness,
+        theme: theme,
+      );
+      final mode = find.byKey(const ValueKey('novel-reader-mode'));
+      expect(
+        tester.widget<SegmentedButton<NovelReaderMode>>(mode).showSelectedIcon,
+        isTrue,
+      );
+      await tester.tap(find.descendant(of: mode, matching: find.text('翻页')));
+      await tester.pumpAndSettle();
+      expect(latest.mode, NovelReaderMode.paged);
+      final typography = find.byKey(const ValueKey('novel-typography-card'));
+      expect(
+        find.descendant(of: typography, matching: find.byType(InkHeading)),
+        findsOneWidget,
+      );
+      await _toggleFold(tester, 'novel-typography-card');
+      final fontRow = find.byKey(const ValueKey('novel-font-family'));
+      final fontChoice = find.descendant(
+        of: fontRow,
+        matching: find.byType(SelectTile<String>),
+      );
+      expect(
+        tester.getSize(fontChoice).width,
+        greaterThan(tester.getSize(fontRow).width / 2),
+      );
+      await _tapVisible(tester, 'novel-ignore-blank-paragraphs');
+      expect(latest.ignoreBlankParagraphs, isTrue);
+      await _openTheme(tester);
+      final preview = tester.widget<Container>(
+        find.byKey(const ValueKey('novel-settings-preview')),
+      );
+      final frame = preview.decoration! as BoxDecoration;
+      expect(frame.color, Color(custom.backgroundColor));
+      expect(frame.borderRadius, BorderRadius.zero);
+      expect(frame.border?.top.color, ink.border);
+      expect(
+        _previewRichTexts(tester).first.text.style?.color,
+        Color(custom.textColor),
+      );
+      expect(
+        _descendantSpans(_previewSpan(tester)).map((span) => span.style?.color),
+        contains(Color(style.textColor)),
+      );
+      final field = find.byKey(const ValueKey('novel-dialogue-text-color'));
+      final tile = tester.widget<ListTile>(
+        find.descendant(of: field, matching: find.byType(ListTile)),
+      );
+      final sample = (tile.leading! as Container).decoration! as BoxDecoration;
+      expect(sample.color, Color(style.textColor));
+      expect(sample.borderRadius, BorderRadius.zero);
+      await _tapVisible(tester, 'novel-custom-theme-edit-ocean');
+      final edit = tester.widget<Container>(
+        find.byKey(const ValueKey('novel-theme-edit-preview')),
+      );
+      expect(
+        (edit.decoration! as BoxDecoration).color,
+        Color(custom.backgroundColor),
+      );
+      expect((edit.child! as Text).style?.color, Color(custom.textColor));
+      await _tapVisible(tester, 'novel-theme-edit-text');
+      final picker = find.byType(ColorPicker);
+      expect(tester.widget<ColorPicker>(picker).color, Color(custom.textColor));
+      const replacement = Color(0xFF93BCDE);
+      tester.widget<ColorPicker>(picker).onColorChanged(replacement);
+      final ok = MaterialLocalizations.of(tester.element(picker)).okButtonLabel;
+      await tester.tap(find.text(ok).first);
+      await tester.pumpAndSettle();
+      final updated = tester.widget<Container>(
+        find.byKey(const ValueKey('novel-theme-edit-preview')),
+      );
+      expect((updated.child! as Text).style?.color, replacement);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets(
     'iOS hides volume interception but keeps touch-page settings and stored preference',

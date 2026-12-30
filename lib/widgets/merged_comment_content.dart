@@ -3,11 +3,83 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
-import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
+import '../theme/app_shadows.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_status_colors.dart';
+import '../theme/ink_theme.dart';
 import '../utils/adaptive_motion.dart';
+import 'update_badge.dart' show InkBurstBadge;
+
+/// 章节与漫画评论共用，成员弹窗保留独立底色且不加阴影。
+BoxDecoration commentCardDecoration(
+  BuildContext context, {
+  required bool highlightAsHot,
+  bool withShadow = true,
+  Color? backgroundColor,
+}) {
+  final colorScheme = Theme.of(context).colorScheme;
+  final surface = backgroundColor ?? colorScheme.surfaceContainerHigh;
+  final ink = InkTheme.maybeOf(context);
+  if (ink != null) {
+    return BoxDecoration(
+      color: surface,
+      border: Border.all(
+        color: highlightAsHot ? ink.ink : ink.border,
+        width: highlightAsHot ? 2 : 1,
+      ),
+      boxShadow: withShadow ? AppShadows.hard(ink, offset: 2) : null,
+    );
+  }
+  final borderRadius = BorderRadius.circular(10);
+  final shadows = withShadow
+      ? _buildCommentCardShadows(highlightAsHot: highlightAsHot)
+      : null;
+  if (!highlightAsHot) {
+    return BoxDecoration(
+      color: surface,
+      borderRadius: borderRadius,
+      border: Border.all(
+        color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+        width: 0.8,
+      ),
+      boxShadow: shadows,
+    );
+  }
+
+  return BoxDecoration(
+    color: surface,
+    borderRadius: borderRadius,
+    border: Border.all(
+      color: AppStatusColors.hotAccent.withValues(alpha: 0.56),
+    ),
+    boxShadow: shadows,
+  );
+}
+
+List<BoxShadow> _buildCommentCardShadows({required bool highlightAsHot}) {
+  final shadows = <BoxShadow>[
+    BoxShadow(
+      color: Colors.black.withValues(alpha: 0.14),
+      blurRadius: 14,
+      spreadRadius: -1,
+      offset: const Offset(0, 4),
+    ),
+  ];
+
+  if (highlightAsHot) {
+    shadows.add(
+      BoxShadow(
+        color: AppStatusColors.hotAccent.withValues(alpha: 0.16),
+        blurRadius: 16,
+        spreadRadius: -2,
+        offset: const Offset(0, 4),
+      ),
+    );
+  }
+
+  return shadows;
+}
 
 /// 漫画与小说共用合并卡片内容，正文仍由各域提供原有组件。
 class MergedCommentContent extends StatelessWidget {
@@ -84,7 +156,7 @@ class MergedCommentContent extends StatelessWidget {
               const Spacer(),
             if (count > 1) ...[
               const SizedBox(width: AppSpacing.sm),
-              _MergedCommentCountTag(count: count, compact: compact),
+              MergedCommentCountTag(count: count, compact: compact),
             ],
           ],
         ),
@@ -173,8 +245,13 @@ class _RotatingCommentUserNameState extends State<_RotatingCommentUserName> {
   }
 }
 
-class _MergedCommentCountTag extends StatelessWidget {
-  const _MergedCommentCountTag({required this.count, required this.compact});
+/// 合并评论人数角标。热评使用爆炸形，普通合并评论保留圆形人数标识。
+class MergedCommentCountTag extends StatelessWidget {
+  const MergedCommentCountTag({
+    super.key,
+    required this.count,
+    required this.compact,
+  });
 
   final int count;
   final bool compact;
@@ -183,47 +260,62 @@ class _MergedCommentCountTag extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final hot = count >= 10;
-    const hotColor = AppStatusColors.hotAccent;
-    final foreground = hot ? hotColor : cs.onPrimary;
+    final ink = InkTheme.maybeOf(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final hotColor = AppStatusColors.hotOf(context);
+    final foreground = ink != null
+        ? (hot ? (dark ? ink.ink : ink.paper) : ink.onSolid)
+        : (hot ? hotColor : cs.onPrimary);
+    final background = ink != null
+        ? (hot ? ink.paper : ink.solid)
+        : (hot
+              ? Color.lerp(cs.surfaceContainerLow, hotColor, 0.08)
+              : cs.primary);
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          '$count',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: foreground,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 0,
+            height: 1,
+          ),
+        ),
+      ],
+    );
+
+    if (ink != null && hot) {
+      return InkBurstBadge(
+        key: const ValueKey('merged-comment-count-tag-surface'),
+        outline: dark ? ink.ink : ink.paper,
+        fill: dark ? ink.paper : ink.solid,
+        width: hot ? (compact ? 58 : 64) : (compact ? 48 : 54),
+        height: compact ? 32 : 40,
+        layoutHeight: compact ? 24 : 28,
+        padding: EdgeInsets.symmetric(horizontal: compact ? 7 : 10),
+        child: FittedBox(fit: BoxFit.scaleDown, child: content),
+      );
+    }
+
     return Container(
+      key: const ValueKey('merged-comment-count-tag-surface'),
       constraints: BoxConstraints(
         minWidth: hot ? (compact ? 34 : 40) : (compact ? 24 : 28),
         minHeight: compact ? 24 : 28,
       ),
       padding: EdgeInsets.symmetric(horizontal: compact ? 6 : AppSpacing.sm),
       decoration: BoxDecoration(
-        color: hot
-            ? Color.lerp(cs.surfaceContainerLow, hotColor, 0.08)
-            : cs.primary,
+        color: background,
         borderRadius: AppRadius.fullR,
         border: hot
             ? Border.all(color: hotColor.withValues(alpha: 0.58))
             : null,
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (hot) ...[
-            Icon(
-              Icons.local_fire_department_rounded,
-              size: compact ? 14 : AppIconSize.sm,
-              color: foreground,
-            ),
-            const SizedBox(width: AppSpacing.xs),
-          ],
-          Text(
-            '$count',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: foreground,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0,
-              height: 1,
-            ),
-          ),
-        ],
-      ),
+      child: content,
     );
   }
 }

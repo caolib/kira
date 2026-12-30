@@ -4,6 +4,8 @@ import '../l10n/app_localizations.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
+import 'ink_heading.dart';
 
 /// Unified section header row: primary-tinted leading icon + bold title +
 /// optional trailing affordance.
@@ -47,45 +49,58 @@ class SectionHeader extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final ink = InkTheme.maybeOf(context);
+    final action = onMore == null
+        ? trailing
+        : TextButton(
+            onPressed: onMore,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(l10n.moreButton),
+                const Icon(Icons.chevron_right, size: AppIconSize.md),
+              ],
+            ),
+          );
 
     return InkWell(
       onTap: tapEnabled ? onTap : null,
-      borderRadius: AppRadius.xsR,
+      borderRadius: ink == null ? AppRadius.xsR : BorderRadius.zero,
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: onTap == null ? 0 : 48),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Row(
-            children: [
-              if (icon case final icon?) ...[
-                Icon(icon, size: AppIconSize.lg, color: cs.primary),
-                const SizedBox(width: AppSpacing.sm),
-              ],
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style:
-                      titleStyle ??
-                      tt.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                ),
-              ),
-              if (onMore != null)
-                TextButton(
-                  onPressed: onMore,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(l10n.moreButton),
-                      const Icon(Icons.chevron_right, size: AppIconSize.md),
-                    ],
-                  ),
+          child: ink != null
+              ? InkHeading(
+                  title: title,
+                  // Counts in a title can change when a shelf is refreshed.
+                  slot:
+                      '${ModalRoute.settingsOf(context)?.name}/section/${icon?.codePoint ?? title}',
+                  icon: icon,
+                  titleStyle: titleStyle,
+                  trailing: action,
                 )
-              else
-                ?trailing,
-            ],
-          ),
+              : Row(
+                  children: [
+                    if (icon case final icon?) ...[
+                      Icon(icon, size: AppIconSize.lg, color: cs.primary),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            titleStyle ??
+                            tt.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                    ),
+                    ?action,
+                  ],
+                ),
         ),
       ),
     );

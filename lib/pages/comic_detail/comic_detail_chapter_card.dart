@@ -54,6 +54,8 @@ class ChapterCard extends StatelessWidget {
     final cs = theme.colorScheme;
     final tt = theme.textTheme;
     final brightness = theme.brightness;
+    final ink = InkTheme.maybeOf(context);
+    final radius = ink == null ? AppRadius.mdR : BorderRadius.zero;
 
     final backgroundColor = isSelected
         ? cs.secondaryContainer
@@ -87,7 +89,7 @@ class ChapterCard extends StatelessWidget {
     return AnimatedContainer(
       duration: adaptiveDuration(context, const Duration(milliseconds: 160)),
       foregroundDecoration: BoxDecoration(
-        borderRadius: AppRadius.mdR,
+        borderRadius: radius,
         border: Border.all(
           color: cs.primary.withValues(alpha: isLocateHighlighted ? 1 : 0),
           width: 2,
@@ -95,33 +97,25 @@ class ChapterCard extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: AppRadius.mdR,
+        borderRadius: radius,
         border: Border.all(
           color: isSelected
               ? cs.primary
-              : cs.outlineVariant.withValues(
-                  alpha: brightness == Brightness.dark ? 0.22 : 0.45,
-                ),
-          width: isSelected ? 1.4 : 0.6,
+              : ink?.border ??
+                    cs.outlineVariant.withValues(
+                      alpha: brightness == Brightness.dark ? 0.22 : 0.45,
+                    ),
+          width: isSelected ? (ink == null ? 1.4 : 2) : (ink == null ? 0.6 : 1),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(
-              alpha: brightness == Brightness.dark ? 0.30 : 0.14,
-            ),
-            blurRadius: brightness == Brightness.dark ? 12 : 14,
-            spreadRadius: brightness == Brightness.dark ? 0 : -1,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: AppShadows.chapter(context),
       ),
       child: Stack(
         children: [
           Material(
             color: Colors.transparent,
-            borderRadius: AppRadius.mdR,
+            borderRadius: radius,
             child: InkWell(
-              borderRadius: AppRadius.mdR,
+              borderRadius: radius,
               onTap: onTap,
               onLongPress: onLongPress,
               child: Center(
@@ -192,11 +186,15 @@ class _DownloadedBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const DecoratedBox(
-      decoration: BoxDecoration(color: Colors.green, shape: BoxShape.circle),
+    final ink = InkTheme.maybeOf(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: ink?.solid ?? Colors.green,
+        shape: BoxShape.circle,
+      ),
       child: Padding(
-        padding: EdgeInsets.all(2),
-        child: Icon(Icons.check, size: 12, color: Colors.white),
+        padding: const EdgeInsets.all(2),
+        child: Icon(Icons.check, size: 12, color: ink?.onSolid ?? Colors.white),
       ),
     );
   }

@@ -4,18 +4,20 @@ extension _ProfileCards on _ProfilePageState {
   /// 第一块设置卡片：账号 / 通用 / 外观 / 网络。
   Widget _buildGeneralSettingsCard() {
     final l10n = AppLocalizations.of(context)!;
-    return SettingTileGroup(
+    final ink = InkTheme.maybeOf(context);
+    final name = _accountDisplayName(l10n);
+    const accountKey = ValueKey('profile-account-entry');
+    void openAccount() => context.pushNamed(AppRoutes.accountCenter);
+    final group = _ProfileGroup(
+      panel: _Panel.general,
       children: [
-        ListTile(
-          key: const ValueKey('profile-account-entry'),
-          leading: AccountAvatar(avatar: _user.avatar, radius: 12),
-          title: Text(
-            _accountDisplayName(l10n),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+        if (ink == null)
+          ListTile(
+            key: accountKey,
+            leading: AccountAvatar(avatar: _user.avatar, radius: 12),
+            title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            onTap: openAccount,
           ),
-          onTap: () => context.pushNamed(AppRoutes.accountCenter),
-        ),
         ListTile(
           leading: const _SettingIcon(icon: Icons.tune_rounded),
           title: Text(l10n.generalTitle),
@@ -24,7 +26,9 @@ extension _ProfileCards on _ProfilePageState {
         ),
         ListTile(
           leading: const _SettingIcon(icon: Icons.palette_rounded),
-          title: Text(l10n.appearanceTitle),
+          title: ink == null
+              ? Text(l10n.appearanceTitle)
+              : _AppearanceTitle(l10n),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => context.pushNamed(AppRoutes.appearance),
         ),
@@ -34,6 +38,20 @@ extension _ProfileCards on _ProfilePageState {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => context.pushNamed(AppRoutes.network),
         ),
+      ],
+    );
+    if (ink == null) return group;
+    return Column(
+      children: [
+        _AccountBalloon(
+          key: accountKey,
+          name: name,
+          avatar: _user.avatar,
+          onTap: openAccount,
+          ink: ink,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        group,
       ],
     );
   }
@@ -84,21 +102,41 @@ extension _ProfileCards on _ProfilePageState {
   }) {
     final style = AppTypography.meta(tt)?.copyWith(color: cs.onSurfaceVariant);
     final trimmedName = name.trim();
-    return Row(
+    final nameLabel = Text(
+      trimmedName,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+    final progressLabel = Text(progress, maxLines: 1, style: style);
+    final row = Row(
       children: [
         if (trimmedName.isNotEmpty) ...[
-          Flexible(
-            child: Text(
-              trimmedName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style,
-            ),
-          ),
+          Flexible(child: nameLabel),
           const SizedBox(width: AppSpacing.sm),
         ],
-        Text(progress, maxLines: 1, style: style),
+        progressLabel,
       ],
+    );
+    if (InkTheme.maybeOf(context) == null) return row;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 分镜占据左侧空间，放不下进度和至少三个字时改为上下排列。
+        final em = MediaQuery.textScalerOf(
+          context,
+        ).scale(style?.fontSize ?? 12);
+        if (constraints.maxWidth >=
+            (progress.length + 3) * em + AppSpacing.sm) {
+          return row;
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (trimmedName.isNotEmpty) nameLabel,
+            FittedBox(fit: BoxFit.scaleDown, child: progressLabel),
+          ],
+        );
+      },
     );
   }
 
@@ -213,10 +251,11 @@ extension _ProfileCards on _ProfilePageState {
     await _loadContinueRecord();
   }
 
-  /// 第二块设置卡片：下载中心 / 浏览历史 / 书签 / 继续阅读 / 阅读统计。
+  /// 墨线分镜将阅读统计和备份归到数据组，默认主题保持原分组。
   Widget _buildDataSettingsCard() {
     final l10n = AppLocalizations.of(context)!;
-    return SettingTileGroup(
+    return _ProfileGroup(
+      panel: _Panel.data,
       children: [
         ListTile(
           leading: const _SettingIcon(icon: Icons.download_done_rounded),
@@ -238,28 +277,33 @@ extension _ProfileCards on _ProfilePageState {
         ),
         ?_buildContinueReadingTile(),
         ?_buildContinueNovelTile(),
+        if (InkTheme.maybeOf(context) != null) ..._statsAndBackup(l10n),
       ],
     );
   }
 
-  /// 第三块设置卡片：阅读统计 / 备份与同步 / 通知中心 / 关于。
+  List<Widget> _statsAndBackup(AppLocalizations l10n) => [
+    ListTile(
+      leading: const _SettingIcon(icon: Icons.bar_chart_rounded),
+      title: Text(l10n.statsTitle),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => context.pushNamed(AppRoutes.stats),
+    ),
+    ListTile(
+      leading: const _SettingIcon(icon: Icons.backup_outlined),
+      title: Text(l10n.backupTitle),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => context.pushNamed(AppRoutes.backup),
+    ),
+  ];
+
   Widget _buildAboutCard() {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    return SettingTileGroup(
+    return _ProfileGroup(
+      panel: _Panel.about,
       children: [
-        ListTile(
-          leading: const _SettingIcon(icon: Icons.bar_chart_rounded),
-          title: Text(l10n.statsTitle),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => context.pushNamed(AppRoutes.stats),
-        ),
-        ListTile(
-          leading: const _SettingIcon(icon: Icons.backup_outlined),
-          title: Text(l10n.backupTitle),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => context.pushNamed(AppRoutes.backup),
-        ),
+        if (InkTheme.maybeOf(context) == null) ..._statsAndBackup(l10n),
         ValueListenableBuilder<int>(
           valueListenable: RemoteNoticeService.unreadActiveCount,
           builder: (context, count, _) {
@@ -273,7 +317,9 @@ extension _ProfileCards on _ProfilePageState {
                       right: -1,
                       top: -1,
                       child: _NoticeRedDot(
-                        color: _noticeCenterColor,
+                        color:
+                            InkTheme.maybeOf(context)?.solid ??
+                            _noticeCenterColor,
                         borderColor: cs.surfaceBright,
                       ),
                     ),
@@ -298,7 +344,9 @@ extension _ProfileCards on _ProfilePageState {
                       right: -1,
                       top: -1,
                       child: _NoticeRedDot(
-                        color: _noticeCenterColor,
+                        color:
+                            InkTheme.maybeOf(context)?.solid ??
+                            _noticeCenterColor,
                         borderColor: cs.surfaceBright,
                       ),
                     ),

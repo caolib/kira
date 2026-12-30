@@ -147,6 +147,7 @@ class _NovelThemeSettingsSheetState extends State<_NovelThemeSettingsSheet> {
     final theme = Theme.of(context);
     final tt = theme.textTheme;
     final cs = theme.colorScheme;
+    final ink = InkTheme.maybeOf(context);
     final palette = NovelReaderPalette.resolve(
       _settings,
       _dark ? Brightness.dark : Brightness.light,
@@ -168,11 +169,12 @@ class _NovelThemeSettingsSheetState extends State<_NovelThemeSettingsSheet> {
             ) <
             4.5;
     final baseStyle = novelContentTextStyle(
-      (tt.bodyLarge ?? const TextStyle()).copyWith(
-        color: palette.foreground,
-        fontSize: _settings.fontSize,
-        height: _settings.lineHeight,
-      ),
+      (InkTheme.originalOf(context).textTheme.bodyLarge ?? const TextStyle())
+          .copyWith(
+            color: palette.foreground,
+            fontSize: _settings.fontSize,
+            height: _settings.lineHeight,
+          ),
       widget.fontFamily,
     );
     return Padding(
@@ -197,10 +199,10 @@ class _NovelThemeSettingsSheetState extends State<_NovelThemeSettingsSheet> {
             Container(
               key: const ValueKey('novel-settings-preview'),
               padding: const EdgeInsets.all(AppSpacing.lg),
-              decoration: BoxDecoration(
-                color: palette.background,
-                borderRadius: AppRadius.lgR,
-                border: Border.all(color: cs.outlineVariant),
+              decoration: _sampleDecoration(
+                context,
+                palette.background,
+                AppRadius.lgR,
               ),
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.sizeOf(context).height * 0.4,
@@ -232,7 +234,7 @@ class _NovelThemeSettingsSheetState extends State<_NovelThemeSettingsSheet> {
                         children: [
                           SegmentedButton<bool>(
                             key: const ValueKey('novel-theme-edit-mode'),
-                            showSelectedIcon: false,
+                            showSelectedIcon: ink != null,
                             segments: [
                               ButtonSegment(
                                 value: false,
@@ -481,23 +483,14 @@ class _NovelThemeSettingsSheetState extends State<_NovelThemeSettingsSheet> {
   }) => Padding(
     key: key,
     padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Flexible(
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: SelectTile<T>(
-              value: value,
-              items: items,
-              onChanged: onChanged,
-            ),
-          ),
-        ),
-      ],
+    child: _NovelSelectRow(
+      label: label,
+      select: SelectTile<T>(
+        value: value,
+        items: items,
+        menuMaxCharacters: InkTheme.maybeOf(context) == null ? null : 8,
+        onChanged: onChanged,
+      ),
     ),
   );
 
@@ -507,39 +500,25 @@ class _NovelThemeSettingsSheetState extends State<_NovelThemeSettingsSheet> {
     required String value,
     required bool dark,
     required ValueChanged<String> onChanged,
-  }) => Builder(
-    builder: (context) {
-      final tt = Theme.of(context).textTheme;
-      return Padding(
-        key: key,
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-        child: Row(
-          children: [
-            Expanded(child: Text(label, style: tt.bodyMedium)),
-            const SizedBox(width: AppSpacing.sm),
-            Flexible(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: SelectTile<String>(
-                  // 绑定被删的自定义主题时回退到该模式的默认内置主题，
-                  // 与渲染层 themeIdFor 的兜底一致，避免「显示白底、
-                  // 实际夜间」的错位。
-                  value: _settings.hasTheme(value)
-                      ? value
-                      : (dark
-                            ? NovelReaderSettings.defaultDarkThemeId
-                            : NovelReaderSettings.defaultLightThemeId),
-                  items: [
-                    for (final id in _allThemes) SelectItem(id, _themeName(id)),
-                  ],
-                  onChanged: onChanged,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    },
+  }) => Padding(
+    key: key,
+    padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+    child: _NovelSelectRow(
+      label: label,
+      select: SelectTile<String>(
+        menuMaxCharacters: InkTheme.maybeOf(context) == null ? null : 12,
+        // 绑定被删的自定义主题时回退到该模式的默认内置主题，
+        // 与渲染层 themeIdFor 的兜底一致，避免「显示白底、
+        // 实际夜间」的错位。
+        value: _settings.hasTheme(value)
+            ? value
+            : (dark
+                  ? NovelReaderSettings.defaultDarkThemeId
+                  : NovelReaderSettings.defaultLightThemeId),
+        items: [for (final id in _allThemes) SelectItem(id, _themeName(id))],
+        onChanged: onChanged,
+      ),
+    ),
   );
 
   Widget _customThemeTile(NovelReaderCustomTheme theme) {
@@ -558,10 +537,10 @@ class _NovelThemeSettingsSheetState extends State<_NovelThemeSettingsSheet> {
           Container(
             width: 32,
             height: 32,
-            decoration: BoxDecoration(
-              color: Color(theme.backgroundColor),
-              borderRadius: AppRadius.smR,
-              border: Border.all(color: cs.outlineVariant),
+            decoration: _sampleDecoration(
+              context,
+              Color(theme.backgroundColor),
+              AppRadius.smR,
             ),
             alignment: Alignment.center,
             child: Text(

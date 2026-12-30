@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +16,8 @@ import 'package:kira/providers/local_bookshelf_providers.dart';
 import 'package:kira/repositories/epub_grouping_store.dart';
 import 'package:kira/repositories/epub_library.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/ink_theme.dart';
+import 'package:kira/widgets/epub_import_fab.dart';
 import 'package:kira/widgets/novel_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -229,6 +232,33 @@ void main() {
   tearDown(() {
     FilePickerPlatform.instance = previousPicker;
     teardownSecureCredentialStoreForTest();
+  });
+
+  testWidgets('墨线导入按钮的文字和进度圈都使用反白色', (tester) async {
+    final theme = InkTheme.apply(ThemeData.light());
+    final foreground = theme.extension<InkTheme>()!.onSolid;
+    await tester.pumpWidget(
+      wrapWithApp(
+        const EpubImportFab(onPressed: null, importing: true),
+        theme: theme,
+      ),
+    );
+    expect(
+      tester
+          .renderObject<RenderParagraph>(find.text('导入 EPUB'))
+          .text
+          .style
+          ?.color,
+      foreground,
+    );
+    expect(
+      tester
+          .widget<CircularProgressIndicator>(
+            find.byType(CircularProgressIndicator),
+          )
+          .color,
+      foreground,
+    );
   });
 
   testWidgets('书架多选合并包含系列全部卷，可选已有名称且取消不写入', (tester) async {

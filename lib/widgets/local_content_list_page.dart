@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/app_platform.dart';
 import '../utils/cover_brightness_filter.dart';
@@ -459,6 +460,7 @@ class _LocalContentListPageState extends State<LocalContentListPage> {
       final l10n = AppLocalizations.of(context)!;
       // 选中态：叠加底部操作条（全选/删除/取消），并隐藏右下角悬浮按钮。
       if (_selectionMode) {
+        final ink = InkTheme.maybeOf(context);
         return Stack(
           children: [
             body,
@@ -467,8 +469,12 @@ class _LocalContentListPageState extends State<LocalContentListPage> {
               right: 16,
               bottom: 16,
               child: Material(
-                elevation: 6,
-                borderRadius: AppRadius.lgR,
+                elevation: ink == null ? 6 : 0,
+                shape: ink == null
+                    ? RoundedRectangleBorder(borderRadius: AppRadius.lgR)
+                    : RoundedRectangleBorder(
+                        side: BorderSide(color: ink.border, width: 2),
+                      ),
                 color: cs.surfaceContainerHigh,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(

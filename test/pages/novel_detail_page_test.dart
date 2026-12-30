@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -12,10 +13,13 @@ import 'package:kira/providers/app_providers.dart';
 import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/repositories/novel_repository.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/novel_bookmark_store.dart';
 import 'package:kira/utils/novel_download_manager.dart';
 import 'package:kira/utils/novel_download_store.dart';
 import 'package:kira/utils/novel_reading_store.dart';
+import 'package:kira/widgets/comic_card_surface.dart';
+import 'package:kira/widgets/ink_illustration.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test_helpers.dart';
@@ -134,7 +138,7 @@ class _Harness {
   NovelReaderExtra? opened;
   String? openedVolume;
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {ThemeData? theme}) async {
     final downloads = _Downloads();
     final bookmarks = NovelBookmarkStore.forTesting(
       prefs: SharedPreferences.getInstance(),
@@ -176,6 +180,7 @@ class _Harness {
         child: wrapWithApp(
           Router.withConfig(config: router),
           wrapInScaffold: false,
+          theme: theme,
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(disableAnimations: true),
             child: child!,
@@ -204,6 +209,29 @@ void main() {
     await ReaderSettings().initFromPrefs(await SharedPreferences.getInstance());
   });
   tearDown(teardownSecureCredentialStoreForTest);
+
+  testWidgets('窄屏墨线小说详情封面含实影为 120×160，标题有手绘槽位', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final theme = InkTheme.apply(ThemeData.dark());
+    await _Harness().pump(tester, theme: theme);
+    final resumeLabel = find.descendant(
+      of: find.byType(FloatingActionButton),
+      matching: find.text('v2'),
+    );
+    expect(
+      tester.renderObject<RenderParagraph>(resumeLabel).text.style?.color,
+      theme.extension<InkTheme>()!.onSolid,
+    );
+    expect(tester.getSize(find.byType(ComicCardSurface)), const Size(120, 160));
+    expect(
+      tester.widget<InkIllustration>(find.byType(InkIllustration)).slot,
+      'novel.detail.title',
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('在线卷按需展开不进阅读，当前章路由保留真实原始索引和续读', (tester) async {
     final h = _Harness();

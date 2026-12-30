@@ -10,8 +10,10 @@ import 'package:kira/models/comic.dart' as m;
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/home_page.dart' show ComicCard;
 import 'package:kira/repositories/search_init_repository.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/app_storage.dart';
 import 'package:kira/widgets/error_retry_view.dart';
+import 'package:kira/widgets/ink_illustration.dart';
 import 'package:kira/widgets/load_more_footer.dart';
 import 'package:kira/widgets/sliver_comic_grid_skeleton.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,10 +38,17 @@ Future<void> _pumpPage(
   int tab = 0,
   Size size = const Size(480, 960),
   double textScale = 1,
+  ThemeData? theme,
 }) async {
   _configureView(tester, size);
   await UserManager().setSearchTabIndex(tab);
-  await tester.pumpWidget(searchTestApp(rig.page, textScale: textScale));
+  final page = rig.page;
+  await tester.pumpWidget(
+    searchTestApp(
+      theme == null ? page : Theme(data: theme, child: page),
+      textScale: textScale,
+    ),
+  );
   await pumpSearchFrames(tester);
 }
 
@@ -135,6 +144,30 @@ void main() {
   tearDown(teardownSecureCredentialStoreForTest);
 
   group('搜索状态与历史', () {
+    testWidgets('墨线漫画空结果保留提示与清空操作', (tester) async {
+      final rig = SearchTestRig();
+      await _pumpPage(
+        tester,
+        rig,
+        size: const Size(360, 800),
+        theme: InkTheme.apply(ThemeData.light()),
+      );
+      await submitSearch(tester, '无结果');
+      rig.manga.searches.single.succeed([]);
+      await pumpSearchFrames(tester);
+      expect(find.text(_l10n(tester).searchEmptyResults), findsOneWidget);
+      final emptyArt = find.byWidgetPredicate(
+        (widget) =>
+            widget is InkIllustration && widget.slot == 'comic.search.empty',
+      );
+      expect(emptyArt, findsOneWidget);
+      await tester.tap(find.byTooltip(_l10n(tester).searchClearTooltip));
+      await pumpSearchFrames(tester);
+      // 回到热搜后，分区标题仍可显示自己的手绘。
+      expect(emptyArt, findsNothing);
+      expect(find.text('测试热搜'), findsOneWidget);
+    });
+
     testWidgets('空结果不会回落到热门搜索，清空后回到 idle', (tester) async {
       final rig = SearchTestRig();
       await _pumpPage(tester, rig);

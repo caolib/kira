@@ -27,6 +27,7 @@ import 'repositories/novel_bookshelf_repository.dart';
 import 'routing/app_router.dart';
 import 'theme/app_radius.dart';
 import 'theme/app_typography.dart';
+import 'theme/ink_theme.dart';
 import 'utils/app_logger.dart';
 import 'utils/app_platform.dart';
 import 'utils/app_storage.dart';
@@ -677,7 +678,7 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
             : controlOutlineColor(colorScheme),
       ),
     );
-    return ThemeData(
+    final base = ThemeData(
       colorScheme: colorScheme,
       useMaterial3: true,
       scaffoldBackgroundColor: pageColor,
@@ -726,6 +727,10 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
       ),
       fontFamily: resolvedFont,
     );
+    // 两种风格共用同一份原主题，阅读路由可取回当前明暗模式下的完整设置。
+    return _user.theme.interfaceStyle == InterfaceStyle.ink
+        ? InkTheme.apply(base)
+        : base;
   }
 
   Widget _buildAppContent(BuildContext context, Widget? child) {

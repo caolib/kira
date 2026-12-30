@@ -764,9 +764,8 @@ class _LoginWarningBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final warning = AppStatusColors.warning(cs);
+    final warning = AppStatusColors.warningOf(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.md),

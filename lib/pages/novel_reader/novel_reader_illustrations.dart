@@ -11,6 +11,7 @@ import '../../l10n/app_localizations.dart';
 import '../../models/novel.dart';
 import '../../models/user_manager.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/ink_theme.dart';
 import '../../theme/reader_chrome.dart';
 import '../../utils/adaptive_motion.dart';
 import '../../utils/app_logger.dart';
@@ -216,6 +217,7 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
       child: StatefulBuilder(
         builder: (context, updatePanel) {
           final l10n = AppLocalizations.of(context)!;
+          final ink = InkTheme.maybeOf(context);
           return SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -227,7 +229,7 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
                     children: [
                       SegmentedButton<bool>(
                         key: const ValueKey('novel-illustrations-mode'),
-                        showSelectedIcon: false,
+                        showSelectedIcon: ink != null,
                         segments: [
                           ButtonSegment(
                             value: false,
@@ -249,7 +251,7 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
                       const SizedBox(height: AppSpacing.lg),
                       SegmentedButton<int>(
                         key: const ValueKey('novel-illustrations-direction'),
-                        showSelectedIcon: false,
+                        showSelectedIcon: ink != null,
                         segments: [
                           ButtonSegment(
                             value: 0,
@@ -456,13 +458,11 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
     final bytes = result.bytes;
     if (!mounted || bytes == null) return;
     await Navigator.of(context).push(
-      PageRouteBuilder<void>(
-        pageBuilder: (_, _, _) => ReaderImageViewer(
-          imageBytes: bytes,
-          pageNumber: index + 1,
-          pageCount: widget.illustrations.length,
-        ),
-      ),
+      ReaderImageViewer(
+        imageBytes: bytes,
+        pageNumber: index + 1,
+        pageCount: widget.illustrations.length,
+      ).asRoute(),
     );
     if (!mounted) return;
     // Returning from the viewer preserves this gallery's chrome visibility.

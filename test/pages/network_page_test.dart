@@ -6,6 +6,7 @@ import 'package:kira/api/network/network_api.dart';
 import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/network_page.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/select_tile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -87,6 +88,45 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
   }
+
+  testWidgets('墨线网络页切换减少动画时停止并恢复呼吸灯', (tester) async {
+    final reduced = ValueNotifier(true);
+    addTearDown(reduced.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        child: wrapWithApp(
+          const NetworkPage(),
+          wrapInScaffold: false,
+          theme: InkTheme.apply(ThemeData.light()),
+          builder: (context, child) => ValueListenableBuilder<bool>(
+            valueListenable: reduced,
+            child: child,
+            builder: (context, value, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: value),
+              child: child!,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle(
+      const Duration(milliseconds: 100),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 3),
+    );
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    reduced.value = false;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.binding.hasScheduledFrame, isTrue);
+    reduced.value = true;
+    await tester.pumpAndSettle(
+      const Duration(milliseconds: 100),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 3),
+    );
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
 
   testWidgets('speed tests switch routes without a success toast', (
     tester,

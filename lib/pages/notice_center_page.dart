@@ -11,6 +11,7 @@ import '../models/user_manager.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/network_error.dart';
 import '../utils/remote_notice_service.dart';
@@ -550,7 +551,7 @@ class _NoticeTimelineItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = _noticeVisualStyle(Theme.of(context).colorScheme, notice);
+    final style = NoticeVisualStyle.of(context, notice.type);
 
     return TimelineItem(
       first: first,
@@ -591,7 +592,7 @@ class _TimelineDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final color = _noticeAccentColor(cs, notice);
+    final color = NoticeVisualStyle.of(context, notice.type).accent;
     final dot = Container(
       width: notice.isPinned ? 15 : 14,
       height: notice.isPinned ? 15 : 14,
@@ -624,7 +625,7 @@ class _NoticeContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final style = _noticeVisualStyle(cs, notice);
+    final style = NoticeVisualStyle.of(context, notice.type);
     final active = notice.isActive(DateTime.now());
     final hasBadges = !active;
 
@@ -692,9 +693,14 @@ class _UnreadDot extends StatelessWidget {
         decoration: BoxDecoration(
           color: color,
           shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(color: color.withValues(alpha: 0.28), blurRadius: 4),
-          ],
+          boxShadow: InkTheme.maybeOf(context) != null
+              ? null
+              : [
+                  BoxShadow(
+                    color: color.withValues(alpha: 0.28),
+                    blurRadius: 4,
+                  ),
+                ],
         ),
       ),
     );
@@ -848,11 +854,4 @@ List<_NoticeTextSegment> _parseNoticeText(String data) {
     segments.add(_NoticeTextSegment.text(data));
   }
   return segments;
-}
-
-NoticeVisualStyle _noticeVisualStyle(ColorScheme cs, RemoteNotice notice) =>
-    NoticeVisualStyle.forType(cs, notice.type);
-
-Color _noticeAccentColor(ColorScheme cs, RemoteNotice notice) {
-  return _noticeVisualStyle(cs, notice).accent;
 }

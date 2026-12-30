@@ -6,9 +6,12 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/ink_theme.dart';
 import '../../utils/novel_tts/novel_tts_controller.dart';
 import '../../utils/novel_tts/novel_tts_settings.dart';
 import '../../utils/novel_tts/novel_tts_voice.dart';
+import '../../widgets/ink_heading.dart';
+import '../../widgets/section_header.dart';
 import '../../widgets/select_tile.dart';
 import '../../widgets/settings_section.dart';
 
@@ -32,6 +35,8 @@ class _NovelTtsSettingsSheetState extends State<NovelTtsSettingsSheet> {
   late int _pitchHz = widget.controller.settings.pitchHz;
 
   static Color _voiceGenderColor(BuildContext context, bool isFemale) {
+    final ink = InkTheme.maybeOf(context);
+    if (ink != null) return ink.ink;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     if (isFemale) {
       return isDark ? const Color(0xFFEF5350) : const Color(0xFFE53935);
@@ -119,37 +124,59 @@ class _NovelTtsSettingsSheetState extends State<NovelTtsSettingsSheet> {
         NovelTtsVoiceRole.dialogueB => l10n.novelTtsPreviewDialogueB,
       };
 
+  Widget _selectRow({required String label, required Widget select}) {
+    final style = Theme.of(context).textTheme.bodyMedium;
+    final title = Text(label, style: style);
+    final control = Align(alignment: Alignment.centerRight, child: select);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // 大字号下为音色图标、箭头及至少两个汉字留出空间。
+          final em = MediaQuery.textScalerOf(
+            context,
+          ).scale(style?.fontSize ?? 14);
+          if (InkTheme.maybeOf(context) != null &&
+              constraints.maxWidth <
+                  (label.length + 2) * em + 80 + AppSpacing.md) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                title,
+                const SizedBox(height: AppSpacing.xs),
+                control,
+              ],
+            );
+          }
+          return Row(
+            children: [
+              title,
+              const SizedBox(width: AppSpacing.md),
+              Expanded(child: control),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Widget _voiceRow({
     required Key tileKey,
     required String label,
     required String value,
     required List<SelectItem<String>> items,
     required ValueChanged<String> onChanged,
-  }) {
-    final tt = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      child: Row(
-        children: [
-          Text(label, style: tt.bodyMedium),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: SelectTile<String>(
-                key: tileKey,
-                value: value,
-                items: items,
-                menuMaxCharacters: 20,
-                pillMaxWidth: double.infinity,
-                onChanged: onChanged,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  }) => _selectRow(
+    label: label,
+    select: SelectTile<String>(
+      key: tileKey,
+      value: value,
+      items: items,
+      menuMaxCharacters: 20,
+      pillMaxWidth: double.infinity,
+      onChanged: onChanged,
+    ),
+  );
 
   static final List<NovelTtsVoice> _femaleVoices = [
     for (final voice in NovelTtsVoice.presets)
@@ -172,17 +199,20 @@ class _NovelTtsSettingsSheetState extends State<NovelTtsSettingsSheet> {
     final selected = widget.controller.previewVoiceId == voice.id;
     final rowLoading = selected && widget.controller.isPreviewLoading;
     final rowPlaying = selected && widget.controller.isPreviewPlaying;
+    final ink = InkTheme.maybeOf(context);
+    final radius = ink == null ? AppRadius.smR : BorderRadius.zero;
+    final activeColor = ink?.onSolid ?? cs.primary;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
         color: selected
-            ? cs.primaryContainer.withValues(alpha: 0.45)
+            ? ink?.solid ?? cs.primaryContainer.withValues(alpha: 0.45)
             : Colors.transparent,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderRadius: radius,
         child: InkWell(
           key: ValueKey('novel-tts-preview-voice-${voice.id}'),
-          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderRadius: radius,
           onTap: () => unawaited(
             widget.controller.previewVoice(
               voice.id,
@@ -201,7 +231,9 @@ class _NovelTtsSettingsSheetState extends State<NovelTtsSettingsSheet> {
                 Icon(
                   _voiceGenderIcon(voice.isFemale),
                   size: AppIconSize.md,
-                  color: _voiceGenderColor(context, voice.isFemale),
+                  color: selected && ink != null
+                      ? ink.onSolid
+                      : _voiceGenderColor(context, voice.isFemale),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
@@ -211,14 +243,16 @@ class _NovelTtsSettingsSheetState extends State<NovelTtsSettingsSheet> {
                       Text(
                         voice.name,
                         style: tt.bodyMedium?.copyWith(
-                          color: selected ? cs.primary : null,
+                          color: selected ? activeColor : null,
                           fontWeight: selected ? FontWeight.w600 : null,
                         ),
                       ),
                       Text(
                         voice.description,
                         style: tt.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
+                          color: selected && ink != null
+                              ? ink.onSolid
+                              : cs.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -230,7 +264,7 @@ class _NovelTtsSettingsSheetState extends State<NovelTtsSettingsSheet> {
                     height: AppIconSize.md,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: cs.primary,
+                      color: activeColor,
                     ),
                   )
                 else
@@ -239,7 +273,7 @@ class _NovelTtsSettingsSheetState extends State<NovelTtsSettingsSheet> {
                         ? Icons.stop_circle_outlined
                         : Icons.play_circle_outline,
                     size: AppIconSize.lg,
-                    color: selected ? cs.primary : cs.onSurfaceVariant,
+                    color: selected ? activeColor : cs.onSurfaceVariant,
                   ),
               ],
             ),
@@ -256,37 +290,74 @@ class _NovelTtsSettingsSheetState extends State<NovelTtsSettingsSheet> {
   ) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final ink = InkTheme.maybeOf(context);
     final voices = _previewFemaleTab ? _femaleVoices : _maleVoices;
+    const toggleKey = ValueKey('novel-tts-preview-card-toggle');
+    void toggle() => setState(() => _previewExpanded = !_previewExpanded);
+
+    Tab voiceTab(String title, bool selected) {
+      if (ink == null) return Tab(height: 36, text: title);
+      return Tab(
+        height: 48,
+        child: selected
+            ? InkStamp(title: title, titleStyle: tt.titleSmall)
+            : Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      );
+    }
 
     return Card(
-      color: cs.surfaceBright,
+      color: ink?.paper ?? cs.surfaceBright,
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
-            key: const ValueKey('novel-tts-preview-card-toggle'),
-            onTap: () => setState(() => _previewExpanded = !_previewExpanded),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      l10n.novelTtsPreview,
-                      style: tt.titleSmall ?? tt.titleMedium,
+          if (ink != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.sm,
+              ),
+              child: Semantics(
+                expanded: _previewExpanded,
+                child: SectionHeader(
+                  key: toggleKey,
+                  title: l10n.novelTtsPreview,
+                  titleStyle: tt.titleSmall,
+                  icon: Icons.headphones_outlined,
+                  trailing: Icon(
+                    _previewExpanded ? Icons.expand_less : Icons.expand_more,
+                  ),
+                  onTap: toggle,
+                ),
+              ),
+            )
+          else
+            InkWell(
+              key: toggleKey,
+              onTap: toggle,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l10n.novelTtsPreview,
+                        style: tt.titleSmall ?? tt.titleMedium,
+                      ),
                     ),
-                  ),
-                  Icon(
-                    _previewExpanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    color: cs.onSurfaceVariant,
-                  ),
-                ],
+                    Icon(
+                      _previewExpanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
           if (_previewExpanded) ...[
             if (widget.controller.previewError != null)
               Padding(
@@ -303,10 +374,17 @@ class _NovelTtsSettingsSheetState extends State<NovelTtsSettingsSheet> {
                 key: const ValueKey('novel-tts-preview-tabs'),
                 onTap: (index) =>
                     setState(() => _previewFemaleTab = index == 0),
-                dividerColor: cs.outlineVariant.withValues(alpha: 0.4),
+                indicator: ink == null ? null : const BoxDecoration(),
+                labelPadding: ink == null
+                    ? null
+                    : const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                dividerHeight: ink == null ? null : 2,
+                dividerColor:
+                    ink?.border ?? cs.outlineVariant.withValues(alpha: 0.4),
+                unselectedLabelColor: ink?.ink,
                 tabs: [
-                  Tab(height: 36, text: l10n.novelTtsVoiceFemale),
-                  Tab(height: 36, text: l10n.novelTtsVoiceMale),
+                  voiceTab(l10n.novelTtsVoiceFemale, _previewFemaleTab),
+                  voiceTab(l10n.novelTtsVoiceMale, !_previewFemaleTab),
                 ],
               ),
             ),
@@ -347,6 +425,7 @@ class _NovelTtsSettingsSheetState extends State<NovelTtsSettingsSheet> {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final ink = InkTheme.maybeOf(context);
     final settings = widget.controller.settings;
     final activeRole = _effectiveRole(settings);
     final voiceItems = _buildVoiceItems(context);
@@ -410,13 +489,14 @@ class _NovelTtsSettingsSheetState extends State<NovelTtsSettingsSheet> {
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                 child: Divider(
                   height: 1,
-                  color: cs.outlineVariant.withValues(alpha: 0.4),
+                  color:
+                      ink?.border ?? cs.outlineVariant.withValues(alpha: 0.4),
                 ),
               ),
               if (settings.separateDialogueVoices) ...[
                 SegmentedButton<NovelTtsVoiceRole>(
                   key: const ValueKey('novel-tts-role-segment'),
-                  showSelectedIcon: false,
+                  showSelectedIcon: ink != null,
                   segments: [
                     ButtonSegment<NovelTtsVoiceRole>(
                       value: NovelTtsVoiceRole.narration,
@@ -501,27 +581,17 @@ class _NovelTtsSettingsSheetState extends State<NovelTtsSettingsSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                child: Row(
-                  children: [
-                    Text(l10n.novelTtsSleepTimer, style: tt.bodyMedium),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: SelectTile<NovelTtsSleepTimerMode>(
-                          key: const ValueKey('novel-tts-sleep-select'),
-                          value: widget.controller.sleepMode,
-                          items: [
-                            for (final mode in NovelTtsSleepTimerMode.values)
-                              SelectItem(mode, _sleepLabel(l10n, mode)),
-                          ],
-                          onChanged: widget.controller.setSleepTimer,
-                        ),
-                      ),
-                    ),
+              _selectRow(
+                label: l10n.novelTtsSleepTimer,
+                select: SelectTile<NovelTtsSleepTimerMode>(
+                  key: const ValueKey('novel-tts-sleep-select'),
+                  value: widget.controller.sleepMode,
+                  menuMaxCharacters: ink == null ? null : 8,
+                  items: [
+                    for (final mode in NovelTtsSleepTimerMode.values)
+                      SelectItem(mode, _sleepLabel(l10n, mode)),
                   ],
+                  onChanged: widget.controller.setSleepTimer,
                 ),
               ),
               SwitchListTile.adaptive(

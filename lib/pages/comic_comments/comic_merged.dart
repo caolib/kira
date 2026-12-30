@@ -117,8 +117,8 @@ extension _ComicMerged on _ComicCommentsSheetState {
           borderRadius: borderRadius,
           clipBehavior: Clip.antiAlias,
           child: Ink(
-            decoration: _buildMergedCommentCardDecoration(
-              cs,
+            decoration: commentCardDecoration(
+              context,
               highlightAsHot: false,
               withShadow: false,
               backgroundColor: _comicCommentCardInsetColor(cs),

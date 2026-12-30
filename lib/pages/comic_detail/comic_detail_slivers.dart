@@ -1,5 +1,61 @@
 part of '../comic_detail_page.dart';
 
+/// 两类详情共用固定槽位。实影在槽内，亮度过滤只作用于封面内容。
+class DetailCover extends StatelessWidget {
+  const DetailCover({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final image = CoverBrightnessFilter(child: child);
+    return SizedBox(
+      width: 120,
+      height: 160,
+      child: InkTheme.maybeOf(context) == null
+          ? ClipRRect(borderRadius: AppRadius.mdR, child: image)
+          : ComicCardSurface(child: image),
+    );
+  }
+}
+
+/// 书名优先占宽，只有行末留白放得下时才画。
+class DetailTitle extends StatelessWidget {
+  const DetailTitle({super.key, required this.name, required this.slot});
+  final String name;
+  final String slot;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = Text(
+      name,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(
+        context,
+      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+    );
+    if (InkTheme.maybeOf(context) == null) return title;
+    return LayoutBuilder(
+      builder: (_, constraints) => Row(
+        children: [
+          ConstrainedBox(constraints: constraints.loosen(), child: title),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: InkIllustration(
+                slot: slot,
+                width: 40,
+                height: 20,
+                optional: true,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 extension _ComicDetailSlivers on _ComicDetailPageState {
   Widget _buildComicInfo(ColorScheme cs, TextTheme tt, Comic comic) {
     final authors = comic.authors
@@ -17,22 +73,17 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
             children: [
               _hero(
                 ComicHeroTags.cover,
-                ClipRRect(
-                  borderRadius: AppRadius.mdR,
-                  child: CoverBrightnessFilter(
-                    child: CoverImage(
-                      url: comic.cover,
-                      width: 120,
-                      height: 160,
-                      placeholder: ColoredBox(
-                        color: cs.surfaceContainerHighest,
-                      ),
-                      errorWidget: Container(
-                        color: cs.surfaceContainerHighest,
-                        child: Icon(
-                          Icons.broken_image,
-                          color: cs.onSurfaceVariant,
-                        ),
+                DetailCover(
+                  child: CoverImage(
+                    url: comic.cover,
+                    width: 120,
+                    height: 160,
+                    placeholder: ColoredBox(color: cs.surfaceContainerHighest),
+                    errorWidget: Container(
+                      color: cs.surfaceContainerHighest,
+                      child: Icon(
+                        Icons.broken_image,
+                        color: cs.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -43,14 +94,7 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      comic.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: tt.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    DetailTitle(name: comic.name, slot: 'comic.detail.title'),
                     const SizedBox(height: AppSpacing.sm),
                     if (authors.isNotEmpty ||
                         comic.status != null ||
@@ -164,6 +208,7 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
 
   List<Widget> _buildChapterControls(ColorScheme cs, Comic comic) {
     final paged = _totalPages > 1;
+    final ink = InkTheme.maybeOf(context);
     final groups = comic.groups?.isNotEmpty == true
         ? _buildGroupSegments(comic)
         : null;
@@ -197,7 +242,9 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
                     children: List.generate(_totalPages, (i) {
                       final isSelected = i == _chapterPage;
                       final pageButtonShape = RoundedRectangleBorder(
-                        borderRadius: AppRadius.mdR,
+                        borderRadius: ink == null
+                            ? AppRadius.mdR
+                            : BorderRadius.zero,
                       );
                       return isSelected
                           ? FilledButton(
@@ -228,8 +275,8 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
                                 foregroundColor: cs.onSurfaceVariant,
                                 shape: pageButtonShape,
                                 side: BorderSide(
-                                  color: controlOutlineColor(cs),
-                                  width: 0.5,
+                                  color: ink?.border ?? controlOutlineColor(cs),
+                                  width: ink == null ? 0.5 : 1,
                                 ),
                                 tapTargetSize: MaterialTapTargetSize.padded,
                                 visualDensity: VisualDensity.standard,

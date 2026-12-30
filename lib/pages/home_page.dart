@@ -18,6 +18,7 @@ import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import '../theme/ink_theme.dart';
 import '../utils/adaptive_motion.dart';
 import '../utils/app_logger.dart';
 import '../utils/cover_brightness_filter.dart';
@@ -487,19 +488,36 @@ class _HomePageState extends ConsumerState<HomePage>
   /// 右下角切换 hot / copy 首页数据源的悬浮按钮，图标旁显示当前数据源
   Widget _buildSourceFab() {
     final isCopy = _isCopySource;
-    return FloatingActionButton.extended(
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final ink = theme.extension<InkTheme>();
+    final button = FloatingActionButton.extended(
       heroTag: 'home-source-switch',
-      tooltip: isCopy
-          ? AppLocalizations.of(context)!.switchToHotHome
-          : AppLocalizations.of(context)!.switchToCopyHome,
+      tooltip: isCopy ? l10n.switchToHotHome : l10n.switchToCopyHome,
       onPressed: () => _user.setMangaHomeSource(isCopy ? 'hot' : 'copy'),
-      icon: const Icon(Icons.swap_horiz, size: 20),
+      backgroundColor: ink?.paper,
+      foregroundColor: ink?.ink,
+      shape: ink == null
+          ? null
+          : RoundedRectangleBorder(
+              side: BorderSide(color: ink.border, width: 2),
+            ),
+      icon: const Icon(Icons.swap_horiz, size: AppIconSize.lg),
       label: Text(
-        isCopy
-            ? AppLocalizations.of(context)!.homeSourceCopy
-            : AppLocalizations.of(context)!.homeSourceHot,
-        style: AppTypography.fabLabel(Theme.of(context).textTheme),
+        isCopy ? l10n.homeSourceCopy : l10n.homeSourceHot,
+        style: ink == null
+            ? AppTypography.themedFabLabel(theme)
+            : AppTypography.fabLabel(
+                theme.textTheme,
+              )?.copyWith(color: ink.ink, fontWeight: FontWeight.w900),
       ),
+    );
+    if (ink == null) return button;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        boxShadow: [BoxShadow(color: ink.shadow, offset: const Offset(3, 3))],
+      ),
+      child: button,
     );
   }
 

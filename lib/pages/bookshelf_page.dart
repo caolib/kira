@@ -8,7 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_client.dart';
 import '../l10n/app_localizations.dart';
-import '../models/api_ordering.dart';
 import '../models/comic.dart' hide Theme;
 import '../models/user_manager.dart';
 import '../providers/app_providers.dart';
@@ -17,8 +16,8 @@ import '../providers/repository_providers.dart';
 import '../repositories/bookshelf_repository.dart';
 import '../routing/app_router.dart';
 import '../routing/branch_activation.dart';
-import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/bookshelf_read_state.dart';
 import '../utils/bookshelf_refresh.dart';
@@ -27,7 +26,6 @@ import '../utils/reading_history.dart';
 import '../utils/screen_layout.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
-import '../widgets/app_sheet.dart';
 import '../widgets/back_to_top_button.dart';
 import '../widgets/bookshelf_filter_button.dart';
 import '../widgets/bookshelf_refresh_sheet.dart';
@@ -35,16 +33,17 @@ import '../widgets/branch_bottom_slack.dart';
 import '../widgets/comic_card_skeleton.dart';
 import '../widgets/comic_hero_tags.dart';
 import '../widgets/error_retry_view.dart';
+import '../widgets/ink_heading.dart';
+import '../widgets/ink_illustration.dart';
 import '../widgets/load_more_footer.dart';
 import '../widgets/login_expired_dialog.dart';
-import '../widgets/ordering_tile.dart';
 import '../widgets/update_badge.dart';
+import 'bookshelf/bookshelf_toolbar.dart';
 import 'home_page.dart';
 import 'local_bookshelf_page.dart';
 import 'novel_bookshelf_page.dart';
 
 part 'bookshelf/bookshelf_grids.dart';
-part 'bookshelf/bookshelf_toolbar.dart';
 
 enum BookshelfTab { comic, novel, local }
 
@@ -155,6 +154,7 @@ class _BookshelfTabsState extends ConsumerState<_BookshelfTabs>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final ink = InkTheme.maybeOf(context);
     final available = _available;
     // Count all offline sources without mounting unvisited lists or starting
     // disk I/O for the preloaded, inactive branch.
@@ -179,7 +179,13 @@ class _BookshelfTabsState extends ConsumerState<_BookshelfTabs>
         toolbarHeight: 0,
         bottom: TabBar(
           controller: _tabs,
-          labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          labelPadding: EdgeInsets.symmetric(
+            horizontal: ink == null ? AppSpacing.sm : AppSpacing.xs,
+          ),
+          indicator: ink == null ? null : const BoxDecoration(),
+          dividerHeight: ink == null ? null : 2,
+          dividerColor: ink?.border,
+          unselectedLabelColor: ink?.ink,
           onTap: (index) => setState(() {
             _selected = available[index];
             _visited.add(_selected);
@@ -187,11 +193,16 @@ class _BookshelfTabsState extends ConsumerState<_BookshelfTabs>
           tabs: [
             for (final tab in available)
               Tab(
-                child: Text(
-                  label(tab),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                child: ink != null && tab == _selected
+                    ? InkStamp(
+                        title: label(tab),
+                        titleStyle: Theme.of(context).textTheme.titleSmall,
+                      )
+                    : Text(
+                        label(tab),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
               ),
           ],
         ),
@@ -799,17 +810,13 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
     _showingLoginPrompt = false;
   }
 
-  static String _orderingLabel(AppLocalizations l10n, String ordering) {
-    switch (ordering) {
-      case ApiOrdering.datetimeUpdated:
-        return l10n.sortByUpdate;
-      case ApiOrdering.datetimeModifier:
-        return l10n.sortByFavorite;
-      case ApiOrdering.datetimeBrowse:
-        return l10n.sortByRead;
-      default:
-        return l10n.sortLabel;
+  void _setOrdering(String ordering) {
+    if (ordering == _ordering) {
+      unawaited(_load(silent: true, force: true));
+      return;
     }
+    // 排序和换号统一由 _onUserChanged 淘汰旧请求。
+    unawaited(_user.setBookshelfOrdering(ordering));
   }
 
   bool get _currentItemsEmpty => _items.isEmpty;
@@ -860,11 +867,21 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
                 snap: true,
                 automaticallyImplyLeading: false,
                 toolbarHeight: 0,
-                bottom: PreferredSize(
-                  preferredSize: Size.fromHeight(
-                    _toolbarContentHeight(context),
+                bottom: BookshelfToolbar(
+                  context: context,
+                  horizontalPadding: hp,
+                  filter: BookshelfFilterButton(
+                    showUpdateOnly: _showUpdateOnly,
+                    showUnread: _showUnread,
+                    onUpdateOnlyChanged: _setShowUpdateOnly,
+                    onUnreadChanged: _setShowUnread,
+                    onOpenRefreshSettings: () =>
+                        showBookshelfRefreshSheet(context, _user),
                   ),
-                  child: _buildToolbar(context, hp),
+                  cacheLabel: _cacheTimeLabel,
+                  ordering: _ordering,
+                  onOrderingChanged: _setOrdering,
+                  novel: false,
                 ),
               ),
               if (_loading)
@@ -893,9 +910,15 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
                   ),
                 )
               else if (_currentItemsEmpty)
-                SliverFillRemaining(child: _buildEmptyState(context))
+                SliverFillRemaining(
+                  hasScrollBody: InkTheme.maybeOf(context) == null,
+                  child: _buildEmptyState(context),
+                )
               else if (_isFiltering && !_items.any(_matchesFilter))
-                SliverFillRemaining(child: _buildNoUpdates(context))
+                SliverFillRemaining(
+                  hasScrollBody: InkTheme.maybeOf(context) == null,
+                  child: _buildNoUpdates(context),
+                )
               else
                 _buildComicGrid(context, hp),
               if (!_loading && !_currentItemsEmpty && _offset < _total)

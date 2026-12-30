@@ -22,14 +22,7 @@ extension _NovelDetailSliversPart on _NovelDetailPageState {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      book.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: tt.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    DetailTitle(name: book.name, slot: 'novel.detail.title'),
                     const SizedBox(height: AppSpacing.sm),
                     if (authors.isNotEmpty ||
                         statusLabel.isNotEmpty ||

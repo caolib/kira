@@ -2,8 +2,8 @@ part of '../network_page.dart';
 
 extension _NetworkActions on _NetworkPageState {
   Color _latencyTone(double avg, ColorScheme cs) {
-    if (avg <= 800) return AppStatusColors.success(cs);
-    if (avg <= 2000) return AppStatusColors.warning(cs);
+    if (avg <= 800) return AppStatusColors.successOf(context);
+    if (avg <= 2000) return AppStatusColors.warningOf(context);
     return AppStatusColors.danger(cs);
   }
 

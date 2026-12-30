@@ -102,18 +102,22 @@ class _MangaCard extends StatelessWidget {
               comic.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: tt.bodySmall,
+              style: ComicCardSurface.titleStyleOf(context),
             ),
             const SizedBox(height: 2),
             Row(
               children: [
                 Icon(Icons.local_fire_department, size: 12, color: cs.primary),
                 const SizedBox(width: 2),
-                Text(
-                  ComicCard.formatPopular(comic.popular, l10n),
-                  style: tt.labelSmall?.copyWith(
-                    color: cs.onSurfaceVariant,
-                    fontSize: 12,
+                ComicCardSurface.fitMeta(
+                  context,
+                  Text(
+                    ComicCard.formatPopular(comic.popular, l10n),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.meta(
+                      tt,
+                    )?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ),
                 if (comic.authors.isNotEmpty) ...[
@@ -123,10 +127,9 @@ class _MangaCard extends StatelessWidget {
                       comic.authors.map((a) => a.name).join(' / '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: tt.labelSmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
+                      style: AppTypography.meta(
+                        tt,
+                      )?.copyWith(color: cs.onSurfaceVariant),
                     ),
                   ),
                 ],
@@ -219,7 +222,7 @@ class ComicCard extends StatelessWidget {
       comic.name,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: tt.bodySmall,
+      style: ComicCardSurface.titleStyleOf(context),
     );
 
     return GestureDetector(
@@ -251,20 +254,24 @@ class ComicCard extends StatelessWidget {
               Flexible(
                 child: Text(
                   formatPopular(comic.popular, l10n),
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: tt.labelSmall?.copyWith(
-                    color: cs.onSurfaceVariant,
-                    fontSize: 12,
-                  ),
+                  style: AppTypography.meta(
+                    tt,
+                  )?.copyWith(color: cs.onSurfaceVariant),
                 ),
               ),
               if (comic.datetimeUpdated != null) ...[
                 const SizedBox(width: AppSpacing.xs),
-                Text(
-                  TimeFormat.relativeOf(comic.datetimeUpdated!, l10n),
-                  style: tt.labelSmall?.copyWith(
-                    color: cs.onSurfaceVariant,
-                    fontSize: 12,
+                ComicCardSurface.fitMeta(
+                  context,
+                  Text(
+                    TimeFormat.relativeOf(comic.datetimeUpdated!, l10n),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.meta(
+                      tt,
+                    )?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ),
               ],

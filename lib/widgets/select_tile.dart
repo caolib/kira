@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 import '../utils/adaptive_motion.dart';
 
 /// 「最多显示 N 个字符」对应的宽度上限。
@@ -43,7 +44,7 @@ double _labelTextWidth(BuildContext context, String text, TextStyle? style) {
   return painter.size.width;
 }
 
-/// RikkaHub `Select` 的 Flutter 版：胶囊形触发器（tonal 叠色）+ 箭头随
+/// RikkaHub `Select` 的 Flutter 版：默认胶囊触发器，墨线用纸面方框。箭头随
 /// 展开/收起上下翻转，点击弹出与触发器等宽的下拉菜单（Overlay 跟随
 /// 锚点，点外部自动收起）。
 ///
@@ -69,7 +70,7 @@ final class SelectTile<T> extends StatefulWidget {
   /// 胶囊背景色;null 用 tonal 叠色(容器色 + 8% primary)。
   final Color? backgroundColor;
 
-  /// 胶囊描边;null 无边框。
+  /// 触发器描边。未指定时仅墨线主题显示边框。
   final BorderSide? borderSide;
 
   /// 胶囊左侧图标(可选),用于保留渠道徽标那种带图标的外观。
@@ -262,6 +263,7 @@ class _SelectTileState<T> extends State<SelectTile<T>> {
     final overlay = Overlay.of(context);
     _menuWidth = context.size?.width;
     final openUpward = _shouldOpenUpward(context);
+    final ink = InkTheme.maybeOf(context);
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     _menuEntry = OverlayEntry(
@@ -291,8 +293,14 @@ class _SelectTileState<T> extends State<SelectTile<T>> {
                 // 但不比触发器窄，短列表仍保持原有的等宽观感。
                 width: geometry.width,
                 child: Material(
-                  elevation: 4,
-                  borderRadius: BorderRadius.circular(12),
+                  elevation: ink == null ? 4 : 0,
+                  shape: ink == null
+                      ? RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        )
+                      : RoundedRectangleBorder(
+                          side: BorderSide(color: ink.border, width: 2),
+                        ),
                   clipBehavior: Clip.antiAlias,
                   color: cs.surfaceContainerHigh,
                   // 选项多时按触发器到屏幕边缘的可用空间封顶，菜单内部滚动。
@@ -325,6 +333,15 @@ class _SelectTileState<T> extends State<SelectTile<T>> {
                                     ),
                                     child: Row(
                                       children: [
+                                        if (ink != null &&
+                                            item.value == widget.value) ...[
+                                          Icon(
+                                            Icons.check_rounded,
+                                            size: 16,
+                                            color: ink.ink,
+                                          ),
+                                          const SizedBox(width: AppSpacing.xs),
+                                        ],
                                         if (item.icon != null) ...[
                                           Icon(
                                             item.icon,
@@ -388,14 +405,17 @@ class _SelectTileState<T> extends State<SelectTile<T>> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final ink = InkTheme.maybeOf(context);
+    final radius = ink == null ? AppRadius.fullR : BorderRadius.zero;
     final selectedItem = widget.items
         .where((i) => i.value == widget.value)
         .firstOrNull;
     final label = selectedItem?.pillLabel ?? '';
     final pillIcon = widget.leadingIcon ?? selectedItem?.icon;
-    // 可选外观覆盖:默认仍是 tonal 叠色胶囊,调用方可换成带图标/描边的徽标样式。
+    // 保留渠道徽标等调用方指定的配色和描边。
     final background =
         widget.backgroundColor ??
+        ink?.paper ??
         Color.alphaBlend(
           cs.primary.withValues(alpha: 0.08),
           cs.surfaceContainerHighest,
@@ -411,13 +431,17 @@ class _SelectTileState<T> extends State<SelectTile<T>> {
         // tonalElevation 4 的近似：容器色上叠一层低透明度 primary。
         color: background,
         shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.fullR,
-          side: widget.borderSide ?? BorderSide.none,
+          borderRadius: radius,
+          side:
+              widget.borderSide ??
+              (ink == null
+                  ? BorderSide.none
+                  : BorderSide(color: ink.border, width: 1.5)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: _toggle,
-          borderRadius: AppRadius.fullR,
+          borderRadius: radius,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(

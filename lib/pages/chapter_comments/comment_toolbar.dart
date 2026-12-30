@@ -4,6 +4,7 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_shadows.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/ink_theme.dart';
 
 class ChapterCommentToolbar extends StatelessWidget {
   const ChapterCommentToolbar({
@@ -27,16 +28,22 @@ class ChapterCommentToolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
+    final ink = InkTheme.maybeOf(context);
     final buttonStyle = FilledButton.styleFrom(
       backgroundColor: cs.secondaryContainer,
       foregroundColor: cs.onSecondaryContainer,
-      elevation: 6,
-      shadowColor: AppShadows.floatingTint(0.22),
+      elevation: ink == null ? 6 : 0,
+      shadowColor: ink == null
+          ? AppShadows.floatingTint(0.22)
+          : Colors.transparent,
+      side: ink == null ? null : BorderSide(color: ink.border, width: 1.5),
       minimumSize: const Size(0, 52),
       maximumSize: const Size.fromHeight(52),
       fixedSize: const Size.fromHeight(52),
       padding: const EdgeInsets.symmetric(horizontal: 14),
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.smR),
+      shape: RoundedRectangleBorder(
+        borderRadius: ink == null ? AppRadius.smR : BorderRadius.zero,
+      ),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
     final squareStyle = buttonStyle.copyWith(

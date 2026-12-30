@@ -179,6 +179,7 @@ abstract final class BackupSchema {
     'desktop_font_family',
     'discover_source',
     'hot_web_host',
+    'interface_style',
     'locale',
     'local_bookshelf_epub_groups_v1',
     'login_source',

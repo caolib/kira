@@ -1,6 +1,26 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/models/theme_settings.dart';
+import 'package:kira/models/user_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+
+import '../test_helpers.dart';
+
+class _StylePreferences extends InMemorySharedPreferencesStore {
+  _StylePreferences() : super.empty();
+
+  bool reject = false;
+  Object? error;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (key == 'flutter.interface_style') {
+      if (error case final failure?) throw failure;
+      if (reject) return false;
+    }
+    return super.setValue(valueType, key, value);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -10,6 +30,116 @@ void main() {
   setUp(() async {
     settings = ThemeSettings();
     settings.resetPrefsCache();
+  });
+
+  group('interface style', () {
+    setUp(() {
+      setupSecureCredentialStoreForTest();
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    tearDown(() {
+      teardownSecureCredentialStoreForTest();
+      settings.resetPrefsCache();
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    test(
+      'missing, unknown and malformed values fall back without rewriting',
+      () async {
+        for (final raw in [null, 'default', 'future', 'INK', 1]) {
+          SharedPreferences.setMockInitialValues({'interface_style': ?raw});
+          final prefs = await SharedPreferences.getInstance();
+          await settings.initFromPrefs(prefs);
+          expect(settings.interfaceStyle, InterfaceStyle.standard);
+          expect(prefs.get('interface_style'), raw);
+          await settings.setInterfaceStyle(InterfaceStyle.ink);
+        }
+      },
+    );
+
+    test(
+      'stable strings and one notification per change through UserManager',
+      () async {
+        final user = UserManager();
+        await user.init();
+        await user.init();
+        final prefs = await SharedPreferences.getInstance();
+        final direct = <InterfaceStyle>[];
+        final forwarded = <InterfaceStyle>[];
+        void onTheme() => direct.add(settings.interfaceStyle);
+        void onUser() => forwarded.add(user.theme.interfaceStyle);
+        settings.addListener(onTheme);
+        user.addListener(onUser);
+        addTearDown(() {
+          settings.removeListener(onTheme);
+          user.removeListener(onUser);
+        });
+
+        await settings.setInterfaceStyle(InterfaceStyle.standard);
+        expect(prefs.containsKey('interface_style'), isFalse);
+        await Future.wait([
+          settings.setInterfaceStyle(InterfaceStyle.ink),
+          settings.setInterfaceStyle(InterfaceStyle.ink),
+        ]);
+        expect(prefs.getString('interface_style'), 'ink');
+        expect(direct, [InterfaceStyle.ink]);
+        expect(forwarded, direct);
+        await settings.setInterfaceStyle(InterfaceStyle.standard);
+        expect(prefs.getString('interface_style'), 'default');
+        expect(direct, [InterfaceStyle.ink, InterfaceStyle.standard]);
+        expect(forwarded, direct);
+      },
+    );
+
+    test('rapid changes respect the last requested style', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await settings.initFromPrefs(prefs);
+      await Future.wait([
+        settings.setInterfaceStyle(InterfaceStyle.ink),
+        settings.setInterfaceStyle(InterfaceStyle.standard),
+      ]);
+      expect(settings.interfaceStyle, InterfaceStyle.standard);
+      expect(prefs.getString('interface_style'), 'default');
+    });
+
+    test(
+      'rejected writes and exceptions preserve selection and allow retry',
+      () async {
+        final platform = _StylePreferences()..reject = true;
+        SharedPreferencesStorePlatform.instance = platform;
+        final prefs = await SharedPreferences.getInstance();
+        await settings.initFromPrefs(prefs);
+        var changes = 0;
+        void listener() => changes++;
+        settings.addListener(listener);
+        addTearDown(() => settings.removeListener(listener));
+        await expectLater(
+          settings.setInterfaceStyle(InterfaceStyle.ink),
+          throwsStateError,
+        );
+        expect(prefs.containsKey('interface_style'), isFalse);
+        expect(settings.interfaceStyle, InterfaceStyle.standard);
+        expect(changes, 0);
+
+        platform.reject = false;
+        await settings.setInterfaceStyle(InterfaceStyle.ink);
+        final failure = StateError('disk unavailable');
+        platform.error = failure;
+        await expectLater(
+          settings.setInterfaceStyle(InterfaceStyle.standard),
+          throwsA(same(failure)),
+        );
+        expect(settings.interfaceStyle, InterfaceStyle.ink);
+        expect(changes, 1);
+        expect(prefs.getString('interface_style'), 'ink');
+        await prefs.reload();
+        expect(prefs.getString('interface_style'), 'ink');
+        platform.error = null;
+        await settings.setInterfaceStyle(InterfaceStyle.standard);
+        expect(changes, 2);
+      },
+    );
   });
 
   test(

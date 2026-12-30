@@ -4,17 +4,10 @@ extension _NovelDetailViewPart on _NovelDetailPageState {
   /// 封面：与漫画详情页同款圆角裁剪、亮度过滤与占位图。
   /// 来源卡片传了 heroTagBase 时包裹 Hero，飞行期间占位保持卡片槽位。
   Widget _buildCover(NovelBook book) {
-    final child = ClipRRect(
-      borderRadius: AppRadius.mdR,
-      child: SizedBox(
-        width: 120,
-        height: 160,
-        child: CoverBrightnessFilter(
-          child: book.cover.isEmpty
-              ? const CoverPlaceholder()
-              : CoverImage(url: book.cover, width: 120, height: 160),
-        ),
-      ),
+    final child = DetailCover(
+      child: book.cover.isEmpty
+          ? const CoverPlaceholder()
+          : CoverImage(url: book.cover, width: 120, height: 160),
     );
     final base = widget.heroTagBase;
     if (base == null) return child;

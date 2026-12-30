@@ -4,6 +4,8 @@ import '../l10n/app_localizations.dart';
 import '../models/comic.dart' hide Theme;
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
+import '../theme/ink_theme.dart';
 import '../utils/cover_brightness_filter.dart';
 import '../utils/time_format.dart';
 import '../widgets/comic_card_surface.dart';
@@ -36,10 +38,9 @@ class ComicCoverCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final metaStyle = tt.labelSmall?.copyWith(
-      color: cs.onSurfaceVariant,
-      fontSize: 12,
-    );
+    final metaStyle = AppTypography.meta(
+      tt,
+    )?.copyWith(color: cs.onSurfaceVariant);
 
     final semanticsParts = <String>[comic.name];
     if (showPopular) {
@@ -56,7 +57,9 @@ class ComicCoverCard extends StatelessWidget {
         type: MaterialType.transparency,
         child: InkWell(
           onTap: onTap,
-          borderRadius: AppRadius.lgR,
+          borderRadius: InkTheme.maybeOf(context) == null
+              ? AppRadius.lgR
+              : BorderRadius.zero,
           child: SizedBox(
             width: width,
             child: Column(
@@ -81,7 +84,7 @@ class ComicCoverCard extends StatelessWidget {
                   comic.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: tt.bodySmall,
+                  style: ComicCardSurface.titleStyleOf(context),
                 ),
                 const SizedBox(height: 2),
                 if (showPopular || showUpdateTime)
@@ -97,6 +100,7 @@ class ComicCoverCard extends StatelessWidget {
                         Flexible(
                           child: Text(
                             formatPopular(comic.popular, l10n),
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: metaStyle,
                           ),
@@ -104,9 +108,14 @@ class ComicCoverCard extends StatelessWidget {
                       ],
                       if (showUpdateTime && comic.datetimeUpdated != null) ...[
                         const SizedBox(width: AppSpacing.xs),
-                        Text(
-                          TimeFormat.relativeOf(comic.datetimeUpdated!, l10n),
-                          style: metaStyle,
+                        ComicCardSurface.fitMeta(
+                          context,
+                          Text(
+                            TimeFormat.relativeOf(comic.datetimeUpdated!, l10n),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: metaStyle,
+                          ),
                         ),
                       ],
                     ],

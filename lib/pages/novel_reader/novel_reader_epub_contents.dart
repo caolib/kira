@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import '../../models/novel_reader_rich.dart';
-import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/ink_theme.dart';
+import 'novel_reader_contents_sheet.dart';
 import 'novel_reader_document.dart';
 
 class NovelReaderEpubContents extends StatelessWidget {
@@ -20,8 +21,7 @@ class NovelReaderEpubContents extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final ink = InkTheme.maybeOf(context);
     final currentItem = document.itemFor(position);
     var currentRow = -1;
     var nearestItem = -1;
@@ -41,7 +41,7 @@ class NovelReaderEpubContents extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: Column(
         children: [
-          const Divider(height: 1),
+          Divider(height: 1, color: ink?.border),
           Expanded(
             child: ScrollablePositionedList.builder(
               initialScrollIndex: currentRow > 4 ? currentRow - 1 : 0,
@@ -49,26 +49,12 @@ class NovelReaderEpubContents extends StatelessWidget {
               itemCount: items.length,
               itemBuilder: (context, row) {
                 final item = items[row];
-                final selected = row == currentRow;
-                return Material(
-                  color: selected
-                      ? colors.secondaryContainer
-                      : Colors.transparent,
-                  borderRadius: AppRadius.mdR,
-                  clipBehavior: Clip.antiAlias,
-                  child: ListTile(
-                    key: ValueKey('epub-toc-$row'),
-                    selected: selected,
-                    selectedColor: colors.onSecondaryContainer,
-                    contentPadding: EdgeInsetsDirectional.only(
-                      start:
-                          AppSpacing.md +
-                          AppSpacing.sm * item.depth.clamp(0, 4),
-                      end: AppSpacing.md,
-                    ),
-                    title: Text(item.title),
-                    onTap: () => Navigator.of(context).pop(item.target),
-                  ),
+                return NovelReaderChapterTile(
+                  tileKey: ValueKey('epub-toc-$row'),
+                  selected: row == currentRow,
+                  depth: item.depth,
+                  title: item.title,
+                  onTap: () => Navigator.of(context).pop(item.target),
                 );
               },
             ),

@@ -77,7 +77,9 @@ class BackupPreviewDialog extends StatelessWidget {
                   ? l10n.backupEncryptedFormat
                   : l10n.backupUnencryptedFormat,
               style: tt.bodyMedium?.copyWith(
-                color: encrypted ? cs.primary : AppStatusColors.warning(cs),
+                color: encrypted
+                    ? cs.primary
+                    : AppStatusColors.warningOf(context),
               ),
             ),
           ],

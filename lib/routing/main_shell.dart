@@ -12,6 +12,7 @@ import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_shadows.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 import '../utils/adaptive_motion.dart';
 import '../utils/app_update.dart';
 import '../utils/dialog_width.dart';
@@ -302,6 +303,7 @@ class _MainShellState extends State<MainShell>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final ink = InkTheme.maybeOf(context);
     final orderedKeys = _visibleNavKeys(_user);
     final selectedIndex = _selectedIndex(orderedKeys);
     final labelMode = _user.bottomNavLabelMode;
@@ -362,9 +364,10 @@ class _MainShellState extends State<MainShell>
                         VerticalDivider(
                           width: 1,
                           thickness: 1,
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.outlineVariant.withValues(alpha: 0.6),
+                          color:
+                              ink?.border ??
+                              Theme.of(context).colorScheme.outlineVariant
+                                  .withValues(alpha: 0.6),
                         ),
                         Expanded(child: _buildBranchArea(orderedKeys)),
                       ],
@@ -413,8 +416,9 @@ class _MainShellState extends State<MainShell>
     required AppLocalizations l10n,
   }) {
     final cs = Theme.of(context).colorScheme;
+    final ink = InkTheme.maybeOf(context);
     return ColoredBox(
-      color: cs.surfaceContainer,
+      color: ink?.paper ?? cs.surfaceContainer,
       child: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
@@ -429,6 +433,19 @@ class _MainShellState extends State<MainShell>
                     resetIfSelected: true,
                   ),
                   backgroundColor: Colors.transparent,
+                  indicatorColor: ink?.solid,
+                  selectedIconTheme: ink == null
+                      ? null
+                      : IconThemeData(color: ink.onSolid),
+                  unselectedIconTheme: ink == null
+                      ? null
+                      : IconThemeData(color: ink.ink),
+                  selectedLabelTextStyle: ink == null
+                      ? null
+                      : Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: ink.ink,
+                          fontWeight: FontWeight.w800,
+                        ),
                   labelType: NavigationRailLabelType.all,
                   groupAlignment: 0.0,
                   destinations: [
@@ -460,7 +477,9 @@ class _MainShellState extends State<MainShell>
             child: Divider(
               height: 1,
               thickness: 1,
-              color: cs.outlineVariant.withValues(alpha: 0.6),
+              color:
+                  InkTheme.maybeOf(context)?.border ??
+                  cs.outlineVariant.withValues(alpha: 0.6),
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -512,19 +531,21 @@ class _MainShellState extends State<MainShell>
     required AppLocalizations l10n,
     required bool floating,
   }) {
-    final cs = Theme.of(context).colorScheme;
-    final bar = Material(
-      color: floating ? Colors.transparent : cs.surfaceContainer,
-      elevation: floating ? 0 : 3,
-      shadowColor: AppShadows.floatingTint(),
+    final ink = InkTheme.maybeOf(context);
+    return _BottomBarShell(
+      floating: floating,
       child: SafeArea(
         top: false,
         child: NavigationBar(
+          animationDuration: prefersReducedMotion(context)
+              ? Duration.zero
+              : null,
           selectedIndex: selectedIndex,
           onDestinationSelected: (index) =>
               _goToDestination(orderedKeys, index, resetIfSelected: true),
           backgroundColor: Colors.transparent,
           elevation: 0,
+          indicatorColor: ink?.solid,
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           destinations: [
             for (final key in orderedKeys)
@@ -533,8 +554,6 @@ class _MainShellState extends State<MainShell>
         ),
       ),
     );
-    if (!floating) return bar;
-    return _FloatingBarShell(cs: cs, child: bar);
   }
 
   NavigationDestination _buildClassicDestination({
@@ -542,17 +561,15 @@ class _MainShellState extends State<MainShell>
     required String label,
   }) {
     final item = _navItemData[key]!;
-    if (key != 'profile') {
-      return NavigationDestination(
-        icon: Icon(item.icon),
-        selectedIcon: Icon(item.selectedIcon),
-        label: label,
-      );
-    }
+    final ink = InkTheme.maybeOf(context);
+    final icon = Icon(item.icon, color: ink?.ink);
+    final selected = Icon(item.selectedIcon, color: ink?.onSolid);
 
     return NavigationDestination(
-      icon: _NoticeBadgeIcon(child: Icon(item.icon)),
-      selectedIcon: _NoticeBadgeIcon(child: Icon(item.selectedIcon)),
+      icon: key == 'profile' ? _NoticeBadgeIcon(child: icon) : icon,
+      selectedIcon: key == 'profile'
+          ? _NoticeBadgeIcon(child: selected)
+          : selected,
       label: label,
     );
   }
@@ -565,16 +582,16 @@ class _MainShellState extends State<MainShell>
     required bool floating,
   }) {
     final cs = Theme.of(context).colorScheme;
+    final ink = InkTheme.maybeOf(context);
+    final speech = floating && ink != null;
     // Keep the icon legible at large text sizes, but spend the extra width on
     // the label instead of making every inactive tab wider. The GNav package
     // lays its tabs in a non-flexing Row, so these values must be derived from
     // the actual available width.
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     final reducedMotion = prefersReducedMotion(context);
-    final bar = Material(
-      color: floating ? Colors.transparent : cs.surfaceContainer,
-      elevation: floating ? 0 : 3,
-      shadowColor: AppShadows.floatingTint(),
+    return _BottomBarShell(
+      floating: floating,
       child: SafeArea(
         top: false,
         child: LayoutBuilder(
@@ -585,6 +602,12 @@ class _MainShellState extends State<MainShell>
             final hPad = (showSelectedLabel ? 8.0 : 10.0) * compactness;
             final vPad = 10.0 * compactness;
             final gap = showSelectedLabel ? 4.0 * compactness : 0.0;
+            // GNav 以非弹性 Row 排列各项，先给每个图标和点击留白预留宽度。
+            final labelWidth =
+                constraints.maxWidth -
+                2 * outerHorizontal -
+                orderedKeys.length * (iconSize + 2 * hPad) -
+                AppSpacing.xs;
             return Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: outerHorizontal,
@@ -603,9 +626,13 @@ class _MainShellState extends State<MainShell>
                 ),
                 // Linear when reduced motion to avoid residual easing drift.
                 curve: reducedMotion ? Curves.linear : Curves.easeInOut,
-                color: cs.onSurfaceVariant,
-                activeColor: cs.onSecondaryContainer,
-                tabBackgroundColor: cs.secondaryContainer,
+                color: ink?.ink ?? cs.onSurfaceVariant,
+                activeColor: speech
+                    ? ink.ink
+                    : ink?.onSolid ?? cs.onSecondaryContainer,
+                tabBackgroundColor: speech
+                    ? Colors.transparent
+                    : ink?.solid ?? cs.secondaryContainer,
                 rippleColor: cs.onSurface.withValues(alpha: 0.12),
                 hoverColor: cs.onSurface.withValues(alpha: 0.08),
                 padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
@@ -620,6 +647,14 @@ class _MainShellState extends State<MainShell>
                       semanticLabel: _navLabel(l10n, orderedKeys[index]),
                       selected: index == selectedIndex,
                       iconSize: iconSize,
+                      labelWidth: labelWidth,
+                      bubble: speech && index == selectedIndex
+                          ? _SpeechBubble(
+                              ink.ink,
+                              ink.paper,
+                              index == orderedKeys.length - 1,
+                            )
+                          : null,
                     ),
                 ],
               ),
@@ -628,8 +663,6 @@ class _MainShellState extends State<MainShell>
         ),
       ),
     );
-    if (!floating) return bar;
-    return _FloatingBarShell(cs: cs, child: bar);
   }
 
   GButton _buildGButton({
@@ -638,9 +671,17 @@ class _MainShellState extends State<MainShell>
     required String semanticLabel,
     required bool selected,
     required double iconSize,
+    required double labelWidth,
+    required _SpeechBubble? bubble,
   }) {
     final item = _navItemData[key]!;
     final cs = Theme.of(context).colorScheme;
+    final ink = InkTheme.maybeOf(context);
+    final foreground =
+        bubble?.color ??
+        (selected
+            ? ink?.onSolid ?? cs.onSecondaryContainer
+            : ink?.ink ?? cs.onSurfaceVariant);
     final visual = Semantics(
       button: true,
       label: semanticLabel,
@@ -649,18 +690,26 @@ class _MainShellState extends State<MainShell>
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            item.selectedIcon,
+            ink != null && !selected ? item.icon : item.selectedIcon,
             size: iconSize,
-            color: selected ? cs.onSecondaryContainer : cs.onSurfaceVariant,
+            color: foreground,
           ),
-          if (label.isNotEmpty) ...[
+          if (label.isNotEmpty && labelWidth > 0) ...[
             const SizedBox(width: AppSpacing.xs),
             ExcludeSemantics(
-              child: Text(
-                label,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: cs.onSecondaryContainer,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: labelWidth),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontWeight: ink == null
+                          ? FontWeight.w600
+                          : FontWeight.w800,
+                      color: foreground,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -669,12 +718,25 @@ class _MainShellState extends State<MainShell>
       ),
     );
 
+    final leading = key == 'profile' ? _NoticeBadgeIcon(child: visual) : visual;
     return GButton(
       icon: item.selectedIcon,
       // Render the selected label in leading so the package's cloned GButton
       // does not duplicate it in the semantics tree. The localized name and
       // selected/button flags live on the single accessible leading node.
-      leading: key == 'profile' ? _NoticeBadgeIcon(child: visual) : visual,
+      leading: bubble == null
+          ? leading
+          : Transform.translate(
+              offset: const Offset(0, -9),
+              child: Transform.rotate(
+                angle: -.065,
+                child: CustomPaint(
+                  key: const ValueKey('ink-nav-speech'),
+                  painter: bubble,
+                  child: leading,
+                ),
+              ),
+            ),
     );
   }
 }
@@ -733,16 +795,28 @@ class _SideNavShortcutButton extends StatelessWidget {
   }
 }
 
-/// 悬浮底栏外壳：在安全区内四周留边，配圆角、投影与近实底色，
-/// 让底栏浮在页面内容之上（Scaffold extendBody 时内容从其下方滚过）。
-class _FloatingBarShell extends StatelessWidget {
-  const _FloatingBarShell({required this.cs, required this.child});
+/// 固定底栏用顶边线分隔内容，悬浮底栏在安全区内留出胶囊和投影的空间。
+class _BottomBarShell extends StatelessWidget {
+  const _BottomBarShell({required this.floating, required this.child});
 
-  final ColorScheme cs;
+  final bool floating;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final ink = InkTheme.maybeOf(context);
+    final bar = Material(
+      color: floating ? Colors.transparent : ink?.paper ?? cs.surfaceContainer,
+      elevation: floating || ink != null ? 0 : 3,
+      shadowColor: ink == null ? AppShadows.floatingTint() : Colors.transparent,
+      shape: floating || ink == null
+          ? null
+          : Border(top: BorderSide(color: ink.border, width: 2)),
+      child: child,
+    );
+    if (!floating) return bar;
+
     return SafeArea(
       top: false,
       child: Padding(
@@ -754,14 +828,91 @@ class _FloatingBarShell extends StatelessWidget {
         ),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: cs.surfaceContainer.withValues(alpha: 0.97),
+            color: ink?.paper ?? cs.surfaceContainer.withValues(alpha: 0.97),
             borderRadius: AppRadius.fullR,
-            border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
-            boxShadow: AppShadows.lg(cs),
+            border: ink == null
+                ? Border.all(color: cs.outlineVariant.withValues(alpha: 0.5))
+                : Border.all(color: ink.border, width: 2.5),
+            boxShadow: ink == null
+                ? AppShadows.lg(cs)
+                : [BoxShadow(color: ink.shadow, offset: const Offset(3, 3))],
           ),
-          child: child,
+          child: bar,
         ),
       ),
     );
   }
+}
+
+/// 在 GButton 原有的点击范围内抬高当前项。末项把强调线翻到内侧。
+class _SpeechBubble extends CustomPainter {
+  const _SpeechBubble(this.color, this.paper, this.flip);
+  final Color color;
+  final Color paper;
+  final bool flip;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width + 14;
+    final h = size.height + 15;
+    canvas.save();
+    canvas.translate(-7, -7.5);
+    if (flip) {
+      canvas.translate(w, 0);
+      canvas.scale(-1, 1);
+    }
+    final frame = Path()
+      ..moveTo(0, 1)
+      ..lineTo(w - 1, 0)
+      ..lineTo(w, h - 1)
+      ..lineTo(w * .44, h)
+      ..lineTo(w * .22, h + 10)
+      ..lineTo(w * .27, h)
+      ..lineTo(0, h - 1)
+      ..close();
+    final paint = Paint()
+      ..color = paper
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(
+      frame,
+      paint
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 6,
+    );
+    canvas.drawPath(
+      frame.shift(const Offset(2.5, 2.5)),
+      paint
+        ..style = PaintingStyle.fill
+        ..color = color,
+    );
+    canvas.drawPath(frame, paint..color = paper);
+    canvas.drawPath(
+      frame,
+      paint
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = color,
+    );
+    final ticks = Path()
+      ..moveTo(w - 5, -4)
+      ..lineTo(w - 6, -14)
+      ..lineTo(w - 3, -13)
+      ..close()
+      ..moveTo(w, -3)
+      ..lineTo(w + 6, -13)
+      ..lineTo(w + 9, -10)
+      ..close()
+      ..moveTo(w + 3, 1)
+      ..lineTo(w + 14, -5)
+      ..lineTo(w + 14, -2)
+      ..close();
+    canvas.drawPath(ticks, paint..style = PaintingStyle.fill);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_SpeechBubble oldDelegate) =>
+      oldDelegate.color != color ||
+      oldDelegate.paper != paper ||
+      oldDelegate.flip != flip;
 }

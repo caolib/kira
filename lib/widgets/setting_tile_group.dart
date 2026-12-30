@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_radius.dart';
+import '../theme/ink_theme.dart';
 
-/// A group of setting tiles separated by small gaps instead of dividers.
+/// A group of setting tiles with small gaps, or ruled separators in ink mode.
 ///
 /// Inspired by RikkaHub's `CardGroup`: each child is wrapped in a rounded
 /// [Material] clip with a [ColorScheme.surfaceBright] background, and tiles
@@ -27,6 +28,9 @@ class SettingTileGroup extends StatelessWidget {
   final double outerRadius;
   final double innerRadius;
 
+  /// 分镜等自带外框的容器可只保留墨线主题的行间分隔。
+  final bool showFrame;
+
   /// [Axis.vertical] stacks tiles (default); [Axis.horizontal] puts them in a row.
   final Axis axis;
 
@@ -37,6 +41,7 @@ class SettingTileGroup extends StatelessWidget {
     this.gap = 2,
     this.outerRadius = AppRadius.lg,
     this.innerRadius = AppRadius.xs,
+    this.showFrame = true,
     this.axis = Axis.vertical,
   });
 
@@ -66,41 +71,54 @@ class SettingTileGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final bg = color ?? cs.surfaceBright;
+    final theme = Theme.of(context);
+    final ink = InkTheme.maybeOf(context);
+    final bg = color ?? ink?.paper ?? theme.colorScheme.surfaceBright;
     final count = children.length;
-    if (axis == Axis.horizontal) {
-      // IntrinsicHeight + stretch 让各 tile 等高:内容行高不同(如仅一方有
-      // 两行文字)时,背景块仍对齐成一条。
-      return IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (int i = 0; i < count; i++) ...[
-              Expanded(
-                child: _SettingTile(
-                  background: bg,
-                  borderRadius: _radiusFor(i, count, Axis.horizontal),
-                  child: children[i],
-                ),
-              ),
-              if (i != count - 1) SizedBox(width: gap),
-            ],
-          ],
-        ),
+    final horizontal = axis == Axis.horizontal;
+    // 墨线的纸面和背景同色，在原有间隙内画线，不改变行距和点击区域。
+    final separator = switch (axis) {
+      Axis.horizontal when ink != null => VerticalDivider(
+        width: gap,
+        thickness: 1,
+        color: theme.dividerColor,
+      ),
+      Axis.vertical when ink != null => Divider(
+        height: gap,
+        thickness: 1,
+        color: theme.dividerColor,
+      ),
+      Axis.horizontal => SizedBox(width: gap),
+      Axis.vertical => SizedBox(height: gap),
+    };
+    final tiles = <Widget>[];
+    for (int i = 0; i < count; i++) {
+      if (i > 0) tiles.add(separator);
+      final tile = _SettingTile(
+        background: bg,
+        borderRadius: ink == null
+            ? _radiusFor(i, count, axis)
+            : BorderRadius.zero,
+        child: children[i],
       );
+      tiles.add(horizontal ? Expanded(child: tile) : tile);
     }
-    return Column(
-      children: [
-        for (int i = 0; i < count; i++) ...[
-          _SettingTile(
-            background: bg,
-            borderRadius: _radiusFor(i, count, Axis.vertical),
-            child: children[i],
-          ),
-          if (i != count - 1) SizedBox(height: gap),
-        ],
-      ],
+
+    final frame = theme.cardTheme.shape;
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: showFrame && ink != null && frame != null
+          ? ShapeDecoration(shape: frame)
+          : const BoxDecoration(),
+      // 横向按钮内容行数不同时也要等高。
+      child: horizontal
+          ? IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: tiles,
+              ),
+            )
+          : Column(children: tiles),
     );
   }
 }

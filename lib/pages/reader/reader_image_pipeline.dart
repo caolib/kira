@@ -272,15 +272,13 @@ extension _ReaderImagePipeline on _ReaderPageState {
     // 打开图片查看器期间暂停自动滚动，与设置面板/评论面板保持一致
     _pauseAutoScrollForOverlay();
     await Navigator.of(context).push(
-      PageRouteBuilder<void>(
-        pageBuilder: (_, _, _) => ReaderImageViewer(
-          imageSource: chapter.contents[localIndex],
-          isDownloaded: chapter.isDownloaded,
-          cacheManager: _readerImageCacheManager,
-          pageNumber: localIndex + 1,
-          pageCount: chapter.contents.length,
-        ),
-      ),
+      ReaderImageViewer(
+        imageSource: chapter.contents[localIndex],
+        isDownloaded: chapter.isDownloaded,
+        cacheManager: _readerImageCacheManager,
+        pageNumber: localIndex + 1,
+        pageCount: chapter.contents.length,
+      ).asRoute(),
     );
     if (!mounted) return;
     _resumeAutoScrollAfterOverlay();

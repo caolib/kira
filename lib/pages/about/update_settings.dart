@@ -187,8 +187,9 @@ extension _AboutPageUpdateSettings on _AboutPageState {
       fg = AppStatusColors.danger(cs);
       border = AppStatusColors.danger(cs);
     } else if (isBeta) {
-      fg = AppStatusColors.onBetaAccent;
-      border = AppStatusColors.betaAccent;
+      final ink = InkTheme.maybeOf(context);
+      fg = ink?.ink ?? AppStatusColors.onBetaAccent;
+      border = ink?.border ?? AppStatusColors.betaAccent;
     } else {
       fg = cs.onSurfaceVariant;
       border = cs.outlineVariant;

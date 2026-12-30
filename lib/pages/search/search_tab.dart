@@ -434,11 +434,21 @@ class _SearchTabState extends State<_SearchTab>
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(
-                                    Icons.search_off_rounded,
-                                    size: AppIconSize.empty,
-                                    color: cs.onSurfaceVariant,
-                                  ),
+                                  if (InkTheme.maybeOf(context) != null)
+                                    const SizedBox.square(
+                                      dimension: AppIconSize.empty,
+                                      child: InkIllustration(
+                                        slot: 'comic.search.empty',
+                                        width: AppIconSize.empty,
+                                        height: AppIconSize.empty * 0.6,
+                                      ),
+                                    )
+                                  else
+                                    Icon(
+                                      Icons.search_off_rounded,
+                                      size: AppIconSize.empty,
+                                      color: cs.onSurfaceVariant,
+                                    ),
                                   const SizedBox(height: AppSpacing.lg),
                                   Text(
                                     l10n.searchEmptyResults,

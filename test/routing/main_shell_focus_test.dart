@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_nav_bar/google_nav_bar.dart';
 import 'package:kira/api/novel/novel_api.dart';
-import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/novel.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/novel_home_page.dart';
@@ -12,6 +11,7 @@ import 'package:kira/pages/search_page.dart';
 import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/routing/dismiss_keyboard_observer.dart';
 import 'package:kira/routing/main_shell.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../pages/search_page_test_support.dart';
@@ -148,8 +148,9 @@ class _FocusHarness {
 
 Future<_FocusHarness> _pumpShell(
   WidgetTester tester,
-  _SearchEntry entry,
-) async {
+  _SearchEntry entry, {
+  ThemeData? theme,
+}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(420, 900);
   addTearDown(tester.view.reset);
@@ -164,11 +165,10 @@ Future<_FocusHarness> _pumpShell(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [novelApiProvider.overrideWithValue(harness.novel)],
-      child: MaterialApp.router(
-        locale: const Locale('zh'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        routerConfig: harness.router,
+      child: wrapWithApp(
+        Router.withConfig(config: harness.router),
+        theme: theme,
+        wrapInScaffold: false,
       ),
     ),
   );
@@ -324,6 +324,32 @@ void main() {
   tearDown(teardownSecureCredentialStoreForTest);
 
   for (final entry in _SearchEntry.values) {
+    testWidgets('墨线${entry.label}横滑离开再点胶囊返回，保留草稿且不重弹键盘', (tester) async {
+      final harness = await _pumpShell(
+        tester,
+        entry,
+        theme: InkTheme.apply(ThemeData.dark()),
+      );
+      final input = _input(tester, entry);
+      const draft = '墨线草稿';
+      await _tapAndType(tester, entry, draft);
+      await _swipe(
+        tester,
+        find.descendant(
+          of: find.byType(entry.pageType),
+          matching: find.byType(CustomScrollView),
+        ),
+        entry == _SearchEntry.comic
+            ? const Offset(-280, 0)
+            : const Offset(280, 0),
+      );
+      _expectDismissed(tester, input, draft, canRequestFocus: false);
+      await _tapNav(tester, entry.icon);
+      _expectReturned(tester, entry, input, draft);
+      await _tapAndType(tester, entry, '继续输入');
+      _expectNoSubmissions(harness);
+    });
+
     testWidgets('${entry.label}清空后仍能直接继续输入', (tester) async {
       final harness = await _pumpShell(tester, entry);
       await _tapAndType(tester, entry, '待清空关键词');

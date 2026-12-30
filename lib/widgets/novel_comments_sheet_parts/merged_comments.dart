@@ -8,16 +8,18 @@ extension _NovelMergedComments on _NovelCommentsSheetState {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final hot = entry.count >= 10;
+    final ink = InkTheme.maybeOf(context);
+    final hotColor = AppStatusColors.hotOf(context);
     return Material(
       key: ValueKey('novel-merged-comment-${entry.primaryComment.id}'),
       color: cs.surfaceContainerHigh,
       shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.lgR,
+        borderRadius: ink == null ? AppRadius.lgR : BorderRadius.zero,
         side: BorderSide(
           color: hot
-              ? AppStatusColors.hotAccent.withValues(alpha: 0.56)
-              : cs.outlineVariant.withValues(alpha: 0.6),
-          width: 0.8,
+              ? ink?.ink ?? hotColor.withValues(alpha: 0.56)
+              : ink?.border ?? cs.outlineVariant.withValues(alpha: 0.6),
+          width: ink == null ? 0.8 : (hot ? 2 : 1),
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -47,7 +49,7 @@ extension _NovelMergedComments on _NovelCommentsSheetState {
               style: buildCommentBodyStyle(
                 tt,
                 compact: false,
-              )?.copyWith(color: hot ? AppStatusColors.hotAccent : null),
+              )?.copyWith(color: hot ? hotColor : null),
             ),
           ),
         ),

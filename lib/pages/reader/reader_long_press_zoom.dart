@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/reader_settings.dart';
 import '../../theme/app_spacing.dart';
+import 'reader_settings_controls.dart';
 
 enum ReaderLongPressZoomTarget { page, viewport }
 
@@ -47,24 +48,13 @@ class _ReaderLongPressZoomSensitivityControlState
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final label = '${_value.toStringAsFixed(1)}×';
     return Padding(
       padding: const EdgeInsets.only(left: AppSpacing.xl),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Text(widget.title, style: theme.textTheme.bodyMedium),
-              const Spacer(),
-              Text(
-                label,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
+          ReaderSettingsControlLabel(title: widget.title, valueText: label),
           Slider(
             value: _value,
             min: 1.0,

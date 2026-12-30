@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/crossfade_carousel.dart';
 
 import '../test_helpers.dart';
@@ -10,7 +11,7 @@ class _Harness {
   final pages = <int>[];
   final taps = <int>[];
 
-  Future<void> mount(WidgetTester tester) async {
+  Future<void> mount(WidgetTester tester, {ThemeData? theme}) async {
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox());
       options.dispose();
@@ -57,6 +58,7 @@ class _Harness {
             ),
           ),
         ),
+        theme: theme,
       ),
     );
     await tester.pump();
@@ -287,6 +289,26 @@ void main() {
     await tester.pump();
     await _advance(tester);
     expect(h.pages, [1]);
+  });
+
+  testWidgets('墨线保留自动轮播，减少动画时重进分支只响应手动操作', (tester) async {
+    final h = _Harness();
+    await h.mount(tester, theme: InkTheme.apply(ThemeData.dark()));
+    await _advance(tester);
+    expect(h.pages, [1]);
+
+    h.update(enabled: false, reduced: true);
+    await tester.pump();
+    h.update(enabled: true);
+    await tester.pump();
+    await _advance(tester);
+    expect(h.pages, [1]);
+    await tester.drag(h.carousel, const Offset(-140, 0));
+    await tester.pump();
+    await tester.tap(h.carousel);
+    expect(h.taps, [2]);
+    await _advance(tester);
+    expect(h.pages, [1, 2]);
   });
 
   testWidgets('过渡中数据数量改变安全复位，空数据与单项不轮播', (tester) async {

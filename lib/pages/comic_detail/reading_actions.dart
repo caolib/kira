@@ -6,6 +6,7 @@ import '../../theme/app_radius.dart';
 import '../../theme/app_shadows.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import '../../theme/ink_theme.dart';
 
 class ComicDetailReadingActions extends StatelessWidget {
   const ComicDetailReadingActions({
@@ -80,6 +81,7 @@ class ComicDetailReadingActions extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final ink = InkTheme.maybeOf(context);
     final labelStyle = AppTypography.fabLabel(theme.textTheme);
 
     final hasReading = onNext != null || onContinue != null;
@@ -97,13 +99,22 @@ class ComicDetailReadingActions extends StatelessWidget {
                 style: FilledButton.styleFrom(
                   backgroundColor: cs.secondaryContainer,
                   foregroundColor: cs.onSecondaryContainer,
-                  elevation: 6,
-                  shadowColor: AppShadows.floatingTint(0.22),
+                  elevation: ink == null ? 6 : 0,
+                  shadowColor: ink == null
+                      ? AppShadows.floatingTint(0.22)
+                      : Colors.transparent,
+                  side: ink == null
+                      ? null
+                      : BorderSide(color: ink.border, width: 1.5),
                   padding: EdgeInsets.zero,
                   minimumSize: const Size.square(52),
                   maximumSize: const Size.square(52),
                   fixedSize: const Size.square(52),
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.smR),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: ink == null
+                        ? AppRadius.smR
+                        : BorderRadius.zero,
+                  ),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 onPressed: onBackToTop,

@@ -87,7 +87,7 @@ class _NovelQueueTaskCard extends StatelessWidget {
                         Text(
                           _statusText(l10n),
                           style: tt.labelSmall?.copyWith(
-                            color: _statusColor(cs),
+                            color: _statusColor(context),
                           ),
                         ),
                       ],
@@ -161,14 +161,16 @@ class _NovelQueueTaskCard extends StatelessWidget {
     NovelDownloadStatus.needsRepair => l10n.novelDownloadNeedsRepair,
   };
 
-  Color _statusColor(ColorScheme cs) => switch (task.status) {
-    NovelDownloadStatus.completed => AppStatusColors.success(cs),
-    NovelDownloadStatus.partial => AppStatusColors.warning(cs),
+  Color _statusColor(BuildContext context) => switch (task.status) {
+    NovelDownloadStatus.completed => AppStatusColors.successOf(context),
+    NovelDownloadStatus.partial => AppStatusColors.warningOf(context),
     NovelDownloadStatus.failed ||
     NovelDownloadStatus.unauthorized ||
     NovelDownloadStatus.locked ||
-    NovelDownloadStatus.needsRepair => AppStatusColors.danger(cs),
-    _ => AppStatusColors.neutral(cs),
+    NovelDownloadStatus.needsRepair => AppStatusColors.danger(
+      Theme.of(context).colorScheme,
+    ),
+    _ => AppStatusColors.neutral(Theme.of(context).colorScheme),
   };
 }
 

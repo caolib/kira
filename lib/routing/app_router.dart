@@ -46,6 +46,7 @@ import '../pages/stats_page.dart';
 import '../pages/webview_login_page.dart';
 import '../providers/epub_providers.dart';
 import '../repositories/epub_library.dart';
+import '../theme/ink_theme.dart';
 import '../utils/adaptive_motion.dart';
 import '../utils/kira_links.dart';
 import '../widgets/comic_hero_tags.dart';
@@ -323,15 +324,17 @@ GoRouter createAppRouter() {
           final pathWord = state.pathParameters['pathWord']!;
           final chapterUuid = state.pathParameters['chapterUuid']!;
           final extra = state.extra as ReaderExtra?;
-          return ReaderPage(
-            pathWord: pathWord,
-            chapterUuid: chapterUuid,
-            comicName: extra?.comicName,
-            group: extra?.group,
-            chapterName: extra?.chapterName ?? '',
-            chapterListPage: extra?.chapterListPage,
-            initialPage: extra?.initialPage ?? 1,
-            noCatalogBelow: extra?.noCatalogBelow ?? false,
+          return ReaderTheme(
+            child: ReaderPage(
+              pathWord: pathWord,
+              chapterUuid: chapterUuid,
+              comicName: extra?.comicName,
+              group: extra?.group,
+              chapterName: extra?.chapterName ?? '',
+              chapterListPage: extra?.chapterListPage,
+              initialPage: extra?.initialPage ?? 1,
+              noCatalogBelow: extra?.noCatalogBelow ?? false,
+            ),
           );
         },
       ),
@@ -432,12 +435,14 @@ GoRouter createAppRouter() {
             highlightOnEntry: options.highlightParagraph,
             source: source,
           );
-          return isEpub
-              ? Consumer(
-                  builder: (_, ref, _) =>
-                      reader(source: ref.watch(epubReaderSourceProvider)),
-                )
-              : reader();
+          return ReaderTheme(
+            child: isEpub
+                ? Consumer(
+                    builder: (_, ref, _) =>
+                        reader(source: ref.watch(epubReaderSourceProvider)),
+                  )
+                : reader(),
+          );
         },
       ),
       GoRoute(

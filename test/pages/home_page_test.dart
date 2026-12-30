@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +10,7 @@ import 'package:kira/pages/home_page.dart';
 import 'package:kira/providers/repository_providers.dart';
 import 'package:kira/repositories/manga_home_repository.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/cover_image.dart';
 import 'package:kira/widgets/section_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,6 +18,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../test_helpers.dart';
 
 class _HomeRepository extends MangaHomeRepository {
+  @override
+  Future<MangaHomeData?> loadAFromCache() async => null;
+
+  @override
+  Future<MangaHomeData> loadA() async =>
+      const MangaHomeData(home: MangaHome(), ranking: []);
+
   final data = CopyMangaHomeData(
     home: CopyMangaHome(
       recComics: [Comic(name: '测试作品', pathWord: 'test', cover: '')],
@@ -128,6 +137,62 @@ void main() {
     await tester.pump();
     await tester.pump();
   }
+
+  for (final brightness in Brightness.values) {
+    testWidgets('墨线 $brightness 首页切源前后保留纸面、描边、硬影和墨色图文', (tester) async {
+      final theme = InkTheme.apply(ThemeData(brightness: brightness));
+      final ink = theme.extension<InkTheme>()!;
+      await mount(tester, theme: theme);
+      final fab = find.byType(FloatingActionButton);
+      for (final source in ['拷贝', '热辣']) {
+        final label = find.descendant(of: fab, matching: find.text(source));
+        final icon = find.descendant(
+          of: fab,
+          matching: find.byIcon(Icons.swap_horiz),
+        );
+        final material = find.descendant(
+          of: fab,
+          matching: find.byType(Material),
+        );
+        final surface = tester.widget<Material>(material);
+        expect(surface.color, ink.paper);
+        expect(
+          (surface.shape! as OutlinedBorder).side,
+          BorderSide(color: ink.border, width: 2),
+        );
+        final frame = tester.widget<DecoratedBox>(
+          find.ancestor(of: fab, matching: find.byType(DecoratedBox)).first,
+        );
+        expect((frame.decoration as BoxDecoration).boxShadow, [
+          BoxShadow(color: ink.shadow, offset: const Offset(3, 3)),
+        ]);
+        expect(
+          tester.getSize(fab).height,
+          greaterThanOrEqualTo(kMinInteractiveDimension),
+        );
+        expect(
+          tester.renderObject<RenderParagraph>(label).text.style?.color,
+          ink.ink,
+        );
+        expect(IconTheme.of(tester.element(icon)).color, ink.ink);
+        await tester.tap(fab);
+        await tester.pumpAndSettle();
+      }
+      expect(find.widgetWithText(FloatingActionButton, '拷贝'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('默认主题的首页切源按钮沿用原有 FAB 样式', (tester) async {
+    await mount(tester);
+    final button = tester.widget<FloatingActionButton>(
+      find.widgetWithText(FloatingActionButton, '拷贝'),
+    );
+    expect(button.backgroundColor, isNull);
+    expect(button.foregroundColor, isNull);
+    expect(button.shape, isNull);
+    expect(button.heroTag, 'home-source-switch');
+  });
 
   for (final layout in [
     (size: const Size(1366, 1024), width: 1286.0, columns: 4),

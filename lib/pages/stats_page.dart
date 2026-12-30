@@ -7,6 +7,7 @@ import '../providers/novel_providers.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/reading_stats.dart';
 import '../utils/screen_layout.dart';
@@ -1162,7 +1163,7 @@ class _SectionReorderList extends StatelessWidget {
       },
       proxyDecorator: (child, _, _) => Material(
         color: Colors.transparent,
-        elevation: 2,
+        elevation: InkTheme.maybeOf(context) == null ? 2 : 0,
         borderRadius: BorderRadius.circular(8),
         child: child,
       ),

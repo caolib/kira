@@ -47,7 +47,7 @@ class BackupAutoSyncControls extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final warningColor = AppStatusColors.warning(cs);
+    final warningColor = AppStatusColors.warningOf(context);
 
     Widget? subtitle;
     if (hint != null) {

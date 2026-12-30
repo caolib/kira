@@ -10,7 +10,9 @@ import '../l10n/app_localizations.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 import '../utils/adaptive_motion.dart';
+import 'ink_heading.dart';
 
 /// Unified bottom-sheet chrome: shape, background color, drag handle and
 /// two-stage adaptive height (70% / 90%) in one place.
@@ -26,6 +28,7 @@ class AppSheet extends StatefulWidget {
   const AppSheet({
     super.key,
     this.title,
+    this.illustrationSlot,
     this.showCloseButton = true,
     this.closeButtonKey,
     this.heightFactor,
@@ -38,9 +41,12 @@ class AppSheet extends StatefulWidget {
     required this.child,
   });
 
-  /// Optional centered title pinned at the top of the sheet (stays visible
+  /// Optional title pinned at the top of the sheet (stays visible
   /// while content scrolls).
   final String? title;
+
+  /// Stable location for an illustration in an ink heading, when space permits.
+  final String? illustrationSlot;
 
   /// Whether to render a close (`×`) button at the top-right of the sheet.
   final bool showCloseButton;
@@ -102,7 +108,6 @@ enum _SheetTransitionMode { none, revealExpand, resizeCollapse }
 class _AppSheetState extends State<AppSheet>
     with SingleTickerProviderStateMixin {
   static const _handleHeight = 16.0;
-  static const _headerHeight = 44.0;
   static const _directDragThreshold = 24.0;
   static const _transitionDuration = Duration(milliseconds: 220);
 
@@ -377,6 +382,7 @@ class _AppSheetState extends State<AppSheet>
         if (hasHeader)
           AppSheetHeader(
             title: widget.title,
+            illustrationSlot: widget.illustrationSlot,
             showCloseButton: widget.showCloseButton,
             closeButtonKey: widget.closeButtonKey,
           ),
@@ -387,6 +393,7 @@ class _AppSheetState extends State<AppSheet>
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final ink = InkTheme.maybeOf(context);
     final screenHeight = MediaQuery.sizeOf(context).height;
     final keyboard = widget.avoidKeyboard
         ? MediaQuery.viewInsetsOf(context).bottom
@@ -397,9 +404,10 @@ class _AppSheetState extends State<AppSheet>
     final hasHeader = widget.title != null || widget.showCloseButton;
     final chromeHeight =
         (widget.showHandle ? _handleHeight : 0.0) +
-        (hasHeader ? _headerHeight : 0.0);
+        (hasHeader ? AppSheetHeader._height(context, widget.title) : 0.0);
 
-    final bgColor = AppSheet.backgroundColor(cs);
+    final bgColor = ink?.paper ?? AppSheet.backgroundColor(cs);
+    final radius = ink == null ? AppSheet.borderRadius : BorderRadius.zero;
     Widget topChrome = _buildTopChrome(context, hasHeader: hasHeader);
     if (_isDynamic) {
       topChrome = RawGestureDetector(
@@ -460,14 +468,14 @@ class _AppSheetState extends State<AppSheet>
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: bgColor,
-                    borderRadius: AppSheet.borderRadius,
+                    borderRadius: radius,
                   ),
                 ),
               ),
               Material(
                 key: _sheetKey,
                 type: MaterialType.transparency,
-                borderRadius: AppSheet.borderRadius,
+                borderRadius: radius,
                 clipBehavior: Clip.antiAlias,
                 child: body,
               ),
@@ -476,10 +484,18 @@ class _AppSheetState extends State<AppSheet>
                 right: 0,
                 top: revealOffset,
                 child: ClipRRect(
-                  borderRadius: AppSheet.borderRadius,
+                  borderRadius: radius,
                   child: ColoredBox(color: bgColor, child: topChrome),
                 ),
               ),
+              if (ink != null)
+                Positioned(
+                  top: revealOffset,
+                  left: 0,
+                  right: 0,
+                  height: 2,
+                  child: IgnorePointer(child: ColoredBox(color: ink.border)),
+                ),
             ],
           ),
         );
@@ -677,12 +693,13 @@ class _DirectionalVerticalDragRecognizer extends OneSequenceGestureRecognizer {
   String get debugDescription => 'directional vertical drag';
 }
 
-/// Pinned top header bar for bottom sheets: centered compact title and
+/// Pinned top header bar for bottom sheets: compact title and
 /// top-right close (`×`) button, staying visible while sheet content scrolls.
 class AppSheetHeader extends StatelessWidget {
   const AppSheetHeader({
     super.key,
     this.title,
+    this.illustrationSlot,
     this.showCloseButton = true,
     this.closeButtonKey,
     this.leading,
@@ -690,10 +707,19 @@ class AppSheetHeader extends StatelessWidget {
   });
 
   final String? title;
+  final String? illustrationSlot;
   final bool showCloseButton;
   final Key? closeButtonKey;
   final Widget? leading;
   final List<Widget> trailingActions;
+
+  // 与正文的顶部占位共用，避免大字号下标题盖住第一行。
+  static double _height(BuildContext context, String? title) {
+    if (title == null || InkTheme.maybeOf(context) == null) return 44;
+    final fontSize = Theme.of(context).textTheme.titleMedium?.fontSize ?? 16;
+    final scaled = MediaQuery.textScalerOf(context).scale(fontSize);
+    return (scaled * 1.5 + AppSpacing.lg).clamp(52.0, 80.0);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -701,6 +727,45 @@ class AppSheetHeader extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final trailingCount = trailingActions.length + (showCloseButton ? 1 : 0);
     final sidePadding = trailingCount > 1 ? 96.0 : 52.0;
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ...trailingActions,
+        if (showCloseButton)
+          IconButton(
+            key: closeButtonKey ?? const ValueKey('app-sheet-close'),
+            tooltip: l10n?.closeButton,
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.close, size: AppIconSize.lg),
+            visualDensity: VisualDensity.compact,
+          ),
+      ],
+    );
+
+    if (title != null && InkTheme.maybeOf(context) != null) {
+      return SizedBox(
+        height: _height(context, title),
+        child: Padding(
+          padding: EdgeInsetsDirectional.only(
+            start: leading == null ? AppSpacing.lg : AppSpacing.xs,
+            end: trailingCount == 0 ? AppSpacing.lg : AppSpacing.xs,
+          ),
+          child: Row(
+            children: [
+              ?leading,
+              Expanded(
+                child: InkHeading(
+                  title: title!,
+                  slot: illustrationSlot ?? 'app-sheet.header',
+                  illustrate: illustrationSlot != null,
+                  trailing: trailingCount == 0 ? null : actions,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return SizedBox(
       width: double.infinity,
@@ -722,23 +787,7 @@ class AppSheetHeader extends StatelessWidget {
               ),
             ),
           if (trailingCount > 0)
-            PositionedDirectional(
-              end: AppSpacing.xs,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ...trailingActions,
-                  if (showCloseButton)
-                    IconButton(
-                      key: closeButtonKey ?? const ValueKey('app-sheet-close'),
-                      tooltip: l10n?.closeButton,
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      icon: const Icon(Icons.close, size: AppIconSize.lg),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                ],
-              ),
-            ),
+            PositionedDirectional(end: AppSpacing.xs, child: actions),
         ],
       ),
     );
@@ -758,9 +807,11 @@ class AppSheetHandle extends StatelessWidget {
           width: 32,
           height: 4,
           decoration: BoxDecoration(
-            color: Theme.of(
-              context,
-            ).colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+            color:
+                InkTheme.maybeOf(context)?.border ??
+                Theme.of(
+                  context,
+                ).colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
             borderRadius: AppRadius.fullR,
           ),
         ),
@@ -786,6 +837,7 @@ class AppSheetHandle extends StatelessWidget {
 Future<T?> showAppSheet<T>(
   BuildContext context, {
   String? title,
+  String? illustrationSlot,
   bool showCloseButton = true,
   Key? closeButtonKey,
   double? heightFactor,
@@ -828,7 +880,8 @@ Future<T?> showAppSheet<T>(
       : null;
 
   return showModalBottomSheet<T>(
-    context: context,
+    // 阅读器只隔离正文和沉浸工具栏。弹层统一捕获外侧的应用主题。
+    context: ReaderTheme.panelContextOf(context),
     isScrollControlled: true,
     sheetAnimationStyle: prefersReducedMotion(context)
         ? AnimationStyle.noAnimation
@@ -839,6 +892,7 @@ Future<T?> showAppSheet<T>(
     builder: (_) {
       final sheet = AppSheet(
         title: title,
+        illustrationSlot: illustrationSlot,
         showCloseButton: showCloseButton,
         closeButtonKey: closeButtonKey,
         heightFactor: heightFactor,
