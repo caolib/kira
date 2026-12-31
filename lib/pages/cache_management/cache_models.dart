@@ -114,13 +114,13 @@ class _FontCacheSection {
 }
 
 enum _CacheCategory {
-  persistentCache(0, Icons.storage_rounded),
-  account(1, Icons.account_circle_outlined),
-  appSettings(2, Icons.tune_rounded),
-  mangaHistory(3, Icons.history_edu_rounded),
-  novelHistory(5, Icons.auto_stories_outlined),
-  aiSummaryCache(6, Icons.summarize_outlined),
-  other(99, Icons.more_horiz_rounded);
+  persistentCache(0, AppGlyph.storageRounded),
+  account(1, AppGlyph.accountCircleOutlined),
+  appSettings(2, AppGlyph.settings),
+  mangaHistory(3, AppGlyph.historyEduRounded),
+  novelHistory(5, AppGlyph.novel),
+  aiSummaryCache(6, AppGlyph.summarizeOutlined),
+  other(99, AppGlyph.moreHorizRounded);
 
   const _CacheCategory(this.order, this.icon);
 

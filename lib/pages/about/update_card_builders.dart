@@ -80,7 +80,7 @@ extension _UpdateCardBuilders on _UpdateCardState {
                       ? null
                       : () => _openUrl(info.releasePageUrl),
                   icon: Icon(
-                    Icons.open_in_new,
+                    AppGlyph.openInNew,
                     size: 20,
                     color: cs.onSurfaceVariant,
                   ),
@@ -190,7 +190,7 @@ extension _UpdateCardBuilders on _UpdateCardState {
   /// the direct URL, network icon when the mirror checkbox is ticked.
   Widget _sourceIcon(ColorScheme cs, Color color, {double size = 16}) {
     if (_useMirror) {
-      return Icon(Icons.public, size: size + 2, color: color);
+      return Icon(AppGlyph.region, size: size + 2, color: color);
     }
     return Padding(
       padding: const EdgeInsets.only(bottom: 1),

@@ -9,6 +9,7 @@ import 'package:google_nav_bar/google_nav_bar.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/routing/app_router.dart';
 import 'package:kira/routing/main_shell.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/app_update.dart';
 import 'package:kira/utils/remote_notice_service.dart';
@@ -512,6 +513,9 @@ void main() {
       final bar = tester.widget<GNav>(find.byType(GNav));
       expect(tester.state(find.byType(GNav)), same(original));
       expect(bar.selectedIndex, 2);
+      expect(find.byIcon(AppGlyph.searchSelected), findsOneWidget);
+      expect(find.byIcon(AppGlyph.heart), findsOneWidget);
+      expect(find.byIcon(Icons.favorite_border), findsNothing);
       expect(
         bar.tabBackgroundColor,
         ink == null ? theme.colorScheme.secondaryContainer : Colors.transparent,
@@ -557,17 +561,14 @@ void main() {
       expect(shell.boxShadow!.single.blurRadius, 0);
       expect(shell.boxShadow!.single.offset, const Offset(3, 3));
       expect(shell.boxShadow!.single.color, ink.shadow);
-      expect(
-        tester.widget<Icon>(find.byIcon(Icons.favorite_border)).color,
-        ink.ink,
-      );
+      expect(tester.widget<Icon>(find.byIcon(AppGlyph.heart)).color, ink.ink);
 
       await tester.drag(find.text('page-comic'), const Offset(-200, 0));
       await tester.pumpAndSettle();
       expect(tester.widget<GNav>(nav).selectedIndex, 1);
       expect(find.text('page-novel'), findsOneWidget);
       expect(
-        tester.widget<Icon>(find.byIcon(Icons.auto_stories)).color,
+        tester.widget<Icon>(find.byIcon(AppGlyph.novelSelected)).color,
         ink.ink,
       );
       expect(tester.widget<Text>(find.text('轻小说')).style?.color, ink.ink);
@@ -645,6 +646,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('page-comic'), findsOneWidget);
     await checkBubble(last: false);
+  });
+
+  testWidgets('默认导航的 Tabler 线框与实心选中图标随分支和布局同步切换', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 800);
+    addTearDown(tester.view.reset);
+    await _pumpShell(tester);
+    await _pumpThroughWarmUp(tester);
+    expect(find.byIcon(AppGlyph.comicSelected), findsOneWidget);
+    expect(find.byIcon(AppGlyph.heart), findsOneWidget);
+    await tester.tap(find.byIcon(AppGlyph.heart));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(AppGlyph.comic), findsOneWidget);
+    expect(find.byIcon(AppGlyph.heartFilled), findsOneWidget);
+    await UserManager().theme.setFloatingNavEnabled(false);
+    await UserManager().setBottomNavLabelMode(BottomNavLabelMode.always);
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byIcon(AppGlyph.heartFilled), findsOneWidget);
+    tester.view.physicalSize = const Size(1000, 650);
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byIcon(AppGlyph.heartFilled), findsOneWidget);
+    expect(find.byIcon(AppGlyph.bookmarks), findsOneWidget);
+    expect(find.byIcon(AppGlyph.history), findsOneWidget);
+    expect(find.byIcon(AppGlyph.download), findsOneWidget);
+    expect(find.text('page-bookshelf'), findsOneWidget);
   });
 
   testWidgets('墨线固定栏在隐藏文字和经典模式间切换，横屏侧栏保留反白与选中分支', (tester) async {

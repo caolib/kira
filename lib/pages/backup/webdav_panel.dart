@@ -4,6 +4,7 @@ import '../../backup/backup_auto_sync_config.dart';
 import '../../backup/backup_schedule.dart';
 import '../../backup/webdav_config.dart';
 import '../../l10n/app_localizations.dart';
+import '../../theme/app_glyph.dart';
 import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
@@ -205,7 +206,7 @@ class _WebDavPanelState extends State<WebDavPanel> {
               Theme.of(context).colorScheme,
             ),
           ),
-          icon: const Icon(Icons.delete_outline),
+          icon: const Icon(AppGlyph.delete),
           label: Text(l10n.deleteButton),
         ),
         TextButton(
@@ -250,10 +251,11 @@ class _WebDavPanelState extends State<WebDavPanel> {
       );
     }
     return ListTile(
-      leading: const Icon(Icons.description_outlined),
+      leading: const Icon(AppGlyph.descriptionOutlined),
       title: title,
       subtitle: subtitle,
       trailing: PopupMenuButton<String>(
+        icon: const Icon(AppGlyph.moreHorizRounded),
         enabled: _interactive,
         onSelected: (action) => action == 'restore'
             ? widget.onRestore(entry)
@@ -275,7 +277,7 @@ class _WebDavPanelState extends State<WebDavPanel> {
           id: 'backup.backupUpload',
           child: FilledButton.icon(
             onPressed: connected && widget.canUpload ? widget.onUpload : null,
-            icon: const Icon(Icons.cloud_upload_outlined),
+            icon: const Icon(AppGlyph.backup),
             label: Text(l10n.backupUpload),
           ),
         ),
@@ -287,14 +289,14 @@ class _WebDavPanelState extends State<WebDavPanel> {
             onPressed: connected
                 ? () => setState(() => _selecting = true)
                 : null,
-            icon: const Icon(Icons.checklist),
+            icon: const Icon(AppGlyph.checklist),
             label: Text(l10n.backupSelectFiles),
           ),
         SettingAnchor(
           id: 'backup.backupTestConnection',
           child: OutlinedButton.icon(
             onPressed: connected ? widget.onTest : null,
-            icon: const Icon(Icons.lan_outlined),
+            icon: const Icon(AppGlyph.lanOutlined),
             label: Text(l10n.backupTestConnection),
           ),
         ),
@@ -310,14 +312,18 @@ class _WebDavPanelState extends State<WebDavPanel> {
           id: 'backup.backupRemoteFilesSection',
           child: SectionHeader(
             title: l10n.backupRemoteFilesSection,
-            icon: Icons.cloud_done_outlined,
+            icon: AppGlyph.cloudDoneOutlined,
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
         if (widget.error case final message?)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
-            child: ErrorRetryView(message: message, onRetry: _refresh),
+            child: ErrorRetryView(
+              icon: AppGlyph.cloudOff,
+              message: message,
+              onRetry: _refresh,
+            ),
           )
         else if (widget.listing && widget.entries.isEmpty)
           Padding(
@@ -391,7 +397,7 @@ class _WebDavPanelState extends State<WebDavPanel> {
           id: 'backup.backupWebDavSettingsSection',
           child: SectionHeader(
             title: l10n.backupWebDavSettingsSection,
-            icon: Icons.cloud_outlined,
+            icon: AppGlyph.cloudOutlined,
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -400,7 +406,7 @@ class _WebDavPanelState extends State<WebDavPanel> {
             SettingAnchor(
               id: 'backup.backupWebDav',
               child: SwitchListTile(
-                secondary: const Icon(Icons.cloud_outlined),
+                secondary: const Icon(AppGlyph.cloudOutlined),
                 title: Text(l10n.backupWebDav),
                 value: widget.enabled,
                 onChanged: _interactive ? widget.onToggle : null,
@@ -419,7 +425,7 @@ class _WebDavPanelState extends State<WebDavPanel> {
                       child: SettingAnchor(
                         id: 'backup.backupWebDavPresetTitle',
                         child: ListTile(
-                          leading: const Icon(Icons.settings_outlined),
+                          leading: const Icon(AppGlyph.gear),
                           title: Text(l10n.backupWebDavConfiguration),
                           subtitle: Text(
                             config?.root.toString() ??
@@ -427,7 +433,7 @@ class _WebDavPanelState extends State<WebDavPanel> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: const Icon(AppGlyph.more),
                           enabled: _interactive,
                           onTap: widget.onConfigure,
                         ),
@@ -442,14 +448,14 @@ class _WebDavPanelState extends State<WebDavPanel> {
               child: SettingAnchor(
                 id: 'backup.backupRetentionUnlimited',
                 child: ListTile(
-                  leading: const Icon(Icons.inventory_2_outlined),
+                  leading: const Icon(AppGlyph.inventory2Outlined),
                   title: Text(l10n.backupRetentionTitle),
                   subtitle: Text(
                     widget.retentionLimit == 0
                         ? l10n.backupRetentionUnlimited
                         : l10n.backupRetentionCount(widget.retentionLimit),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const Icon(AppGlyph.more),
                   enabled: _interactive,
                   onTap: _editRetention,
                 ),
@@ -473,7 +479,7 @@ class _WebDavPanelState extends State<WebDavPanel> {
           id: 'backup.backupAutomationSection',
           child: SectionHeader(
             title: l10n.backupAutomationSection,
-            icon: Icons.sync_rounded,
+            icon: AppGlyph.refresh,
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -510,7 +516,7 @@ class _WebDavPanelState extends State<WebDavPanel> {
           SettingAnchor(
             id: 'backup.backupWebDav',
             child: SwitchListTile(
-              secondary: const Icon(Icons.cloud_outlined),
+              secondary: const Icon(AppGlyph.cloudOutlined),
               title: Text(l10n.backupWebDav),
               value: widget.enabled,
               onChanged: _interactive ? widget.onToggle : null,

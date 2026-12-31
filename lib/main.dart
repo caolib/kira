@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:ui' show PlatformDispatcher;
 
-import 'package:flutter/foundation.dart' show FlutterError, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show FlutterError, LicenseEntryWithLineBreaks, LicenseRegistry, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -83,6 +84,11 @@ void main() {
     () async {
       WidgetsFlutterBinding.ensureInitialized();
       _installProcessErrorHandlers();
+      LicenseRegistry.addLicense(() async* {
+        yield LicenseEntryWithLineBreaks(const [
+          'Tabler Icons',
+        ], await rootBundle.loadString('assets/tabler/LICENSE.txt'));
+      });
       await startKira();
     },
     (error, stack) {

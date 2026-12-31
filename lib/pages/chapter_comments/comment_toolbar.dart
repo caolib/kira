@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../theme/app_glyph.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/fab_frame.dart';
 
@@ -37,7 +38,7 @@ class ChapterCommentToolbar extends StatelessWidget {
           backgroundColor: cs.primary,
           foregroundColor: cs.onPrimary,
           onPressed: onComment,
-          icon: const Icon(Icons.comment_outlined),
+          icon: const Icon(AppGlyph.commentOutlined),
         ),
         const SizedBox(width: AppSpacing.sm),
         floatingToolbarButton(
@@ -45,7 +46,7 @@ class ChapterCommentToolbar extends StatelessWidget {
           key: const ValueKey('chapter_catalog_action'),
           tooltip: l10n.chapterCommentsCatalog,
           onPressed: onCatalog,
-          icon: const Icon(Icons.list),
+          icon: const Icon(AppGlyph.listItems),
         ),
         if (hasNextChapter) ...[
           const SizedBox(width: AppSpacing.sm),
@@ -54,7 +55,7 @@ class ChapterCommentToolbar extends StatelessWidget {
               context,
               key: const ValueKey('chapter_next_action'),
               onPressed: onNextChapter,
-              icon: const Icon(Icons.skip_next_rounded),
+              icon: const Icon(AppGlyph.skipNextRounded),
               label: Text(
                 l10n.chapterCommentsNext,
                 maxLines: 1,
@@ -72,7 +73,7 @@ class ChapterCommentToolbar extends StatelessWidget {
               key: const ValueKey('chapter_scroll_top_action'),
               tooltip: l10n.backToTop,
               onPressed: onScrollToTop,
-              icon: const Icon(Icons.arrow_upward_rounded),
+              icon: const Icon(AppGlyph.ascending),
             ),
             const SizedBox(height: AppSpacing.sm),
             floatingToolbarButton(
@@ -80,7 +81,7 @@ class ChapterCommentToolbar extends StatelessWidget {
               key: const ValueKey('chapter_close_action'),
               tooltip: l10n.closeButton,
               onPressed: onClose,
-              icon: const Icon(Icons.keyboard_arrow_down_rounded),
+              icon: const Icon(AppGlyph.expand),
             ),
           ],
         ),

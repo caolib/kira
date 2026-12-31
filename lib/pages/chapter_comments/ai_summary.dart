@@ -412,7 +412,7 @@ extension _ChapterAiSummary on _ChapterCommentsSheetState {
               ),
               const SizedBox(width: 2),
               Icon(
-                Icons.keyboard_arrow_up,
+                AppGlyph.collapse,
                 size: 14,
                 color: canSwitch ? cs.primary : cs.onSurfaceVariant,
               ),
@@ -464,6 +464,7 @@ extension _ChapterAiSummary on _ChapterCommentsSheetState {
 
     await showAppSheet<void>(
       context,
+      closeIcon: AppGlyph.close,
       title: l10n.chapterCommentsSwitchModel,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: Builder(
@@ -522,7 +523,7 @@ extension _ChapterAiSummary on _ChapterCommentsSheetState {
                             overflow: TextOverflow.ellipsis,
                           ),
                           trailing: selected
-                              ? Icon(Icons.check, color: cs.primary)
+                              ? Icon(AppGlyph.check, color: cs.primary)
                               : null,
                           onTap: () async {
                             await _aiSettings.setActiveModel(

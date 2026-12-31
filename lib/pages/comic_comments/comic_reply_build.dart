@@ -90,7 +90,7 @@ extension _ComicReplyBuild on _ComicCommentsSheetState {
                 onPressed: replyState.loadingMore
                     ? null
                     : () => _loadReplies(comment, loadMore: true),
-                icon: const Icon(Icons.refresh, size: 16),
+                icon: const Icon(AppGlyph.refresh, size: 16),
                 label: Text(l10n.comicCommentRetryLoadMoreReplies),
                 style: TextButton.styleFrom(
                   padding: EdgeInsets.zero,
@@ -117,7 +117,7 @@ extension _ComicReplyBuild on _ComicCommentsSheetState {
                           color: cs.primary,
                         ),
                       )
-                    : const Icon(Icons.expand_more_rounded, size: 18),
+                    : const Icon(AppGlyph.expand, size: 18),
                 label: Text(
                   l10n.comicCommentLoadMoreReplies(
                     replies.length,
@@ -200,7 +200,7 @@ extension _ComicReplyBuild on _ComicCommentsSheetState {
                           if (showReplyTarget) ...[
                             const SizedBox(width: AppSpacing.xs),
                             Icon(
-                              Icons.arrow_right_alt_rounded,
+                              AppGlyph.arrowRightAltRounded,
                               size: 14,
                               color: cs.onSurfaceVariant.withValues(
                                 alpha: 0.78,

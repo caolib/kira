@@ -60,7 +60,7 @@ class _FontPickerDialogState extends State<_FontPickerDialog> {
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(AppGlyph.close),
                   ),
                 ],
               ),
@@ -69,7 +69,7 @@ class _FontPickerDialogState extends State<_FontPickerDialog> {
                 controller: _searchController,
                 decoration: InputDecoration(
                   hintText: l10n.appearanceSearchFont,
-                  prefixIcon: const Icon(Icons.search),
+                  prefixIcon: const Icon(AppGlyph.search),
                   border: OutlineInputBorder(borderRadius: AppRadius.mdR),
                   isDense: true,
                 ),
@@ -114,8 +114,8 @@ class _FontPickerDialogState extends State<_FontPickerDialog> {
                           return ListTile(
                             leading: Icon(
                               selected
-                                  ? Icons.radio_button_checked
-                                  : Icons.radio_button_unchecked,
+                                  ? AppGlyph.radioChecked
+                                  : AppGlyph.circle,
                               color: selected ? cs.primary : null,
                             ),
                             title: Text(l10n.appearanceSystemDefault),
@@ -128,9 +128,7 @@ class _FontPickerDialogState extends State<_FontPickerDialog> {
                         final selected = name == widget.currentFont;
                         return ListTile(
                           leading: Icon(
-                            selected
-                                ? Icons.radio_button_checked
-                                : Icons.radio_button_unchecked,
+                            selected ? AppGlyph.radioChecked : AppGlyph.circle,
                             color: selected ? cs.primary : null,
                           ),
                           title: Text(name),

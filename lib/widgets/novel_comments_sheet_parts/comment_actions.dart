@@ -63,6 +63,7 @@ extension _NovelCommentsActionsPart on _NovelCommentsSheetState {
 
     final action = await showAppSheet<String>(
       context,
+      closeIcon: AppGlyph.close,
       title: l10n.chapterCommentsActionTitle,
       child: Builder(
         builder: (sheetContext) {
@@ -91,19 +92,19 @@ extension _NovelCommentsActionsPart on _NovelCommentsSheetState {
                 ),
                 const SizedBox(height: 10),
                 ListTile(
-                  leading: const Icon(Icons.copy_outlined),
+                  leading: const Icon(AppGlyph.copyText),
                   title: Text(l10n.copyButton),
                   onTap: () => Navigator.of(sheetContext).pop('copy'),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.add_comment_outlined),
+                  leading: const Icon(AppGlyph.addCommentOutlined),
                   title: const Text('+1'),
                   subtitle: Text(l10n.chapterCommentsPlusOneSubtitle),
                   onTap: () => Navigator.of(sheetContext).pop('plus_one'),
                 ),
                 if (entry?.isMerged != true)
                   ListTile(
-                    leading: const Icon(Icons.block_outlined),
+                    leading: const Icon(AppGlyph.blockOutlined),
                     title: Text(l10n.chapterCommentsBlockUser),
                     subtitle: Text(
                       l10n.chapterCommentsHideUserComments(comment.userName),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -47,7 +48,7 @@ class BookshelfFilterButton extends StatelessWidget {
         closeOnActivate: false,
         style: itemStyle,
         leadingIcon: Icon(
-          selected ? Icons.check_box : Icons.check_box_outline_blank,
+          selected ? AppGlyph.checked : AppGlyph.unchecked,
           size: AppIconSize.md,
           color: selected ? cs.primary : cs.onSurfaceVariant,
         ),
@@ -90,7 +91,7 @@ class BookshelfFilterButton extends StatelessWidget {
         MenuItemButton(
           style: itemStyle,
           leadingIcon: Icon(
-            Icons.tune,
+            AppGlyph.settings,
             size: AppIconSize.md,
             color: cs.onSurfaceVariant,
           ),
@@ -99,7 +100,7 @@ class BookshelfFilterButton extends StatelessWidget {
         ),
       ],
       builder: (context, controller, _) => ActionChip(
-        avatar: const Icon(Icons.filter_list, size: AppIconSize.md),
+        avatar: const Icon(AppGlyph.filter, size: AppIconSize.md),
         label: count > 0 ? Text('$count') : const SizedBox.shrink(),
         labelPadding: count > 0 ? null : EdgeInsets.zero,
         tooltip: l10n.filterLabel,

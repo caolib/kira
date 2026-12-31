@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/comic.dart' as comic_model;
+import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 
 /// 漫画详情信息区的 chip 组件（作者/状态/地区/主题），供漫画详情页与
@@ -82,7 +83,7 @@ class AuthorChip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.person_search_outlined,
+                AppGlyph.editOutlined,
                 size: 12,
                 color: cs.onPrimaryContainer,
               ),
@@ -134,7 +135,7 @@ class ThemeChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.label_outline, size: 12, color: textColor),
+              Icon(AppGlyph.tag, size: 12, color: textColor),
               const SizedBox(width: 3),
               Flexible(
                 child: Text(

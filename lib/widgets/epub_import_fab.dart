@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_typography.dart';
 import 'fab_frame.dart';
@@ -34,7 +35,7 @@ class EpubImportFab extends StatelessWidget {
                   color: theme.floatingActionButtonTheme.foregroundColor,
                 ),
               )
-            : const Icon(Icons.library_add_outlined, size: AppIconSize.lg),
+            : const Icon(AppGlyph.importBooks, size: AppIconSize.lg),
         label: ConstrainedBox(
           constraints: BoxConstraints(
             maxWidth: MediaQuery.sizeOf(context).width / 2,

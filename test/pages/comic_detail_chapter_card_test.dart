@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/pages/comic_detail_page.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/cover_brightness_filter.dart';
 import 'package:kira/widgets/book_detail_header.dart';
@@ -78,8 +79,8 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final marker = find.byIcon(Icons.bookmark);
-        final downloaded = find.byIcon(Icons.check);
+        final marker = find.byIcon(AppGlyph.chapterMarker);
+        final downloaded = find.byIcon(AppGlyph.check);
         expect(
           tester.getRect(marker).overlaps(tester.getRect(downloaded)),
           isFalse,
@@ -147,7 +148,7 @@ void main() {
         enabled ? findsOneWidget : findsNothing,
       );
       expect(tester.getSize(find.textContaining('长书名')).width, 85);
-      final icon = tester.widget<Icon>(find.byIcon(Icons.check));
+      final icon = tester.widget<Icon>(find.byIcon(AppGlyph.check));
       final ink = InkTheme.maybeOf(tester.element(find.byType(ChapterCard)));
       expect(icon.color, ink?.onSolid ?? Colors.white);
       final decoration =

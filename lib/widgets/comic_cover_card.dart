@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/comic.dart' hide Theme;
+import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -91,11 +92,7 @@ class ComicCoverCard extends StatelessWidget {
                   Row(
                     children: [
                       if (showPopular) ...[
-                        Icon(
-                          Icons.local_fire_department,
-                          size: 12,
-                          color: cs.primary,
-                        ),
+                        Icon(AppGlyph.heat, size: 12, color: cs.primary),
                         const SizedBox(width: 2),
                         Flexible(
                           child: Text(

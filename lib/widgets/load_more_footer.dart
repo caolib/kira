@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_glyph.dart';
 import 'app_loading_indicator.dart';
 
 /// 列表底部的「加载更多」按钮。
@@ -44,7 +45,7 @@ class LoadMoreFooter extends StatelessWidget {
                   )
                 : OutlinedButton.icon(
                     onPressed: onPressed,
-                    icon: const Icon(Icons.expand_more_rounded),
+                    icon: const Icon(AppGlyph.expand),
                     label: Text(label),
                   ),
           ),

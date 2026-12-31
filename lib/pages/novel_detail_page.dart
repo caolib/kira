@@ -15,6 +15,7 @@ import '../providers/app_providers.dart';
 import '../providers/novel_providers.dart';
 import '../repositories/novel_reader_source.dart';
 import '../routing/app_router.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -22,6 +23,7 @@ import '../utils/app_logger.dart';
 import '../utils/download_manager.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/app_hero.dart';
 import '../widgets/app_loading_indicator.dart';
 import '../widgets/app_sheet.dart';
@@ -714,6 +716,7 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
     final hasDownloads = _hasDownloads;
     return Scaffold(
       appBar: AppBar(
+        leading: AppBackButton.implied(context),
         title: Text(
           book?.name ?? l10n.novelTitle,
           maxLines: 1,
@@ -723,9 +726,7 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
           IconButton(
             key: const ValueKey('novel_detail_bookmark'),
             icon: Icon(
-              _bookmarkGrouped
-                  ? Icons.bookmark_added
-                  : Icons.bookmark_add_outlined,
+              _bookmarkGrouped ? AppGlyph.bookmarkAdded : AppGlyph.bookmarkAdd,
             ),
             tooltip: _bookmarkGrouped ? l10n.bookmarkRemove : l10n.bookmarkAdd,
             onPressed: _toggleBookmarkGroup,
@@ -739,6 +740,7 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
             (_detailLoading
                 ? const Center(child: AppLoadingIndicator())
                 : ErrorRetryView(
+                    icon: AppGlyph.cloudOff,
                     message: novelErrorMessage(
                       _detailError,
                       fallback: l10n.novelLoadFailed,
@@ -778,7 +780,7 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
                               )
                               .then((_) => _onDownloadsChanged()),
                           child: const Icon(
-                            Icons.download_for_offline,
+                            AppGlyph.downloadCenter,
                             size: AppIconSize.xl,
                           ),
                         ),

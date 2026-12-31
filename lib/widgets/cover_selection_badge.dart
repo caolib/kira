@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
 
@@ -21,7 +22,7 @@ class CoverSelectionBadge extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xs),
           child: Icon(
-            selected ? Icons.check : Icons.circle_outlined,
+            selected ? AppGlyph.check : AppGlyph.circle,
             size: AppIconSize.sm,
             color: selected ? colors.onPrimary : colors.onInverseSurface,
           ),

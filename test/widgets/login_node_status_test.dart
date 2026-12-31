@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/models/user_manager.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/app_status_colors.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/login_node_status.dart';
@@ -103,7 +104,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls, 1);
 
-    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.tap(find.byIcon(AppGlyph.refresh));
     await tester.pumpAndSettle();
 
     expect(calls, 2);
@@ -131,9 +132,9 @@ void main() {
   }
 
   for (final (latency, icon) in [
-    (100, Icons.check_circle_outline_rounded),
-    (1000, Icons.warning_amber_rounded),
-    (null, Icons.error_outline_rounded),
+    (100, AppGlyph.checkCircle),
+    (1000, AppGlyph.warning),
+    (null, AppGlyph.errorOutline),
   ]) {
     testWidgets('墨线节点延迟 $latency 用图标区分状态并保留刷新', (tester) async {
       probeWith(latency);
@@ -148,7 +149,7 @@ void main() {
       await tester.pumpAndSettle();
       final card = find.byType(LoginNodeStatusCard);
       expect(find.byIcon(icon), findsOneWidget);
-      expect(find.byIcon(Icons.refresh), findsOneWidget);
+      expect(find.byIcon(AppGlyph.refresh), findsOneWidget);
       final container = tester.widget<Container>(
         find.descendant(of: card, matching: find.byType(Container)).first,
       );
@@ -182,7 +183,7 @@ void main() {
           .whereType<BoxDecoration>();
       expect(decorations.any((d) => d.shape == BoxShape.circle), isFalse);
       final icons = find.descendant(of: card, matching: find.byType(Icon));
-      expect(tester.widget<Icon>(icons).icon, Icons.refresh);
+      expect(tester.widget<Icon>(icons).icon, AppGlyph.refresh);
     });
   }
 }

@@ -78,7 +78,7 @@ class _DesktopFontCardState extends State<_DesktopFontCard> {
     final hasCustom = current.isNotEmpty;
     if (InkTheme.maybeOf(context) != null) {
       return ListTile(
-        leading: const Icon(Icons.font_download_outlined),
+        leading: const Icon(AppGlyph.fontDownloadOutlined),
         title: Text(l10n.appearanceDesktopFont),
         subtitle: Text(
           hasCustom ? current : l10n.appearanceSystemDefault,
@@ -91,7 +91,7 @@ class _DesktopFontCardState extends State<_DesktopFontCard> {
                 dimension: 16,
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
-            : const Icon(Icons.arrow_drop_down),
+            : const Icon(AppGlyph.arrowDropDown),
         onTap: _applying ? null : _pickFont,
       );
     }
@@ -105,7 +105,7 @@ class _DesktopFontCardState extends State<_DesktopFontCard> {
           children: [
             Row(
               children: [
-                Icon(Icons.font_download_outlined, color: cs.onSurfaceVariant),
+                Icon(AppGlyph.fontDownloadOutlined, color: cs.onSurfaceVariant),
                 const SizedBox(width: AppSpacing.lg),
                 Text(l10n.appearanceDesktopFont),
               ],
@@ -144,7 +144,10 @@ class _DesktopFontCardState extends State<_DesktopFontCard> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       else
-                        Icon(Icons.arrow_drop_down, color: cs.onSurfaceVariant),
+                        Icon(
+                          AppGlyph.arrowDropDown,
+                          color: cs.onSurfaceVariant,
+                        ),
                     ],
                   ),
                 ),

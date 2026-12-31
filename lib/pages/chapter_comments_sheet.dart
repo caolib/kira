@@ -13,6 +13,7 @@ import '../api/api_client.dart';
 import '../l10n/app_localizations.dart';
 import '../models/chapter_comment.dart';
 import '../models/user_manager.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_status_colors.dart';
@@ -379,6 +380,7 @@ class _ChapterCommentsSheetState extends State<ChapterCommentsSheet>
                           children: [
                             const AppSheetHandle(),
                             AppSheetHeader(
+                              closeIcon: AppGlyph.close,
                               title: l10n.chapterCommentsTitle,
                               trailingActions: [
                                 if (_aiSettings.hasApiKey &&
@@ -391,7 +393,7 @@ class _ChapterCommentsSheetState extends State<ChapterCommentsSheet>
                                         ? null
                                         : _summarizeComments,
                                     icon: Icon(
-                                      Icons.smart_toy_outlined,
+                                      AppGlyph.smartToyOutlined,
                                       color: _summarizing
                                           ? cs.onSurfaceVariant
                                           : cs.primary,
@@ -401,7 +403,7 @@ class _ChapterCommentsSheetState extends State<ChapterCommentsSheet>
                                 IconButton(
                                   tooltip: l10n.commentSettingsTitle,
                                   onPressed: _showCommentSettings,
-                                  icon: const Icon(Icons.tune),
+                                  icon: const Icon(AppGlyph.settings),
                                   visualDensity: VisualDensity.compact,
                                 ),
                               ],

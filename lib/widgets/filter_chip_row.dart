@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../l10n/app_localizations.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -153,7 +154,7 @@ class FilterTagsToggleButton extends StatelessWidget {
     final theme = Theme.of(context);
     return ActionChip(
       avatar: Icon(
-        expanded ? Icons.expand_less : Icons.expand_more,
+        expanded ? AppGlyph.collapse : AppGlyph.expand,
         size: AppIconSize.lg,
         color: theme.colorScheme.primary,
       ),
@@ -341,7 +342,7 @@ class InlineRetryNotice extends StatelessWidget {
             const SizedBox(width: AppSpacing.sm),
             TextButton.icon(
               onPressed: onRetry,
-              icon: const Icon(Icons.refresh, size: AppIconSize.lg),
+              icon: const Icon(AppGlyph.refresh, size: AppIconSize.lg),
               label: Text(l10n.retryButton),
             ),
           ],

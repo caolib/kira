@@ -9,6 +9,7 @@ import 'package:kira/models/comic.dart' hide Theme;
 import 'package:kira/models/reader_settings.dart';
 import 'package:kira/pages/local_comics_page.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/download_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -383,9 +384,7 @@ void main() {
     expect(find.text('已选 0 章'), findsOneWidget);
     expect(
       tester
-          .widget<IconButton>(
-            find.widgetWithIcon(IconButton, Icons.delete_outline),
-          )
+          .widget<IconButton>(find.widgetWithIcon(IconButton, AppGlyph.delete))
           .onPressed,
       isNull,
     );
@@ -395,7 +394,7 @@ void main() {
     await tester.tap(find.text('本地(2)'));
     await tester.pumpAndSettle();
     expect(find.text('已选 0 章'), findsOneWidget);
-    expect(find.byIcon(Icons.check_circle), findsNothing);
+    expect(find.byIcon(AppGlyph.checkCircleFilled), findsNothing);
   });
 
   testWidgets('开启定位立即滚到本组上次章节，关闭后同步偏好', (tester) async {

@@ -8,6 +8,7 @@ import '../api/api_client.dart';
 import '../l10n/app_localizations.dart';
 import '../models/comic_comment.dart';
 import '../models/user_manager.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_status_colors.dart';
@@ -141,12 +142,13 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
                       children: [
                         const AppSheetHandle(),
                         AppSheetHeader(
+                          closeIcon: AppGlyph.close,
                           title: l10n.comicCommentTitle,
                           trailingActions: [
                             IconButton(
                               onPressed: _showCommentSettings,
                               tooltip: l10n.comicCommentSettingsTooltip,
-                              icon: const Icon(Icons.tune),
+                              icon: const Icon(AppGlyph.settings),
                               visualDensity: VisualDensity.compact,
                             ),
                           ],
@@ -218,7 +220,7 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
                                   backgroundColor: cs.primary,
                                   foregroundColor: cs.onPrimary,
                                   onPressed: _showPostCommentDialog,
-                                  icon: const Icon(Icons.comment_outlined),
+                                  icon: const Icon(AppGlyph.commentOutlined),
                                   label: Text(l10n.chapterCommentsComment),
                                 ),
                                 const SizedBox(width: AppSpacing.sm),
@@ -229,9 +231,7 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
                                       context,
                                       tooltip: l10n.backToTop,
                                       onPressed: _scrollToTop,
-                                      icon: const Icon(
-                                        Icons.arrow_upward_rounded,
-                                      ),
+                                      icon: const Icon(AppGlyph.ascending),
                                     ),
                                     const SizedBox(height: AppSpacing.sm),
                                     floatingToolbarButton(
@@ -239,9 +239,7 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
                                       tooltip: l10n.closeButton,
                                       onPressed: () =>
                                           Navigator.of(context).maybePop(),
-                                      icon: const Icon(
-                                        Icons.keyboard_arrow_down_rounded,
-                                      ),
+                                      icon: const Icon(AppGlyph.expand),
                                     ),
                                   ],
                                 ),
@@ -297,7 +295,7 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.forum_outlined, size: 40, color: cs.onSurfaceVariant),
+              Icon(AppGlyph.comments, size: 40, color: cs.onSurfaceVariant),
               const SizedBox(height: AppSpacing.md),
               Text(
                 l10n.comicCommentLoadFailed,
@@ -327,7 +325,7 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.forum_outlined, size: 40, color: cs.onSurfaceVariant),
+            Icon(AppGlyph.comments, size: 40, color: cs.onSurfaceVariant),
             const SizedBox(height: AppSpacing.md),
             Text(
               l10n.chapterCommentsEmptyTitle,
@@ -507,9 +505,7 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              replyState.expanded
-                  ? Icons.keyboard_arrow_up_rounded
-                  : Icons.keyboard_arrow_down_rounded,
+              (replyState.expanded ? AppGlyph.collapse : AppGlyph.expand),
               size: 18,
               color: cs.onSurfaceVariant,
             ),

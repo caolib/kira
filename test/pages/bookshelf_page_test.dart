@@ -22,10 +22,12 @@ import 'package:kira/repositories/bookshelf_repository.dart';
 import 'package:kira/repositories/epub_library.dart';
 import 'package:kira/repositories/novel_bookshelf_repository.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/reading_history.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/bookshelf_filter_button.dart';
+import 'package:kira/widgets/comic_card_surface.dart';
 import 'package:kira/widgets/ink_heading.dart';
 import 'package:kira/widgets/ink_illustration.dart';
 import 'package:kira/widgets/ink_sort_button.dart';
@@ -143,19 +145,18 @@ class _NovelRepo extends NovelBookshelfRepository {
 
   int total = 73;
   int calls = 0;
+  List<NovelShelfEntry> items = const [
+    NovelShelfEntry(
+      uuid: 1,
+      book: NovelBook(uuid: 'novel', pathWord: 'novel', name: '小说'),
+    ),
+  ];
 
   @override
   Future<NovelShelfCache> load({String? ordering}) async {
     calls++;
     return NovelShelfCache(
-      items: total == 0
-          ? []
-          : [
-              const NovelShelfEntry(
-                uuid: 1,
-                book: NovelBook(uuid: 'novel', pathWord: 'novel', name: '小说'),
-              ),
-            ],
+      items: total == 0 ? [] : items,
       total: total,
       scope: 'account',
       cacheTime: DateTime.now(),
@@ -331,6 +332,60 @@ void main() {
     teardownSecureCredentialStoreForTest();
   });
 
+  for (final ink in [false, true]) {
+    testWidgets('${ink ? '漫绘' : '默认'}书架切换漫画和轻小说时封面、角标和书名对齐', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(375, 720);
+      addTearDown(tester.view.reset);
+      final h = _Harness();
+      h.manga.total = 2;
+      h.manga.pages[0] = [_item('更新漫画'), _item('待看漫画', browse: null)];
+      h.novelRepo.total = 2;
+      h.novelRepo.items = const [
+        NovelShelfEntry(
+          uuid: 1,
+          book: NovelBook(
+            pathWord: 'updated',
+            name: '更新小说',
+            lastChapterId: 'new',
+            datetimeUpdated: '2099-01-01',
+          ),
+          lastBrowseId: 'old',
+          lastBrowseName: '卷一',
+        ),
+        NovelShelfEntry(
+          uuid: 2,
+          book: NovelBook(
+            pathWord: 'unread',
+            name: '待看小说',
+            lastChapterId: 'new',
+          ),
+        ),
+      ];
+      await h.pump(tester, ink: ink, dark: ink);
+      final covers = find.byType(ComicCardSurface);
+      final cover = tester.getRect(covers.first);
+      final titleTop = tester.getTopLeft(find.text('更新漫画')).dy;
+      final update = tester.getRect(find.byType(UpdateBadge));
+      final unread = tester.getRect(find.byType(UnreadBadge));
+
+      await tester.tap(find.text('轻小说'));
+      await settle(tester);
+      expect(covers, findsNWidgets(2));
+      expect(tester.getRect(covers.first), cover);
+      expect(tester.getSize(covers.last), cover.size);
+      expect(tester.getRect(find.byType(UpdateBadge)), update);
+      expect(tester.getRect(find.byType(UnreadBadge)), unread);
+      expect(tester.getTopLeft(find.text('更新小说')).dy, titleTop);
+      expect(tester.getTopLeft(find.text('待看小说')).dy, titleTop);
+      expect(
+        tester.getRect(find.text('刚刚')).left,
+        tester.getRect(find.text('卷一')).right + 4,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('墨线书架切换章标和计数，漫画同序刷新，筛选与角标正常', (tester) async {
     final h = _Harness();
     h.manga.total = 2;
@@ -388,7 +443,7 @@ void main() {
       findsOneWidget,
     );
     h.manga.total = 1;
-    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.tap(find.byIcon(AppGlyph.refresh));
     await settle(tester);
     expect(find.text('漫画0'), findsOneWidget);
     expect(tester.takeException(), isNull);

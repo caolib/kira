@@ -13,6 +13,7 @@ import 'package:kira/models/copy_account_store.dart';
 import 'package:kira/models/secure_credential_store.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/account_center_page.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/widgets/account_avatar.dart';
 import 'package:kira/widgets/select_tile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -220,6 +221,7 @@ void main() {
     expect(find.text('copy-b-user'), findsNWidgets(2));
     expect(find.text('旧备注不得展示'), findsNothing);
     expect(find.byIcon(Icons.edit_outlined), findsNothing);
+    expect(find.byIcon(AppGlyph.editOutlined), findsNothing);
     expect(find.text('添加账号'), findsOneWidget);
     expect(find.text('添加拷贝账号'), findsNothing);
     expect(find.byType(AccountAvatar), findsNWidgets(4));
@@ -355,7 +357,7 @@ void main() {
   testWidgets('view copy button copies the account password', (tester) async {
     await pump(tester);
     await action(tester, 'primary-hotmanga-second-hot-user', '查看账号');
-    final copyIcons = find.byIcon(Icons.copy_rounded);
+    final copyIcons = find.byIcon(AppGlyph.copyText);
     expect(copyIcons, findsNWidgets(2));
     await tester.tap(copyIcons.last);
     await tester.pumpAndSettle();

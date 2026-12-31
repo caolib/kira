@@ -7,9 +7,11 @@ import '../api/api_client.dart';
 import '../l10n/app_localizations.dart';
 import '../models/comic.dart' hide Theme;
 import '../routing/app_router.dart';
+import '../theme/app_glyph.dart';
 import '../utils/app_logger.dart';
 import '../utils/network_error.dart';
 import '../utils/screen_layout.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/back_to_top_button.dart';
 import '../widgets/comic_card_skeleton.dart';
 import '../widgets/comic_hero_tags.dart';
@@ -144,12 +146,19 @@ class _RecommendPageState extends State<RecommendPage> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.hotRecommend)),
+      appBar: AppBar(
+        leading: AppBackButton.implied(context),
+        title: Text(l10n.hotRecommend),
+      ),
       floatingActionButton: _showBackToTop
           ? BackToTopButton(onPressed: _scrollToTop)
           : null,
       body: _error != null && _comics.isEmpty
-          ? ErrorRetryView(message: _error, onRetry: _load)
+          ? ErrorRetryView(
+              icon: AppGlyph.cloudOff,
+              message: _error,
+              onRetry: _load,
+            )
           : _loading
           ? GridView.builder(
               padding: EdgeInsets.symmetric(horizontal: hp, vertical: 12),

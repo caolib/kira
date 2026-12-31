@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../backup/backup_category.dart';
 import '../../l10n/app_localizations.dart';
+import '../../theme/app_glyph.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/section_header.dart';
@@ -44,7 +45,7 @@ class BackupContentControls extends StatelessWidget {
           id: 'backup.backupContent',
           child: SectionHeader(
             title: l10n.backupContent,
-            icon: Icons.checklist_rounded,
+            icon: AppGlyph.checklist,
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -139,7 +140,7 @@ class BackupEncryptionControls extends StatelessWidget {
               child: SettingAnchor(
                 id: 'backup.backupRememberPassword',
                 child: ListTile(
-                  leading: const Icon(Icons.password_rounded),
+                  leading: const Icon(AppGlyph.passwordRounded),
                   title: Text(l10n.backupPassword),
                   subtitle: Text(
                     passwordSet
@@ -148,7 +149,7 @@ class BackupEncryptionControls extends StatelessWidget {
                               : l10n.backupPasswordSessionOnly)
                         : l10n.backupPasswordNotSet,
                   ),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const Icon(AppGlyph.more),
                   onTap: enabled ? onPassword : null,
                 ),
               ),

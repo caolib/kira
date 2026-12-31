@@ -27,6 +27,7 @@ extension _NovelCommentsViewPart on _NovelCommentsSheetState {
               )
             else if (_comments.error != null && _comments.items.isEmpty)
               SliverErrorRetryView(
+                icon: AppGlyph.cloudOff,
                 message: _errorMessage(
                   _comments.error,
                   l10n.novelCommentsFailed,
@@ -38,7 +39,7 @@ extension _NovelCommentsViewPart on _NovelCommentsSheetState {
                 hasScrollBody: false,
                 child: NovelEmptyView(
                   message: l10n.novelNoComments,
-                  icon: Icons.chat_bubble_outline,
+                  icon: AppGlyph.chatBubbleOutline,
                 ),
               )
             else
@@ -146,7 +147,10 @@ extension _NovelCommentsViewPart on _NovelCommentsSheetState {
                 onPressed: _posting || !widget.allowPosting
                     ? null
                     : () => _showPostDialog(),
-                icon: const Icon(Icons.comment_outlined, size: AppIconSize.lg),
+                icon: const Icon(
+                  AppGlyph.commentOutlined,
+                  size: AppIconSize.lg,
+                ),
                 label: Text(l10n.chapterCommentsComment),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -158,7 +162,7 @@ extension _NovelCommentsViewPart on _NovelCommentsSheetState {
                     key: const ValueKey('novel-comment-scroll-top-action'),
                     tooltip: l10n.backToTop,
                     onPressed: _scrollToTop,
-                    icon: const Icon(Icons.arrow_upward_rounded),
+                    icon: const Icon(AppGlyph.ascending),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   floatingToolbarButton(
@@ -166,7 +170,7 @@ extension _NovelCommentsViewPart on _NovelCommentsSheetState {
                     key: const ValueKey('novel-comment-close-action'),
                     tooltip: l10n.closeButton,
                     onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                    icon: const Icon(AppGlyph.expand),
                   ),
                 ],
               ),
@@ -300,9 +304,7 @@ extension _NovelCommentsViewPart on _NovelCommentsSheetState {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              replyState.expanded
-                  ? Icons.keyboard_arrow_up_rounded
-                  : Icons.keyboard_arrow_down_rounded,
+              (replyState.expanded ? AppGlyph.collapse : AppGlyph.expand),
               size: 18,
               color: cs.onSurfaceVariant,
             ),
@@ -409,7 +411,7 @@ extension _NovelCommentsViewPart on _NovelCommentsSheetState {
                 onPressed: replyState.loadingMore
                     ? null
                     : () => _loadReplies(comment, loadMore: true),
-                icon: const Icon(Icons.refresh, size: 16),
+                icon: const Icon(AppGlyph.refresh, size: 16),
                 label: Text(l10n.novelCommentRetryLoadMoreReplies),
                 style: TextButton.styleFrom(
                   padding: EdgeInsets.zero,
@@ -436,7 +438,7 @@ extension _NovelCommentsViewPart on _NovelCommentsSheetState {
                           color: cs.primary,
                         ),
                       )
-                    : const Icon(Icons.expand_more_rounded, size: 18),
+                    : const Icon(AppGlyph.expand, size: 18),
                 label: Text(
                   l10n.novelCommentLoadMoreReplies(
                     replies.length,
@@ -521,7 +523,7 @@ extension _NovelCommentsViewPart on _NovelCommentsSheetState {
                           if (showReplyTarget) ...[
                             const SizedBox(width: AppSpacing.xs),
                             Icon(
-                              Icons.arrow_right_alt_rounded,
+                              AppGlyph.arrowRightAltRounded,
                               size: 14,
                               color: cs.onSurfaceVariant.withValues(
                                 alpha: 0.78,

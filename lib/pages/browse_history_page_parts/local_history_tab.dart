@@ -270,13 +270,13 @@ class _LocalReadingHistoryTabState
             controller: _searchController,
             decoration: InputDecoration(
               hintText: l10n.localHistorySearchHint,
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: const Icon(AppGlyph.search),
               suffixIcon: query.isEmpty
                   ? null
                   : IconButton(
                       tooltip: l10n.cacheClearButton,
                       onPressed: _searchController.clear,
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(AppGlyph.close),
                     ),
             ),
           ),
@@ -313,6 +313,7 @@ class _LocalReadingHistoryTabState
                   )
                 else if (_error != null && _items.isEmpty)
                   SliverErrorRetryView(
+                    icon: AppGlyph.cloudOff,
                     message: novelErrorMessage(
                       _error,
                       fallback: l10n.novelHistoryFailed,
@@ -337,7 +338,7 @@ class _LocalReadingHistoryTabState
                           ),
                           IconButton(
                             tooltip: l10n.novelClearHistory,
-                            icon: const Icon(Icons.delete_outline),
+                            icon: const Icon(AppGlyph.delete),
                             onPressed: _deleting || _items.isEmpty
                                 ? null
                                 : () => _remove(),
@@ -349,6 +350,7 @@ class _LocalReadingHistoryTabState
                   if (_error != null)
                     SliverToBoxAdapter(
                       child: ErrorRetryView(
+                        icon: AppGlyph.cloudOff,
                         message: novelErrorMessage(
                           _error,
                           fallback: l10n.novelHistoryFailed,
@@ -363,9 +365,9 @@ class _LocalReadingHistoryTabState
                         message: query.isEmpty
                             ? l10n.novelEmptyHistory
                             : l10n.localHistorySearchEmpty,
-                        icon: query.isEmpty
-                            ? Icons.history_rounded
-                            : Icons.search,
+                        icon: (query.isEmpty
+                            ? AppGlyph.history
+                            : AppGlyph.search),
                       ),
                     )
                   else
@@ -473,7 +475,7 @@ class _LocalHistoryCard extends ConsumerWidget {
           alignment: Alignment.centerRight,
           padding: const EdgeInsets.only(right: AppSpacing.xl),
           color: cs.errorContainer,
-          child: Icon(Icons.delete_outline, color: cs.onErrorContainer),
+          child: Icon(AppGlyph.delete, color: cs.onErrorContainer),
         ),
         // 等待确认并落盘后由列表重载移除条目；取消或失败时保留原卡片。
         confirmDismiss: (_) async {
@@ -500,7 +502,7 @@ class _LocalHistoryCard extends ConsumerWidget {
                             ? NovelCover(url: novel.cover)
                             : _HistoryCover(
                                 imageUrl: comic?.cover ?? '',
-                                icon: Icons.image,
+                                icon: AppGlyph.image,
                               ),
                       ),
                     ),

@@ -6,6 +6,7 @@ import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/update_timeline.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -22,6 +23,7 @@ Future<void> showUpdateTimelineSheet(
   final l10n = AppLocalizations.of(context)!;
   return showAppSheet<void>(
     context,
+    closeIcon: AppGlyph.close,
     title: timeline.days.isEmpty
         ? l10n.timelineUnavailable
         : l10n.timelineTitle,

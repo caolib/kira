@@ -68,7 +68,7 @@ extension _NovelDetailViewPart on _NovelDetailPageState {
                 ? null
                 : _toggleDownloadSelectionMode,
             icon: Icon(
-              _downloadSelectionMode ? Icons.close : Icons.download_outlined,
+              (_downloadSelectionMode ? AppGlyph.close : AppGlyph.download),
               size: 18,
             ),
             label: Text(
@@ -83,7 +83,7 @@ extension _NovelDetailViewPart on _NovelDetailPageState {
         Expanded(
           child: FilledButton.tonalIcon(
             onPressed: book.uuid.isEmpty ? null : _showComments,
-            icon: const Icon(Icons.forum_outlined, size: 18),
+            icon: const Icon(AppGlyph.comments, size: 18),
             label: Text(l10n.chapterCommentsComment),
             style: buttonStyle,
           ),
@@ -96,7 +96,7 @@ extension _NovelDetailViewPart on _NovelDetailPageState {
                 : _toggleCollect,
             // 用爱心区分「收藏」（服务端）与右上角的「书签」（本地）。
             icon: Icon(
-              _collected == true ? Icons.favorite : Icons.favorite_border,
+              _collected == true ? AppGlyph.heartFilled : AppGlyph.heart,
               size: 18,
             ),
             label: Text(_collectLabel()),

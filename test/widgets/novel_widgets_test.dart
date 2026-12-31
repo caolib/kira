@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/models/novel.dart';
 import 'package:kira/models/novel_reading_progress.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/cover_brightness_filter.dart';
 import 'package:kira/widgets/comic_card_surface.dart';
@@ -135,6 +136,15 @@ void main() {
     );
     expect(find.byType(ComicCardSurface), findsOneWidget);
     expect(tester.getSize(find.byType(ComicCardSurface)), const Size(66, 90));
+  });
+
+  testWidgets('默认和漫绘的小说空状态共用 Tabler 书本图标', (tester) async {
+    const empty = NovelEmptyView(message: '暂无分卷');
+    await tester.pumpWidget(wrapWithApp(empty, theme: ThemeData.light()));
+    expect(find.byIcon(AppGlyph.novel), findsOneWidget);
+    await tester.pumpWidget(wrapWithApp(empty, theme: ink));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(AppGlyph.novel), findsOneWidget);
   });
 
   testWidgets('空状态放进 SliverFillRemaining 可测量，手绘位置稳定，窄屏先隐藏', (tester) async {

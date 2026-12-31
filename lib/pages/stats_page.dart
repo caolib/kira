@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/app_localizations.dart';
 import '../models/reader_settings.dart';
 import '../providers/novel_providers.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -12,6 +13,7 @@ import '../utils/app_logger.dart';
 import '../utils/reading_stats.dart';
 import '../utils/screen_layout.dart';
 import '../utils/toast.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/bar_chart_grid.dart';
 import '../widgets/error_retry_view.dart';
@@ -151,6 +153,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
     var isNovel = searchTarget?.startsWith('stats.novel') == true;
     showAppSheet<void>(
       context,
+      closeIcon: AppGlyph.close,
       title: l10n.statsSettings,
       child: SettingSearchScope(
         targetId: searchTarget,
@@ -174,7 +177,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                     id: 'stats.statsDisableButton',
                     child: SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      secondary: const Icon(Icons.insights_rounded),
+                      secondary: const Icon(AppGlyph.insightsRounded),
                       title: Text(l10n.statsDisableButton),
                       value: _reader.readingStatsEnabled,
                       onChanged: (value) async {
@@ -394,7 +397,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
       SettingsSection(
         child: ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.delete_sweep_outlined),
+          leading: const Icon(AppGlyph.deleteSweepOutlined),
           key: ValueKey('stats-$domain-clear'),
           title: Text(l10n.statsClearButton),
           onTap: () {
@@ -497,14 +500,17 @@ class _StatsPageState extends ConsumerState<StatsPage> {
     final l10n = AppLocalizations.of(context)!;
     final enabled = _reader.readingStatsEnabled;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.statsTitle)),
+      appBar: AppBar(
+        leading: AppBackButton.implied(context),
+        title: Text(l10n.statsTitle),
+      ),
       body: enabled ? _buildEnabledBody() : _buildDisabledBody(),
       floatingActionButton: enabled
           ? FabFrame(
               child: FloatingActionButton(
                 onPressed: _showSettingsSheet,
                 tooltip: l10n.statsSettings,
-                child: const Icon(Icons.tune_rounded),
+                child: const Icon(AppGlyph.settings),
               ),
             )
           : null,
@@ -524,7 +530,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.insights_rounded,
+              AppGlyph.insightsRounded,
               size: 72,
               color: cs.primary.withValues(alpha: 0.6),
             ),
@@ -540,27 +546,24 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _InfoRow(
-                      icon: Icons.book_outlined,
+                      icon: AppGlyph.comic,
                       text: l10n.statsRecordComics,
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     _InfoRow(
-                      icon: Icons.list_alt_rounded,
+                      icon: AppGlyph.viewList,
                       text: l10n.statsRecordChapters,
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    _InfoRow(
-                      icon: Icons.image_outlined,
-                      text: l10n.statsRecordPages,
-                    ),
+                    _InfoRow(icon: AppGlyph.image, text: l10n.statsRecordPages),
                     const SizedBox(height: AppSpacing.sm),
                     _InfoRow(
-                      icon: Icons.style_outlined,
+                      icon: AppGlyph.styleOutlined,
                       text: l10n.statsRecordTags,
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     _InfoRow(
-                      icon: Icons.calendar_month_outlined,
+                      icon: AppGlyph.calendar,
                       text: l10n.statsRecordHeatmap,
                     ),
                   ],
@@ -583,7 +586,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                     'stats.statsDisableButton',
                 child: FilledButton.icon(
                   onPressed: _enableStats,
-                  icon: const Icon(Icons.power_settings_new_rounded),
+                  icon: const Icon(AppGlyph.powerSettingsNewRounded),
                   label: Text(l10n.statsEnableButton),
                 ),
               ),
@@ -598,7 +601,11 @@ class _StatsPageState extends ConsumerState<StatsPage> {
   Widget _buildEnabledBody() {
     if (_loading && _snapshot == null) return _buildLoadingBody();
     if (_error != null && _snapshot == null) {
-      return ErrorRetryView(message: _error, onRetry: _load);
+      return ErrorRetryView(
+        icon: AppGlyph.cloudOff,
+        message: _error,
+        onRetry: _load,
+      );
     }
     final screenWidth = MediaQuery.sizeOf(context).width;
     final hp = ScreenLayout.horizontalPadding(screenWidth);
@@ -725,7 +732,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
       children: [
         SectionHeader(
           title: isNovel ? l10n.novelTitle : l10n.comicTabLabel,
-          icon: isNovel ? Icons.menu_book_outlined : Icons.book_outlined,
+          icon: isNovel ? AppGlyph.novel : AppGlyph.comic,
         ),
         for (final entry in entries) ...[
           const SizedBox(height: AppSpacing.md),
@@ -813,23 +820,23 @@ class _OverviewCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final cells = [
       _StatCell(
-        icon: Icons.book_outlined,
+        icon: AppGlyph.comic,
         value: _format(books),
         label: isNovel ? l10n.statsNovelsRead : l10n.statsComicsRead,
       ),
       _StatCell(
-        icon: isNovel ? Icons.library_books_outlined : Icons.list_alt_rounded,
+        icon: isNovel ? AppGlyph.libraryBooksOutlined : AppGlyph.viewList,
         value: _format(middleCount),
         label: isNovel ? l10n.statsNovelVolumesRead : l10n.statsChaptersRead,
       ),
       _StatCell(
-        icon: isNovel ? Icons.list_alt_rounded : Icons.image_outlined,
+        icon: isNovel ? AppGlyph.viewList : AppGlyph.image,
         value: _format(lastCount),
         label: isNovel ? l10n.statsChaptersRead : l10n.statsPagesRead,
       ),
       if (isNovel)
         _StatCell(
-          icon: Icons.text_fields_rounded,
+          icon: AppGlyph.textFields,
           value: _format(words),
           label: l10n.statsNovelWordsRead,
         ),
@@ -946,7 +953,7 @@ class _TagsCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.style_outlined, size: 20, color: cs.primary),
+                Icon(AppGlyph.styleOutlined, size: 20, color: cs.primary),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(child: Text(l10n.statsTopTags, style: tt.titleMedium)),
               ],
@@ -1056,9 +1063,7 @@ class _ActivityChartCard extends StatelessWidget {
             Row(
               children: [
                 Icon(
-                  useBar
-                      ? Icons.bar_chart_rounded
-                      : Icons.calendar_month_outlined,
+                  useBar ? AppGlyph.stats : AppGlyph.calendar,
                   size: 20,
                   color: cs.primary,
                 ),
@@ -1135,17 +1140,17 @@ class _SectionReorderList extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final meta = <String, ({IconData icon, String label, bool value})>{
       'overview': (
-        icon: Icons.book_outlined,
+        icon: AppGlyph.comic,
         label: l10n.statsSectionOverview,
         value: visibility['overview']!,
       ),
       'tags': (
-        icon: Icons.style_outlined,
+        icon: AppGlyph.styleOutlined,
         label: l10n.statsSectionTags,
         value: visibility['tags']!,
       ),
       'activity': (
-        icon: Icons.calendar_month_outlined,
+        icon: AppGlyph.calendar,
         label: l10n.statsSectionActivity,
         value: visibility['activity']!,
       ),
@@ -1191,7 +1196,7 @@ class _SectionReorderList extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.all(AppSpacing.sm),
                     child: Icon(
-                      Icons.drag_handle_rounded,
+                      AppGlyph.dragHandle,
                       color: cs.onSurfaceVariant,
                     ),
                   ),

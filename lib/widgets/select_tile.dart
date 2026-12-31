@@ -76,6 +76,10 @@ final class SelectTile<T> extends StatefulWidget {
   /// 胶囊左侧图标(可选),用于保留渠道徽标那种带图标的外观。
   final IconData? leadingIcon;
 
+  /// 应用页面指定下拉和选中图标，阅读器沿用原图标。
+  final IconData arrowIcon;
+  final IconData checkIcon;
+
   /// 下拉菜单（以及胶囊标签）最多显示的字符数；null 表示不限，跟随触发器宽度。
   ///
   /// 菜单默认与触发器等宽，长账号名会把菜单撑得很宽，所以需要限制的场景（如
@@ -98,6 +102,8 @@ final class SelectTile<T> extends StatefulWidget {
     this.backgroundColor,
     this.borderSide,
     this.leadingIcon,
+    this.arrowIcon = Icons.keyboard_arrow_down,
+    this.checkIcon = Icons.check_rounded,
     this.menuMaxCharacters,
     this.pillMaxWidth = 168,
     this.wrapPillLabel = false,
@@ -340,7 +346,7 @@ class _SelectTileState<T> extends State<SelectTile<T>> {
                                         if (ink != null &&
                                             item.value == widget.value) ...[
                                           Icon(
-                                            Icons.check_rounded,
+                                            widget.checkIcon,
                                             size: 16,
                                             color: ink.ink,
                                           ),
@@ -488,7 +494,7 @@ class _SelectTileState<T> extends State<SelectTile<T>> {
                     const Duration(milliseconds: 150),
                   ),
                   child: Icon(
-                    Icons.keyboard_arrow_down,
+                    widget.arrowIcon,
                     size: 18,
                     // 未传 foregroundColor 时保持改造前的 onSurfaceVariant,只
                     // 有显式覆盖(如渠道 Beta 徽标)才换成前景色。

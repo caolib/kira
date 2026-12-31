@@ -15,7 +15,10 @@ class PackageLicensePage extends ConsumerWidget {
     final packages = ref.watch(packageLicensesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text(packageName)),
+      appBar: AppBar(
+        leading: AppBackButton.implied(context),
+        title: Text(packageName),
+      ),
       body: SafeArea(
         top: false,
         child: LayoutBuilder(
@@ -29,7 +32,7 @@ class PackageLicensePage extends ConsumerWidget {
                   vertical: AppSpacing.xxl,
                 ),
                 child: ErrorRetryView(
-                  icon: Icons.description_outlined,
+                  icon: AppGlyph.descriptionOutlined,
                   message: _licenseErrorMessage(error, l10n),
                   onRetry: () => ref.invalidate(packageLicensesProvider),
                 ),

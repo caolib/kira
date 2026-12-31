@@ -7,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../models/user_manager.dart';
 import '../repositories/comic_detail_repository.dart';
 import '../routing/app_router.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../utils/app_logger.dart';
@@ -16,6 +17,7 @@ import '../utils/group_bookmarks.dart';
 import '../utils/reading_history.dart';
 import '../utils/screen_layout.dart';
 import '../utils/time_format.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/bookmark_group_header.dart';
 import '../widgets/cover_image.dart';
 import 'novel_bookmarks_page.dart';
@@ -81,12 +83,13 @@ class _BookmarksPageState extends State<BookmarksPage>
     final hp = ScreenLayout.horizontalPadding(MediaQuery.sizeOf(context).width);
     return Scaffold(
       appBar: AppBar(
+        leading: AppBackButton.implied(context),
         title: Text(l10n.bookmarksTitle),
         actions: [
           if (canClear)
             IconButton(
               key: const ValueKey('bookmarks_clear_current_type'),
-              icon: const Icon(Icons.delete_outline),
+              icon: const Icon(AppGlyph.delete),
               tooltip: l10n.bookmarksClearTitle,
               onPressed: () {
                 if (_tabIndex == 0 || !showNovel) {
@@ -116,14 +119,14 @@ class _BookmarksPageState extends State<BookmarksPage>
               hintText: l10n.bookmarksSearchHint,
               leading: const Padding(
                 padding: EdgeInsets.only(left: AppSpacing.sm),
-                child: Icon(Icons.search),
+                child: Icon(AppGlyph.search),
               ),
               trailing: _query.isEmpty
                   ? null
                   : [
                       IconButton(
                         key: const ValueKey('bookmarks_search_clear'),
-                        icon: const Icon(Icons.clear),
+                        icon: const Icon(AppGlyph.close),
                         tooltip: l10n.searchClearTooltip,
                         onPressed: _searchController.clear,
                       ),
@@ -577,9 +580,9 @@ class _ComicBookmarksPageState extends State<_ComicBookmarksPage>
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    searching
-                                        ? Icons.search_off
-                                        : Icons.bookmark_border,
+                                    (searching
+                                        ? AppGlyph.noResults
+                                        : AppGlyph.bookmarks),
                                     size: 64,
                                     color: cs.onSurfaceVariant,
                                   ),
@@ -725,7 +728,7 @@ class _BookmarkGroupCard extends StatelessWidget {
                   alignment: Alignment.centerRight,
                   padding: const EdgeInsets.only(right: 20),
                   color: cs.errorContainer,
-                  child: Icon(Icons.delete_outline, color: cs.onErrorContainer),
+                  child: Icon(AppGlyph.delete, color: cs.onErrorContainer),
                 ),
                 confirmDismiss: (_) async {
                   await onRemove(bookmark);
@@ -752,27 +755,27 @@ class _BookmarkCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     return ClipRRect(
       borderRadius: AppRadius.smR,
       child: CoverBrightnessFilter(
         child: coverUrl.isNotEmpty
             ? CoverImage(
                 url: coverUrl,
-                placeholder: _placeholder(cs),
-                errorWidget: _placeholder(cs, error: true),
+                placeholder: _placeholder(context),
+                errorWidget: _placeholder(context, error: true),
               )
-            : _placeholder(cs),
+            : _placeholder(context),
       ),
     );
   }
 
-  Widget _placeholder(ColorScheme cs, {bool error = false}) {
+  Widget _placeholder(BuildContext context, {bool error = false}) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       color: cs.surfaceContainerHighest,
       child: Center(
         child: Icon(
-          error ? Icons.broken_image : Icons.image,
+          error ? AppGlyph.brokenCover : AppGlyph.image,
           color: cs.onSurfaceVariant,
           size: 22,
         ),
@@ -810,7 +813,7 @@ class _BookmarkTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Row(
           children: [
-            Icon(Icons.bookmark, size: 16, color: cs.primary),
+            Icon(AppGlyph.chapterMarker, size: 16, color: cs.primary),
             const SizedBox(width: 8),
             // 章节名过长时先截断，页码/时间右对齐、始终完整可见。
             Expanded(
@@ -828,7 +831,7 @@ class _BookmarkTile extends StatelessWidget {
               style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
             const SizedBox(width: AppSpacing.sm),
-            Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+            Icon(AppGlyph.more, color: cs.onSurfaceVariant),
           ],
         ),
       ),

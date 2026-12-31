@@ -9,6 +9,7 @@ import 'package:kira/pages/download_center_page.dart';
 import 'package:kira/pages/local_comics_page.dart';
 import 'package:kira/pages/local_novels_page.dart';
 import 'package:kira/providers/novel_providers.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/download_manager.dart';
 import 'package:kira/utils/novel_download_manager.dart';
 import 'package:kira/widgets/select_tile.dart';
@@ -317,7 +318,7 @@ void main() {
     expect(novels.deleted, ['active', 'waiting', 'paused']);
     expect(comics.deleted, ['active', 'waiting', 'paused']);
     expect(find.text('多选: 2'), findsOneWidget);
-    expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+    expect(find.byIcon(AppGlyph.checkCircleFilled), findsNWidgets(2));
     expect(find.textContaining('已删除 4 个下载任务，2 个未删除'), findsOneWidget);
     expect(find.textContaining('小说文件被占用'), findsOneWidget);
     novels.failures.clear();
@@ -335,7 +336,7 @@ void main() {
     await _pumpPage(tester, comics: comics, novels: novels);
     await tester.tap(_selectAll);
     await _pumpFrames(tester);
-    final delete = find.widgetWithIcon(IconButton, Icons.delete_outline);
+    final delete = find.widgetWithIcon(IconButton, AppGlyph.delete);
     final submit = tester.widget<IconButton>(delete).onPressed!;
     await _confirmBatch(tester, 3);
     expect(novels.deleted, ['active']);
@@ -433,14 +434,14 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(AppBar),
-        matching: find.byIcon(Icons.pause_rounded),
+        matching: find.byIcon(AppGlyph.pauseRounded),
       ),
       findsNothing,
     );
     expect(
       find.descendant(
         of: find.byType(AppBar),
-        matching: find.byIcon(Icons.play_arrow_rounded),
+        matching: find.byIcon(AppGlyph.play),
       ),
       findsNothing,
     );
@@ -486,7 +487,7 @@ void main() {
     await _pumpFrames(tester);
     expect(find.text('多选: 2'), findsOneWidget);
     expect(find.text('取消全选'), findsOneWidget);
-    expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+    expect(find.byIcon(AppGlyph.checkCircleFilled), findsNWidgets(2));
     _expectToolbarInOneRow(tester);
 
     await tester.tap(_selectAll);
@@ -498,7 +499,7 @@ void main() {
     await _pumpFrames(tester);
     await _chooseFilter(tester, '已暂停 2');
     expect(find.text('多选: 2'), findsNothing);
-    expect(find.byIcon(Icons.check_circle), findsNothing);
+    expect(find.byIcon(AppGlyph.checkCircleFilled), findsNothing);
     expect(find.text('全选'), findsOneWidget);
   });
 
@@ -638,10 +639,10 @@ void main() {
 
     expect(find.text('取消全选'), findsOneWidget);
     for (final (tooltip, icon) in [
-      ('暂停下载', Icons.pause_rounded),
-      ('继续下载', Icons.play_arrow_rounded),
-      ('删除所选', Icons.delete_outline),
-      ('取消', Icons.close),
+      ('暂停下载', AppGlyph.pauseRounded),
+      ('继续下载', AppGlyph.play),
+      ('删除所选', AppGlyph.delete),
+      ('取消', AppGlyph.close),
     ]) {
       expect(
         find.descendant(

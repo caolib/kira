@@ -17,6 +17,7 @@ import 'package:kira/pages/login_page.dart';
 import 'package:kira/pages/profile_page.dart';
 import 'package:kira/pages/webview_login_page.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/copy_web_login.dart';
 import 'package:kira/utils/data_cache.dart';
 import 'package:kira/widgets/login_node_status.dart';
@@ -295,7 +296,7 @@ void main() {
     WidgetTester tester, {
     String token = 'candidate-copy',
   }) async {
-    await tester.tap(find.byIcon(Icons.key).first);
+    await tester.tap(find.byIcon(AppGlyph.accessKey).first);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, token);
     final button = find.descendant(
@@ -558,7 +559,7 @@ void main() {
       find.byKey(const ValueKey('official-register-copy')),
       findsOneWidget,
     );
-    expect(find.byIcon(Icons.key), findsOneWidget);
+    expect(find.byIcon(AppGlyph.accessKey), findsOneWidget);
     // 通道选择器始终展示：网页接口与网页都不需要签名密钥。
     // App 接口登录是否出现取决于密钥，这里不断言（见 login_page_test）。
     expect(find.text('网页接口'), findsOneWidget);
@@ -656,13 +657,11 @@ void main() {
 
     expect(find.text('当前 IP 被封禁，请更换网络环境或代理节点后重试'), findsOneWidget);
     // 警告框带警示图标，且位置在登录按钮下方。
-    expect(find.byIcon(Icons.warning_amber_outlined), findsOneWidget);
+    expect(find.byIcon(AppGlyph.warning), findsOneWidget);
     final buttonY = tester
         .getCenter(find.widgetWithText(FilledButton, '登录'))
         .dy;
-    final warningY = tester
-        .getCenter(find.byIcon(Icons.warning_amber_outlined))
-        .dy;
+    final warningY = tester.getCenter(find.byIcon(AppGlyph.warning)).dy;
     expect(warningY, greaterThan(buttonY));
   });
 
@@ -889,7 +888,7 @@ void main() {
         final before = _mainSnapshot(user);
         expect(find.byType(TextField), findsNWidgets(2));
         expect(find.byType(CheckboxListTile), findsNothing);
-        expect(find.byIcon(Icons.key), findsOneWidget);
+        expect(find.byIcon(AppGlyph.accessKey), findsOneWidget);
         expect(
           find.byKey(const ValueKey('official-register-copy')),
           findsOneWidget,

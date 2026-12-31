@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/epub_providers.dart';
 import '../../repositories/epub_library.dart';
+import '../../theme/app_glyph.dart';
 import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_spacing.dart';
 
@@ -74,7 +75,7 @@ class _EpubGroupNameDialogState extends State<_EpubGroupNameDialog> {
                       for (final title in titles)
                         PopupMenuItem(value: title, child: Text(title)),
                     ],
-                    icon: const Icon(Icons.arrow_drop_down),
+                    icon: const Icon(AppGlyph.arrowDropDown),
                   ),
           ),
           validator: (value) => value == null || value.trim().isEmpty
@@ -156,17 +157,14 @@ class _EpubVolumeOrderDialogState extends State<_EpubVolumeOrderDialog> {
                     onPressed: index == 0
                         ? null
                         : () => _move(index, index - 1),
-                    icon: const Icon(Icons.arrow_upward, size: AppIconSize.lg),
+                    icon: const Icon(AppGlyph.ascending, size: AppIconSize.lg),
                   ),
                   IconButton(
                     tooltip: l10n.epubMoveVolumeDown,
                     onPressed: index == _books.length - 1
                         ? null
                         : () => _move(index, index + 1),
-                    icon: const Icon(
-                      Icons.arrow_downward,
-                      size: AppIconSize.lg,
-                    ),
+                    icon: const Icon(AppGlyph.descending, size: AppIconSize.lg),
                   ),
                   ReorderableDragStartListener(
                     index: index,
@@ -175,7 +173,7 @@ class _EpubVolumeOrderDialogState extends State<_EpubVolumeOrderDialog> {
                       child: const SizedBox(
                         width: 48,
                         height: 48,
-                        child: Icon(Icons.drag_handle, size: AppIconSize.xl),
+                        child: Icon(AppGlyph.dragHandle, size: AppIconSize.xl),
                       ),
                     ),
                   ),

@@ -160,11 +160,7 @@ class _UnifiedDownloadQueueViewState extends State<_UnifiedDownloadQueueView>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.download_done_outlined,
-            size: 56,
-            color: cs.onSurfaceVariant,
-          ),
+          Icon(AppGlyph.downloadDone, size: 56, color: cs.onSurfaceVariant),
           const SizedBox(height: AppSpacing.md),
           Text(
             l10n.downloadQueueEmpty,
@@ -210,6 +206,8 @@ class _UnifiedDownloadQueueViewState extends State<_UnifiedDownloadQueueView>
               fit: BoxFit.scaleDown,
               alignment: AlignmentDirectional.centerStart,
               child: SelectTile<_QueueFilter>(
+                arrowIcon: AppGlyph.expand,
+                checkIcon: AppGlyph.check,
                 key: const ValueKey('download_queue_filter'),
                 value: _filter,
                 items: [
@@ -304,12 +302,12 @@ class _UnifiedDownloadQueueViewState extends State<_UnifiedDownloadQueueView>
           IconButton(
             tooltip: l10n.downloadPauseButton,
             onPressed: _deleting ? null : _pauseSelected,
-            icon: const Icon(Icons.pause_rounded),
+            icon: const Icon(AppGlyph.pauseRounded),
           ),
           IconButton(
             tooltip: l10n.downloadResumeButton,
             onPressed: _deleting ? null : _resumeSelected,
-            icon: const Icon(Icons.play_arrow_rounded),
+            icon: const Icon(AppGlyph.play),
           ),
           IconButton(
             tooltip: l10n.downloadQueueDeleteSelected,
@@ -320,12 +318,12 @@ class _UnifiedDownloadQueueViewState extends State<_UnifiedDownloadQueueView>
                     comics: _selectedComicTasks,
                     batch: true,
                   ),
-            icon: const Icon(Icons.delete_outline),
+            icon: const Icon(AppGlyph.delete),
           ),
           IconButton(
             tooltip: l10n.cancelButton,
             onPressed: _deleting ? null : () => setState(_selected.clear),
-            icon: const Icon(Icons.close),
+            icon: const Icon(AppGlyph.close),
           ),
         ],
       ),

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../api/novel/novel_api.dart' show novelErrorMessage;
 import '../l10n/app_localizations.dart';
 import '../models/user_manager.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_status_colors.dart';
@@ -12,6 +13,7 @@ import '../utils/app_logger.dart';
 import '../utils/download_manager.dart';
 import '../utils/novel_download_manager.dart';
 import '../utils/toast.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/download_settings_sheet.dart';
 import '../widgets/fab_frame.dart';
 import '../widgets/select_tile.dart';
@@ -110,24 +112,19 @@ class _DownloadCenterPageState extends State<DownloadCenterPage>
 
     return Scaffold(
       appBar: AppBar(
+        leading: AppBackButton.implied(context),
         title: Text(l10n.downloadCenterTitle),
         bottom: TabBar(
           controller: controller,
           tabs: [
-            Tab(
-              icon: const Icon(Icons.menu_book_outlined),
-              text: l10n.comicLabel,
-            ),
+            Tab(icon: const Icon(AppGlyph.comic), text: l10n.comicLabel),
             if (_showNovel)
-              Tab(
-                icon: const Icon(Icons.auto_stories_outlined),
-                text: l10n.novelTitle,
-              ),
+              Tab(icon: const Icon(AppGlyph.novel), text: l10n.novelTitle),
             Tab(
               icon: Badge(
                 isLabelVisible: queueCount > 0,
                 label: Text('$queueCount'),
-                child: const Icon(Icons.downloading_outlined),
+                child: const Icon(AppGlyph.downloadingOutlined),
               ),
               text: l10n.downloadQueueTab,
             ),
@@ -195,7 +192,7 @@ class _DownloadCenterPageState extends State<DownloadCenterPage>
           downloads: _comicDownloads,
           novelDownloads: _novelDownloads,
         ),
-        child: const Icon(Icons.settings_outlined),
+        child: const Icon(AppGlyph.gear),
       ),
     );
   }

@@ -12,12 +12,14 @@ import '../models/novel_reading_progress.dart';
 import '../providers/novel_providers.dart';
 import '../repositories/novel_reader_source.dart';
 import '../routing/app_router.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../utils/app_logger.dart';
 import '../utils/cover_brightness_filter.dart';
 import '../utils/novel_download_manager.dart';
 import '../utils/toast.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/app_loading_indicator.dart';
 import '../widgets/local_content_list_page.dart';
 import '../widgets/local_novel_detail_layout.dart';
@@ -132,7 +134,7 @@ class NovelLocalContentEntry implements LocalContentEntry {
   }
 
   @override
-  IconData get fallbackIcon => Icons.menu_book_outlined;
+  IconData get fallbackIcon => AppGlyph.novel;
 }
 
 /// 本地轻小说详情：分卷列表、续读、逐卷删除与失败重试。
@@ -398,10 +400,7 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
                 )
               : ColoredBox(
                   color: cs.surfaceContainerHighest,
-                  child: Icon(
-                    Icons.menu_book_outlined,
-                    color: cs.onSurfaceVariant,
-                  ),
+                  child: Icon(AppGlyph.novel, color: cs.onSurfaceVariant),
                 ),
         ),
       ),
@@ -450,7 +449,7 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
                 ? IconButton(
                     tooltip: l10n.retryButton,
                     onPressed: () => unawaited(_retryVolume(volume.id)),
-                    icon: const Icon(Icons.refresh, size: AppIconSize.md),
+                    icon: const Icon(AppGlyph.refresh, size: AppIconSize.md),
                   )
                 : null,
           ),
@@ -510,7 +509,7 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
                 tooltip: l10n.retryButton,
                 onPressed: () => unawaited(_retryVolume(volume.id)),
                 icon: Icon(
-                  Icons.refresh,
+                  AppGlyph.refresh,
                   size: AppIconSize.md,
                   color: cs.primary,
                 ),
@@ -525,6 +524,7 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
     final progress = _progress;
     return Scaffold(
       appBar: AppBar(
+        leading: AppBackButton.implied(context),
         title: Text(
           _selectionMode
               ? l10n.selectedCount(
@@ -542,13 +542,13 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
                 AppRoutes.novelDetail,
                 pathParameters: {'pathWord': widget.pathWord},
               ),
-              icon: const Icon(Icons.public),
+              icon: const Icon(AppGlyph.region),
               tooltip: l10n.viewOnlineDetail,
             ),
           if (!_selectionMode)
             IconButton(
               onPressed: () => setState(() => _selectionMode = true),
-              icon: const Icon(Icons.checklist),
+              icon: const Icon(AppGlyph.checklist),
               tooltip: l10n.novelManageVolumes,
             ),
           if (_selectionMode) ...[
@@ -560,14 +560,14 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
                         ..clear()
                         ..addAll(volumes.map((volume) => volume.id));
                     }),
-              icon: const Icon(Icons.select_all),
+              icon: const Icon(AppGlyph.selectAll),
               tooltip: l10n.selectAll,
             ),
             IconButton(
               onPressed: _deleting || _selectedVolumeIds.isEmpty
                   ? null
                   : _deleteSelected,
-              icon: const Icon(Icons.delete_outline),
+              icon: const Icon(AppGlyph.delete),
               tooltip: l10n.deleteButton,
             ),
             IconButton(
@@ -577,7 +577,7 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
                       _selectionMode = false;
                       _selectedVolumeIds.clear();
                     }),
-              icon: const Icon(Icons.close),
+              icon: const Icon(AppGlyph.close),
               tooltip: l10n.cancelButton,
             ),
           ],
@@ -613,7 +613,10 @@ class LocalNovelsStandalonePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.novelLocalTitle)),
+      appBar: AppBar(
+        leading: AppBackButton.implied(context),
+        title: Text(l10n.novelLocalTitle),
+      ),
       body: const LocalNovelsPage(),
     );
   }

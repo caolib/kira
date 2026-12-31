@@ -15,7 +15,7 @@ class _SourceToggle extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
 
     return FilterRowAction(
-      icon: Icons.swap_horiz,
+      icon: AppGlyph.switchSource,
       label: isCopy ? l10n.homeSourceCopy : l10n.homeSourceHot,
       tooltip: isCopy ? l10n.switchToHotSource : l10n.switchToCopySource,
       onPressed: onPressed,

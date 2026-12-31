@@ -9,10 +9,12 @@ import '../models/novel.dart';
 import '../providers/epub_providers.dart';
 import '../repositories/epub_library.dart';
 import '../routing/app_router.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
 import '../utils/app_logger.dart';
 import '../utils/screen_layout.dart';
 import '../utils/toast.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/branch_bottom_slack.dart';
 import '../widgets/epub_cover.dart';
 import '../widgets/epub_import_fab.dart';
@@ -352,26 +354,26 @@ class _EpubLibraryPageState extends ConsumerState<EpubLibraryPage> {
           onPressed: busy || state.hasError || groups.isEmpty
               ? null
               : () => _toggleSelectAll(groups, allSelected),
-          icon: Icon(allSelected ? Icons.deselect : Icons.select_all),
+          icon: Icon(allSelected ? AppGlyph.deselect : AppGlyph.selectAll),
         ),
         IconButton(
           tooltip: l10n.epubMergeWorks,
           onPressed: busy || state.hasError || selectedWorks.length < 2
               ? null
               : () => unawaited(_mergeWorks(selectedWorks)),
-          icon: const Icon(Icons.merge_outlined),
+          icon: const Icon(AppGlyph.mergeOutlined),
         ),
         IconButton(
           tooltip: l10n.deleteButton,
           onPressed: busy || state.hasError || selectedWorks.isEmpty
               ? null
               : () => unawaited(_deleteWorks(selectedWorks)),
-          icon: const Icon(Icons.delete_outline),
+          icon: const Icon(AppGlyph.delete),
         ),
         IconButton(
           tooltip: l10n.cancelButton,
           onPressed: _activity != null ? null : () => setState(_clearSelection),
-          icon: const Icon(Icons.close),
+          icon: const Icon(AppGlyph.close),
         ),
       ],
     ];
@@ -427,7 +429,7 @@ class _EpubLibraryPageState extends ConsumerState<EpubLibraryPage> {
           Padding(
             padding: EdgeInsets.symmetric(horizontal: hp),
             child: ErrorRetryView(
-              icon: Icons.error_outline,
+              icon: AppGlyph.errorOutline,
               message: epubErrorMessage(
                 error,
                 l10n: l10n,
@@ -443,7 +445,7 @@ class _EpubLibraryPageState extends ConsumerState<EpubLibraryPage> {
         statusSliver(
           NovelEmptyView(
             message: l10n.epubEmptyLibrary,
-            icon: Icons.library_books_outlined,
+            icon: AppGlyph.libraryBooksOutlined,
           ),
         )
       else ...[
@@ -492,6 +494,7 @@ class _EpubLibraryPageState extends ConsumerState<EpubLibraryPage> {
     return guard(
       Scaffold(
         appBar: AppBar(
+          leading: AppBackButton.implied(context),
           title: Text(
             _selectionMode ? selectedLabel : l10n.epubLibraryTitle,
             maxLines: 1,

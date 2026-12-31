@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/select_tile.dart';
 
@@ -20,6 +21,8 @@ void main() {
         wrapWithApp(
           Center(
             child: SelectTile<int>(
+              arrowIcon: AppGlyph.expand,
+              checkIcon: AppGlyph.check,
               value: selected,
               items: const [SelectItem(0, '默认'), SelectItem(1, '中文')],
               onChanged: (value) => selected = value,
@@ -36,8 +39,10 @@ void main() {
       expect(surface.color, ink.paper);
       expect(frame.borderRadius, BorderRadius.zero);
       expect(frame.side.color, ink.border);
+      expect(find.byIcon(AppGlyph.expand), findsOneWidget);
       await tester.tap(trigger);
       await tester.pumpAndSettle();
+      expect(find.byIcon(AppGlyph.check), findsOneWidget);
       await tester.tap(find.text('中文'));
       await tester.pumpAndSettle();
       expect(selected, 1);

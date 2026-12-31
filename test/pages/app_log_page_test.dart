@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/pages/app_log_page.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/app_logger.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/select_tile.dart';
@@ -224,7 +225,7 @@ void main() {
     );
     await tester.tap(find.textContaining('copy-me-entry').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.copy_rounded));
+    await tester.tap(find.byIcon(AppGlyph.copyText));
     await tester.pumpAndSettle();
 
     expect(copied, hasLength(1));

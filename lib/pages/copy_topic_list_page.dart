@@ -9,10 +9,12 @@ import '../models/comic.dart' hide Theme;
 import '../providers/repository_providers.dart';
 import '../repositories/copy_topic_repository.dart';
 import '../routing/app_router.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
 import '../utils/app_logger.dart';
 import '../utils/network_error.dart';
 import '../utils/screen_layout.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/back_to_top_button.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/error_retry_view.dart';
@@ -146,7 +148,10 @@ class _CopyTopicListPageState extends ConsumerState<CopyTopicListPage> {
     final hp = ScreenLayout.horizontalPadding(MediaQuery.sizeOf(context).width);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.copyTopics)),
+      appBar: AppBar(
+        leading: AppBackButton.implied(context),
+        title: Text(l10n.copyTopics),
+      ),
       floatingActionButton: _showBackToTop
           ? BackToTopButton(onPressed: _scrollToTop)
           : null,
@@ -193,7 +198,11 @@ class _CopyTopicListPageState extends ConsumerState<CopyTopicListPage> {
         if (_error != null && _topics.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
-            child: ErrorRetryView(message: _error, onRetry: _load),
+            child: ErrorRetryView(
+              icon: AppGlyph.cloudOff,
+              message: _error,
+              onRetry: _load,
+            ),
           )
         else if (_topics.isEmpty)
           SliverFillRemaining(
@@ -283,7 +292,7 @@ class _CopyTopicCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
-                  Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+                  Icon(AppGlyph.more, color: cs.onSurfaceVariant),
                 ],
               ),
             ),

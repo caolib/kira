@@ -48,6 +48,7 @@ class _ComicCommentAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
 
+    const avatarIcon = AppGlyph.profileSelected;
     return ClipOval(
       child: SizedBox(
         width: size,
@@ -56,7 +57,7 @@ class _ComicCommentAvatar extends StatelessWidget {
             ? ColoredBox(
                 color: _comicCommentCardInsetColor(cs),
                 child: Icon(
-                  Icons.person,
+                  avatarIcon,
                   size: size * 0.5,
                   color: cs.onSurfaceVariant,
                 ),
@@ -67,7 +68,7 @@ class _ComicCommentAvatar extends StatelessWidget {
                 placeholder: (_, _) => ColoredBox(
                   color: _comicCommentCardInsetColor(cs),
                   child: Icon(
-                    Icons.person,
+                    avatarIcon,
                     size: size * 0.5,
                     color: cs.onSurfaceVariant,
                   ),
@@ -75,7 +76,7 @@ class _ComicCommentAvatar extends StatelessWidget {
                 errorWidget: (_, _, _) => ColoredBox(
                   color: _comicCommentCardInsetColor(cs),
                   child: Icon(
-                    Icons.person,
+                    avatarIcon,
                     size: size * 0.5,
                     color: cs.onSurfaceVariant,
                   ),

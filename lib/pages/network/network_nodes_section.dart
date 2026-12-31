@@ -30,12 +30,14 @@ extension _NetworkNodesSection on _NetworkPageState {
     return SettingAnchor(
       id: 'network.networkNodesSectionTitle',
       child: SettingsSection(
-        icon: Icons.alt_route_rounded,
+        icon: AppGlyph.altRouteRounded,
         title: l10n.networkNodesSectionTitle,
         // 模式切换下拉放标题行右上角；标题下方直接跟模式说明。
         trailing: SettingAnchor(
           id: 'network.networkSelectionMode',
           child: SelectTile<NetworkSelectionMode>(
+            arrowIcon: AppGlyph.expand,
+            checkIcon: AppGlyph.check,
             value: _user.networkSelectionMode,
             items: [
               SelectItem(NetworkSelectionMode.route, l10n.networkModeRoute),
@@ -83,6 +85,8 @@ extension _NetworkNodesSection on _NetworkPageState {
                     child: ListTile(
                       title: Text(l10n.networkAutoTestInterval),
                       trailing: SelectTile<int>(
+                        arrowIcon: AppGlyph.expand,
+                        checkIcon: AppGlyph.check,
                         value: _user.network.autoTestIntervalHours,
                         items: [
                           for (final hours
@@ -333,7 +337,7 @@ extension _NetworkNodesSection on _NetworkPageState {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (isSelected) ...[
-                Icon(Icons.check_rounded, size: 14, color: cs.primary),
+                Icon(AppGlyph.check, size: 14, color: cs.primary),
                 const SizedBox(width: AppSpacing.xs),
               ],
               Text(

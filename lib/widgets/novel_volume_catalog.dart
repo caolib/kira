@@ -11,6 +11,7 @@ import '../models/novel_reading_progress.dart';
 import '../models/reader_settings.dart';
 import '../pages/comic_detail_page.dart' show chapterTileExtent;
 import '../pages/novel_reader/novel_reader_illustrations.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';

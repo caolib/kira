@@ -31,6 +31,7 @@ class AppSheet extends StatefulWidget {
     this.illustrationSlot,
     this.showCloseButton = true,
     this.closeButtonKey,
+    this.closeIcon = Icons.close,
     this.heightFactor,
     this.maxHeightFactor,
     this.initialMaxHeightFactor,
@@ -53,6 +54,7 @@ class AppSheet extends StatefulWidget {
 
   /// Optional key for the built-in close button.
   final Key? closeButtonKey;
+  final IconData closeIcon;
 
   /// Default initial height cap as a fraction of screen height.
   static const double defaultInitialMaxHeightFactor = 0.7;
@@ -385,6 +387,7 @@ class _AppSheetState extends State<AppSheet>
             illustrationSlot: widget.illustrationSlot,
             showCloseButton: widget.showCloseButton,
             closeButtonKey: widget.closeButtonKey,
+            closeIcon: widget.closeIcon,
           ),
       ],
     );
@@ -702,6 +705,7 @@ class AppSheetHeader extends StatelessWidget {
     this.illustrationSlot,
     this.showCloseButton = true,
     this.closeButtonKey,
+    this.closeIcon = Icons.close,
     this.leading,
     this.trailingActions = const [],
   });
@@ -710,6 +714,7 @@ class AppSheetHeader extends StatelessWidget {
   final String? illustrationSlot;
   final bool showCloseButton;
   final Key? closeButtonKey;
+  final IconData closeIcon;
   final Widget? leading;
   final List<Widget> trailingActions;
 
@@ -736,7 +741,7 @@ class AppSheetHeader extends StatelessWidget {
             key: closeButtonKey ?? const ValueKey('app-sheet-close'),
             tooltip: l10n?.closeButton,
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.close, size: AppIconSize.lg),
+            icon: Icon(closeIcon, size: AppIconSize.lg),
             visualDensity: VisualDensity.compact,
           ),
       ],
@@ -840,6 +845,7 @@ Future<T?> showAppSheet<T>(
   String? illustrationSlot,
   bool showCloseButton = true,
   Key? closeButtonKey,
+  IconData closeIcon = Icons.close,
   double? heightFactor,
   double? maxHeightFactor,
   double? initialMaxHeightFactor,
@@ -895,6 +901,7 @@ Future<T?> showAppSheet<T>(
         illustrationSlot: illustrationSlot,
         showCloseButton: showCloseButton,
         closeButtonKey: closeButtonKey,
+        closeIcon: closeIcon,
         heightFactor: heightFactor,
         maxHeightFactor: maxHeightFactor,
         initialMaxHeightFactor: resolvedInitial,

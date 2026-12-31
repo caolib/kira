@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/pages/backup/backup_password_dialog.dart';
+import 'package:kira/theme/app_glyph.dart';
 
 void main() {
   Future<void> openDialog(WidgetTester tester, Widget dialog) async {
@@ -35,7 +36,7 @@ void main() {
     expect(fields(tester).length, 2);
     expect(fields(tester).every((field) => field.obscureText), isTrue);
 
-    await tester.tap(find.byIcon(Icons.visibility_off).first);
+    await tester.tap(find.byIcon(AppGlyph.visibilityOff).first);
     await tester.pumpAndSettle();
     expect(fields(tester).first.obscureText, isFalse);
     expect(fields(tester).last.obscureText, isTrue);
@@ -46,6 +47,6 @@ void main() {
 
     expect(fields(tester).length, 1);
     expect(find.text('记住密码'), findsNothing);
-    expect(find.byIcon(Icons.visibility_off), findsOneWidget);
+    expect(find.byIcon(AppGlyph.visibilityOff), findsOneWidget);
   });
 }

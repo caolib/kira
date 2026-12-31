@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -32,6 +33,7 @@ Future<void> showDownloadSettingsSheet(
   final searchTarget = targetId ?? SettingSearchScope.targetOf(context);
   return showAppSheet<void>(
     context,
+    closeIcon: AppGlyph.close,
     title: AppLocalizations.of(context)!.downloadSettingsTitle,
     child: SettingSearchScope(
       targetId: searchTarget,
@@ -88,7 +90,7 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(
-                  Icons.warning_amber_outlined,
+                  AppGlyph.warning,
                   size: AppIconSize.lg,
                   color: AppStatusColors.warningOf(context),
                 ),
@@ -109,7 +111,7 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
             SettingsSection(
               key: const ValueKey('comic-download-settings-card'),
               title: l10n.comicDownloadSection,
-              icon: Icons.menu_book_outlined,
+              icon: AppGlyph.comic,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -150,7 +152,7 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
-                      leading: const Icon(Icons.folder_open_outlined),
+                      leading: const Icon(AppGlyph.folderOpen),
                       title: Text(
                         downloads.customSaveDirectory ??
                             l10n.downloadSaveLocationDefault,
@@ -160,8 +162,9 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
                       trailing: !AppPlatform.supportsCustomDownloadDirectory
                           ? null
                           : downloads.customSaveDirectory == null
-                          ? const Icon(Icons.chevron_right)
+                          ? const Icon(AppGlyph.more)
                           : PopupMenuButton<String>(
+                              icon: const Icon(AppGlyph.moreHorizRounded),
                               onSelected: (value) {
                                 if (value == 'reset') {
                                   unawaited(_changeSaveLocation(reset: true));
@@ -201,7 +204,7 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
             SettingsSection(
               key: const ValueKey('novel-download-settings-card'),
               title: l10n.novelDownloadSection,
-              icon: Icons.auto_stories_outlined,
+              icon: AppGlyph.novel,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -241,7 +244,7 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
-                      leading: const Icon(Icons.folder_open_outlined),
+                      leading: const Icon(AppGlyph.folderOpen),
                       title: Text(
                         novels.customSaveDirectory ??
                             l10n.downloadSaveLocationDefault,
@@ -251,8 +254,9 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
                       trailing: !AppPlatform.supportsCustomDownloadDirectory
                           ? null
                           : novels.customSaveDirectory == null
-                          ? const Icon(Icons.chevron_right)
+                          ? const Icon(AppGlyph.more)
                           : PopupMenuButton<String>(
+                              icon: const Icon(AppGlyph.moreHorizRounded),
                               onSelected: (value) {
                                 if (value == 'reset') {
                                   unawaited(

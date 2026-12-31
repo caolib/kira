@@ -10,6 +10,7 @@ import '../models/comic.dart' as comic_model;
 import '../models/comic.dart' hide Theme;
 import '../models/reader_settings.dart';
 import '../routing/app_router.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_shadows.dart';
@@ -23,6 +24,7 @@ import '../utils/network_error.dart';
 import '../utils/reading_history.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/app_loading_indicator.dart';
 import '../widgets/chapter_list_action_style.dart';
 import '../widgets/comic_info_chips.dart';
@@ -514,7 +516,7 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
       child: Tooltip(
         message: _reversed ? l10n.sortReverse : l10n.sortNormal,
         child: Icon(
-          _reversed ? Icons.arrow_downward : Icons.arrow_upward,
+          _reversed ? AppGlyph.descending : AppGlyph.ascending,
           size: AppIconSize.lg,
         ),
       ),
@@ -537,7 +539,7 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
             onPressed: _savingAutoLocate ? null : _toggleAutoLocate,
             style: chapterListActionStyle(cs, active: enabled),
             child: Icon(
-              enabled ? Icons.my_location : Icons.location_searching,
+              enabled ? AppGlyph.locate : AppGlyph.locateOff,
               size: AppIconSize.lg,
             ),
           ),
@@ -770,7 +772,7 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
                       : Container(
                           color: cs.surfaceContainerHighest,
                           child: Icon(
-                            Icons.broken_image,
+                            AppGlyph.brokenCover,
                             color: cs.onSurfaceVariant,
                           ),
                         ),
@@ -796,14 +798,14 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
                             ),
                           if (comic.status != null)
                             InfoChip(
-                              icon: Icons.timelapse,
+                              icon: AppGlyph.recent,
                               label: comic.status!['display']?.toString() ?? '',
                               color: cs.primaryContainer,
                               textColor: cs.onPrimaryContainer,
                             ),
                           if (comic.region != null)
                             InfoChip(
-                              icon: Icons.public,
+                              icon: AppGlyph.region,
                               label: comic.region!['display']?.toString() ?? '',
                               color: cs.secondaryContainer,
                               textColor: cs.onSecondaryContainer,
@@ -821,11 +823,7 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
                       const SizedBox(height: 10),
                       Row(
                         children: [
-                          Icon(
-                            Icons.local_fire_department,
-                            size: 14,
-                            color: cs.primary,
-                          ),
+                          Icon(AppGlyph.heat, size: 14, color: cs.primary),
                           const SizedBox(width: AppSpacing.xs),
                           Text(
                             formatPopularCount(context, comic.popular),
@@ -842,7 +840,7 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
                       Row(
                         children: [
                           Icon(
-                            Icons.update,
+                            AppGlyph.updated,
                             size: 14,
                             color: cs.onSurfaceVariant,
                           ),
@@ -940,6 +938,7 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: AppBackButton.implied(context),
         title: Text(
           _selectionMode
               ? l10n.selectedCount(_selectedChapterIds.length, l10n.chapterUnit)
@@ -953,13 +952,13 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
                 pathParameters: {'pathWord': widget.pathWord},
                 extra: ComicDetailExtra(initialComic: comic),
               ),
-              icon: const Icon(Icons.public),
+              icon: const Icon(AppGlyph.region),
               tooltip: l10n.viewOnlineDetail,
             ),
           if (!_selectionMode)
             IconButton(
               onPressed: () => setState(() => _selectionMode = true),
-              icon: const Icon(Icons.checklist),
+              icon: const Icon(AppGlyph.checklist),
               tooltip: l10n.manageChapters,
             ),
           if (_selectionMode) ...[
@@ -971,14 +970,14 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
                     selectedGroupChapters.map((item) => item.chapterUuid),
                   );
               }),
-              icon: const Icon(Icons.select_all),
+              icon: const Icon(AppGlyph.selectAll),
               tooltip: l10n.selectAll,
             ),
             IconButton(
               onPressed: _deleting || _selectedChapterIds.isEmpty
                   ? null
                   : _deleteSelected,
-              icon: const Icon(Icons.delete_outline),
+              icon: const Icon(AppGlyph.delete),
               tooltip: l10n.deleteButton,
             ),
             IconButton(
@@ -986,7 +985,7 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
                 _selectionMode = false;
                 _selectedChapterIds.clear();
               }),
-              icon: const Icon(Icons.close),
+              icon: const Icon(AppGlyph.close),
               tooltip: l10n.cancelButton,
             ),
           ],
@@ -1022,7 +1021,7 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
                               ),
                             )
                             .then((_) => _reloadHistoryAfterReading()),
-                        icon: const Icon(Icons.skip_next, size: 20),
+                        icon: const Icon(AppGlyph.next, size: 20),
                         label: Text(
                           _truncateNextChapterName(nextChapter.chapterName),
                           style: const TextStyle(fontSize: 13),
@@ -1047,7 +1046,7 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
                             ),
                           )
                           .then((_) => _reloadHistoryAfterReading()),
-                      icon: const Icon(Icons.play_arrow, size: 20),
+                      icon: const Icon(AppGlyph.play, size: 20),
                       label: Text(
                         _continueReadingLabel(),
                         style: const TextStyle(fontSize: 13),
@@ -1214,7 +1213,7 @@ class _LocalChapterCard extends StatelessWidget {
             top: 6,
             right: 6,
             child: Icon(
-              selected ? Icons.check_circle : Icons.radio_button_unchecked,
+              (selected ? AppGlyph.checkCircleFilled : AppGlyph.circle),
               size: 18,
               color: selected ? cs.primary : cs.onSurfaceVariant,
             ),
@@ -1233,7 +1232,7 @@ class _LocalChapterCard extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  Icons.refresh,
+                  AppGlyph.refresh,
                   size: 14,
                   color: cs.onErrorContainer,
                 ),

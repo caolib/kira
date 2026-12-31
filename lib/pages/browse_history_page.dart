@@ -20,6 +20,7 @@ import '../providers/settings_providers.dart';
 import '../repositories/comic_detail_repository.dart';
 import '../repositories/epub_library.dart';
 import '../routing/app_router.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -33,6 +34,7 @@ import '../utils/reading_history.dart';
 import '../utils/screen_layout.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/app_hero.dart';
 import '../widgets/comic_hero_tags.dart';
 import '../widgets/cover_image.dart';
@@ -100,6 +102,7 @@ class _BrowseHistoryPageStateHost extends ConsumerState<BrowseHistoryPage> {
         length: showNovel ? 2 : 1,
         child: Scaffold(
           appBar: AppBar(
+            leading: AppBackButton.implied(context),
             title: Text(
               local ? l10n.localReadingHistoryTitle : l10n.browseHistoryTitle,
             ),
@@ -108,7 +111,7 @@ class _BrowseHistoryPageStateHost extends ConsumerState<BrowseHistoryPage> {
                 key: const ValueKey('history_mode_toggle'),
                 onPressed: _savingMode ? null : _toggleMode,
                 icon: Icon(
-                  local ? Icons.cloud_outlined : Icons.phone_android_outlined,
+                  (local ? AppGlyph.cloudOutlined : AppGlyph.phone),
                   size: AppIconSize.lg,
                 ),
                 label: Text(

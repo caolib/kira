@@ -17,6 +17,7 @@ import '../repositories/bookshelf_repository.dart';
 import '../repositories/comic_chapter_pages.dart';
 import '../repositories/comic_detail_repository.dart';
 import '../routing/app_router.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_shadows.dart';
@@ -35,6 +36,7 @@ import '../utils/reading_history.dart';
 import '../utils/share_origin.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/app_hero.dart';
 import '../widgets/app_loading_indicator.dart';
 import '../widgets/app_sheet.dart';
@@ -672,13 +674,14 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: AppBackButton.implied(context),
         title: Text(_comic?.name ?? ''),
         actions: [
           if (_comic != null &&
               _downloads.downloadedChapterIds(widget.pathWord).isNotEmpty)
             IconButton(
               key: const ValueKey('comic_downloads_action'),
-              icon: const Icon(Icons.download_for_offline),
+              icon: const Icon(AppGlyph.downloadCenter),
               tooltip: AppLocalizations.of(context)!.downloadCenterTitle,
               onPressed: () => context
                   .pushNamed(AppRoutes.downloadCenter)
@@ -687,9 +690,7 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
           IconButton(
             key: const ValueKey('comic_detail_bookmark'),
             icon: Icon(
-              _bookmarkGrouped
-                  ? Icons.bookmark_added
-                  : Icons.bookmark_add_outlined,
+              _bookmarkGrouped ? AppGlyph.bookmarkAdded : AppGlyph.bookmarkAdd,
             ),
             tooltip: _bookmarkGrouped
                 ? AppLocalizations.of(context)!.bookmarkRemove
@@ -698,7 +699,7 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
           ),
           Builder(
             builder: (buttonContext) => IconButton(
-              icon: const Icon(Icons.share),
+              icon: const Icon(AppGlyph.share),
               tooltip: AppLocalizations.of(context)!.comicDetailShare,
               onPressed: () => _shareComic(buttonContext),
             ),
@@ -709,7 +710,7 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
           ? const Center(child: AppLoadingIndicator())
           : _comic == null
           ? ErrorRetryView(
-              icon: Icons.error_outline,
+              icon: AppGlyph.errorOutline,
               message: _comicError,
               onRetry: _loadComic,
             )

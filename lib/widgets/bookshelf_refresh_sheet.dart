@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/user_manager.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
 import 'app_sheet.dart';
 
@@ -12,6 +13,7 @@ Future<void> showBookshelfRefreshSheet(BuildContext context, UserManager user) {
   return showAppSheet<void>(
     context,
     title: AppLocalizations.of(context)!.bookshelfRefreshSettings,
+    closeIcon: AppGlyph.close,
     avoidKeyboard: true,
     child: BookshelfRefreshSheet(user: user),
   );

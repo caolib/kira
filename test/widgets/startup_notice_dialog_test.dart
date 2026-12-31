@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/models/general_settings.dart';
 import 'package:kira/models/remote_notice.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/widgets/notice_card.dart';
 import 'package:kira/widgets/startup_notice_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -246,7 +247,10 @@ void main() {
         expect(border.color, style.accent);
         expect(card.color, style.surface);
         expect(card.color!.a, 1);
-        expect(find.byIcon(Icons.report_gmailerrorred_rounded), findsOneWidget);
+        expect(
+          find.byIcon(AppGlyph.reportGmailerrorredRounded),
+          findsOneWidget,
+        );
         expect(
           tester.widget<NoticeBody>(find.byType(NoticeBody)).type,
           RemoteNoticeType.caution,

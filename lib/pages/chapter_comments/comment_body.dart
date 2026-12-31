@@ -57,7 +57,7 @@ extension _ChapterCommentBody on _ChapterCommentsSheetState {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.forum_outlined, size: 40, color: cs.onSurfaceVariant),
+              Icon(AppGlyph.comments, size: 40, color: cs.onSurfaceVariant),
               const SizedBox(height: AppSpacing.md),
               Text(
                 l10n.chapterCommentsLoadFailed,
@@ -87,7 +87,7 @@ extension _ChapterCommentBody on _ChapterCommentsSheetState {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.forum_outlined, size: 40, color: cs.onSurfaceVariant),
+            Icon(AppGlyph.comments, size: 40, color: cs.onSurfaceVariant),
             const SizedBox(height: AppSpacing.md),
             Text(
               l10n.chapterCommentsEmptyTitle,

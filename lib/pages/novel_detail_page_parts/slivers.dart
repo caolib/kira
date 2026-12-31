@@ -31,7 +31,7 @@ extension _NovelDetailSliversPart on _NovelDetailPageState {
                     children: [
                       for (final author in authors)
                         InfoChip(
-                          icon: Icons.person_outline,
+                          icon: AppGlyph.profile,
                           label: author.name,
                           color: cs.primaryContainer,
                           textColor: cs.onPrimaryContainer,
@@ -41,21 +41,21 @@ extension _NovelDetailSliversPart on _NovelDetailPageState {
                         ),
                       if (statusLabel.isNotEmpty)
                         InfoChip(
-                          icon: Icons.timelapse,
+                          icon: AppGlyph.recent,
                           label: statusLabel,
                           color: cs.primaryContainer,
                           textColor: cs.onPrimaryContainer,
                         ),
                       if (book.regionDisplay.isNotEmpty)
                         InfoChip(
-                          icon: Icons.public,
+                          icon: AppGlyph.region,
                           label: book.regionDisplay,
                           color: cs.secondaryContainer,
                           textColor: cs.onSecondaryContainer,
                         ),
                       for (final theme in book.themes)
                         InfoChip(
-                          icon: Icons.label_outline,
+                          icon: AppGlyph.tag,
                           label: theme.name,
                           color: cs.tertiaryContainer,
                           textColor: cs.onTertiaryContainer,
@@ -68,7 +68,7 @@ extension _NovelDetailSliversPart on _NovelDetailPageState {
                 if (book.popular > 0) ...[
                   const SizedBox(height: 10),
                   _buildMetaRow(
-                    Icons.local_fire_department,
+                    AppGlyph.heat,
                     formatPopularCount(context, book.popular),
                     tt,
                     cs.primary,
@@ -77,7 +77,7 @@ extension _NovelDetailSliversPart on _NovelDetailPageState {
                 if (book.datetimeUpdated.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.xs),
                   _buildMetaRow(
-                    Icons.update,
+                    AppGlyph.updated,
                     TimeFormat.relativeOf(book.datetimeUpdated, l10n),
                     tt,
                     cs.onSurfaceVariant,
@@ -85,12 +85,7 @@ extension _NovelDetailSliversPart on _NovelDetailPageState {
                 ],
                 if (book.lastChapterName case final name?) ...[
                   const SizedBox(height: AppSpacing.xs),
-                  _buildMetaRow(
-                    Icons.menu_book_outlined,
-                    name,
-                    tt,
-                    cs.onSurfaceVariant,
-                  ),
+                  _buildMetaRow(AppGlyph.novel, name, tt, cs.onSurfaceVariant),
                 ],
               ],
             ),
@@ -137,7 +132,7 @@ extension _NovelDetailSliversPart on _NovelDetailPageState {
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: () => _loadDetail(refresh: true),
-                icon: const Icon(Icons.refresh),
+                icon: const Icon(AppGlyph.refresh),
                 label: Text(
                   novelErrorMessage(
                     _detailError,
@@ -156,7 +151,7 @@ extension _NovelDetailSliversPart on _NovelDetailPageState {
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: _loadQuery,
-                icon: const Icon(Icons.refresh),
+                icon: const Icon(AppGlyph.refresh),
                 label: Text(
                   novelErrorMessage(
                     _queryError,
@@ -175,7 +170,7 @@ extension _NovelDetailSliversPart on _NovelDetailPageState {
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: _loadProgress,
-                icon: const Icon(Icons.refresh),
+                icon: const Icon(AppGlyph.refresh),
                 label: Text(
                   novelErrorMessage(
                     _progressError,
@@ -202,6 +197,7 @@ extension _NovelDetailSliversPart on _NovelDetailPageState {
       else if (_volumesFailed && _volumes.isEmpty)
         SliverToBoxAdapter(
           child: ErrorRetryView(
+            icon: AppGlyph.cloudOff,
             message: novelErrorMessage(
               _volumesError,
               fallback: l10n.novelVolumesFailed,
@@ -248,14 +244,14 @@ extension _NovelDetailSliversPart on _NovelDetailPageState {
                     onPressed: _enqueuingDownloads
                         ? null
                         : _exitDownloadSelectionMode,
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(AppGlyph.close),
                   ),
                   FilledButton.tonalIcon(
                     onPressed:
                         _enqueuingDownloads || _selectedDownloadVolumes.isEmpty
                         ? null
                         : _downloadSelectedVolumes,
-                    icon: const Icon(Icons.download_outlined, size: 18),
+                    icon: const Icon(AppGlyph.download, size: 18),
                     label: Text(l10n.downloadActionButton),
                   ),
                   OutlinedButton(

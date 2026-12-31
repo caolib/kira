@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/general_page.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/ink_settings.dart';
 import 'package:kira/widgets/select_tile.dart';
@@ -52,7 +53,7 @@ void main() {
       ),
     );
     final icon = tester.widget<Switch>(toggle).thumbIcon!;
-    expect(icon.resolve({WidgetState.selected})?.icon, Icons.check_rounded);
+    expect(icon.resolve({WidgetState.selected})?.icon, AppGlyph.check);
     expect(icon.resolve({}), isNull);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pumpAndSettle();

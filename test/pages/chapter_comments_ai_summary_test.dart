@@ -9,6 +9,7 @@ import 'package:kira/models/chapter_comment.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/chapter_comments/comment_scroll_behavior.dart';
 import 'package:kira/pages/chapter_comments_sheet.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/chapter_summary_cache.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -361,7 +362,7 @@ void main() {
     await loadNextPage(tester);
     expect(aiNetwork.requests, isEmpty);
 
-    await tester.tap(find.byIcon(Icons.smart_toy_outlined));
+    await tester.tap(find.byIcon(AppGlyph.smartToyOutlined));
     await tester.pumpAndSettle();
     expect(aiNetwork.requests, hasLength(1));
     expect(tester.takeException(), isNull);

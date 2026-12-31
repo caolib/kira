@@ -66,7 +66,7 @@ class _ProjectLicenseCardState extends State<_ProjectLicenseCard> {
             expanded: widget.expanded,
             child: ListTile(
               leading: Icon(
-                Icons.copyright_outlined,
+                AppGlyph.copyrightOutlined,
                 color: cs.primary,
                 size: AppIconSize.xl,
               ),
@@ -79,7 +79,7 @@ class _ProjectLicenseCardState extends State<_ProjectLicenseCard> {
                   const Duration(milliseconds: 180),
                 ),
                 curve: Curves.easeOut,
-                child: const Icon(Icons.expand_more, size: AppIconSize.xl),
+                child: const Icon(AppGlyph.expand, size: AppIconSize.xl),
               ),
               onTap: widget.onToggle,
             ),
@@ -157,7 +157,7 @@ class _PackageLicenseBodyState extends State<_PackageLicenseBody> {
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return ErrorRetryView(
-            icon: Icons.description_outlined,
+            icon: AppGlyph.descriptionOutlined,
             message: _licenseErrorMessage(snapshot.error!, l10n),
             onRetry: _retry,
           );

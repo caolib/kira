@@ -12,6 +12,7 @@ import '../l10n/app_localizations.dart';
 import '../models/secure_credential_store.dart';
 import '../models/user_manager.dart';
 import '../repositories/novel_repository.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -23,6 +24,7 @@ import '../utils/novel_illustration_cache.dart';
 import '../utils/reading_history.dart';
 import '../utils/settings_reload.dart';
 import '../utils/toast.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/app_loading_indicator.dart';
 import '../widgets/setting_search_target.dart';
 
@@ -270,6 +272,7 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: AppBackButton.implied(context),
         title: Text(
           _selectionMode
               ? l10n.cacheSelectedCards(_selectedSectionIds.length)
@@ -282,23 +285,19 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
               onPressed: _selectedSectionIds.isEmpty
                   ? null
                   : _deleteSelectedSections,
-              icon: const Icon(Icons.delete_sweep_rounded),
+              icon: const Icon(AppGlyph.deleteSweepOutlined),
             ),
           IconButton(
             tooltip: _selectionMode
                 ? l10n.cacheExitMultiSelectTooltip
                 : l10n.cacheMultiSelectTooltip,
             onPressed: _loading ? null : _toggleSelectionMode,
-            icon: Icon(
-              _selectionMode
-                  ? Icons.check_box_rounded
-                  : Icons.check_box_outline_blank_rounded,
-            ),
+            icon: Icon(_selectionMode ? AppGlyph.checked : AppGlyph.unchecked),
           ),
           IconButton(
             tooltip: l10n.refreshButton,
             onPressed: _loading ? null : _loadEntries,
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(AppGlyph.refresh),
           ),
         ],
       ),
@@ -312,7 +311,7 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
                 Card(
                   color: cs.surfaceBright,
                   child: ListTile(
-                    leading: const Icon(Icons.info_outline_rounded),
+                    leading: const Icon(AppGlyph.about),
                     title: Text(
                       l10n.cacheSummary(localTotal, _formatBytes(totalBytes)),
                     ),
@@ -432,7 +431,7 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Icon(
-                          Icons.warning_amber_outlined,
+                          AppGlyph.warning,
                           size: AppIconSize.lg,
                           color: AppStatusColors.warningOf(context),
                         ),
@@ -539,9 +538,7 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
                                         FilledButton.tonalIcon(
                                           onPressed: () =>
                                               _deleteCacheSection(section),
-                                          icon: const Icon(
-                                            Icons.delete_outline_rounded,
-                                          ),
+                                          icon: const Icon(AppGlyph.delete),
                                           label: Text(l10n.cacheClearButton),
                                         ),
                                       ],

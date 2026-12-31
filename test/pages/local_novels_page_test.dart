@@ -12,6 +12,7 @@ import 'package:kira/pages/comic_detail_page.dart' show ChapterCard;
 import 'package:kira/pages/local_novels_page.dart';
 import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/novel_download_manager.dart';
 import 'package:kira/utils/novel_download_store.dart';
 import 'package:kira/utils/novel_reading_store.dart';
@@ -456,10 +457,10 @@ void main() {
 
     expect(fixture.manager.localInfo('book')!.downloaded.keys, ['v2', 'v1']);
     expect(displayedNames(), ['第一卷', '第二卷']);
-    await tester.tap(find.byIcon(Icons.arrow_upward));
+    await tester.tap(find.byIcon(AppGlyph.ascending));
     await settleFrames(tester);
     expect(displayedNames(), ['第二卷', '第一卷']);
-    await tester.tap(find.byIcon(Icons.arrow_downward));
+    await tester.tap(find.byIcon(AppGlyph.descending));
     await settleFrames(tester);
     expect(displayedNames(), ['第一卷', '第二卷']);
     expect(tester.takeException(), isNull);
@@ -519,9 +520,9 @@ void main() {
     };
     await tester.tap(find.byTooltip('管理分卷'));
     await settleFrames(tester);
-    await tester.tap(find.byIcon(Icons.select_all));
+    await tester.tap(find.byIcon(AppGlyph.selectAll));
     await settleFrames(tester);
-    final delete = find.widgetWithIcon(IconButton, Icons.delete_outline);
+    final delete = find.widgetWithIcon(IconButton, AppGlyph.delete);
     final submit = tester.widget<IconButton>(delete).onPressed!;
     await tester.tap(delete);
     await settleFrames(tester);
@@ -582,7 +583,7 @@ void main() {
     final fixture = await openDetail(tester);
     await tester.tap(find.byTooltip('管理分卷'));
     await settleFrames(tester);
-    await tester.tap(find.byIcon(Icons.select_all));
+    await tester.tap(find.byIcon(AppGlyph.selectAll));
     await settleFrames(tester);
     await tester.tap(find.byTooltip('删除'));
     await settleFrames(tester);

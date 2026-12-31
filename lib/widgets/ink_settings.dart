@@ -2,9 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';
+import 'app_back_button.dart';
 import 'ink_illustration.dart';
 import 'ink_panel_screen.dart';
 import 'setting_tile_group.dart';
@@ -16,8 +18,11 @@ AppBar settingsAppBar(
   required String slot,
 }) {
   final ink = InkTheme.maybeOf(context);
-  if (ink == null) return AppBar(title: Text(title));
+  if (ink == null) {
+    return AppBar(leading: AppBackButton.implied(context), title: Text(title));
+  }
   return AppBar(
+    leading: AppBackButton.implied(context),
     centerTitle: false,
     titleSpacing: AppSpacing.sm,
     shape: Border(bottom: BorderSide(color: ink.border, width: 2)),
@@ -249,7 +254,7 @@ class SettingsSwitchTile extends StatelessWidget {
               value: value,
               onChanged: onChanged,
               thumbIcon: WidgetStateProperty.fromMap({
-                WidgetState.selected: Icon(Icons.check_rounded, color: ink.ink),
+                WidgetState.selected: Icon(AppGlyph.check, color: ink.ink),
                 WidgetState.any: null,
               }),
             ),

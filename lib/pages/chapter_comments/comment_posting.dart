@@ -81,7 +81,7 @@ extension _ChapterCommentPosting on _ChapterCommentsSheetState {
         children: [
           Row(
             children: [
-              Icon(Icons.error_outline, size: 18, color: cs.error),
+              Icon(AppGlyph.errorOutline, size: 18, color: cs.error),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -95,7 +95,7 @@ extension _ChapterCommentPosting on _ChapterCommentsSheetState {
               TextButton.icon(
                 onPressed: onCopy,
                 style: TextButton.styleFrom(foregroundColor: cs.error),
-                icon: const Icon(Icons.copy, size: 16),
+                icon: const Icon(AppGlyph.copyText, size: 16),
                 label: Text(l10n.chapterCommentsCopyLog),
               ),
             ],
@@ -303,6 +303,7 @@ extension _ChapterCommentPosting on _ChapterCommentsSheetState {
   Future<void> _showCommentSettings() async {
     await showAppSheet<void>(
       context,
+      closeIcon: AppGlyph.close,
       title: AppLocalizations.of(context)!.commentSettingsTitle,
       avoidKeyboard: true,
       child: ExcludeSemantics(

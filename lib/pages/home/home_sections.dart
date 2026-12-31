@@ -142,11 +142,7 @@ class _MangaSection extends StatelessWidget {
                                 l10n.moreButton,
                                 style: TextStyle(color: cs.primary),
                               ),
-                              Icon(
-                                Icons.chevron_right,
-                                size: 18,
-                                color: cs.primary,
-                              ),
+                              Icon(AppGlyph.more, size: 18, color: cs.primary),
                             ],
                           ),
                         ),

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../models/novel.dart';
 import '../models/novel_reading_progress.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -90,6 +91,7 @@ class NovelBookCard extends StatelessWidget {
     this.selected,
     this.footerText,
     this.footerLabel,
+    this.compactMeta = false,
     this.reserveSubtitleLine = false,
     this.reserveFooterLine = false,
   });
@@ -104,6 +106,9 @@ class NovelBookCard extends StatelessWidget {
   final bool? selected;
   final String? footerText;
   final String? footerLabel;
+
+  /// 在线书架与漫画卡片一致：缩小书名下间距，时间紧跟卷名或作者。
+  final bool compactMeta;
 
   /// Align optional metadata across a grid without adding placeholder labels.
   final bool reserveSubtitleLine;
@@ -175,12 +180,13 @@ class NovelBookCard extends StatelessWidget {
             style: titleStyle,
             strutStyle: titleStrut,
           ),
-          const SizedBox(height: AppSpacing.xs),
+          SizedBox(height: compactMeta ? 2 : AppSpacing.xs),
           if (meta.isNotEmpty || book.datetimeUpdated.isNotEmpty)
             Row(
               children: [
                 if (meta.isNotEmpty)
-                  Expanded(
+                  Flexible(
+                    fit: compactMeta ? FlexFit.loose : FlexFit.tight,
                     child: Text(
                       meta,
                       maxLines: 1,
@@ -293,23 +299,20 @@ class NovelProgressCard extends StatelessWidget {
                   children: [
                     FilledButton.tonalIcon(
                       onPressed: onRead,
-                      icon: const Icon(
-                        Icons.menu_book_rounded,
-                        size: AppIconSize.md,
-                      ),
+                      icon: const Icon(AppGlyph.comic, size: AppIconSize.md),
                       label: Text(l10n.novelContinueReading),
                     ),
                     if (onDetails != null)
                       IconButton(
                         tooltip: l10n.novelBookDetails,
                         onPressed: onDetails,
-                        icon: const Icon(Icons.info_outline),
+                        icon: const Icon(AppGlyph.about),
                       ),
                     if (onRemove != null)
                       IconButton(
                         tooltip: l10n.novelRemoveHistory,
                         onPressed: onRemove,
-                        icon: const Icon(Icons.delete_outline),
+                        icon: const Icon(AppGlyph.delete),
                       ),
                   ],
                 ),
@@ -330,12 +333,12 @@ class NovelEmptyView extends StatelessWidget {
   const NovelEmptyView({
     super.key,
     required this.message,
-    this.icon = Icons.menu_book_outlined,
+    this.icon,
     this.action,
   });
 
   final String message;
-  final IconData icon;
+  final IconData? icon;
   final Widget? action;
 
   @override
@@ -343,7 +346,7 @@ class NovelEmptyView extends StatelessWidget {
     final theme = Theme.of(context);
     final ink = InkTheme.maybeOf(context) != null;
     final symbol = Icon(
-      icon,
+      icon ?? AppGlyph.novel,
       size: AppIconSize.empty,
       color: theme.colorScheme.onSurfaceVariant,
     );

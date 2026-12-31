@@ -9,7 +9,7 @@ extension _AiConfigBubbles on _AiConfigPageState {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.chat_bubble_outline,
+              AppGlyph.chatBubbleOutline,
               size: 48,
               color: cs.onSurfaceVariant,
             ),
@@ -141,7 +141,7 @@ extension _AiConfigBubbles on _AiConfigPageState {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.psychology_alt_outlined,
+                  AppGlyph.psychologyAltOutlined,
                   size: 14,
                   color: cs.onSurfaceVariant.withValues(alpha: 0.78),
                 ),
@@ -153,7 +153,7 @@ extension _AiConfigBubbles on _AiConfigPageState {
                 if (collapsed) ...[
                   const SizedBox(width: AppSpacing.xs),
                   Icon(
-                    expanded ? Icons.expand_less : Icons.expand_more,
+                    expanded ? AppGlyph.collapse : AppGlyph.expand,
                     size: 16,
                     color: cs.onSurfaceVariant.withValues(alpha: 0.78),
                   ),

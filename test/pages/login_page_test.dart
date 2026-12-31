@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/login_page.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/copy_signature.dart';
 import 'package:kira/widgets/login_node_status.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -66,7 +67,7 @@ void main() {
     expect(find.byType(CheckboxListTile), findsNothing);
     expect(find.text('hot_user'), findsNothing);
     expect(find.widgetWithText(FilledButton, '登录'), findsOneWidget);
-    expect(find.byIcon(Icons.key), findsOneWidget);
+    expect(find.byIcon(AppGlyph.accessKey), findsOneWidget);
     expect(find.text('网页接口'), findsOneWidget);
     expect(find.text('网页'), findsOneWidget);
     expect(
@@ -217,7 +218,7 @@ void main() {
 
     expect(find.text('令牌 (Token)'), findsNothing);
 
-    await tester.tap(find.byIcon(Icons.key));
+    await tester.tap(find.byIcon(AppGlyph.accessKey));
     await tester.pumpAndSettle();
 
     expect(find.text('令牌登录'), findsOneWidget);

@@ -143,7 +143,7 @@ class _SummaryPanelState extends State<_SummaryPanel> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.psychology_alt_outlined,
+                  AppGlyph.psychologyAltOutlined,
                   size: 14,
                   color: cs.onSurfaceVariant.withValues(alpha: 0.78),
                 ),
@@ -155,7 +155,7 @@ class _SummaryPanelState extends State<_SummaryPanel> {
                 if (toggleable) ...[
                   const SizedBox(width: AppSpacing.xs),
                   Icon(
-                    expanded ? Icons.expand_less : Icons.expand_more,
+                    expanded ? AppGlyph.collapse : AppGlyph.expand,
                     size: 16,
                     color: cs.onSurfaceVariant.withValues(alpha: 0.78),
                   ),
@@ -201,7 +201,7 @@ class _SummaryPanelState extends State<_SummaryPanel> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.psychology_alt_outlined,
+                AppGlyph.psychologyAltOutlined,
                 size: 14,
                 color: cs.onSurfaceVariant.withValues(alpha: 0.78),
               ),
@@ -337,9 +337,7 @@ class _SummaryPanelState extends State<_SummaryPanel> {
                           : l10n.chapterCommentsExpand,
                       onPressed: _toggleSummaryExpanded,
                       icon: Icon(
-                        _summaryExpanded
-                            ? Icons.expand_less
-                            : Icons.expand_more,
+                        _summaryExpanded ? AppGlyph.collapse : AppGlyph.expand,
                         size: 20,
                       ),
                     ),
@@ -418,7 +416,7 @@ class _SummaryPanelState extends State<_SummaryPanel> {
                           ? widget.onStopSummarize
                           : widget.onSummarizeComments,
                       icon: Icon(
-                        _summarizing ? Icons.stop : Icons.refresh,
+                        _summarizing ? AppGlyph.stop : AppGlyph.refresh,
                         size: 18,
                       ),
                     ),
@@ -431,13 +429,13 @@ class _SummaryPanelState extends State<_SummaryPanel> {
                           await Clipboard.setData(ClipboardData(text: text));
                           if (context.mounted) widget.onCopied();
                         },
-                        icon: const Icon(Icons.copy, size: 18),
+                        icon: const Icon(AppGlyph.copyText, size: 18),
                       ),
                       IconButton(
                         visualDensity: VisualDensity.compact,
                         tooltip: l10n.chapterCommentsClearSummary,
                         onPressed: widget.onClearSummary,
-                        icon: const Icon(Icons.delete_outline, size: 18),
+                        icon: const Icon(AppGlyph.delete, size: 18),
                       ),
                     ],
                   ],

@@ -1,7 +1,7 @@
 name: kira
 description: "A comic reader app."
 publish_to: "none"
-version: 1.7.12+775
+version: 1.7.12+776
 environment:
   sdk: ^3.11.0
 
@@ -90,3 +90,8 @@ flutter:
     - assets/github.svg
     - assets/qq.svg
     - assets/ink/
+    - assets/tabler/LICENSE.txt
+  fonts:
+    - family: KiraTabler
+      fonts:
+        - asset: assets/tabler/KiraTabler.ttf

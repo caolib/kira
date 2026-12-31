@@ -63,6 +63,7 @@ extension _NovelMergedComments on _NovelCommentsSheetState {
       ..sort((a, b) => b.createAt.compareTo(a.createAt));
     final selected = await showAppSheet<NovelComment>(
       context,
+      closeIcon: AppGlyph.close,
       title: AppLocalizations.of(context)!.chapterCommentsComment,
       child: Builder(
         builder: (sheetContext) {

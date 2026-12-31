@@ -236,7 +236,7 @@ class _BrowseHistoryPageState extends State<_ComicBrowseHistoryPage>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    Icons.lock_outline,
+                    AppGlyph.lockOutline,
                     size: 64,
                     color: cs.onSurfaceVariant,
                   ),
@@ -254,7 +254,7 @@ class _BrowseHistoryPageState extends State<_ComicBrowseHistoryPage>
                   const SizedBox(height: AppSpacing.lg),
                   FilledButton.icon(
                     onPressed: _goLogin,
-                    icon: const Icon(Icons.login),
+                    icon: const Icon(AppGlyph.login),
                     label: Text(l10n.goLoginButton),
                   ),
                 ],
@@ -307,6 +307,7 @@ class _BrowseHistoryPageState extends State<_ComicBrowseHistoryPage>
                     SliverFillRemaining(
                       hasScrollBody: false,
                       child: ErrorRetryView(
+                        icon: AppGlyph.cloudOff,
                         message: l10n.browseHistoryLoadFailed(_loadError!),
                         onRetry: _load,
                       ),
@@ -321,7 +322,7 @@ class _BrowseHistoryPageState extends State<_ComicBrowseHistoryPage>
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                Icons.history,
+                                AppGlyph.browsed,
                                 size: 64,
                                 color: cs.onSurfaceVariant,
                               ),
@@ -343,7 +344,7 @@ class _BrowseHistoryPageState extends State<_ComicBrowseHistoryPage>
                               const SizedBox(height: AppSpacing.lg),
                               FilledButton.tonalIcon(
                                 onPressed: _user.isLoggedIn ? _load : null,
-                                icon: const Icon(Icons.refresh),
+                                icon: const Icon(AppGlyph.refresh),
                                 label: Text(l10n.refreshButton),
                               ),
                             ],
@@ -366,7 +367,7 @@ class _BrowseHistoryPageState extends State<_ComicBrowseHistoryPage>
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.delete_outline),
+                              icon: const Icon(AppGlyph.delete),
                               tooltip: l10n.browseHistoryClearTitle,
                               onPressed: _clearHistory,
                             ),

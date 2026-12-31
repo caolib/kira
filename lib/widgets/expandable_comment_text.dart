@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -110,9 +111,7 @@ class _ExpandableCommentTextState extends State<ExpandableCommentText> {
                     ),
                     const SizedBox(width: 2),
                     Icon(
-                      _expanded
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.keyboard_arrow_down_rounded,
+                      (_expanded ? AppGlyph.collapse : AppGlyph.expand),
                       size: AppIconSize.sm,
                       color: cs.primary,
                     ),

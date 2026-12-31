@@ -8,6 +8,7 @@ import 'package:google_nav_bar/google_nav_bar.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/user_manager.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_shadows.dart';
@@ -193,29 +194,29 @@ class _MainShellState extends State<MainShell>
 
   static const _navItemData = {
     'comic': _NavItem(
-      icon: Icons.menu_book_outlined,
-      selectedIcon: Icons.menu_book,
+      icon: AppGlyph.comic,
+      selectedIcon: AppGlyph.comicSelected,
       labelKey: 'comic',
     ),
     'novel': _NavItem(
-      icon: Icons.auto_stories_outlined,
-      selectedIcon: Icons.auto_stories,
+      icon: AppGlyph.novel,
+      selectedIcon: AppGlyph.novelSelected,
       labelKey: 'novel',
     ),
     'search': _NavItem(
-      icon: Icons.search_outlined,
-      selectedIcon: Icons.search,
+      icon: AppGlyph.search,
+      selectedIcon: AppGlyph.searchSelected,
       labelKey: 'search',
     ),
     // 书架用爱心：bookmark 图标留给「书签」功能。
     'bookshelf': _NavItem(
-      icon: Icons.favorite_border,
-      selectedIcon: Icons.favorite,
+      icon: AppGlyph.heart,
+      selectedIcon: AppGlyph.heartFilled,
       labelKey: 'bookshelf',
     ),
     'profile': _NavItem(
-      icon: Icons.person_outline,
-      selectedIcon: Icons.person,
+      icon: AppGlyph.profile,
+      selectedIcon: AppGlyph.profileSelected,
       labelKey: 'profile',
     ),
   };
@@ -484,18 +485,18 @@ class _MainShellState extends State<MainShell>
           ),
           const SizedBox(height: AppSpacing.sm),
           _SideNavShortcutButton(
-            icon: Icons.bookmark_outline_rounded,
+            icon: AppGlyph.bookmarks,
             label: l10n.bookmarksTitle,
             onTap: () => _openSideNavShortcut(AppRoutes.bookmarks),
           ),
           _SideNavShortcutButton(
-            icon: Icons.history_rounded,
+            icon: AppGlyph.history,
             label: l10n.sideNavBrowseLabel,
             tooltip: l10n.browseHistoryTitle,
             onTap: () => _openSideNavShortcut(AppRoutes.browseHistory),
           ),
           _SideNavShortcutButton(
-            icon: Icons.download_done_rounded,
+            icon: AppGlyph.download,
             label: l10n.sideNavDownloadLabel,
             tooltip: l10n.downloadCenterTitle,
             onTap: () => _openSideNavShortcut(AppRoutes.downloadCenter),
@@ -690,7 +691,7 @@ class _MainShellState extends State<MainShell>
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            ink != null && !selected ? item.icon : item.selectedIcon,
+            selected ? item.selectedIcon : item.icon,
             size: iconSize,
             color: foreground,
           ),

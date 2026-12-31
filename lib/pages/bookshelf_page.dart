@@ -16,6 +16,7 @@ import '../providers/repository_providers.dart';
 import '../repositories/bookshelf_repository.dart';
 import '../routing/app_router.dart';
 import '../routing/branch_activation.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
@@ -903,6 +904,7 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
               else if (_currentItemsEmpty && _loadError != null)
                 SliverFillRemaining(
                   child: ErrorRetryView(
+                    icon: AppGlyph.cloudOff,
                     message: AppLocalizations.of(
                       context,
                     )!.refreshFailedDetail(_loadError!),

@@ -11,6 +11,7 @@ import 'package:kira/pages/search_page.dart';
 import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/routing/dismiss_keyboard_observer.dart';
 import 'package:kira/routing/main_shell.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,8 +24,8 @@ const _profileMarker = '主导航-我的';
 const _detailMarker = '根层占位详情';
 
 enum _SearchEntry {
-  comic('漫画搜索', '/search', 1, SearchPage, Icons.search),
-  novel('轻小说搜索', '/novels', 4, NovelHomePage, Icons.auto_stories);
+  comic('漫画搜索', '/search', 1, SearchPage, AppGlyph.searchSelected),
+  novel('轻小说搜索', '/novels', 4, NovelHomePage, AppGlyph.novelSelected);
 
   const _SearchEntry(
     this.label,
@@ -356,7 +357,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: _inputFinder(entry),
-          matching: find.byIcon(Icons.clear),
+          matching: find.byIcon(AppGlyph.close),
         ),
       );
       await pumpSearchFrames(tester);
@@ -406,7 +407,7 @@ void main() {
       final draft = '${entry.label}底栏草稿';
       await _tapAndType(tester, entry, draft);
 
-      await _tapNav(tester, Icons.person);
+      await _tapNav(tester, AppGlyph.profileSelected);
       expect(find.text(_profileMarker), findsOneWidget);
       _expectDismissed(tester, original, draft, canRequestFocus: false);
       await _rootDetailRoundTrip(tester, harness.router, original, draft);

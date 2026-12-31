@@ -16,6 +16,7 @@ import 'package:kira/providers/app_providers.dart';
 import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/providers/settings_providers.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/account_avatar.dart';
 import 'package:kira/widgets/app_sheet.dart';
@@ -557,10 +558,10 @@ void main() {
     expect(find.text('展开 2 条回复'), findsOneWidget);
     expect(find.text('查看回复 (2)'), findsNothing);
     // 悬浮按钮组：评论、回到顶部、关闭（展开回复箭头也用向下图标，共 2 个）。
-    expect(find.byIcon(Icons.comment_outlined), findsOneWidget);
-    expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsNWidgets(2));
-    expect(find.byIcon(Icons.tune), findsOneWidget);
+    expect(find.byIcon(AppGlyph.commentOutlined), findsOneWidget);
+    expect(find.byIcon(AppGlyph.ascending), findsOneWidget);
+    expect(find.byIcon(AppGlyph.expand), findsNWidgets(2));
+    expect(find.byIcon(AppGlyph.settings), findsOneWidget);
     expect(h.api.requests, [(_bookUuid, null, 0)]);
     expect(tester.takeException(), isNull);
   });
@@ -569,7 +570,7 @@ void main() {
     final h = _Harness();
     await h.pump(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.tune));
+    await tester.tap(find.byIcon(AppGlyph.settings));
     await tester.pumpAndSettle();
     final panel = tester.widget<CommentSettingsPanel>(
       find.byType(CommentSettingsPanel),
@@ -632,7 +633,7 @@ void main() {
     h.user.switchAccount('copy-a');
     await h.pump(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.comment_outlined));
+    await tester.tap(find.byIcon(AppGlyph.commentOutlined));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '尚未发送的草稿');
     await tester.pump();
@@ -667,7 +668,7 @@ void main() {
     expect(find.text(l10n.commentSettingsAnonymousUser), findsOneWidget);
     expect(find.text('刚刚'), findsNothing);
     expect(find.text('展开'), findsNothing);
-    expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
+    expect(find.byIcon(AppGlyph.expand), findsOneWidget);
   });
 
   for (final hotOnly in [false, true]) {
@@ -731,16 +732,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('评论正文'), findsOneWidget);
     // 禁评仍保留评论入口（禁用状态）以及回顶/关闭按钮；卡片点击不弹发表对话框。
-    expect(find.byIcon(Icons.comment_outlined), findsOneWidget);
+    expect(find.byIcon(AppGlyph.commentOutlined), findsOneWidget);
     final commentButton = tester.widget<FilledButton>(
       find.ancestor(
-        of: find.byIcon(Icons.comment_outlined),
+        of: find.byIcon(AppGlyph.commentOutlined),
         matching: find.byType(FilledButton),
       ),
     );
     expect(commentButton.onPressed, isNull);
-    expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsNWidgets(2));
+    expect(find.byIcon(AppGlyph.ascending), findsOneWidget);
+    expect(find.byIcon(AppGlyph.expand), findsNWidgets(2));
     await tester.tap(find.text('评论正文'));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsNothing);
@@ -833,7 +834,7 @@ void main() {
       await h.pump(tester);
       await tester.pumpAndSettle();
       // 通过悬浮评论按钮打开发表对话框并提交。
-      await tester.tap(find.byIcon(Icons.comment_outlined));
+      await tester.tap(find.byIcon(AppGlyph.commentOutlined));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), '账户甲评论');
       await tester.pump();
@@ -845,7 +846,7 @@ void main() {
       h.user.switchAccount('copy-b');
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
-      await tester.tap(find.byIcon(Icons.comment_outlined));
+      await tester.tap(find.byIcon(AppGlyph.commentOutlined));
       await tester.pumpAndSettle();
       expect(
         tester.widget<TextField>(find.byType(TextField)).controller!.text,
@@ -880,7 +881,7 @@ void main() {
     h.api.post = (_, _) => sending.future;
     await h.pump(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.comment_outlined));
+    await tester.tap(find.byIcon(AppGlyph.commentOutlined));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '待重试内容');
     await tester.pump();
@@ -996,7 +997,7 @@ void main() {
     );
     // 乙 → 甲 的回复目标（非 OP 回复）。
     expect(find.text('甲').last, findsOneWidget);
-    expect(find.byIcon(Icons.arrow_right_alt_rounded), findsOneWidget);
+    expect(find.byIcon(AppGlyph.arrowRightAltRounded), findsOneWidget);
     // 已加载 3/4 → 加载更多入口。
     expect(find.text('加载更多回复 (3/4)'), findsOneWidget);
     await tester.tap(find.text('加载更多回复 (3/4)'));
@@ -1273,7 +1274,7 @@ void main() {
     await h.pump(tester);
     await tester.pumpAndSettle();
     // 初始可见。
-    expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
+    expect(find.byIcon(AppGlyph.ascending), findsOneWidget);
     // 向下滚动 → 隐藏。
     await tester.drag(
       find.byKey(const ValueKey('novel-comment-c0')),
@@ -1293,9 +1294,9 @@ void main() {
     // 向上滚动 → 恢复。
     await tester.drag(find.byType(CustomScrollView), const Offset(0, 400));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
+    expect(find.byIcon(AppGlyph.ascending), findsOneWidget);
     // 回到顶部按钮滚动列表到顶。
-    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.tap(find.byIcon(AppGlyph.ascending));
     await tester.pumpAndSettle();
     expect(
       tester
@@ -1306,7 +1307,7 @@ void main() {
       0,
     );
     // 关闭按钮退出 sheet（顶层 sheet 由 pump 的 Scaffold 弹出，maybePop 应消费）。
-    await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
+    await tester.tap(find.byIcon(AppGlyph.expand));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

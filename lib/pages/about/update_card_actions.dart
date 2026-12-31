@@ -125,7 +125,7 @@ extension _UpdateCardActions on _UpdateCardState {
           appBar: AppBar(
             title: Text(AppLocalizations.of(context)!.updateViewNotes),
             leading: IconButton(
-              icon: const Icon(Icons.close_rounded),
+              icon: const Icon(AppGlyph.close),
               onPressed: () => Navigator.of(dialogContext).pop(),
             ),
           ),

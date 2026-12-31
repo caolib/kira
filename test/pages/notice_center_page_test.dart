@@ -6,6 +6,7 @@ import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/general_settings.dart';
 import 'package:kira/models/remote_notice.dart';
 import 'package:kira/pages/notice_center_page.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/remote_notice_service.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/notice_card.dart';
@@ -50,7 +51,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tester.tap(find.byIcon(AppGlyph.gear));
       await tester.pumpAndSettle();
       expect(find.byType(AppSheet), findsOneWidget);
       final card = find.byKey(const ValueKey('notice-settings-card'));
@@ -135,6 +136,7 @@ void main() {
     );
     expect(find.text('调试公告'), findsNothing);
     expect(find.byIcon(Icons.restart_alt_rounded), findsNothing);
+    expect(find.byIcon(AppGlyph.reset), findsNothing);
     await tester.tap(find.byKey(const ValueKey('startup-announcement-card')));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);

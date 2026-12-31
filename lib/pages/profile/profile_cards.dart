@@ -19,23 +19,23 @@ extension _ProfileCards on _ProfilePageState {
             onTap: openAccount,
           ),
         ListTile(
-          leading: const _SettingIcon(icon: Icons.tune_rounded),
+          leading: const _SettingIcon(icon: AppGlyph.settings),
           title: Text(l10n.generalTitle),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const Icon(AppGlyph.more),
           onTap: () => context.pushNamed(AppRoutes.general),
         ),
         ListTile(
-          leading: const _SettingIcon(icon: Icons.palette_rounded),
+          leading: const _SettingIcon(icon: AppGlyph.appearance),
           title: ink == null
               ? Text(l10n.appearanceTitle)
               : _AppearanceTitle(l10n),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const Icon(AppGlyph.more),
           onTap: () => context.pushNamed(AppRoutes.appearance),
         ),
         ListTile(
-          leading: const _SettingIcon(icon: Icons.dns_rounded),
+          leading: const _SettingIcon(icon: AppGlyph.network),
           title: Text(l10n.networkTitle),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const Icon(AppGlyph.more),
           onTap: () => context.pushNamed(AppRoutes.network),
         ),
       ],
@@ -73,7 +73,7 @@ extension _ProfileCards on _ProfilePageState {
           : l10n.continueReadingChapterFallback,
     ].where((s) => s.trim().isNotEmpty).toList();
     return ListTile(
-      leading: const _SettingIcon(icon: Icons.menu_book_rounded),
+      leading: const _SettingIcon(icon: AppGlyph.comic),
       title: Text(l10n.continueReadingComic),
       subtitle: _continueSubtitle(
         name: parts.join(' · '),
@@ -85,7 +85,7 @@ extension _ProfileCards on _ProfilePageState {
         tt: tt,
         cs: cs,
       ),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: const Icon(AppGlyph.more),
       onTap: () => _continueReading(entry),
     );
   }
@@ -186,7 +186,7 @@ extension _ProfileCards on _ProfilePageState {
       chapterName: chapter,
     );
     return ListTile(
-      leading: const _SettingIcon(icon: Icons.auto_stories_rounded),
+      leading: const _SettingIcon(icon: AppGlyph.novel),
       title: Text(l10n.continueReadingNovel),
       subtitle: _continueSubtitle(
         name: location.isEmpty ? book.trim() : '${book.trim()} · $location',
@@ -194,7 +194,7 @@ extension _ProfileCards on _ProfilePageState {
         tt: tt,
         cs: cs,
       ),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: const Icon(AppGlyph.more),
       onTap: () => _continueNovelReading(progress),
     );
   }
@@ -259,21 +259,21 @@ extension _ProfileCards on _ProfilePageState {
       panel: _Panel.data,
       children: [
         ListTile(
-          leading: const _SettingIcon(icon: Icons.download_done_rounded),
+          leading: const _SettingIcon(icon: AppGlyph.download),
           title: Text(l10n.downloadCenterTitle),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const Icon(AppGlyph.more),
           onTap: () => context.pushNamed(AppRoutes.downloadCenter),
         ),
         ListTile(
-          leading: const _SettingIcon(icon: Icons.history_rounded),
+          leading: const _SettingIcon(icon: AppGlyph.history),
           title: Text(l10n.browseHistoryTitle),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const Icon(AppGlyph.more),
           onTap: () => context.pushNamed(AppRoutes.browseHistory),
         ),
         ListTile(
-          leading: const _SettingIcon(icon: Icons.bookmark_outline_rounded),
+          leading: const _SettingIcon(icon: AppGlyph.bookmarks),
           title: Text(l10n.bookmarksTitle),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const Icon(AppGlyph.more),
           onTap: () => context.pushNamed(AppRoutes.bookmarks),
         ),
         ?_buildContinueReadingTile(),
@@ -285,15 +285,15 @@ extension _ProfileCards on _ProfilePageState {
 
   List<Widget> _statsAndBackup(AppLocalizations l10n) => [
     ListTile(
-      leading: const _SettingIcon(icon: Icons.bar_chart_rounded),
+      leading: const _SettingIcon(icon: AppGlyph.stats),
       title: Text(l10n.statsTitle),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: const Icon(AppGlyph.more),
       onTap: () => context.pushNamed(AppRoutes.stats),
     ),
     ListTile(
-      leading: const _SettingIcon(icon: Icons.backup_outlined),
+      leading: const _SettingIcon(icon: AppGlyph.backup),
       title: Text(l10n.backupTitle),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: const Icon(AppGlyph.more),
       onTap: () => context.pushNamed(AppRoutes.backup),
     ),
   ];
@@ -312,7 +312,7 @@ extension _ProfileCards on _ProfilePageState {
               leading: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  const _SettingIcon(icon: Icons.notifications_active_outlined),
+                  const _SettingIcon(icon: AppGlyph.notices),
                   if (count > 0)
                     Positioned(
                       right: -1,
@@ -327,7 +327,7 @@ extension _ProfileCards on _ProfilePageState {
                 ],
               ),
               title: Text(l10n.noticeCenterTitle),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const Icon(AppGlyph.more),
               onTap: () => context.pushNamed(AppRoutes.noticeCenter),
             );
           },
@@ -339,7 +339,7 @@ extension _ProfileCards on _ProfilePageState {
               leading: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  const _SettingIcon(icon: Icons.info_rounded),
+                  const _SettingIcon(icon: AppGlyph.about),
                   if (hasUnseenUpdate)
                     Positioned(
                       right: -1,
@@ -354,7 +354,7 @@ extension _ProfileCards on _ProfilePageState {
                 ],
               ),
               title: Text(l10n.aboutTitle),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const Icon(AppGlyph.more),
               onTap: () => context.pushNamed(AppRoutes.about),
             );
           },

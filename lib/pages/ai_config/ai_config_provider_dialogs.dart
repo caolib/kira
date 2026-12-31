@@ -8,6 +8,7 @@ extension _AiConfigProviderDialogs on _AiConfigPageState {
     await showAppSheet<void>(
       context,
       title: l10n.aiConfigProvidersTitle,
+      closeIcon: AppGlyph.close,
       child: SettingSearchScope(
         targetId: searchTarget,
         child: ListenableBuilder(
@@ -18,7 +19,7 @@ extension _AiConfigProviderDialogs on _AiConfigPageState {
               final provider = providers[i];
               final editButton = IconButton(
                 tooltip: l10n.aiConfigEdit,
-                icon: const Icon(Icons.edit_outlined),
+                icon: const Icon(AppGlyph.editOutlined),
                 onPressed: () => _openProviderEditor(provider: provider),
               );
               return ListTile(
@@ -54,7 +55,7 @@ extension _AiConfigProviderDialogs on _AiConfigPageState {
                       IconButton(
                         tooltip: l10n.deleteButton,
                         icon: Icon(
-                          Icons.delete_outline,
+                          AppGlyph.delete,
                           color: Theme.of(ctx).colorScheme.error,
                         ),
                         onPressed: () => _settings.removeProvider(provider.id),
@@ -77,7 +78,7 @@ extension _AiConfigProviderDialogs on _AiConfigPageState {
                       id: 'ai.aiConfigAddProvider',
                       child: TextButton.icon(
                         onPressed: () => _openProviderEditor(),
-                        icon: const Icon(Icons.add, size: 18),
+                        icon: const Icon(AppGlyph.add, size: 18),
                         label: Text(l10n.aiConfigAdd),
                       ),
                     ),
@@ -253,7 +254,7 @@ extension _AiConfigProviderDialogs on _AiConfigPageState {
                     TextField(
                       decoration: InputDecoration(
                         hintText: l10n.aiConfigSearchModel,
-                        prefixIcon: const Icon(Icons.search),
+                        prefixIcon: const Icon(AppGlyph.search),
                         isDense: true,
                         border: const OutlineInputBorder(),
                       ),
@@ -339,6 +340,7 @@ extension _AiConfigProviderDialogs on _AiConfigPageState {
                   SettingAnchor(
                     id: 'ai.aiConfigProviderNameLabel',
                     child: DropdownButtonFormField<String>(
+                      icon: const Icon(AppGlyph.arrowDropDown),
                       initialValue: providerPreset,
                       decoration: InputDecoration(
                         labelText: l10n.aiConfigProviderNameLabel,
@@ -417,7 +419,9 @@ extension _AiConfigProviderDialogs on _AiConfigPageState {
                         border: const OutlineInputBorder(),
                         suffixIcon: IconButton(
                           icon: Icon(
-                            obscure ? Icons.visibility_off : Icons.visibility,
+                            obscure
+                                ? AppGlyph.visibilityOff
+                                : AppGlyph.visibility,
                           ),
                           onPressed: () => setLocal(() => obscure = !obscure),
                         ),
@@ -438,7 +442,7 @@ extension _AiConfigProviderDialogs on _AiConfigPageState {
                           ),
                           mode: LaunchMode.externalApplication,
                         ),
-                        icon: const Icon(Icons.open_in_new, size: 14),
+                        icon: const Icon(AppGlyph.openInNew, size: 14),
                         label: Text(
                           providerPreset == zhipuPreset
                               ? l10n.aiConfigGetZhipuApiKey
@@ -451,6 +455,7 @@ extension _AiConfigProviderDialogs on _AiConfigPageState {
                   SettingAnchor(
                     id: 'ai.aiConfigApiFormatLabel',
                     child: DropdownButtonFormField<OpenAiApiFormat>(
+                      icon: const Icon(AppGlyph.arrowDropDown),
                       initialValue: apiFormat,
                       decoration: InputDecoration(
                         labelText: l10n.aiConfigApiFormatLabel,
@@ -473,6 +478,7 @@ extension _AiConfigProviderDialogs on _AiConfigPageState {
                   SettingAnchor(
                     id: 'ai.aiConfigDefaultModelLabel',
                     child: DropdownButtonFormField<String>(
+                      icon: const Icon(AppGlyph.arrowDropDown),
                       initialValue: models.contains(selectedModel)
                           ? selectedModel
                           : null,
@@ -530,13 +536,13 @@ extension _AiConfigProviderDialogs on _AiConfigPageState {
                       runSpacing: 4,
                       children: [
                         ActionChip(
-                          avatar: const Icon(Icons.add, size: 18),
+                          avatar: const Icon(AppGlyph.add, size: 18),
                           label: Text(l10n.aiConfigAdd),
                           onPressed: () => addModel(setLocal),
                         ),
                         if (models.isNotEmpty)
                           ActionChip(
-                            avatar: const Icon(Icons.clear_all, size: 18),
+                            avatar: const Icon(AppGlyph.clearAll, size: 18),
                             label: Text(l10n.aiConfigClear),
                             onPressed: () => setLocal(() {
                               models = [];
@@ -545,7 +551,7 @@ extension _AiConfigProviderDialogs on _AiConfigPageState {
                           ),
                         ActionChip(
                           avatar: const Icon(
-                            Icons.cloud_download_outlined,
+                            AppGlyph.cloudDownloadOutlined,
                             size: 18,
                           ),
                           label: Text(l10n.aiConfigFetch),

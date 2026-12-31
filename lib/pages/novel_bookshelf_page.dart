@@ -16,6 +16,7 @@ import '../providers/novel_providers.dart';
 import '../repositories/novel_bookshelf_repository.dart';
 import '../routing/app_router.dart';
 import '../routing/branch_activation.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_status_colors.dart';
@@ -32,6 +33,7 @@ import '../widgets/app_sheet.dart';
 import '../widgets/back_to_top_button.dart';
 import '../widgets/bookshelf_filter_button.dart';
 import '../widgets/bookshelf_refresh_sheet.dart';
+import '../widgets/branch_bottom_slack.dart';
 import '../widgets/comic_card_skeleton.dart';
 import '../widgets/error_retry_view.dart';
 import '../widgets/filter_chip_row.dart';
@@ -78,7 +80,6 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
   bool _loadingMore = false;
   bool _refreshing = false;
   bool _forceLoading = false;
-  bool _failed = false;
   String? _loadError;
   bool _moreFailed = false;
   String? _moreError;
@@ -277,7 +278,8 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     _cacheInvalidated = false;
     _loading = _user.isCopyLoggedIn && !_unauthorized;
     _loadingMore = _refreshing = _forceLoading = false;
-    _failed = _moreFailed = _showBackToTop = false;
+    _loadError = null;
+    _moreFailed = _showBackToTop = false;
     _loadFuture = null;
     _notifyTotalChanged();
   }
@@ -323,8 +325,8 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
       _refreshing = true;
       _forceLoading = force;
       _loading = _items.isEmpty;
-      _loadingMore = _failed = _moreFailed = false;
-      _moreError = null;
+      _loadingMore = _moreFailed = false;
+      _loadError = _moreError = null;
     });
     return _loadFuture = _performLoad(
       generation,
@@ -393,10 +395,7 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
       if (_isUnauthorized(error)) {
         await _handleUnauthorized();
       } else {
-        setState(() {
-          _failed = true;
-          _loadError = NetworkError.message(error);
-        });
+        setState(() => _loadError = novelErrorMessage(error));
         if (!silent && mounted) {
           final l10n = AppLocalizations.of(context)!;
           showToast(
@@ -600,14 +599,12 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     final cs = Theme.of(context).colorScheme;
     final confirmed = await showAppSheet<bool>(
       context,
+      closeIcon: AppGlyph.close,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
-            leading: Icon(
-              Icons.favorite_border,
-              color: AppStatusColors.danger(cs),
-            ),
+            leading: Icon(AppGlyph.heart, color: AppStatusColors.danger(cs)),
             title: Text(l10n.novelUncollect),
             subtitle: Text(
               book.name,
@@ -648,7 +645,7 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     return _showUnread ? l10n.noUnreadNovels : l10n.noNovelUpdates;
   }
 
-  Widget _buildEmptyState(BuildContext context, {bool noFiltered = false}) {
+  Widget _buildEmptyState(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
@@ -657,42 +654,68 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
         mainAxisSize: MainAxisSize.min,
         children: [
           if (InkTheme.maybeOf(context) != null)
-            SizedBox(
+            const SizedBox(
               width: 96,
               height: AppIconSize.display,
               child: InkIllustration(
-                slot: noFiltered
-                    ? 'bookshelf.novel.filtered'
-                    : 'bookshelf.novel.empty',
+                slot: 'bookshelf.novel.empty',
                 width: 96,
                 height: AppIconSize.display,
               ),
             )
           else
             Icon(
-              noFiltered ? Icons.check_circle_outline : Icons.favorite_border,
-              size: noFiltered ? AppIconSize.empty : AppIconSize.display,
+              AppGlyph.heart,
+              size: AppIconSize.display,
               color: cs.onSurfaceVariant,
             ),
           const SizedBox(height: AppSpacing.lg),
           Text(
-            noFiltered ? _noFilteredMessage(l10n) : l10n.novelEmptyShelf,
+            l10n.novelEmptyShelf,
             style: tt.titleMedium?.copyWith(color: cs.onSurfaceVariant),
           ),
-          if (!noFiltered) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              l10n.goFindSomething(l10n.novelTitle),
-              style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-            ),
-          ],
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            l10n.goFindSomething(l10n.novelTitle),
+            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+          ),
           const SizedBox(height: AppSpacing.lg),
           FilledButton.tonalIcon(
             onPressed: _refreshing
                 ? null
                 : () => unawaited(_load(silent: false, force: true)),
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(AppGlyph.refresh),
             label: Text(l10n.refreshButton),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNoUpdates(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (InkTheme.maybeOf(context) != null)
+            const SizedBox(
+              width: 80,
+              height: 48,
+              child: InkIllustration(
+                slot: 'bookshelf.novel.filtered',
+                width: 80,
+                height: 48,
+              ),
+            )
+          else
+            Icon(AppGlyph.caughtUp, size: 48, color: cs.onSurfaceVariant),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            _noFilteredMessage(l10n),
+            style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
           ),
         ],
       ),
@@ -703,10 +726,14 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     final filtered = _isFiltering
         ? _items.where(_matchesFilter).toList()
         : _items;
+    final skeletonCount = _loadingMore ? 6 : 0;
     return SliverPadding(
       padding: EdgeInsets.symmetric(horizontal: hp),
       sliver: SliverGrid(
         delegate: SliverChildBuilderDelegate((_, i) {
+          if (i >= filtered.length) {
+            return const ComicCardSkeleton();
+          }
           final entry = filtered[i];
           final state = _readState(entry);
           final heroTagBase = NovelHeroTags.base(
@@ -721,6 +748,8 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
                 heroTagBase: heroTagBase,
                 onTap: () => _openBook(entry.book, heroTagBase),
                 subtitle: entry.lastBrowseName,
+                compactMeta: true,
+                reserveSubtitleLine: true,
                 onLongPress: _removing.contains(entry.book.pathWord)
                     ? null
                     : () => unawaited(_confirmUncollect(entry.book)),
@@ -731,7 +760,7 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
                 const UnreadBadge(),
             ],
           );
-        }, childCount: filtered.length),
+        }, childCount: filtered.length + skeletonCount),
         gridDelegate: novelBookshelfGridDelegate(cardExtent),
       ),
     );
@@ -743,6 +772,7 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     final screenWidth = MediaQuery.sizeOf(context).width;
     final hp = ScreenLayout.horizontalPadding(screenWidth);
     final cardExtent = ScreenLayout.cardExtent(screenWidth);
+    final loadError = _loadError;
     return Scaffold(
       floatingActionButton: _showBackToTop
           ? BackToTopButton(onPressed: _scrollToTop)
@@ -751,7 +781,7 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
           ? SafeArea(
               child: NovelEmptyView(
                 message: l10n.novelCopyLoginRequired,
-                icon: Icons.person_outline,
+                icon: AppGlyph.profile,
                 action: FilledButton(
                   onPressed: _login,
                   child: Text(l10n.novelCopyLogin),
@@ -806,12 +836,14 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
                       const SliverToBoxAdapter(
                         child: LinearProgressIndicator(),
                       ),
-                    if (_failed && _items.isNotEmpty)
+                    if (loadError != null && _items.isNotEmpty)
                       SliverPadding(
                         padding: EdgeInsets.symmetric(horizontal: hp),
                         sliver: SliverToBoxAdapter(
                           child: InlineRetryNotice(
-                            message: _loadError ?? l10n.refreshFailed,
+                            message: loadError.isEmpty
+                                ? l10n.refreshFailed
+                                : loadError,
                             onRetry: () => unawaited(_load(force: true)),
                           ),
                         ),
@@ -827,24 +859,27 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
                           gridDelegate: novelBookshelfGridDelegate(cardExtent),
                         ),
                       )
-                    else if (_failed && _items.isEmpty)
+                    else if (loadError != null && _items.isEmpty)
                       SliverErrorRetryView(
-                        message: _loadError,
+                        icon: AppGlyph.cloudOff,
+                        message: loadError.isEmpty
+                            ? l10n.refreshFailed
+                            : l10n.refreshFailedDetail(loadError),
                         onRetry: () => unawaited(_load(force: true)),
                       )
                     else if (_items.isEmpty)
                       SliverFillRemaining(
-                        hasScrollBody: false,
+                        hasScrollBody: InkTheme.maybeOf(context) == null,
                         child: _buildEmptyState(context),
                       )
                     else if (_isFiltering && !_items.any(_matchesFilter))
                       SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: _buildEmptyState(context, noFiltered: true),
+                        hasScrollBody: InkTheme.maybeOf(context) == null,
+                        child: _buildNoUpdates(context),
                       )
                     else
                       _buildShelfGrid(hp, cardExtent),
-                    if (!_loading && _offset < _total)
+                    if (!_loading && _items.isNotEmpty && _offset < _total)
                       SliverToBoxAdapter(
                         child: LoadMoreFooter(
                           loading: _loadingMore,
@@ -856,8 +891,8 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
                           horizontalPadding: hp,
                         ),
                       ),
-                    const SliverPadding(
-                      padding: EdgeInsets.only(bottom: AppSpacing.xl),
+                    const SliverToBoxAdapter(
+                      child: BranchBottomSlack(extra: AppSpacing.xxl),
                     ),
                   ],
                 ),

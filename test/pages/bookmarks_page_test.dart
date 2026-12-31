@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kira/pages/bookmarks_page.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/bookmark_store.dart';
 import 'package:kira/utils/reading_history.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -384,10 +385,12 @@ void expectBookmarkResume(
   expect(side.style, BorderStyle.solid);
   expect(side.width, lessThanOrEqualTo(1));
   expect(side.color.a, greaterThan(0));
-  expect(
-    find.descendant(of: button, matching: find.byIcon(Icons.play_arrow)),
-    findsNothing,
-  );
+  for (final icon in [AppGlyph.play, Icons.play_arrow]) {
+    expect(
+      find.descendant(of: button, matching: find.byIcon(icon)),
+      findsNothing,
+    );
+  }
 
   final digits = find.descendant(
     of: button,

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';
@@ -19,7 +20,7 @@ class InkSortButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const icon = Icon(Icons.swap_vert, size: AppIconSize.md);
+    const icon = Icon(AppGlyph.sort, size: AppIconSize.md);
     final ink = InkTheme.maybeOf(context);
     if (ink == null) {
       return ActionChip(avatar: icon, label: Text(label), onPressed: onPressed);

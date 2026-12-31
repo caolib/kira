@@ -16,6 +16,7 @@ import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/comic_detail_page.dart';
 import 'package:kira/repositories/comic_detail_repository.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/app_storage.dart';
 import 'package:kira/utils/download_manager.dart';
 import 'package:kira/utils/reading_history.dart';
@@ -346,10 +347,7 @@ void main() {
     }
   }
 
-  final calendar = find.widgetWithIcon(
-    FilledButton,
-    Icons.calendar_month_outlined,
-  );
+  final calendar = find.widgetWithIcon(FilledButton, AppGlyph.calendar);
 
   Future<void> openTimeline(WidgetTester tester) async {
     await tester.tap(
@@ -381,11 +379,11 @@ void main() {
 
           final sortButton = find.widgetWithIcon(
             FilledButton,
-            Icons.arrow_upward,
+            AppGlyph.ascending,
           );
           final locateButton = find.widgetWithIcon(
             FilledButton,
-            Icons.location_searching,
+            AppGlyph.locateOff,
           );
           final cs = Theme.of(tester.element(sortButton)).colorScheme;
 
@@ -441,7 +439,7 @@ void main() {
           await tester.pumpAndSettle();
           final activeLocateButton = find.widgetWithIcon(
             FilledButton,
-            Icons.my_location,
+            AppGlyph.locate,
           );
           expectButton(activeLocateButton, active: true);
           expect(
@@ -455,7 +453,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(
-            find.widgetWithIcon(FilledButton, Icons.arrow_downward),
+            find.widgetWithIcon(FilledButton, AppGlyph.descending),
             findsOneWidget,
           );
           expect(tester.takeException(), isNull);
@@ -794,7 +792,7 @@ void main() {
   FilledButton collectButton(WidgetTester tester) =>
       tester.widget<FilledButton>(
         find.ancestor(
-          of: find.byIcon(Icons.favorite_border),
+          of: find.byIcon(AppGlyph.heart),
           matching: find.byWidgetPredicate((w) => w is FilledButton),
         ),
       );
@@ -807,7 +805,7 @@ void main() {
     expect(manga.queries, hasLength(2));
     manga.queries.last.complete({});
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.favorite_border));
+    await tester.tap(find.byIcon(AppGlyph.heart));
     await tester.pump();
     manga.toggles.single.complete();
     await tester.pumpAndSettle();
@@ -817,7 +815,7 @@ void main() {
 
     manga.queries.first.complete({});
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    expect(find.byIcon(AppGlyph.heartFilled), findsOneWidget);
     expect(await repo.loadFromCache(), isNull);
   });
 
@@ -862,7 +860,7 @@ void main() {
     delayed.complete();
     await tester.pump();
     expect(manga.queries, hasLength(count));
-    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    expect(find.byIcon(AppGlyph.heartFilled), findsOneWidget);
   });
 
   testWidgets('收藏提交期间刷新不以旧服务端值覆盖本次操作', (tester) async {
@@ -871,12 +869,12 @@ void main() {
     await openDetail(tester, manga);
     manga.queries.single.complete({});
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.favorite_border));
+    await tester.tap(find.byIcon(AppGlyph.heart));
     await tester.pump();
     await refresh(tester);
     if (!manga.queries.last.isCompleted) manga.queries.last.complete({});
     await tester.pump();
-    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    expect(find.byIcon(AppGlyph.heartFilled), findsOneWidget);
     expect(
       (await ComicDetailRepository(_pathWord).loadFromCache())?.isCollected,
       isFalse,
@@ -884,7 +882,7 @@ void main() {
     );
     manga.toggles.single.complete();
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    expect(find.byIcon(AppGlyph.heartFilled), findsOneWidget);
     expect(
       (await ComicDetailRepository(_pathWord).loadFromCache())?.isCollected,
       isTrue,
@@ -912,14 +910,14 @@ void main() {
     await tester.pumpWidget(const SizedBox());
 
     await openDetail(tester, manga, settle: false);
-    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    expect(find.byIcon(AppGlyph.heartFilled), findsOneWidget);
     manga.queries.last.complete({'collect': 1});
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
 
     await login('b');
     await openDetail(tester, manga, settle: false);
-    expect(find.byIcon(Icons.favorite), findsNothing);
+    expect(find.byIcon(AppGlyph.heartFilled), findsNothing);
     expect(collectButton(tester).onPressed, isNull);
     manga.queries.last.completeError(StateError('新账号查询失败'));
     await tester.pumpAndSettle();
@@ -945,7 +943,7 @@ void main() {
     expect(find.byKey(const ValueKey('comic_detail_refreshing')), findsNothing);
     manga.queries[1].complete({});
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    expect(find.byIcon(AppGlyph.heartFilled), findsOneWidget);
   });
 
   testWidgets('切换漫画账号重新查询收藏，旧账号失败不能回滚新收藏', (tester) async {
@@ -956,7 +954,7 @@ void main() {
     await openDetail(tester, manga);
     manga.queries.single.complete({});
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.favorite_border));
+    await tester.tap(find.byIcon(AppGlyph.heart));
     await tester.pump();
     await login('b');
     await tester.pump();
@@ -966,7 +964,7 @@ void main() {
     await tester.pumpAndSettle();
     manga.toggles.single.completeError(StateError('旧账号收藏失败'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    expect(find.byIcon(AppGlyph.heartFilled), findsOneWidget);
     expect(
       (await ComicDetailRepository(_pathWord).loadFromCache())?.isCollected,
       isTrue,
@@ -1317,7 +1315,7 @@ void main() {
         .dy;
     expect(top(201), lessThan(top(202)));
     await closeTimeline(tester);
-    expect(find.byIcon(Icons.arrow_downward), findsOneWidget);
+    expect(find.byIcon(AppGlyph.descending), findsOneWidget);
     expect(card(202).hitTestable(), findsOneWidget);
     expect(manga.offsets, [100, 200]);
     expect(manga.details, 1);

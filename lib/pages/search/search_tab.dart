@@ -302,7 +302,7 @@ class _SearchTabState extends State<_SearchTab>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SectionHeader(
-              icon: Icons.local_fire_department,
+              icon: AppGlyph.heat,
               title: l10n.hotSearchTitle,
               onTap: _toggleHotSearchExpanded,
               trailing: AnimatedRotation(
@@ -310,7 +310,7 @@ class _SearchTabState extends State<_SearchTab>
                 duration: const Duration(milliseconds: 180),
                 curve: Curves.easeInOutCubic,
                 child: Icon(
-                  Icons.keyboard_arrow_down_rounded,
+                  AppGlyph.expand,
                   size: AppIconSize.lg,
                   color: cs.onSurfaceVariant,
                 ),
@@ -364,12 +364,12 @@ class _SearchTabState extends State<_SearchTab>
                 hintText: l10n.searchHint(l10n.comicLabel),
                 leading: const Padding(
                   padding: EdgeInsets.only(left: AppSpacing.sm),
-                  child: Icon(Icons.search),
+                  child: Icon(AppGlyph.search),
                 ),
                 trailing: _hasSearchText || !_idle
                     ? [
                         IconButton(
-                          icon: const Icon(Icons.clear),
+                          icon: const Icon(AppGlyph.close),
                           tooltip: l10n.searchClearTooltip,
                           onPressed: _clearSearch,
                         ),
@@ -407,6 +407,7 @@ class _SearchTabState extends State<_SearchTab>
                           _buildHotKeywords(l10n, cs, hp),
                         if (_keywordsFailed)
                           SliverErrorRetryView(
+                            icon: AppGlyph.cloudOff,
                             message: _keywordsError == null
                                 ? null
                                 : NetworkError.message(_keywordsError!),
@@ -415,6 +416,7 @@ class _SearchTabState extends State<_SearchTab>
                       ],
                       if (!_idle && !_searching && _searchFailed)
                         SliverErrorRetryView(
+                          icon: AppGlyph.cloudOff,
                           message: _searchError == null
                               ? l10n.searchRequestFailed
                               : NetworkError.message(_searchError!),
@@ -443,7 +445,7 @@ class _SearchTabState extends State<_SearchTab>
                                     )
                                   else
                                     Icon(
-                                      Icons.search_off_rounded,
+                                      AppGlyph.noResults,
                                       size: AppIconSize.empty,
                                       color: cs.onSurfaceVariant,
                                     ),
@@ -520,7 +522,7 @@ class _SearchTabState extends State<_SearchTab>
                                   const SizedBox(height: AppSpacing.sm),
                                   OutlinedButton.icon(
                                     onPressed: () => _loadMore(retry: true),
-                                    icon: const Icon(Icons.refresh_rounded),
+                                    icon: const Icon(AppGlyph.refresh),
                                     label: Text(l10n.retryButton),
                                   ),
                                 ],

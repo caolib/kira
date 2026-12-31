@@ -16,6 +16,7 @@ import '../providers/app_providers.dart';
 import '../providers/novel_providers.dart';
 import '../providers/settings_providers.dart';
 import '../routing/app_router.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -579,6 +580,7 @@ class _NovelCommentsSheetState extends ConsumerState<NovelCommentsSheet> {
   Future<void> _showSettings() async {
     await showAppSheet<void>(
       context,
+      closeIcon: AppGlyph.close,
       title: AppLocalizations.of(context)!.comicCommentSettingsTooltip,
       avoidKeyboard: true,
       child: CommentSettingsPanel(
@@ -615,6 +617,7 @@ class _NovelCommentsSheetState extends ConsumerState<NovelCommentsSheet> {
           Column(
             children: [
               AppSheetHeader(
+                closeIcon: AppGlyph.close,
                 title: widget.replyId == null
                     ? l10n.chapterCommentsComment
                     : l10n.novelReplyTitle,
@@ -622,7 +625,7 @@ class _NovelCommentsSheetState extends ConsumerState<NovelCommentsSheet> {
                   IconButton(
                     tooltip: l10n.comicCommentSettingsTooltip,
                     onPressed: _showSettings,
-                    icon: const Icon(Icons.tune),
+                    icon: const Icon(AppGlyph.settings),
                     visualDensity: VisualDensity.compact,
                   ),
                 ],

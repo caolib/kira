@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_localizations.dart';
 import '../models/remote_notice.dart';
 import '../models/user_manager.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -16,6 +17,7 @@ import '../utils/network_error.dart';
 import '../utils/remote_notice_service.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/app_loading_indicator.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/notice_card.dart';
@@ -205,6 +207,7 @@ class _NoticeCenterPageState extends State<NoticeCenterPage> {
     await showAppSheet<void>(
       context,
       title: AppLocalizations.of(context)!.noticeSettingsTooltip,
+      closeIcon: AppGlyph.close,
       child: SettingSearchScope(
         targetId: searchTarget,
         child: StatefulBuilder(
@@ -219,7 +222,7 @@ class _NoticeCenterPageState extends State<NoticeCenterPage> {
                   id: 'notice.remoteNoticeTitle',
                   child: SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    secondary: const Icon(Icons.notifications_outlined),
+                    secondary: const Icon(AppGlyph.notifications),
                     title: Text(l10n.remoteNoticeTitle),
                     subtitle: Text(l10n.remoteNoticeDesc, style: tt.bodySmall),
                     value: _user.remoteNoticeEnabled,
@@ -243,18 +246,19 @@ class _NoticeCenterPageState extends State<NoticeCenterPage> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: AppBackButton.implied(context),
         title: Text(AppLocalizations.of(context)!.noticeCenterTitle),
         actions: [
           IconButton(
             tooltip: AppLocalizations.of(context)!.noticeSettingsTooltip,
             onPressed: _openNoticeSettings,
-            icon: const Icon(Icons.settings_outlined),
+            icon: const Icon(AppGlyph.gear),
           ),
           if (unreadCount > 0)
             IconButton(
               tooltip: AppLocalizations.of(context)!.noticeMarkAllReadTooltip,
               onPressed: _markAllSeen,
-              icon: const Icon(Icons.done_all_rounded),
+              icon: const Icon(AppGlyph.finished),
             ),
           IconButton(
             tooltip: AppLocalizations.of(context)!.noticeRefreshTooltip,
@@ -265,7 +269,7 @@ class _NoticeCenterPageState extends State<NoticeCenterPage> {
                     height: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.refresh_rounded),
+                : const Icon(AppGlyph.refresh),
           ),
         ],
       ),
@@ -288,7 +292,7 @@ class _NoticeCenterPageState extends State<NoticeCenterPage> {
         children: [
           SectionHeader(
             title: l10n.noticeAnnouncementsTitle,
-            icon: Icons.campaign_outlined,
+            icon: AppGlyph.campaignOutlined,
           ),
           const SizedBox(height: AppSpacing.sm),
           NoticeCard(
@@ -302,7 +306,7 @@ class _NoticeCenterPageState extends State<NoticeCenterPage> {
                   type: RemoteNoticeType.caution,
                   title: l10n.startupNoticeTitle,
                   trailing: Icon(
-                    Icons.chevron_right_rounded,
+                    AppGlyph.more,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                     size: AppIconSize.lg,
                   ),
@@ -313,7 +317,7 @@ class _NoticeCenterPageState extends State<NoticeCenterPage> {
           const SizedBox(height: AppSpacing.xxl),
           SectionHeader(
             title: l10n.noticeRemoteSectionTitle,
-            icon: Icons.notifications_outlined,
+            icon: AppGlyph.notifications,
           ),
           const SizedBox(height: AppSpacing.sm),
           ..._buildRemoteNotices(),
@@ -336,7 +340,7 @@ class _NoticeCenterPageState extends State<NoticeCenterPage> {
     if (error != null && _notices.isEmpty) {
       return [
         _NoticeEmptyState(
-          icon: Icons.error_outline_rounded,
+          icon: AppGlyph.errorOutline,
           title: error,
           actionLabel: AppLocalizations.of(context)!.retryButton,
           onAction: () => _load(refreshRemote: true),
@@ -347,7 +351,7 @@ class _NoticeCenterPageState extends State<NoticeCenterPage> {
     if (_notices.isEmpty) {
       return [
         _NoticeEmptyState(
-          icon: Icons.notifications_none_rounded,
+          icon: AppGlyph.notifications,
           title: AppLocalizations.of(context)!.noticeEmptyTitle,
           actionLabel: AppLocalizations.of(context)!.refreshButton,
           onAction: () => _load(refreshRemote: true),
@@ -459,9 +463,7 @@ class _NoticeFoldSection extends StatelessWidget {
               child: Row(
                 children: [
                   Icon(
-                    expanded
-                        ? Icons.keyboard_arrow_down_rounded
-                        : Icons.keyboard_arrow_right_rounded,
+                    expanded ? AppGlyph.expand : AppGlyph.more,
                     color: cs.onSurfaceVariant,
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -522,7 +524,7 @@ class _NoticeEmptyState extends StatelessWidget {
             const SizedBox(height: AppSpacing.lg),
             FilledButton.icon(
               onPressed: onAction,
-              icon: const Icon(Icons.refresh_rounded),
+              icon: const Icon(AppGlyph.refresh),
               label: Text(actionLabel),
             ),
           ],
@@ -665,7 +667,7 @@ class _NoticeContent extends StatelessWidget {
                   foregroundColor: style.accent,
                   iconColor: style.accent,
                 ),
-                icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                icon: const Icon(AppGlyph.openInNew, size: 18),
                 label: Text(AppLocalizations.of(context)!.noticeOpenLink),
               ),
             ),

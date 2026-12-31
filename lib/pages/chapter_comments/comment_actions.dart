@@ -18,6 +18,7 @@ extension _ChapterCommentActions on _ChapterCommentsSheetState {
 
     await showAppSheet<void>(
       context,
+      closeIcon: AppGlyph.close,
       title: l10n.chapterCommentsComment,
       child: Builder(
         builder: (sheetContext) {
@@ -202,7 +203,7 @@ extension _ChapterCommentActions on _ChapterCommentsSheetState {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.copy_outlined, size: 18),
+              const Icon(AppGlyph.copyText, size: 18),
               const SizedBox(width: AppSpacing.sm),
               Text(l10n.copyButton),
             ],
@@ -214,7 +215,7 @@ extension _ChapterCommentActions on _ChapterCommentsSheetState {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.add_comment_outlined, size: 18),
+              Icon(AppGlyph.addCommentOutlined, size: 18),
               SizedBox(width: AppSpacing.sm),
               Text('+1'),
             ],
@@ -227,7 +228,7 @@ extension _ChapterCommentActions on _ChapterCommentsSheetState {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.block_outlined, size: 18),
+                const Icon(AppGlyph.blockOutlined, size: 18),
                 const SizedBox(width: AppSpacing.sm),
                 Text(l10n.chapterCommentsBlockUser),
               ],

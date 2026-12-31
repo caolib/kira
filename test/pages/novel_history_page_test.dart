@@ -19,6 +19,7 @@ import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/providers/settings_providers.dart';
 import 'package:kira/repositories/epub_library.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/app_icon_sizes.dart';
 import 'package:kira/utils/novel_reading_store.dart';
 import 'package:kira/utils/reading_history.dart';
@@ -628,7 +629,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('新账号小说'), findsOneWidget);
     expect(find.text('已清空轻小说浏览记录'), findsNothing);
-    final clear = find.widgetWithIcon(IconButton, Icons.delete_outline);
+    final clear = find.widgetWithIcon(IconButton, AppGlyph.delete);
     expect(tester.widget<IconButton>(clear).onPressed, isNull);
     expect(h.api.calls, hasLength(2));
     newClear.complete();
@@ -1035,7 +1036,7 @@ void main() {
         expect(text.style?.color, cs.onSurfaceVariant);
         expect(text.maxLines, 1);
         expect(text.overflow, TextOverflow.ellipsis);
-        for (final iconData in [Icons.local_fire_department, Icons.schedule]) {
+        for (final iconData in [AppGlyph.heat, AppGlyph.recent]) {
           final icon = tester.widget<Icon>(find.byIcon(iconData));
           expect(icon.color, cs.onSurfaceVariant);
           expect(icon.size, AppIconSize.sm);

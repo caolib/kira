@@ -9,6 +9,7 @@ import 'package:kira/api/user/user_api.dart';
 import 'package:kira/models/comic_comment.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/comic_comments_sheet.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -399,8 +400,8 @@ void main() {
       await tester.pumpAndSettle();
 
       for (final (icon, hint) in [
-        (Icons.arrow_upward_rounded, '回到顶部'),
-        (Icons.keyboard_arrow_down_rounded, '关闭'),
+        (AppGlyph.ascending, '回到顶部'),
+        (AppGlyph.expand, '关闭'),
       ]) {
         final button = buttonFor(icon);
         expect(
@@ -426,9 +427,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final post = buttonFor(Icons.comment_outlined);
-      final top = buttonFor(Icons.arrow_upward_rounded);
-      final close = buttonFor(Icons.keyboard_arrow_down_rounded);
+      final post = buttonFor(AppGlyph.commentOutlined);
+      final top = buttonFor(AppGlyph.ascending);
+      final close = buttonFor(AppGlyph.expand);
       final cs = Theme.of(tester.element(post)).colorScheme;
       final postStyle = tester.widget<FilledButton>(post).style!;
       expect(postStyle.backgroundColor!.resolve({}), cs.primary);

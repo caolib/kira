@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import '../theme/app_glyph.dart';
 import 'app_hero.dart';
 
 /// Shared by the profile entry and the search page for the expand transition.
@@ -37,7 +38,7 @@ class SettingsSearchEntryBar extends StatelessWidget {
             child: AbsorbPointer(
               child: ExcludeFocus(
                 child: SearchBar(
-                  leading: const Icon(Icons.search_rounded),
+                  leading: const Icon(AppGlyph.search),
                   hintText: l10n.settingsSearchTitle,
                   elevation: const WidgetStatePropertyAll(0),
                   backgroundColor: const WidgetStatePropertyAll(

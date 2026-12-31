@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../l10n/app_localizations.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';
@@ -15,6 +16,7 @@ import '../utils/download_manager.dart' show LocalComicEntry;
 import '../utils/folder_opener.dart';
 import '../utils/network_error.dart';
 import '../utils/toast.dart';
+import 'app_back_button.dart';
 import 'app_loading_indicator.dart';
 import 'cover_selection_badge.dart';
 import 'fab_frame.dart';
@@ -53,7 +55,7 @@ class ComicLocalContentEntry implements LocalContentEntry {
       : _entry.info.comic.pathWord;
 
   @override
-  IconData get fallbackIcon => Icons.broken_image_outlined;
+  IconData get fallbackIcon => AppGlyph.brokenCover;
 }
 
 class LocalContentListPage extends StatefulWidget {
@@ -325,14 +327,14 @@ class _LocalContentListPageState extends State<LocalContentListPage> {
       onPressed: _deleting || items.isEmpty
           ? null
           : () => _toggleSelectAll(items),
-      icon: const Icon(Icons.select_all),
+      icon: const Icon(AppGlyph.selectAll),
       tooltip: l10n.selectAll,
     ),
     IconButton(
       onPressed: _deleting || _selectedPathWords.isEmpty
           ? null
           : _deleteSelected,
-      icon: const Icon(Icons.delete_outline),
+      icon: const Icon(AppGlyph.delete),
       tooltip: l10n.deleteButton,
     ),
     IconButton(
@@ -342,7 +344,7 @@ class _LocalContentListPageState extends State<LocalContentListPage> {
               _selectionMode = false;
               _selectedPathWords.clear();
             }),
-      icon: const Icon(Icons.close),
+      icon: const Icon(AppGlyph.close),
       tooltip: l10n.cancelButton,
     ),
   ];
@@ -407,7 +409,7 @@ class _LocalContentListPageState extends State<LocalContentListPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.download_done_outlined,
+                  AppGlyph.downloadDone,
                   size: 56,
                   color: cs.onSurfaceVariant,
                 ),
@@ -513,7 +515,7 @@ class _LocalContentListPageState extends State<LocalContentListPage> {
                   child: FloatingActionButton.extended(
                     heroTag: '${widget.heroTagPrefix}_open_folder',
                     onPressed: _openDownloadFolder,
-                    icon: const Icon(Icons.folder_open, size: 20),
+                    icon: const Icon(AppGlyph.folderOpen, size: 20),
                     label: Text(
                       l10n.openDownloadFolder,
                       style: const TextStyle(fontSize: 13),
@@ -535,6 +537,7 @@ class _LocalContentListPageState extends State<LocalContentListPage> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: AppBackButton.implied(context),
         title: Text(
           _selectionMode
               ? l10n.selectedItems(_selectedPathWords.length)
@@ -546,7 +549,7 @@ class _LocalContentListPageState extends State<LocalContentListPage> {
               onPressed: _deleting
                   ? null
                   : () => setState(() => _selectionMode = true),
-              icon: const Icon(Icons.checklist),
+              icon: const Icon(AppGlyph.checklist),
               tooltip: l10n.batchManage,
             ),
           if (_selectionMode) ..._selectionActions(items, l10n),

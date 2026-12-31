@@ -16,6 +16,7 @@ import '../l10n/app_localizations.dart';
 import '../models/network_settings.dart';
 import '../models/user_manager.dart';
 import '../providers/app_providers.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -29,6 +30,7 @@ import '../utils/network_proxy.dart';
 import '../utils/screen_layout.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/select_tile.dart';
 import '../widgets/setting_search_target.dart';
 import '../widgets/setting_tile_group.dart';
@@ -226,6 +228,7 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
 
     return Scaffold(
       appBar: AppBar(
+        leading: AppBackButton.implied(context),
         title: Text(l10n.networkTitle),
         actions: [
           SettingAnchor(
@@ -242,7 +245,7 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
                         color: cs.primary,
                       ),
                     )
-                  : const Icon(Icons.refresh_rounded),
+                  : const Icon(AppGlyph.refresh),
             ),
           ),
           const SizedBox(width: AppSpacing.xs),
@@ -348,7 +351,7 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
                   color: cs.primary,
                 ),
               )
-            : const Icon(Icons.bolt_rounded, size: 18),
+            : const Icon(AppGlyph.bolt, size: 18),
         label: Text(l10n.networkTestLatencyShort),
       ),
     );

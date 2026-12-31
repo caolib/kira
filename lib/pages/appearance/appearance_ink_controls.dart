@@ -76,7 +76,7 @@ class _InkStyleSamples extends StatelessWidget {
                         child: Padding(
                           padding: const EdgeInsets.all(3),
                           child: Icon(
-                            Icons.check_rounded,
+                            AppGlyph.check,
                             size: 18,
                             color: ink.onSolid,
                           ),

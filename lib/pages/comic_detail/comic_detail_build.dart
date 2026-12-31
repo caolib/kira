@@ -69,10 +69,7 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
                 ? null
                 : _showChapterTimeline,
             style: chapterListActionStyle(cs),
-            child: const Icon(
-              Icons.calendar_month_outlined,
-              size: AppIconSize.lg,
-            ),
+            child: const Icon(AppGlyph.calendar, size: AppIconSize.lg),
           ),
         ),
         _buildSortButton(cs),
@@ -119,7 +116,7 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
             onPressed: _savingAutoLocate ? null : _toggleAutoLocate,
             style: chapterListActionStyle(cs, active: enabled),
             child: Icon(
-              enabled ? Icons.my_location : Icons.location_searching,
+              enabled ? AppGlyph.locate : AppGlyph.locateOff,
               size: AppIconSize.lg,
             ),
           ),
@@ -137,7 +134,7 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
             ? AppLocalizations.of(context)!.sortReverse
             : AppLocalizations.of(context)!.sortNormal,
         child: Icon(
-          _reversed ? Icons.arrow_downward : Icons.arrow_upward,
+          _reversed ? AppGlyph.descending : AppGlyph.ascending,
           size: 20,
         ),
       ),
@@ -292,9 +289,7 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
                 ? _toggleDownloadSelectionMode
                 : null,
             icon: Icon(
-              _selectionMode
-                  ? Icons.close
-                  : Icons.download_for_offline_outlined,
+              _selectionMode ? AppGlyph.close : AppGlyph.download,
               size: 18,
             ),
             label: Text(
@@ -311,7 +306,7 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
             onPressed: comic.uuid == null || comic.uuid!.isEmpty
                 ? null
                 : _showComicComments,
-            icon: const Icon(Icons.forum_outlined, size: 18),
+            icon: const Icon(AppGlyph.comments, size: 18),
             label: Text(AppLocalizations.of(context)!.chapterCommentsComment),
             style: buttonStyle,
           ),
@@ -328,7 +323,7 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
                 : _toggleCollect,
             // 用爱心区分「收藏」（服务端）与右上角的「书签」（本地）。
             icon: Icon(
-              _isCollected ? Icons.favorite : Icons.favorite_border,
+              _isCollected ? AppGlyph.heartFilled : AppGlyph.heart,
               size: 18,
             ),
             label: Text(

@@ -17,6 +17,7 @@ import 'package:kira/pages/profile_page.dart';
 import 'package:kira/providers/epub_providers.dart';
 import 'package:kira/repositories/epub_library.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/app_update.dart';
 import 'package:kira/utils/novel_reading_store.dart';
@@ -424,7 +425,7 @@ void main() {
       MediaQuery.sizeOf(tester.element(find.byType(ProfilePage))).width,
       600,
     );
-    final networkTop = tester.getTopLeft(find.byIcon(Icons.dns_rounded)).dy;
+    final networkTop = tester.getTopLeft(find.byIcon(AppGlyph.network)).dy;
     final backupTop = tester.getTopLeft(find.text('备份与同步')).dy;
     final noticeTop = tester.getTopLeft(find.text('通知中心')).dy;
     final downloadTop = tester.getTopLeft(find.text('下载中心')).dy;
@@ -517,7 +518,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     expect(find.text('日志'), findsOneWidget);
-    expect(find.byIcon(Icons.bug_report_outlined), findsOneWidget);
+    expect(find.byIcon(AppGlyph.bugReportOutlined), findsOneWidget);
   });
 
   testWidgets('继续阅读漫画：名称可截断，页/总页进度留在副标题里', (tester) async {

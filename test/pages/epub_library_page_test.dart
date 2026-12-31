@@ -16,6 +16,7 @@ import 'package:kira/providers/local_bookshelf_providers.dart';
 import 'package:kira/repositories/epub_grouping_store.dart';
 import 'package:kira/repositories/epub_library.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/epub_import_fab.dart';
 import 'package:kira/widgets/novel_widgets.dart';
@@ -283,7 +284,7 @@ void main() {
     expect(
       tester
           .widget<IconButton>(
-            find.widgetWithIcon(IconButton, Icons.merge_outlined),
+            find.widgetWithIcon(IconButton, AppGlyph.mergeOutlined),
           )
           .onPressed,
       isNull,
@@ -400,7 +401,7 @@ void main() {
       _PickedFile('12.epub'),
     ];
     library.importGate = Completer<void>();
-    expect(find.byIcon(Icons.library_add_outlined), findsOneWidget);
+    expect(find.byIcon(AppGlyph.importBooks), findsOneWidget);
     await _chooseCopy(tester);
     await tester.pump();
     await tester.pump();
@@ -651,7 +652,7 @@ void main() {
     library.books.addAll([eighth, twelfth, _book, keep]);
     await _pumpLibrary(tester, library);
 
-    final delete = find.widgetWithIcon(IconButton, Icons.delete_outline);
+    final delete = find.widgetWithIcon(IconButton, AppGlyph.delete);
     await tester.longPress(find.text('系列'));
     await tester.pumpAndSettle();
     expect(find.text('导入 EPUB'), findsNothing);
@@ -660,17 +661,17 @@ void main() {
     await tester.tap(find.byTooltip('全选'));
     await tester.pumpAndSettle();
     expect(find.text('已选 3 部'), findsOneWidget);
-    expect(find.byIcon(Icons.check), findsNWidgets(3));
+    expect(find.byIcon(AppGlyph.check), findsNWidgets(3));
     await tester.tap(find.byTooltip('取消全选'));
     await tester.pumpAndSettle();
     expect(find.text('已选 0 部'), findsOneWidget);
-    expect(find.byIcon(Icons.circle_outlined), findsNWidgets(3));
+    expect(find.byIcon(AppGlyph.circle), findsNWidgets(3));
 
     await tester.tap(find.text('系列'));
     await tester.tap(find.text(_book.title));
     await tester.pumpAndSettle();
     expect(find.text('已选 2 部'), findsOneWidget);
-    expect(find.byIcon(Icons.check), findsNWidgets(2));
+    expect(find.byIcon(AppGlyph.check), findsNWidgets(2));
     await tester.tap(delete);
     await tester.pumpAndSettle();
     expect(find.textContaining('系列的所有已导入分卷都会删除'), findsOneWidget);
@@ -712,9 +713,7 @@ void main() {
     expect(library.deleted, [other.id]);
     expect(
       tester
-          .widget<IconButton>(
-            find.widgetWithIcon(IconButton, Icons.delete_outline),
-          )
+          .widget<IconButton>(find.widgetWithIcon(IconButton, AppGlyph.delete))
           .onPressed,
       isNull,
     );

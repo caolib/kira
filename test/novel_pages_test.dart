@@ -23,6 +23,7 @@ import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/providers/settings_providers.dart';
 import 'package:kira/repositories/novel_repository.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/novel_bookmark_store.dart';
 import 'package:kira/utils/novel_download_manager.dart';
 import 'package:kira/utils/novel_reading_store.dart';
@@ -567,7 +568,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.text('搜索命中'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.clear).first);
+    await tester.tap(find.byTooltip('清空搜索内容').first);
     await tester.pumpAndSettle();
     expect(find.text('测试小说'), findsOneWidget);
     expect(find.text('搜索命中'), findsNothing);
@@ -670,7 +671,7 @@ void main() {
     );
     // 图标与漫画详情页续读按钮一致。
     expect(
-      find.descendant(of: fab, matching: find.byIcon(Icons.play_arrow)),
+      find.descendant(of: fab, matching: find.byIcon(AppGlyph.play)),
       findsOneWidget,
     );
     expect(h.repository.detailCalls, 1);
@@ -1132,9 +1133,9 @@ void main() {
       expect(h.downloads.tasks, isEmpty);
       final center = find.widgetWithIcon(
         FloatingActionButton,
-        Icons.download_for_offline,
+        AppGlyph.downloadCenter,
       );
-      final read = find.widgetWithIcon(FloatingActionButton, Icons.play_arrow);
+      final read = find.widgetWithIcon(FloatingActionButton, AppGlyph.play);
       expect(center, findsOneWidget);
       expect(find.byTooltip('下载中心'), findsOneWidget);
       expect(tester.getRect(center).right, tester.getRect(read).right);
@@ -1443,7 +1444,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byKey(const ValueKey('novel-comment-parent')),
-        matching: find.byIcon(Icons.keyboard_arrow_down_rounded),
+        matching: find.byIcon(AppGlyph.expand),
       ),
     );
     await tester.pump();
@@ -1530,7 +1531,7 @@ void main() {
       expect(h.api.commentCalls, 1);
       expect(find.byType(TextField), findsNothing);
       expect(find.text('请先登录后再发表评论'), findsNothing);
-      await tester.tap(find.byIcon(Icons.comment_outlined));
+      await tester.tap(find.byIcon(AppGlyph.commentOutlined));
       await tester.pumpAndSettle();
       expect(h.loginCopyOnly, 'true');
       expect(h.api.postCalls, 0);
@@ -1572,7 +1573,7 @@ void main() {
         body: NovelCommentsSheet(bookUuid: 'book-uuid', bookName: '测试小说'),
       ),
     );
-    await tester.tap(find.byIcon(Icons.comment_outlined));
+    await tester.tap(find.byIcon(AppGlyph.commentOutlined));
     // 首屏仍在加载，不能等待无限循环的骨架动画。
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -1589,7 +1590,7 @@ void main() {
     h.api.comments = (_, _) async => _page<NovelComment>([]);
     h.user.switchAccount('copy-b');
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.comment_outlined));
+    await tester.tap(find.byIcon(AppGlyph.commentOutlined));
     await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller?.text,
@@ -1616,7 +1617,7 @@ void main() {
     expect(find.text('历史评论'), findsOneWidget);
     final commentButton = tester.widget<FilledButton>(
       find.ancestor(
-        of: find.byIcon(Icons.comment_outlined),
+        of: find.byIcon(AppGlyph.commentOutlined),
         matching: find.byType(FilledButton),
       ),
     );
@@ -1642,7 +1643,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsNothing);
-    await tester.tap(find.byIcon(Icons.comment_outlined));
+    await tester.tap(find.byIcon(AppGlyph.commentOutlined));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '离线评论');
     await tester.pump();

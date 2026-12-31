@@ -278,12 +278,12 @@ class _CommentSettingsPanelState extends State<CommentSettingsPanel> {
                   segments: [
                     ButtonSegment(
                       value: true,
-                      icon: const Icon(Icons.dashboard_outlined),
+                      icon: const Icon(AppGlyph.dashboardOutlined),
                       label: Text(l10n.commentSettingsCompactLayout),
                     ),
                     ButtonSegment(
                       value: false,
-                      icon: const Icon(Icons.view_agenda_outlined),
+                      icon: const Icon(AppGlyph.viewAgendaOutlined),
                       label: Text(l10n.commentSettingsListLayout),
                     ),
                   ],
@@ -415,7 +415,7 @@ class _CommentSettingsPanelState extends State<CommentSettingsPanel> {
                 return ReaderSettingsFold(
                   key: const ValueKey('comment-settings-ai-fold'),
                   title: l10n.commentSettingsAiSummarySection,
-                  icon: Icons.auto_awesome_outlined,
+                  icon: AppGlyph.recommended,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -617,7 +617,7 @@ class _CommentSettingsPanelState extends State<CommentSettingsPanel> {
                                       if (p.isBuiltIn &&
                                           zhipu.isPresetModified(p.id))
                                         Icon(
-                                          Icons.edit_note,
+                                          AppGlyph.editNote,
                                           size: 16,
                                           color: cs.primary,
                                         ),
@@ -633,7 +633,7 @@ class _CommentSettingsPanelState extends State<CommentSettingsPanel> {
                                   ),
                                   trailing: IconButton(
                                     icon: const Icon(
-                                      Icons.edit_outlined,
+                                      AppGlyph.editOutlined,
                                       size: 20,
                                     ),
                                     tooltip: AppLocalizations.of(
@@ -654,7 +654,7 @@ class _CommentSettingsPanelState extends State<CommentSettingsPanel> {
                         Align(
                           alignment: Alignment.centerLeft,
                           child: TextButton.icon(
-                            icon: const Icon(Icons.add, size: 18),
+                            icon: const Icon(AppGlyph.add, size: 18),
                             label: Text(
                               AppLocalizations.of(
                                 context,
@@ -757,7 +757,7 @@ class _CommentSettingsPanelState extends State<CommentSettingsPanel> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
-                  icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                  icon: const Icon(AppGlyph.deleteSweepOutlined, size: 18),
                   label: Text(
                     AppLocalizations.of(context)!.commentSettingsClearBlacklist,
                   ),
@@ -795,7 +795,7 @@ class _BlockedUserTile extends StatelessWidget {
         tooltip: AppLocalizations.of(
           context,
         )!.commentSettingsRemoveFromBlacklist,
-        icon: const Icon(Icons.remove_circle_outline, size: 22),
+        icon: const Icon(AppGlyph.removeCircleOutline, size: 22),
         color: cs.error,
         onPressed: onRemove,
       ),
@@ -891,7 +891,10 @@ class _BlockwordsEditorState extends State<_BlockwordsEditor> {
               ),
             ),
             const SizedBox(width: 8),
-            IconButton.filled(onPressed: _addWord, icon: const Icon(Icons.add)),
+            IconButton.filled(
+              onPressed: _addWord,
+              icon: const Icon(AppGlyph.add),
+            ),
           ],
         ),
         if (_words.isNotEmpty) ...[
@@ -911,7 +914,7 @@ class _BlockwordsEditorState extends State<_BlockwordsEditor> {
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+              icon: const Icon(AppGlyph.deleteSweepOutlined, size: 18),
               label: Text(l10n.commentSettingsClearBlockwords),
               style: TextButton.styleFrom(foregroundColor: cs.error),
               onPressed: widget.onClear,

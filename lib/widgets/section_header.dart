@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -58,7 +59,7 @@ class SectionHeader extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(l10n.moreButton),
-                const Icon(Icons.chevron_right, size: AppIconSize.md),
+                const Icon(AppGlyph.more, size: AppIconSize.md),
               ],
             ),
           );

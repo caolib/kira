@@ -12,7 +12,7 @@ extension _CacheSectionLoad on _CacheManagementPageState {
         cacheKey: _CacheManagementPageState._readerImageCacheKey,
         label: l10n.cacheReaderImageLabel,
         description: l10n.cacheReaderImageDesc,
-        icon: Icons.menu_book_outlined,
+        icon: AppGlyph.comic,
       ),
       await _buildFileCacheSection(
         tempDir: tempDir,
@@ -20,7 +20,7 @@ extension _CacheSectionLoad on _CacheManagementPageState {
         cacheKey: NovelIllustrationCache.cacheKey,
         label: l10n.cacheNovelIllustrationLabel,
         description: l10n.cacheNovelIllustrationDesc,
-        icon: Icons.collections_outlined,
+        icon: AppGlyph.collectionsOutlined,
       ),
       await _buildFileCacheSection(
         tempDir: tempDir,
@@ -28,7 +28,7 @@ extension _CacheSectionLoad on _CacheManagementPageState {
         cacheKey: DefaultCacheManager.key,
         label: l10n.cacheDefaultImageLabel,
         description: l10n.cacheDefaultImageDesc,
-        icon: Icons.image_outlined,
+        icon: AppGlyph.image,
       ),
     ];
   }
@@ -43,7 +43,7 @@ extension _CacheSectionLoad on _CacheManagementPageState {
       cacheKey: FileNovelCacheStore.directoryName,
       label: l10n.cacheNovelTextLabel,
       description: l10n.cacheNovelTextDesc,
-      icon: Icons.auto_stories_outlined,
+      icon: AppGlyph.novel,
     );
   }
 

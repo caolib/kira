@@ -80,7 +80,7 @@ class _ComicBrowseHistoryCard extends StatelessWidget {
       cover: _hero(
         heroTagBase,
         ComicHeroTags.cover,
-        _HistoryCover(imageUrl: comic.cover, icon: Icons.image),
+        _HistoryCover(imageUrl: comic.cover, icon: AppGlyph.image),
       ),
       title: comic.name,
       subtitle: authors.isEmpty ? null : authors.join(' / '),
@@ -91,12 +91,12 @@ class _ComicBrowseHistoryCard extends StatelessWidget {
           : comic.lastChapterName,
       metadata: [
         _HistoryMetaItem(
-          icon: Icons.local_fire_department,
+          icon: AppGlyph.heat,
           label: _BrowseHistoryPageState.formatPopular(context, comic.popular),
         ),
         if (comic.datetimeUpdated != null)
           _HistoryMetaItem(
-            icon: Icons.schedule,
+            icon: AppGlyph.recent,
             label: AppLocalizations.of(context)!.browseHistoryUpdatedAt(
               TimeFormat.relativeOf(
                 comic.datetimeUpdated!,
@@ -242,7 +242,7 @@ class _HistoryCardShell extends StatelessWidget {
               const SizedBox(width: AppSpacing.md),
               Expanded(child: textColumn),
               const SizedBox(width: AppSpacing.sm),
-              Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+              Icon(AppGlyph.more, color: cs.onSurfaceVariant),
             ],
           ),
         ),
@@ -278,7 +278,7 @@ class _HistoryCover extends StatelessWidget {
             color: cs.surfaceContainerHighest,
             child: Center(
               child: Icon(
-                Icons.broken_image,
+                AppGlyph.brokenCover,
                 color: cs.onSurfaceVariant,
                 size: 28,
               ),

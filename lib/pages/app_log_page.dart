@@ -6,11 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/app_localizations.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/toast.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/app_loading_indicator.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/error_retry_view.dart';
@@ -201,6 +203,7 @@ class _AppLogPageState extends State<AppLogPage> {
     showAppSheet<void>(
       context,
       title: AppLocalizations.of(context)!.appLogSettingsTitle,
+      closeIcon: AppGlyph.close,
       child: SettingSearchScope(
         targetId: searchTarget,
         child: ValueListenableBuilder<int>(
@@ -222,7 +225,10 @@ class _AppLogPageState extends State<AppLogPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.errorLogTitle)),
+      appBar: AppBar(
+        leading: AppBackButton.implied(context),
+        title: Text(l10n.errorLogTitle),
+      ),
       body: Column(
         children: [
           _LogFilterPanel(
@@ -251,6 +257,7 @@ class _AppLogPageState extends State<AppLogPage> {
                 // 一切正常，用户拿不到任何可提供的证据。
                 if (snapshot.hasError) {
                   return ErrorRetryView(
+                    icon: AppGlyph.cloudOff,
                     message: '${snapshot.error}',
                     onRetry: () => unawaited(_retry()),
                   );
@@ -284,7 +291,7 @@ class _AppLogPageState extends State<AppLogPage> {
                       children: [
                         const SizedBox(height: 96),
                         Icon(
-                          Icons.check_circle_outline_rounded,
+                          AppGlyph.checkCircle,
                           size: 48,
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
@@ -396,7 +403,7 @@ class _LogSettingsPanelState extends State<_LogSettingsPanel> {
                   id: 'log.appLogRecordLogs',
                   child: SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    secondary: const Icon(Icons.fact_check_outlined),
+                    secondary: const Icon(AppGlyph.factCheckOutlined),
                     title: Text(l10n.appLogRecordLogs),
                     value: _loggingEnabled,
                     onChanged: (value) {
@@ -409,18 +416,20 @@ class _LogSettingsPanelState extends State<_LogSettingsPanel> {
                   id: 'log.appLogLevel',
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.tune_rounded),
+                    leading: const Icon(AppGlyph.settings),
                     title: Text(l10n.appLogLevel),
                     trailing: SelectTile<AppLogLevel>(
+                      arrowIcon: AppGlyph.expand,
+                      checkIcon: AppGlyph.check,
                       value: _minimumLevel,
                       foregroundColor: _levelColor(context, _minimumLevel),
-                      leadingIcon: _levelIcon(_minimumLevel),
+                      leadingIcon: _levelGlyph(_minimumLevel),
                       items: [
                         for (final level in AppLogLevel.values)
                           SelectItem(
                             level,
                             level.displayName(l10n),
-                            icon: _levelIcon(level),
+                            icon: _levelGlyph(level),
                             color: _levelColor(context, level),
                           ),
                       ],
@@ -488,12 +497,12 @@ class _LogFilterPanel extends StatelessWidget {
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 isDense: true,
-                prefixIcon: const Icon(Icons.search_rounded),
+                prefixIcon: const Icon(AppGlyph.search),
                 suffixIcon: searchQuery.isEmpty
                     ? null
                     : IconButton(
                         tooltip: l10n.aiConfigClear,
-                        icon: const Icon(Icons.clear_rounded),
+                        icon: const Icon(AppGlyph.close),
                         onPressed: () {
                           controller.clear();
                           onSearchChanged('');
@@ -512,44 +521,46 @@ class _LogFilterPanel extends StatelessWidget {
                 IconButton(
                   tooltip: l10n.settingsTooltip,
                   onPressed: onSettings,
-                  icon: const Icon(Icons.settings_rounded),
+                  icon: const Icon(AppGlyph.gear),
                 ),
                 IconButton(
                   tooltip: l10n.refreshButton,
                   onPressed: onRefresh,
-                  icon: const Icon(Icons.refresh_rounded),
+                  icon: const Icon(AppGlyph.refresh),
                 ),
                 IconButton(
                   tooltip: l10n.appLogExportTooltip,
                   onPressed: exporting ? null : onExport,
-                  icon: const Icon(Icons.save_alt_rounded),
+                  icon: const Icon(AppGlyph.download),
                 ),
                 IconButton(
                   tooltip: l10n.appLogClearLogsTooltip,
                   onPressed: clearing ? null : onClear,
-                  icon: const Icon(Icons.delete_outline_rounded),
+                  icon: const Icon(AppGlyph.delete),
                 ),
                 const Spacer(),
                 // 等级沿用卡片图标那套颜色，菜单项与胶囊保持一致。
                 SelectTile<AppLogLevel?>(
+                  arrowIcon: AppGlyph.expand,
+                  checkIcon: AppGlyph.check,
                   value: levelFilter,
                   foregroundColor: levelFilter == null
                       ? cs.onSurfaceVariant
                       : _levelColor(context, levelFilter!),
                   leadingIcon: levelFilter == null
-                      ? Icons.layers_rounded
-                      : _levelIcon(levelFilter!),
+                      ? AppGlyph.layersOutlined
+                      : _levelGlyph(levelFilter!),
                   items: [
                     SelectItem(
                       null,
                       l10n.appLogAllLevels,
-                      icon: Icons.layers_rounded,
+                      icon: AppGlyph.layersOutlined,
                     ),
                     for (final level in AppLogLevel.values)
                       SelectItem(
                         level,
                         level.displayName(l10n),
-                        icon: _levelIcon(level),
+                        icon: _levelGlyph(level),
                         color: _levelColor(context, level),
                       ),
                   ],
@@ -581,7 +592,7 @@ class _LogDisabledView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.visibility_off_outlined, size: 48, color: cs.outline),
+            Icon(AppGlyph.visibilityOff, size: 48, color: cs.outline),
             const SizedBox(height: AppSpacing.lg),
             Text(
               l10n.appLogDisabledTitle,
@@ -621,7 +632,7 @@ class _LogDisabledBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.visibility_off_outlined, size: 18, color: cs.outline),
+          Icon(AppGlyph.visibilityOff, size: 18, color: cs.outline),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
@@ -682,7 +693,7 @@ class _LogEntryCardState extends State<_LogEntryCard> {
       color: cs.surfaceBright,
       child: ExpansionTile(
         leading: Icon(
-          _levelIcon(entry.level),
+          _levelGlyph(entry.level),
           color: _levelColor(context, entry.level),
         ),
         onExpansionChanged: (expanded) => setState(() => _expanded = expanded),
@@ -717,7 +728,7 @@ class _LogEntryCardState extends State<_LogEntryCard> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.copy_rounded, size: 20),
+                  : const Icon(AppGlyph.copyText, size: 20),
             ),
           ),
           if (entry.context.isNotEmpty) ...[
@@ -777,12 +788,12 @@ class _LogTextBlock extends StatelessWidget {
   }
 }
 
-IconData _levelIcon(AppLogLevel level) {
+IconData _levelGlyph(AppLogLevel level) {
   return switch (level) {
-    AppLogLevel.debug => Icons.bug_report_outlined,
-    AppLogLevel.info => Icons.info_outline_rounded,
-    AppLogLevel.warning => Icons.warning_amber_rounded,
-    AppLogLevel.error => Icons.error_outline_rounded,
+    AppLogLevel.debug => AppGlyph.bugReportOutlined,
+    AppLogLevel.info => AppGlyph.about,
+    AppLogLevel.warning => AppGlyph.warning,
+    AppLogLevel.error => AppGlyph.errorOutline,
   };
 }
 

@@ -10,6 +10,7 @@ import '../l10n/app_localizations.dart';
 import '../models/copy_account_store.dart';
 import '../models/user_manager.dart';
 import '../routing/app_router.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -19,6 +20,7 @@ import '../utils/copy_signature.dart';
 import '../utils/network_error.dart';
 import '../utils/toast.dart';
 import '../widgets/account_avatar.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/login_node_status.dart';
 import '../widgets/setting_tile_group.dart';
 import 'register_page.dart' show RegisterPrefill;
@@ -472,7 +474,7 @@ class _LoginPageState extends State<LoginPage> {
                       onChanged: (value) => tokenDraft = value,
                       decoration: InputDecoration(
                         labelText: l10n.profileTokenLabel,
-                        prefixIcon: const Icon(Icons.key),
+                        prefixIcon: const Icon(AppGlyph.accessKey),
                         hintText: l10n.profileTokenHint,
                         border: OutlineInputBorder(borderRadius: AppRadius.mdR),
                       ),
@@ -530,6 +532,7 @@ class _LoginPageState extends State<LoginPage> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: AppBackButton.implied(context),
         title: Text(
           widget.copyOnly ? l10n.copyAccountLoginTitle : l10n.profileLoginTitle,
         ),
@@ -537,7 +540,7 @@ class _LoginPageState extends State<LoginPage> {
           IconButton(
             tooltip: l10n.profileTokenLoginEntry,
             onPressed: _loading ? null : _showTokenLoginDialog,
-            icon: const Icon(Icons.key),
+            icon: const Icon(AppGlyph.accessKey),
           ),
         ],
       ),
@@ -635,7 +638,7 @@ class _LoginPageState extends State<LoginPage> {
                       : 'official-register-hotmanga',
                 ),
                 onPressed: _loading ? null : _openOfficialRegister,
-                icon: const Icon(Icons.open_in_new, size: 16),
+                icon: const Icon(AppGlyph.openInNew, size: 16),
                 label: Text(l10n.loginGoOfficialRegister),
               ),
             ],
@@ -660,12 +663,12 @@ class _LoginPageState extends State<LoginPage> {
         ButtonSegment(
           value: false,
           label: Text(l10n.profileHotCredentialLabel),
-          icon: const Icon(Icons.phone_android, size: 18),
+          icon: const Icon(AppGlyph.phone, size: 18),
         ),
         ButtonSegment(
           value: true,
           label: Text(l10n.profileCopyCredentialLabel),
-          icon: const Icon(Icons.language, size: 18),
+          icon: const Icon(AppGlyph.region, size: 18),
         ),
       ],
       selected: {_useCopyLogin},
@@ -716,7 +719,7 @@ class _LoginPageState extends State<LoginPage> {
         focusNode: _usernameFocus,
         decoration: InputDecoration(
           labelText: l10n.profileUsernameLabel,
-          prefixIcon: const Icon(Icons.person_outline),
+          prefixIcon: const Icon(AppGlyph.profile),
           border: OutlineInputBorder(borderRadius: AppRadius.mdR),
         ),
         textInputAction: TextInputAction.next,
@@ -730,9 +733,9 @@ class _LoginPageState extends State<LoginPage> {
         obscureText: _obscure,
         decoration: InputDecoration(
           labelText: l10n.profilePasswordLabel,
-          prefixIcon: const Icon(Icons.lock_outline),
+          prefixIcon: const Icon(AppGlyph.lockOutline),
           suffixIcon: IconButton(
-            icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
+            icon: Icon(_obscure ? AppGlyph.visibilityOff : AppGlyph.visibility),
             onPressed: () => setState(() => _obscure = !_obscure),
           ),
           border: OutlineInputBorder(borderRadius: AppRadius.mdR),
@@ -776,11 +779,7 @@ class _LoginWarningBox extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.warning_amber_outlined,
-            size: AppIconSize.lg,
-            color: warning,
-          ),
+          Icon(AppGlyph.warning, size: AppIconSize.lg, color: warning),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(message, style: tt.bodySmall?.copyWith(color: warning)),

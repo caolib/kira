@@ -20,7 +20,7 @@ extension _BookshelfGrids on _BookshelfPageState {
               ),
             )
           else
-            Icon(Icons.favorite_border, size: 64, color: cs.onSurfaceVariant),
+            Icon(AppGlyph.heart, size: 64, color: cs.onSurfaceVariant),
           const SizedBox(height: AppSpacing.lg),
           Text(
             l10n.bookshelfEmpty,
@@ -34,7 +34,7 @@ extension _BookshelfGrids on _BookshelfPageState {
           const SizedBox(height: AppSpacing.lg),
           FilledButton.tonalIcon(
             onPressed: _load,
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(AppGlyph.refresh),
             label: Text(l10n.refreshButton),
           ),
         ],
@@ -68,11 +68,7 @@ extension _BookshelfGrids on _BookshelfPageState {
               ),
             )
           else
-            Icon(
-              Icons.check_circle_outline,
-              size: 48,
-              color: cs.onSurfaceVariant,
-            ),
+            Icon(AppGlyph.caughtUp, size: 48, color: cs.onSurfaceVariant),
           const SizedBox(height: AppSpacing.md),
           Text(
             _noFilteredMessage(l10n),

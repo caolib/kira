@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/download_manager.dart';
 import 'package:kira/utils/novel_download_manager.dart';
 import 'package:kira/widgets/app_sheet.dart';
@@ -48,7 +49,7 @@ void main() {
         ),
       );
       final locations = find.ancestor(
-        of: find.byIcon(Icons.folder_open_outlined),
+        of: find.byIcon(AppGlyph.folderOpen),
         matching: find.byType(ListTile),
       );
       expect(locations, findsNWidgets(2));

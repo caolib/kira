@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../l10n/app_localizations.dart';
 import '../../repositories/epub_library.dart';
 import '../../routing/app_router.dart';
+import '../../theme/app_glyph.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_status_colors.dart';
 import '../../utils/toast.dart';
@@ -39,13 +40,13 @@ Future<EpubImportMode?> chooseEpubImportMode(
         title: Text(l10n.epubImportMode),
         children: [
           ListTile(
-            leading: const Icon(Icons.copy_outlined),
+            leading: const Icon(AppGlyph.copyText),
             title: Text(l10n.epubImportCopy),
             subtitle: Text(l10n.epubImportCopyDetail),
             onTap: () => Navigator.pop(context, EpubImportMode.copy),
           ),
           ListTile(
-            leading: const Icon(Icons.link),
+            leading: const Icon(AppGlyph.link),
             title: Text(l10n.epubImportLink),
             subtitle: Text(l10n.epubImportLinkDetail),
             onTap: () => Navigator.pop(context, EpubImportMode.link),

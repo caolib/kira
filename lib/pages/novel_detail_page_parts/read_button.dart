@@ -49,7 +49,7 @@ extension _NovelDetailReadButtonPart on _NovelDetailPageState {
                   horizontal: AppSpacing.lg,
                 ),
                 extendedIconLabelSpacing: AppSpacing.sm,
-                icon: const Icon(Icons.play_arrow, size: AppIconSize.lg),
+                icon: const Icon(AppGlyph.play, size: AppIconSize.lg),
                 label: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: labelWidth),
                   // 单行：卷名 · 百分比，超长省略，不再折成两行。

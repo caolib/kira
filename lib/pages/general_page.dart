@@ -5,6 +5,7 @@ import '../api/api_client.dart';
 import '../l10n/app_localizations.dart';
 import '../models/user_manager.dart';
 import '../routing/app_router.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
@@ -101,7 +102,7 @@ class _GeneralPageState extends State<GeneralPage> {
       SettingAnchor(
         id: 'general.bannerVisibleTitle',
         child: SettingsSwitchTile(
-          secondary: const Icon(Icons.view_carousel_outlined),
+          secondary: const Icon(AppGlyph.viewCarouselOutlined),
           title: Text(l10n.bannerVisibleTitle),
           value: _user.bannerVisible,
           onChanged: _user.setBannerVisible,
@@ -110,7 +111,7 @@ class _GeneralPageState extends State<GeneralPage> {
       SettingAnchor(
         id: 'general.autoCheckClipboardSharedLinksTitle',
         child: SettingsSwitchTile(
-          secondary: const Icon(Icons.content_paste_search_rounded),
+          secondary: const Icon(AppGlyph.contentPasteSearchRounded),
           title: Text(l10n.autoCheckClipboardSharedLinksTitle),
           value: _user.general.autoCheckClipboardSharedLinks,
           onChanged: _user.general.setAutoCheckClipboardSharedLinks,
@@ -119,7 +120,7 @@ class _GeneralPageState extends State<GeneralPage> {
       SettingAnchor(
         id: 'general.backExitConfirmTitle',
         child: SettingsSwitchTile(
-          secondary: const Icon(Icons.exit_to_app_rounded),
+          secondary: const Icon(AppGlyph.exitToAppRounded),
           title: Text(l10n.backExitConfirmTitle),
           value: _user.theme.backExitConfirm,
           onChanged: _user.theme.setBackExitConfirm,
@@ -128,7 +129,7 @@ class _GeneralPageState extends State<GeneralPage> {
       SettingAnchor(
         id: 'general.novelTitle',
         child: SettingsSwitchTile(
-          secondary: const Icon(Icons.auto_stories_outlined),
+          secondary: const Icon(AppGlyph.novel),
           title: Text(l10n.novelTitle),
           value: _user.showNovel,
           onChanged: _user.theme.setShowNovel,
@@ -137,9 +138,11 @@ class _GeneralPageState extends State<GeneralPage> {
       SettingAnchor(
         id: 'general.languageTitle',
         child: SettingsChoiceTile(
-          leading: const Icon(Icons.language_rounded),
+          leading: const Icon(AppGlyph.region),
           title: Text(l10n.languageTitle),
           trailing: SelectTile<String>(
+            arrowIcon: AppGlyph.expand,
+            checkIcon: AppGlyph.check,
             value: _user.locale,
             items: [
               SelectItem('', l10n.languageSystem),
@@ -153,9 +156,9 @@ class _GeneralPageState extends State<GeneralPage> {
       SettingAnchor(
         id: 'general.cacheManagementTitle',
         child: ListTile(
-          leading: const Icon(Icons.storage_rounded),
+          leading: const Icon(AppGlyph.storageRounded),
           title: Text(l10n.cacheManagementTitle),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const Icon(AppGlyph.more),
           onTap: () => context.pushNamed(AppRoutes.cacheManagement),
         ),
       ),
@@ -164,9 +167,9 @@ class _GeneralPageState extends State<GeneralPage> {
       SettingAnchor(
         id: 'general.aiConfigTitle',
         child: ListTile(
-          leading: const Icon(Icons.smart_toy_outlined),
+          leading: const Icon(AppGlyph.smartToyOutlined),
           title: Text(l10n.aiConfigTitle),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const Icon(AppGlyph.more),
           onTap: () => context.pushNamed(AppRoutes.aiConfig),
         ),
       ),
@@ -174,9 +177,7 @@ class _GeneralPageState extends State<GeneralPage> {
     final reset = SettingAnchor(
       id: 'general.resetAppTitle',
       child: ListTile(
-        leading: Icon(
-          ink == null ? Icons.restart_alt_rounded : Icons.warning_amber_rounded,
-        ),
+        leading: const Icon(AppGlyph.reset),
         title: Text(l10n.resetAppTitle),
         trailing: _resetting
             ? const SizedBox(
@@ -184,7 +185,7 @@ class _GeneralPageState extends State<GeneralPage> {
                 height: 18,
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
-            : const Icon(Icons.chevron_right),
+            : const Icon(AppGlyph.more),
         onTap: _resetting ? null : _resetApp,
       ),
     );

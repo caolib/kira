@@ -44,7 +44,7 @@ class _FileCacheSectionCard extends StatelessWidget {
               subtitle: Text(subtitle, style: tt.bodySmall),
               trailing: FilledButton.tonalIcon(
                 onPressed: section.isEmpty ? null : onClear,
-                icon: const Icon(Icons.cleaning_services_rounded),
+                icon: const Icon(AppGlyph.cleaningServicesRounded),
                 label: Text(l10n.cacheClearButton),
               ),
             ),
@@ -88,19 +88,19 @@ class _FontCacheSectionCard extends StatelessWidget {
               ),
               title: Text(section.label),
               subtitle: Text(subtitle, style: tt.bodySmall),
-              trailing: const Icon(Icons.font_download_outlined),
+              trailing: const Icon(AppGlyph.fontDownloadOutlined),
             )
           : ExpansionTile(
               shape: const Border(),
               collapsedShape: const Border(),
-              leading: const Icon(Icons.font_download_outlined),
+              leading: const Icon(AppGlyph.fontDownloadOutlined),
               title: Text(section.label),
               subtitle: Text(subtitle, style: tt.bodySmall),
               children: [
                 const Divider(height: 1),
                 for (final font in section.fonts)
                   ListTile(
-                    leading: const Icon(Icons.text_fields),
+                    leading: const Icon(AppGlyph.textFields),
                     title: Text(font.name),
                     trailing: Text(
                       _FontCacheSectionCard._formatFileSize(font.sizeBytes),
@@ -114,7 +114,7 @@ class _FontCacheSectionCard extends StatelessWidget {
                       const Spacer(),
                       FilledButton.icon(
                         onPressed: section.isEmpty ? null : onClear,
-                        icon: const Icon(Icons.delete_outline_rounded),
+                        icon: const Icon(AppGlyph.delete),
                         label: Text(l10n.deleteButton),
                       ),
                     ],

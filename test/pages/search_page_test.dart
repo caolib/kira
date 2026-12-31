@@ -10,6 +10,7 @@ import 'package:kira/models/comic.dart' as m;
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/home_page.dart' show ComicCard;
 import 'package:kira/repositories/search_init_repository.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/app_storage.dart';
 import 'package:kira/widgets/error_retry_view.dart';
@@ -104,7 +105,7 @@ bool _sourceToggleShows(WidgetTester tester, String label) => find
     .isNotEmpty;
 
 Finder get _sourceToggle => find.ancestor(
-  of: find.byIcon(Icons.swap_horiz),
+  of: find.byIcon(AppGlyph.switchSource),
   matching: find.byType(FilledButton),
 );
 
@@ -198,6 +199,7 @@ void main() {
       await pumpSearchFrames(tester);
 
       expect(find.byType(SliverErrorRetryView), findsOneWidget);
+      expect(find.byIcon(AppGlyph.cloudOff), findsOneWidget);
       // 失败原因直接展示（不再替换成固定文案）。
       expect(find.textContaining('受控请求失败'), findsOneWidget);
       expect(find.text('测试热搜'), findsNothing);
@@ -502,7 +504,9 @@ void main() {
       );
       initial.succeed(List.generate(30, (index) => '发现漫画$index'));
       await pumpSearchFrames(tester);
-      await tester.tap(find.text(_l10n(tester).tagsExpandAll));
+      await tester.tap(
+        find.widgetWithText(ActionChip, _l10n(tester).tagsExpandAll),
+      );
       await pumpSearchFrames(tester);
       expect(find.text('冒险', findRichText: true), findsOneWidget);
       expect(find.text('恋爱', findRichText: true), findsOneWidget);
@@ -786,11 +790,15 @@ void main() {
       rig.manga.listings.last.succeed(['COPY结果']);
       await pumpSearchFrames(tester);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text(_l10n(tester).tagsExpandAll));
+      await tester.tap(
+        find.widgetWithText(ActionChip, _l10n(tester).tagsExpandAll),
+      );
       await pumpSearchFrames(tester);
       expect(find.text('冒险', findRichText: true), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text(_l10n(tester).tagsCollapseAll));
+      await tester.tap(
+        find.widgetWithText(ActionChip, _l10n(tester).tagsCollapseAll),
+      );
       await pumpSearchFrames(tester);
       await _selectFilter(tester, _l10n(tester).updateOrder);
       rig.manga.listings.last.succeed([]);

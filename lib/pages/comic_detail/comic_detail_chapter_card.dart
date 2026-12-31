@@ -174,7 +174,11 @@ class ChapterCard extends StatelessWidget {
               top: 0,
               left: 2,
               child: IgnorePointer(
-                child: Icon(Icons.bookmark, color: foregroundColor, size: 15),
+                child: Icon(
+                  AppGlyph.chapterMarker,
+                  color: foregroundColor,
+                  size: 15,
+                ),
               ),
             ),
           if (isDownloaded)
@@ -224,7 +228,7 @@ class _DownloadedBadge extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(2),
         child: Icon(
-          Icons.check,
+          AppGlyph.check,
           size: 12,
           color: inverted ? ink?.solid : ink?.onSolid ?? Colors.white,
         ),

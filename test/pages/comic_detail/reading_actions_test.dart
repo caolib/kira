@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/pages/comic_detail/reading_actions.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 
 import '../../test_helpers.dart';
@@ -110,8 +111,8 @@ void main() {
       expect(next.right, lessThan(continuing.left));
       expect(continuing.right, closeTo(row.right, 0.01));
       for (final (key, icon) in [
-        (const ValueKey('comic_next_action'), Icons.skip_next),
-        (const ValueKey('comic_continue_action'), Icons.play_arrow),
+        (const ValueKey('comic_next_action'), AppGlyph.next),
+        (const ValueKey('comic_continue_action'), AppGlyph.play),
       ]) {
         final actionFinder = find.byKey(key);
         final buttonRect = tester.getRect(actionFinder);
@@ -205,7 +206,7 @@ void main() {
     final backToTop = find.byTooltip('回到顶部');
     expect(calls, ['continue', 'next', 'back_to_top']);
     expect(tester.getSize(backToTop).shortestSide, greaterThanOrEqualTo(48));
-    expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
+    expect(find.byIcon(AppGlyph.ascending), findsOneWidget);
   });
 
   testWidgets('回顶的显隐不改变右侧阅读按钮的位置', (tester) async {

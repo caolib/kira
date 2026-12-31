@@ -14,11 +14,13 @@ import 'package:kira/providers/app_providers.dart';
 import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/repositories/novel_bookshelf_repository.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/app_storage.dart';
 import 'package:kira/utils/novel_reading_store.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/bookshelf_filter_button.dart';
+import 'package:kira/widgets/branch_bottom_slack.dart';
 import 'package:kira/widgets/comic_card_skeleton.dart';
 import 'package:kira/widgets/filter_chip_row.dart';
 import 'package:kira/widgets/ink_heading.dart';
@@ -272,7 +274,7 @@ void main() {
     await _settle(tester);
     expect(find.widgetWithText(InkHeading, '排序方式'), findsOneWidget);
     expect(find.text('按轻小说最新章节的更新时间排序'), findsOneWidget);
-    expect(find.byIcon(Icons.check), findsOneWidget);
+    expect(find.byIcon(AppGlyph.check), findsOneWidget);
     await tester.tap(find.text('收藏时间'));
     await _settle(tester);
     expect(h.api.calls, hasLength(count));
@@ -284,14 +286,14 @@ void main() {
     expect(find.widgetWithText(InkSortButton, '更新'), findsOneWidget);
     await _toggleFilter(tester, '有更新');
     expect(find.text('没有轻小说更新'), findsOneWidget);
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is InkIllustration &&
-            widget.slot == 'bookshelf.novel.filtered',
-      ),
-      findsOneWidget,
+    final filteredIllustration = find.byWidgetPredicate(
+      (widget) =>
+          widget is InkIllustration &&
+          widget.slot == 'bookshelf.novel.filtered',
     );
+    expect(filteredIllustration, findsOneWidget);
+    expect(tester.getSize(filteredIllustration), const Size(80, 48));
+    expect(find.text('刷新'), findsNothing);
     await _toggleFilter(tester, '有更新');
     expect(find.text('已追平'), findsOneWidget);
   });
@@ -514,7 +516,9 @@ void main() {
     };
     await h.pump(tester);
     await _settle(tester);
+    expect(find.byType(BranchBottomSlack), findsOneWidget);
     await _more(tester);
+    expect(find.byType(ComicCardSkeleton), findsNWidgets(6));
     final refreshes = Future.wait([_refresh(tester), _refresh(tester)]);
     await _settle(tester);
     await refreshes;
@@ -528,6 +532,28 @@ void main() {
     await _settle(tester);
     expect(find.text('旧第二页'), findsNothing);
     expect(find.byType(LoadMoreFooter), findsNothing);
+  });
+
+  testWidgets('漫绘书架首屏失败显示完整原因，窄屏大字可滚动重试', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 540);
+    addTearDown(tester.view.reset);
+    final h = _Harness();
+    final detail = List.filled(20, '服务暂不可用').join('\n');
+    h.api.respond = (_, _, _) async =>
+        throw NovelApiException(detail, code: 210);
+    await h.pump(tester, ink: true, textScale: 1.7);
+    await _settle(tester);
+    expect(find.byIcon(AppGlyph.cloudOff), findsOneWidget);
+    expect(find.text('刷新失败：$detail'), findsOneWidget);
+    h.api.respond = (_, _, _) async => _page([_entry('重试结果')]);
+    await tester.ensureVisible(find.text('重试'));
+    await _settle(tester);
+    await tester.tap(find.text('重试'));
+    await _settle(tester);
+    expect(find.text('重试结果'), findsOneWidget);
+    expect(find.byIcon(AppGlyph.cloudOff), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('分页失败可点重试；首屏刷新失败保留内容并显示内联重试', (tester) async {
@@ -709,6 +735,8 @@ void main() {
     await _refreshAndSettle(tester);
     await _settle(tester);
     expect(find.text('没有轻小说更新'), findsOneWidget);
+    expect(find.byIcon(AppGlyph.caughtUp), findsOneWidget);
+    expect(find.text('刷新'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

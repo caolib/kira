@@ -494,7 +494,7 @@ void main() {
       '保留关键词',
     );
     expect(harness.adapter.requests, hasLength(requestCount));
-    await tester.tap(find.byIcon(Icons.clear));
+    await tester.tap(find.byTooltip('清空搜索内容'));
     await tester.pumpAndSettle();
     tester
         .widget<CustomScrollView>(find.byType(CustomScrollView))

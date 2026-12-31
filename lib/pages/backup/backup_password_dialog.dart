@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../theme/app_glyph.dart';
 import '../../theme/app_spacing.dart';
 import '../../utils/dialog_width.dart';
 
@@ -74,7 +75,9 @@ class _BackupPasswordDialogState extends State<BackupPasswordDialog> {
                 border: const OutlineInputBorder(),
                 suffixIcon: IconButton(
                   icon: Icon(
-                    _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                    _obscurePassword
+                        ? AppGlyph.visibilityOff
+                        : AppGlyph.visibility,
                   ),
                   onPressed: () =>
                       setState(() => _obscurePassword = !_obscurePassword),
@@ -96,8 +99,8 @@ class _BackupPasswordDialogState extends State<BackupPasswordDialog> {
                   suffixIcon: IconButton(
                     icon: Icon(
                       _obscureConfirmation
-                          ? Icons.visibility_off
-                          : Icons.visibility,
+                          ? AppGlyph.visibilityOff
+                          : AppGlyph.visibility,
                     ),
                     onPressed: () => setState(
                       () => _obscureConfirmation = !_obscureConfirmation,

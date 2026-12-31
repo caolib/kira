@@ -292,7 +292,7 @@ class _LogoOptionTile extends StatelessWidget {
                     top: 0,
                     right: 0,
                     child: Icon(
-                      Icons.check_circle,
+                      AppGlyph.checkCircleFilled,
                       size: 14,
                       color: cs.primary,
                     ),

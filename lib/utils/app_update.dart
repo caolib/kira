@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/user_manager.dart';
+import '../theme/app_glyph.dart';
 import 'app_dio.dart';
 import 'app_logger.dart';
 import 'app_platform.dart';
@@ -23,13 +24,13 @@ import 'update_package_cache.dart';
 part 'app_update_parts/release_manifest.dart';
 
 enum AssetPlatform {
-  android('Android', Icons.android),
-  windows('Windows', Icons.desktop_windows),
-  macos('macOS', Icons.laptop_mac),
-  ios('iOS', Icons.phone_iphone),
-  linux('Linux', Icons.desktop_mac),
-  web('Web', Icons.public),
-  unknown('Other', Icons.insert_drive_file);
+  android('Android', AppGlyph.android),
+  windows('Windows', AppGlyph.desktop),
+  macos('macOS', AppGlyph.laptopMac),
+  ios('iOS', AppGlyph.phone),
+  linux('Linux', AppGlyph.desktop),
+  web('Web', AppGlyph.region),
+  unknown('Other', AppGlyph.insertDriveFile);
 
   final String label;
   final IconData icon;

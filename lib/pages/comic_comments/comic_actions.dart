@@ -13,6 +13,7 @@ extension _ComicActions on _ComicCommentsSheetState {
 
     final action = await showAppSheet<String>(
       context,
+      closeIcon: AppGlyph.close,
       title: l10n.chapterCommentsActionTitle,
       child: Builder(
         builder: (sheetContext) {
@@ -41,19 +42,19 @@ extension _ComicActions on _ComicCommentsSheetState {
                 ),
                 const SizedBox(height: 10),
                 ListTile(
-                  leading: const Icon(Icons.copy_outlined),
+                  leading: const Icon(AppGlyph.copyText),
                   title: Text(l10n.copyButton),
                   onTap: () => Navigator.of(sheetContext).pop('copy'),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.add_comment_outlined),
+                  leading: const Icon(AppGlyph.addCommentOutlined),
                   title: const Text('+1'),
                   subtitle: Text(l10n.chapterCommentsPlusOneSubtitle),
                   onTap: () => Navigator.of(sheetContext).pop('plus_one'),
                 ),
                 if (canBlock)
                   ListTile(
-                    leading: const Icon(Icons.block_outlined),
+                    leading: const Icon(AppGlyph.blockOutlined),
                     title: Text(l10n.chapterCommentsBlockUser),
                     subtitle: Text(
                       l10n.chapterCommentsHideUserComments(comment.userName),
@@ -88,6 +89,7 @@ extension _ComicActions on _ComicCommentsSheetState {
 
     final action = await showAppSheet<String>(
       context,
+      closeIcon: AppGlyph.close,
       title: l10n.chapterCommentsActionTitle,
       child: Builder(
         builder: (sheetContext) {
@@ -116,18 +118,18 @@ extension _ComicActions on _ComicCommentsSheetState {
                 ),
                 const SizedBox(height: 10),
                 ListTile(
-                  leading: const Icon(Icons.copy_outlined),
+                  leading: const Icon(AppGlyph.copyText),
                   title: Text(l10n.copyButton),
                   onTap: () => Navigator.of(sheetContext).pop('copy'),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.add_comment_outlined),
+                  leading: const Icon(AppGlyph.addCommentOutlined),
                   title: const Text('+1'),
                   subtitle: Text(l10n.chapterCommentsPlusOneSubtitle),
                   onTap: () => Navigator.of(sheetContext).pop('plus_one'),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.block_outlined),
+                  leading: const Icon(AppGlyph.blockOutlined),
                   title: Text(l10n.chapterCommentsBlockUser),
                   subtitle: Text(
                     l10n.chapterCommentsHideUserComments(comment.userName),
@@ -230,6 +232,7 @@ extension _ComicActions on _ComicCommentsSheetState {
   Future<void> _showCommentSettings() async {
     await showAppSheet<void>(
       context,
+      closeIcon: AppGlyph.close,
       title: AppLocalizations.of(context)!.comicCommentSettingsTooltip,
       avoidKeyboard: true,
       child: ExcludeSemantics(

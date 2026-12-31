@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/api_ordering.dart';
+import '../../theme/app_glyph.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/ink_theme.dart';
 import '../../widgets/app_sheet.dart';
@@ -133,13 +134,14 @@ class BookshelfToolbar extends StatelessWidget implements PreferredSizeWidget {
     showAppSheet<void>(
       context,
       title: l10n.sortMethod,
+      closeIcon: AppGlyph.close,
       illustrationSlot: novel ? 'bookshelf.novel.sort' : 'bookshelf.comic.sort',
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             OrderingTile(
-              icon: Icons.update,
+              icon: AppGlyph.updated,
               title: l10n.sortByUpdateTime,
               subtitle: l10n.sortByUpdateTimeDesc(
                 novel ? l10n.novelTitle : l10n.comicLabel,
@@ -148,14 +150,14 @@ class BookshelfToolbar extends StatelessWidget implements PreferredSizeWidget {
               onTap: () => select(ApiOrdering.datetimeUpdated),
             ),
             OrderingTile(
-              icon: Icons.favorite_border,
+              icon: AppGlyph.heart,
               title: l10n.sortByFavoriteTime,
               subtitle: l10n.sortByFavoriteTimeDesc,
               selected: ordering == ApiOrdering.datetimeModifier,
               onTap: () => select(ApiOrdering.datetimeModifier),
             ),
             OrderingTile(
-              icon: Icons.history,
+              icon: AppGlyph.browsed,
               title: l10n.sortByBrowseTime,
               subtitle: l10n.sortByBrowseTimeDesc,
               selected: ordering == ApiOrdering.datetimeBrowse,

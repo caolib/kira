@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/widgets/filter_chip_row.dart';
 
 import '../test_helpers.dart';
@@ -359,11 +360,11 @@ void main() {
       tester.getSize(chip).height,
       allOf(greaterThanOrEqualTo(38), lessThan(48)),
     );
-    expect(find.byIcon(Icons.expand_more), findsOneWidget);
+    expect(find.byIcon(AppGlyph.expand), findsOneWidget);
     await tester.tap(chip);
     await tester.pumpAndSettle();
     expect(expanded, isTrue);
-    expect(find.byIcon(Icons.expand_less), findsOneWidget);
+    expect(find.byIcon(AppGlyph.collapse), findsOneWidget);
     await tester.tap(chip);
     await tester.pumpAndSettle();
     expect(expanded, isFalse);

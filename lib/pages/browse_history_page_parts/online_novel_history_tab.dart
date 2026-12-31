@@ -282,7 +282,7 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.lock_outline,
+                AppGlyph.lockOutline,
                 size: AppIconSize.display,
                 color: cs.onSurfaceVariant,
               ),
@@ -291,7 +291,7 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
               const SizedBox(height: AppSpacing.md),
               FilledButton.icon(
                 onPressed: _login,
-                icon: const Icon(Icons.login),
+                icon: const Icon(AppGlyph.login),
                 label: Text(l10n.goLoginButton),
               ),
             ],
@@ -326,6 +326,7 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
             )
           else if (_error != null && _items.isEmpty)
             SliverErrorRetryView(
+              icon: AppGlyph.cloudOff,
               message: novelErrorMessage(
                 _error,
                 fallback: l10n.novelHistoryFailed,
@@ -337,7 +338,7 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
               hasScrollBody: false,
               child: NovelEmptyView(
                 message: l10n.browseHistoryEmptyTitle(l10n.historyTabNovel),
-                icon: Icons.history_rounded,
+                icon: AppGlyph.history,
               ),
             )
           else ...[
@@ -357,7 +358,7 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
                     IconButton(
                       onPressed: _deleting ? null : _clearHistory,
                       tooltip: l10n.browseHistoryClearTitle,
-                      icon: const Icon(Icons.delete_outline),
+                      icon: const Icon(AppGlyph.delete),
                     ),
                   ],
                 ),
@@ -368,6 +369,7 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
             if (_error != null)
               SliverToBoxAdapter(
                 child: ErrorRetryView(
+                  icon: AppGlyph.cloudOff,
                   message: novelErrorMessage(
                     _error,
                     fallback: l10n.novelHistoryFailed,
@@ -394,7 +396,7 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
                     latestName: entry.book.lastChapterName,
                     metadata: [
                       _HistoryMetaItem(
-                        icon: Icons.local_fire_department,
+                        icon: AppGlyph.heat,
                         label: _BrowseHistoryPageState.formatPopular(
                           context,
                           entry.book.popular,
@@ -402,7 +404,7 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
                       ),
                       if (entry.book.datetimeUpdated.isNotEmpty)
                         _HistoryMetaItem(
-                          icon: Icons.schedule,
+                          icon: AppGlyph.recent,
                           label: l10n.browseHistoryUpdatedAt(
                             TimeFormat.relativeOf(
                               entry.book.datetimeUpdated,

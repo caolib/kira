@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../backup/webdav_config.dart';
 import '../../l10n/app_localizations.dart';
+import '../../theme/app_glyph.dart';
 import '../../theme/app_spacing.dart';
 import '../../utils/dialog_width.dart';
 import 'backup_labels.dart';
@@ -157,7 +158,7 @@ class _WebDavConnectionDialogState extends State<WebDavConnectionDialog> {
                   hintText: 'https://example.com/dav/',
                   suffixIcon: PopupMenuButton<String>(
                     tooltip: l10n.backupWebDavPresetTitle,
-                    icon: const Icon(Icons.arrow_drop_down),
+                    icon: const Icon(AppGlyph.arrowDropDown),
                     onSelected: _fillServer,
                     itemBuilder: (context) => [
                       for (final preset in presets)

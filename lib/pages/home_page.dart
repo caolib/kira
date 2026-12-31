@@ -13,6 +13,7 @@ import '../providers/repository_providers.dart';
 import '../repositories/manga_home_repository.dart';
 import '../routing/app_router.dart';
 import '../routing/branch_activation.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -281,6 +282,7 @@ class _HomePageState extends ConsumerState<HomePage>
       return Scaffold(
         floatingActionButton: _buildSourceFab(),
         body: ErrorRetryView(
+          icon: AppGlyph.cloudOff,
           message:
               _error ?? AppLocalizations.of(context)!.copyHomeEmptyResponse,
           onRetry: _load,
@@ -364,7 +366,7 @@ class _HomePageState extends ConsumerState<HomePage>
                             ],
                             _SectionHeader(
                               title: AppLocalizations.of(context)!.hotRecommend,
-                              icon: Icons.auto_awesome,
+                              icon: AppGlyph.recommended,
                               onMore: () =>
                                   context.pushNamed(AppRoutes.recommend),
                             ),
@@ -388,7 +390,7 @@ class _HomePageState extends ConsumerState<HomePage>
                           children: [
                             _SectionHeader(
                               title: AppLocalizations.of(context)!.comicRanking,
-                              icon: Icons.leaderboard,
+                              icon: AppGlyph.ranking,
                               onMore: () =>
                                   context.pushNamed(AppRoutes.ranking),
                             ),
@@ -418,7 +420,7 @@ class _HomePageState extends ConsumerState<HomePage>
         slivers.add(
           _MangaSection(
             title: AppLocalizations.of(context)!.hotRecommend,
-            icon: Icons.auto_awesome,
+            icon: AppGlyph.recommended,
             hp: hp,
             onMore: () => context.pushNamed(AppRoutes.recommend),
             child: _MangaHorizontalList(
@@ -436,7 +438,7 @@ class _HomePageState extends ConsumerState<HomePage>
         slivers.add(
           _SectionTitle(
             title: AppLocalizations.of(context)!.comicRanking,
-            icon: Icons.leaderboard,
+            icon: AppGlyph.ranking,
             hp: hp,
             onMore: () => context.pushNamed(AppRoutes.ranking),
           ),
@@ -498,7 +500,7 @@ class _HomePageState extends ConsumerState<HomePage>
         heroTag: 'home-source-switch',
         tooltip: isCopy ? l10n.switchToHotHome : l10n.switchToCopyHome,
         onPressed: () => _user.setMangaHomeSource(isCopy ? 'hot' : 'copy'),
-        icon: const Icon(Icons.swap_horiz, size: AppIconSize.lg),
+        icon: const Icon(AppGlyph.switchSource, size: AppIconSize.lg),
         label: Text(
           isCopy ? l10n.homeSourceCopy : l10n.homeSourceHot,
           style: AppTypography.themedFabLabel(theme),
@@ -571,7 +573,7 @@ class _HomePageState extends ConsumerState<HomePage>
 
     addSection(
       l10n.copyRecommend,
-      Icons.auto_awesome,
+      AppGlyph.recommended,
       home.recComics,
       scope: 'copy-rec',
       topPadding: 8,
@@ -586,7 +588,7 @@ class _HomePageState extends ConsumerState<HomePage>
       final rankingSection = _CopyCollapsibleSection(
         storageKey: 'copy-ranking',
         title: l10n.copyRanking,
-        icon: Icons.leaderboard,
+        icon: AppGlyph.ranking,
         hp: hp,
         onMore: () => context.pushNamed(
           AppRoutes.copyMangaList,
@@ -604,13 +606,13 @@ class _HomePageState extends ConsumerState<HomePage>
     }
     addSection(
       l10n.copyHotUpdate,
-      Icons.local_fire_department,
+      AppGlyph.heat,
       home.hotComics,
       scope: 'copy-hot',
     );
     addSection(
       l10n.copyNewArrival,
-      Icons.fiber_new,
+      AppGlyph.importBooks,
       home.newComics,
       scope: 'copy-new',
       onMore: () => context.pushNamed(
@@ -620,7 +622,7 @@ class _HomePageState extends ConsumerState<HomePage>
     );
     addSection(
       l10n.copyFinished,
-      Icons.done_all,
+      AppGlyph.finished,
       home.finishComics,
       scope: 'copy-finish',
       onMore: () => context.pushNamed(

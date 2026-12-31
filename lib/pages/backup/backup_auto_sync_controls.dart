@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../backup/backup_auto_sync_config.dart';
 import '../../l10n/app_localizations.dart';
+import '../../theme/app_glyph.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_status_colors.dart';
 import '../../theme/app_typography.dart';
@@ -67,7 +68,7 @@ class BackupAutoSyncControls extends StatelessWidget {
         SettingAnchor(
           id: 'backup.backupAutoSyncTitle',
           child: SwitchListTile(
-            secondary: const Icon(Icons.sync_rounded),
+            secondary: const Icon(AppGlyph.refresh),
             title: Text(l10n.backupAutoSyncTitle),
             subtitle: subtitle,
             value: config.enabled,
@@ -82,12 +83,12 @@ class BackupAutoSyncControls extends StatelessWidget {
             child: SettingAnchor(
               id: 'backup.backupAutoSyncWindowCustom',
               child: ListTile(
-                leading: const Icon(Icons.schedule_rounded),
+                leading: const Icon(AppGlyph.recent),
                 title: Text(l10n.backupAutoSyncWindowTitle),
                 subtitle: Text(
                   formatAutoSyncWindow(config.windowMinutes, l10n),
                 ),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const Icon(AppGlyph.more),
                 enabled: enabled,
                 onTap: () => _editWindow(context),
               ),

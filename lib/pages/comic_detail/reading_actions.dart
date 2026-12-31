@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../theme/app_glyph.dart';
 import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
@@ -96,7 +97,7 @@ class ComicDetailReadingActions extends StatelessWidget {
             key: const ValueKey('comic_back_to_top_action'),
             tooltip: l10n.backToTop,
             onPressed: onBackToTop,
-            icon: const Icon(Icons.arrow_upward_rounded),
+            icon: const Icon(AppGlyph.ascending),
           ),
         if (onBackToTop != null && hasReading)
           const SizedBox(height: AppSpacing.sm),
@@ -112,7 +113,7 @@ class ComicDetailReadingActions extends StatelessWidget {
                     backgroundColor: cs.primaryContainer,
                     foregroundColor: cs.onPrimaryContainer,
                     onPressed: onNext!,
-                    icon: Icons.skip_next,
+                    icon: AppGlyph.next,
                     label: nextLabel ?? '',
                     labelStyle: labelStyle,
                   ),
@@ -131,7 +132,7 @@ class ComicDetailReadingActions extends StatelessWidget {
                         ? cs.onPrimaryContainer
                         : cs.onSecondaryContainer,
                     onPressed: onContinue!,
-                    icon: Icons.play_arrow,
+                    icon: AppGlyph.play,
                     label: continueLabel,
                     labelStyle: labelStyle,
                   ),

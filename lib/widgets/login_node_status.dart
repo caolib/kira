@@ -6,6 +6,7 @@ import '../api/api_client.dart';
 import '../l10n/app_localizations.dart';
 import '../models/user_manager.dart';
 import '../pages/login_page.dart' show CopyLoginChannel;
+import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_shadows.dart';
 import '../theme/app_spacing.dart';
@@ -213,7 +214,7 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
                       height: 14,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.refresh, size: 18),
+                  : const Icon(AppGlyph.refresh, size: 18),
             ),
           ],
         ),
@@ -281,10 +282,10 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
         if (!pending && InkTheme.maybeOf(context) != null)
           Icon(
             tone.alert
-                ? Icons.error_outline_rounded
+                ? AppGlyph.errorOutline
                 : tone.emphasize
-                ? Icons.warning_amber_rounded
-                : Icons.check_circle_outline_rounded,
+                ? AppGlyph.warning
+                : AppGlyph.checkCircle,
             color: tone.color,
             size: 16,
           ),

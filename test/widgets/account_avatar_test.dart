@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/widgets/account_avatar.dart';
 
 void main() {
@@ -34,7 +35,7 @@ void main() {
         home: Scaffold(body: AccountAvatar(avatar: 'invalid')),
       ),
     );
-    expect(find.byIcon(Icons.person), findsOneWidget);
+    expect(find.byIcon(AppGlyph.profileSelected), findsOneWidget);
     expect(find.byType(CachedNetworkImage), findsNothing);
   });
 
@@ -59,6 +60,6 @@ void main() {
       StateError('offline'),
     );
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: fallback)));
-    expect(find.byIcon(Icons.person), findsOneWidget);
+    expect(find.byIcon(AppGlyph.profileSelected), findsOneWidget);
   });
 }

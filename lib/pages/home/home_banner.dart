@@ -163,8 +163,8 @@ class _MangaBannerCard extends StatelessWidget {
       child: CoverBrightnessFilter(
         child: CoverImage(
           url: item.cover,
-          placeholder: const _ImagePlaceholder(icon: Icons.book),
-          errorWidget: const _ImagePlaceholder(icon: Icons.broken_image),
+          placeholder: const _ImagePlaceholder(icon: AppGlyph.cover),
+          errorWidget: const _ImagePlaceholder(icon: AppGlyph.brokenCover),
         ),
       ),
     );

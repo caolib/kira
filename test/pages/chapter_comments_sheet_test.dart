@@ -4,6 +4,7 @@ import 'package:kira/models/chapter_comment.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/chapter_comments/comment_toolbar.dart';
 import 'package:kira/pages/chapter_comments_sheet.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/load_more_footer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -248,8 +249,8 @@ void main() {
     await pumpCommentsSheet(tester, viewSize: const Size(360, 800));
     expect(find.byTooltip('切换为列表布局'), findsNothing);
     expect(find.byTooltip('切换为紧凑布局'), findsNothing);
-    expect(find.byIcon(Icons.dashboard_outlined), findsNothing);
-    expect(find.byIcon(Icons.view_agenda_outlined), findsNothing);
+    expect(find.byIcon(AppGlyph.dashboardOutlined), findsNothing);
+    expect(find.byIcon(AppGlyph.viewAgendaOutlined), findsNothing);
 
     await tester.tap(find.byTooltip('评论区设置'));
     await tester.pumpAndSettle();
@@ -368,7 +369,7 @@ void main() {
 
     final list = find.byType(ListView).last;
     final opacity = find.ancestor(
-      of: find.byIcon(Icons.comment_outlined),
+      of: find.byIcon(AppGlyph.commentOutlined),
       matching: find.byType(AnimatedOpacity),
     );
 

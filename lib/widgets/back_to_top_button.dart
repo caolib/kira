@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_glyph.dart';
 import 'fab_frame.dart';
 
 /// 右下角悬浮「回到顶部」按钮。
@@ -23,7 +24,7 @@ class BackToTopButton extends StatelessWidget {
       foregroundColor: cs.onPrimaryContainer,
       onPressed: onPressed,
       tooltip: tooltip,
-      icon: const Icon(Icons.arrow_upward_rounded),
+      icon: const Icon(AppGlyph.ascending),
     );
   }
 }

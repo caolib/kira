@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 import '../models/novel_reading_progress.dart';
 import '../pages/comic_detail_page.dart'
     show comicDetailInfoPaneWidth, comicDetailUsesTwoPane;
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -63,7 +64,7 @@ class LocalNovelDetailHeader extends StatelessWidget {
                     children: [
                       for (final author in authors)
                         InfoChip(
-                          icon: Icons.person_outline,
+                          icon: AppGlyph.profile,
                           label: author,
                           color: cs.primaryContainer,
                           textColor: cs.onPrimaryContainer,
@@ -173,7 +174,7 @@ class LocalNovelResumeButton extends StatelessWidget {
       child: FloatingActionButton.extended(
         heroTag: heroTag,
         onPressed: onPressed,
-        icon: const Icon(Icons.play_arrow, size: AppIconSize.lg),
+        icon: const Icon(AppGlyph.play, size: AppIconSize.lg),
         label: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 220),
           child: Text(

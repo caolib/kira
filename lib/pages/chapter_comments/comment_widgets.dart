@@ -202,7 +202,7 @@ class _CommentCardState extends State<_CommentCard> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.visibility_off_outlined,
+                      AppGlyph.visibilityOff,
                       size: compact ? 16 : 20,
                       color: cs.onSurfaceVariant,
                     ),
@@ -451,7 +451,7 @@ class _MergedCommentContentState extends State<_MergedCommentContent> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.visibility_off_outlined,
+                      AppGlyph.visibilityOff,
                       size: widget.compact ? 16 : 20,
                       color: cs.onSurfaceVariant,
                     ),
@@ -730,6 +730,7 @@ class _CommentAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
 
+    const avatarIcon = AppGlyph.profileSelected;
     return ClipOval(
       child: SizedBox(
         width: size,
@@ -738,7 +739,7 @@ class _CommentAvatar extends StatelessWidget {
             ? ColoredBox(
                 color: cs.surfaceContainerHighest,
                 child: Icon(
-                  Icons.person,
+                  avatarIcon,
                   size: size * 0.5,
                   color: cs.onSurfaceVariant,
                 ),
@@ -749,7 +750,7 @@ class _CommentAvatar extends StatelessWidget {
                 placeholder: (_, _) => ColoredBox(
                   color: cs.surfaceContainerHighest,
                   child: Icon(
-                    Icons.person,
+                    avatarIcon,
                     size: size * 0.5,
                     color: cs.onSurfaceVariant,
                   ),
@@ -757,7 +758,7 @@ class _CommentAvatar extends StatelessWidget {
                 errorWidget: (_, _, _) => ColoredBox(
                   color: cs.surfaceContainerHighest,
                   child: Icon(
-                    Icons.person,
+                    avatarIcon,
                     size: size * 0.5,
                     color: cs.onSurfaceVariant,
                   ),

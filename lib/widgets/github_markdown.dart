@@ -5,6 +5,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';
@@ -178,15 +179,15 @@ class _AlertMeta {
 }
 
 const _alertMetas = <String, _AlertMeta>{
-  'NOTE': _AlertMeta(Color(0xFF0969DA), Icons.info_outline, 'Note'),
-  'TIP': _AlertMeta(Color(0xFF1A7F37), Icons.lightbulb_outline, 'Tip'),
-  'IMPORTANT': _AlertMeta(Color(0xFF8250DF), Icons.bolt_outlined, 'Important'),
-  'WARNING': _AlertMeta(
-    Color(0xFF9A6700),
-    Icons.warning_amber_rounded,
-    'Warning',
+  'NOTE': _AlertMeta(Color(0xFF0969DA), AppGlyph.about, 'Note'),
+  'TIP': _AlertMeta(Color(0xFF1A7F37), AppGlyph.lightbulbOutline, 'Tip'),
+  'IMPORTANT': _AlertMeta(Color(0xFF8250DF), AppGlyph.bolt, 'Important'),
+  'WARNING': _AlertMeta(Color(0xFF9A6700), AppGlyph.warning, 'Warning'),
+  'CAUTION': _AlertMeta(
+    Color(0xFFCF222E),
+    AppGlyph.dangerousOutlined,
+    'Caution',
   ),
-  'CAUTION': _AlertMeta(Color(0xFFCF222E), Icons.dangerous_outlined, 'Caution'),
 };
 
 final _alertStartRegex = RegExp(

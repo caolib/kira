@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';
 
@@ -56,7 +57,7 @@ class OrderingTile extends StatelessWidget {
               subtitle,
               style: tt.bodySmall?.copyWith(color: ink.secondary),
             ),
-            trailing: selected ? Icon(Icons.check, color: ink.ink) : null,
+            trailing: selected ? Icon(AppGlyph.check, color: ink.ink) : null,
             selectedTileColor: Colors.transparent,
             selected: selected,
             onTap: onTap,
@@ -69,7 +70,7 @@ class OrderingTile extends StatelessWidget {
       leading: Icon(icon, color: selected ? cs.primary : null),
       title: Text(title),
       subtitle: Text(subtitle),
-      trailing: selected ? Icon(Icons.check, color: cs.primary) : null,
+      trailing: selected ? Icon(AppGlyph.check, color: cs.primary) : null,
       selected: selected,
       onTap: onTap,
     );

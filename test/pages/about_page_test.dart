@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/about_page.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/app_status_colors.dart';
 import 'package:kira/utils/app_logger.dart';
 import 'package:kira/utils/app_update.dart';
@@ -201,7 +202,10 @@ void main() {
           ['官网', '频道', '日志'],
         );
         expect(find.text('仓库'), findsNothing);
-        expect(find.byIcon(Icons.language), findsOneWidget);
+        expect(
+          find.widgetWithIcon(SettingActionTile, AppGlyph.region),
+          findsOneWidget,
+        );
         final source = find.widgetWithText(ListTile, '源代码');
         await tester.ensureVisible(source);
         await tester.pumpAndSettle();
@@ -589,7 +593,13 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('检查更新'), findsOneWidget);
           expect(find.text('自动检查更新'), findsOneWidget);
-          expect(find.byType(SelectTile<UpdateCheckFrequency>), findsOneWidget);
+          expect(
+            find.widgetWithIcon(
+              SelectTile<UpdateCheckFrequency>,
+              AppGlyph.expand,
+            ),
+            findsOneWidget,
+          );
           expect(find.byTooltip('设置镜像源'), findsOneWidget);
           expect(
             tester
@@ -615,6 +625,7 @@ void main() {
             AssetPlatform.ios,
           );
           expect(find.text('kira-1.1.0+2-ios.ipa'), findsOneWidget);
+          expect(find.byIcon(AppGlyph.phone), findsOneWidget);
           expect(find.textContaining('.apk'), findsNothing);
           expect(find.textContaining('.exe'), findsNothing);
           expect(find.text('更新'), findsNothing);
@@ -661,7 +672,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(AppUpdateService.state.value.info!.isBetaChannel, isTrue);
         expect(find.text('ios-build'), findsOneWidget);
-        expect(find.byIcon(Icons.error_outline_rounded), findsNothing);
+        expect(
+          find.widgetWithIcon(SelectTile<String>, AppGlyph.errorOutline),
+          findsNothing,
+        );
         expect(find.text('更新'), findsNothing);
         if (oldRequestFails) {
           final (options, handler) = requests.first;
@@ -870,7 +884,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(AppUpdateService.state.value.info!.isBetaChannel, isTrue);
       // 不支持的设备上,Beta 徽标换成警告图标(与红色提示一致)。
-      expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
+      expect(
+        find.widgetWithIcon(SelectTile<String>, AppGlyph.errorOutline),
+        findsOneWidget,
+      );
 
       // The stale stable-channel response completes late; it must not
       // replace the fresh beta result — success or failure alike.

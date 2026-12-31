@@ -1,6 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../theme/app_glyph.dart';
+
 /// Account avatars share the image loading and local fallback used by profiles.
 class AccountAvatar extends StatelessWidget {
   const AccountAvatar({super.key, this.avatar, this.radius = 20});
@@ -35,7 +37,11 @@ class AccountAvatar extends StatelessWidget {
     final fallback = ColoredBox(
       color: cs.primaryContainer,
       child: Center(
-        child: Icon(Icons.person, size: radius, color: cs.onPrimaryContainer),
+        child: Icon(
+          AppGlyph.profileSelected,
+          size: radius,
+          color: cs.onPrimaryContainer,
+        ),
       ),
     );
     return CircleAvatar(

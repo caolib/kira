@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';
 import 'ink_heading.dart';
@@ -128,7 +129,7 @@ class SettingsTile extends StatelessWidget {
           trailing ??
           (onTap == null
               ? null
-              : Icon(Icons.chevron_right, color: cs.onSurfaceVariant)),
+              : Icon(AppGlyph.more, color: cs.onSurfaceVariant)),
       contentPadding: contentPadding,
       onTap: onTap,
     );

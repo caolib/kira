@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../l10n/app_localizations.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -271,7 +272,7 @@ class _BookmarkGroupHeaderState extends State<BookmarkGroupHeader>
                     children: [
                       if (widget.pinned) ...[
                         Icon(
-                          Icons.push_pin,
+                          AppGlyph.pushPin,
                           size: AppIconSize.xs,
                           color: cs.primary,
                           semanticLabel: l10n.bookmarkGroupPinned,
@@ -374,7 +375,7 @@ class _ResumeButton extends StatelessWidget {
                       ),
                     ),
                   ),
-                const Icon(Icons.chevron_right, size: AppIconSize.sm),
+                const Icon(AppGlyph.more, size: AppIconSize.sm),
               ],
             );
           },

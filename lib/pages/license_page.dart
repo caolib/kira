@@ -10,6 +10,7 @@ import '../l10n/app_localizations.dart';
 import '../models/package_license.dart';
 import '../providers/license_providers.dart';
 import '../routing/app_router.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../utils/adaptive_motion.dart';
@@ -17,6 +18,7 @@ import '../utils/app_logger.dart';
 import '../utils/font_licenses.dart';
 import '../utils/project_license.dart';
 import '../utils/screen_layout.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/collapsible_content.dart';
 import '../widgets/error_retry_view.dart';
 import '../widgets/section_header.dart';
@@ -47,7 +49,10 @@ class _ProjectLicensePageState extends ConsumerState<ProjectLicensePage> {
     final packages = ref.watch(packageLicensesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.aboutLicenseTitle)),
+      appBar: AppBar(
+        leading: AppBackButton.implied(context),
+        title: Text(l10n.aboutLicenseTitle),
+      ),
       body: SafeArea(
         top: false,
         child: LayoutBuilder(
@@ -72,7 +77,7 @@ class _ProjectLicensePageState extends ConsumerState<ProjectLicensePage> {
                 if (index == 1) {
                   return _sectionHeader(
                     l10n.licenseFontsTitle,
-                    Icons.font_download_outlined,
+                    AppGlyph.fontDownloadOutlined,
                   );
                 }
                 if (index < 2 + fontLicenses.length) {
@@ -81,7 +86,7 @@ class _ProjectLicensePageState extends ConsumerState<ProjectLicensePage> {
                 if (index == 2 + fontLicenses.length) {
                   return _sectionHeader(
                     l10n.licenseThirdPartyTitle,
-                    Icons.extension_outlined,
+                    AppGlyph.extensionOutlined,
                   );
                 }
                 return _dependencyItem(
@@ -121,7 +126,7 @@ class _ProjectLicensePageState extends ConsumerState<ProjectLicensePage> {
     return ListTile(
       title: Text(font.name),
       subtitle: Text(font.licenseName),
-      trailing: const Icon(Icons.chevron_right, size: AppIconSize.xl),
+      trailing: const Icon(AppGlyph.more, size: AppIconSize.xl),
       onTap: () => context.pushNamed(
         AppRoutes.fontLicense,
         pathParameters: {'fontId': font.id},
@@ -140,7 +145,7 @@ class _ProjectLicensePageState extends ConsumerState<ProjectLicensePage> {
       return Padding(
         padding: const EdgeInsets.all(AppSpacing.xxl),
         child: ErrorRetryView(
-          icon: Icons.description_outlined,
+          icon: AppGlyph.descriptionOutlined,
           message: _licenseErrorMessage(packages.error!, l10n),
           onRetry: () => ref.invalidate(packageLicensesProvider),
         ),
@@ -165,7 +170,7 @@ class _ProjectLicensePageState extends ConsumerState<ProjectLicensePage> {
         ListTile(
           title: Text(package.name),
           subtitle: Text(l10n.licenseCount(package.entries.length)),
-          trailing: const Icon(Icons.chevron_right, size: AppIconSize.xl),
+          trailing: const Icon(AppGlyph.more, size: AppIconSize.xl),
           onTap: () => context.pushNamed(
             AppRoutes.packageLicense,
             pathParameters: {'packageName': package.name},

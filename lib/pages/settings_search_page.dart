@@ -7,11 +7,13 @@ import 'package:go_router/go_router.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/settings_search_provider.dart';
 import '../settings/setting_search_entry.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../utils/app_logger.dart';
 import '../utils/screen_layout.dart';
 import '../utils/toast.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/app_hero.dart';
 import '../widgets/settings_search_bar.dart';
 
@@ -108,7 +110,7 @@ class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
               ),
               child: Row(
                 children: [
-                  const BackButton(),
+                  const AppBackButton(),
                   const SizedBox(width: AppSpacing.xs),
                   Expanded(
                     child: AppHero(
@@ -118,7 +120,7 @@ class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
                         controller: _controller,
                         autoFocus: true,
                         hintText: l10n.settingsSearchHint,
-                        leading: const Icon(Icons.search_rounded),
+                        leading: const Icon(AppGlyph.search),
                         elevation: const WidgetStatePropertyAll(0),
                         onChanged: _updateQuery,
                         onSubmitted: (_) =>
@@ -131,7 +133,7 @@ class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
                                 _controller.clear();
                                 _updateQuery('');
                               },
-                              icon: const Icon(Icons.clear_rounded),
+                              icon: const Icon(AppGlyph.close),
                             ),
                         ],
                       ),
@@ -187,7 +189,7 @@ class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
                                         strokeWidth: 2,
                                       ),
                                     )
-                                  : const Icon(Icons.chevron_right_rounded),
+                                  : const Icon(AppGlyph.more),
                               onTap: _openingId == null
                                   ? () => unawaited(_open(entry))
                                   : null,

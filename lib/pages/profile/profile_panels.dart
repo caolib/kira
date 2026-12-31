@@ -133,10 +133,7 @@ class _AccountBalloon extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                const Icon(
-                                  Icons.chevron_right,
-                                  size: AppIconSize.lg,
-                                ),
+                                const Icon(AppGlyph.more, size: AppIconSize.lg),
                               ],
                             ),
                           ),

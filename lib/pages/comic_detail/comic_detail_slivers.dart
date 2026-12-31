@@ -91,7 +91,10 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
                   placeholder: ColoredBox(color: cs.surfaceContainerHighest),
                   errorWidget: Container(
                     color: cs.surfaceContainerHighest,
-                    child: Icon(Icons.broken_image, color: cs.onSurfaceVariant),
+                    child: Icon(
+                      AppGlyph.brokenCover,
+                      color: cs.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ),
@@ -116,14 +119,14 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
                         ),
                       if (comic.status != null)
                         InfoChip(
-                          icon: Icons.timelapse,
+                          icon: AppGlyph.recent,
                           label: comic.status!['display'] ?? '',
                           color: cs.primaryContainer,
                           textColor: cs.onPrimaryContainer,
                         ),
                       if (comic.region != null)
                         InfoChip(
-                          icon: Icons.public,
+                          icon: AppGlyph.region,
                           label: comic.region!['display'] ?? '',
                           color: cs.secondaryContainer,
                           textColor: cs.onSecondaryContainer,
@@ -141,11 +144,7 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      Icon(
-                        Icons.local_fire_department,
-                        size: 14,
-                        color: cs.primary,
-                      ),
+                      Icon(AppGlyph.heat, size: 14, color: cs.primary),
                       const SizedBox(width: AppSpacing.xs),
                       Flexible(
                         child: Text(
@@ -162,7 +161,11 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
                   const SizedBox(height: AppSpacing.xs),
                   Row(
                     children: [
-                      Icon(Icons.update, size: 14, color: cs.onSurfaceVariant),
+                      Icon(
+                        AppGlyph.updated,
+                        size: 14,
+                        color: cs.onSurfaceVariant,
+                      ),
                       const SizedBox(width: AppSpacing.xs),
                       Flexible(
                         child: Text(

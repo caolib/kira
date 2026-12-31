@@ -18,6 +18,7 @@ import '../theme/app_spacing.dart';
 import '../utils/app_logger.dart';
 import '../utils/copy_web_login.dart';
 import '../utils/network_error.dart';
+import '../widgets/app_back_button.dart';
 
 /// 官网登录凭据抓取脚本。
 ///
@@ -720,7 +721,10 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
     final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.profileWebLoginPageTitle)),
+      appBar: AppBar(
+        leading: AppBackButton.implied(context),
+        title: Text(l10n.profileWebLoginPageTitle),
+      ),
       body: Stack(
         children: [
           Column(

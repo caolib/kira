@@ -16,6 +16,7 @@ import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/repositories/epub_grouping_store.dart';
 import 'package:kira/repositories/epub_library.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/novel_bookmark_store.dart';
 import 'package:kira/utils/novel_reading_store.dart';
 import 'package:kira/widgets/book_brief.dart';
@@ -817,7 +818,7 @@ void main() {
     final store = _Bookmarks();
     final router = _router(direct: true);
     await _pump(tester, router, _Library([_first]), bookmarks: store);
-    expect(find.byIcon(Icons.bookmark_add_outlined), findsOneWidget);
+    expect(find.byIcon(AppGlyph.bookmarkAdd), findsOneWidget);
     expect(tester.widget<IconButton>(_bookmarkButton).tooltip, '添加书签');
     await tester.tap(_bookmarkButton);
     await tester.pumpAndSettle();
@@ -827,7 +828,7 @@ void main() {
     expect(store.bookmarks, isEmpty);
     expect(await NovelReadingStore().readProgress(_first.id), isNull);
     expect(router.state.uri.path, '/epub-series/${_first.id}');
-    expect(find.byIcon(Icons.bookmark_added), findsOneWidget);
+    expect(find.byIcon(AppGlyph.bookmarkAdded), findsOneWidget);
     expect(tester.widget<IconButton>(_bookmarkButton).tooltip, '取消书签');
     await store.reload();
     await tester.pumpAndSettle();

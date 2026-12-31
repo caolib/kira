@@ -12,6 +12,7 @@ import '../providers/novel_providers.dart';
 import '../repositories/novel_home_repository.dart';
 import '../routing/app_router.dart';
 import '../routing/branch_activation.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';
@@ -331,7 +332,7 @@ class _NovelSearchTabState extends ConsumerState<NovelSearchTab>
     FilterChipOption(
       label: l10n.novelAllThemes,
       value: '',
-      icon: Icons.local_offer_outlined,
+      icon: AppGlyph.tag,
       selected: _theme.isEmpty,
     ),
     for (final theme in _themes)
@@ -348,8 +349,8 @@ class _NovelSearchTabState extends ConsumerState<NovelSearchTab>
         label: ordering.label(l10n),
         value: ordering.value,
         icon: ordering == _NovelOrdering.popular
-            ? Icons.whatshot
-            : Icons.schedule,
+            ? AppGlyph.heat
+            : AppGlyph.recent,
         selected: _ordering == ordering,
       ),
   ];
@@ -387,7 +388,7 @@ class _NovelSearchTabState extends ConsumerState<NovelSearchTab>
                 ? null
                 : FilterRowResetButton(
                     onPressed: _resetFilters,
-                    icon: Icons.restart_alt,
+                    icon: AppGlyph.reset,
                     label: l10n.resetButton,
                   ),
           ),
@@ -457,12 +458,12 @@ class _NovelSearchTabState extends ConsumerState<NovelSearchTab>
                 hintText: l10n.novelSearchHint,
                 leading: const Padding(
                   padding: EdgeInsets.only(left: AppSpacing.sm),
-                  child: Icon(Icons.search),
+                  child: Icon(AppGlyph.search),
                 ),
                 trailing: _hasSearchText || !_idle
                     ? [
                         IconButton(
-                          icon: const Icon(Icons.clear),
+                          icon: const Icon(AppGlyph.close),
                           tooltip: l10n.searchClearTooltip,
                           onPressed: _clearSearch,
                         ),
@@ -499,6 +500,7 @@ class _NovelSearchTabState extends ConsumerState<NovelSearchTab>
                         )
                       else if (_visibleFailed)
                         SliverErrorRetryView(
+                          icon: AppGlyph.cloudOff,
                           message: novelErrorMessage(
                             _idle ? _books.error : _results.error,
                             fallback: _idle
@@ -528,7 +530,7 @@ class _NovelSearchTabState extends ConsumerState<NovelSearchTab>
                                   )
                                 else
                                   Icon(
-                                    Icons.search_off_rounded,
+                                    AppGlyph.noResults,
                                     size: AppIconSize.empty,
                                     color: cs.onSurfaceVariant,
                                   ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/ink_sort_button.dart';
 import 'package:kira/widgets/ordering_tile.dart';
@@ -32,7 +33,8 @@ void main() {
     await tester.tap(find.text('收藏时间'));
     expect(taps, 2);
     expect(tester.widget<ListTile>(find.byType(ListTile)).selected, isTrue);
-    expect(find.byIcon(Icons.check), findsOneWidget);
+    expect(find.byIcon(AppGlyph.sort), findsOneWidget);
+    expect(find.byIcon(AppGlyph.check), findsOneWidget);
   });
 
   for (final brightness in Brightness.values) {
@@ -52,6 +54,7 @@ void main() {
       final button = find.byType(InkSortButton);
       expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
       expect(find.byType(ActionChip), findsNothing);
+      expect(find.byIcon(AppGlyph.sort), findsOneWidget);
       expect(
         find.descendant(
           of: button,
@@ -103,11 +106,11 @@ void main() {
       );
       final tiles = find.byType(OrderingTile);
       expect(
-        find.descendant(of: tiles.first, matching: find.byIcon(Icons.check)),
+        find.descendant(of: tiles.first, matching: find.byIcon(AppGlyph.check)),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: tiles.last, matching: find.byIcon(Icons.check)),
+        find.descendant(of: tiles.last, matching: find.byIcon(AppGlyph.check)),
         findsNothing,
       );
       final frame = tester

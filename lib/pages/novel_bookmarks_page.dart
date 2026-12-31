@@ -11,6 +11,7 @@ import '../providers/epub_providers.dart';
 import '../providers/novel_providers.dart';
 import '../repositories/epub_library.dart';
 import '../routing/app_router.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -473,6 +474,7 @@ class NovelBookmarksPageState extends ConsumerState<NovelBookmarksPage>
         slivers: [
           if (_failed)
             SliverErrorRetryView(
+              icon: AppGlyph.cloudOff,
               message: _loadError == null
                   ? l10n.bookmarksLoadFailed
                   : '${l10n.bookmarksLoadFailed}：'
@@ -489,7 +491,7 @@ class NovelBookmarksPageState extends ConsumerState<NovelBookmarksPage>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        searching ? Icons.search_off : Icons.bookmark_border,
+                        (searching ? AppGlyph.noResults : AppGlyph.bookmarks),
                         size: AppIconSize.display,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -612,7 +614,8 @@ class _NovelBookmarkGroupCard extends StatelessWidget {
     return (percent > 99.99 ? 99.99 : percent).toStringAsFixed(2);
   }
 
-  Widget _dismissible({
+  Widget _dismissible(
+    BuildContext context, {
     required String id,
     required Widget child,
     required Future<void> Function() remove,
@@ -624,7 +627,7 @@ class _NovelBookmarkGroupCard extends StatelessWidget {
       alignment: Alignment.centerRight,
       padding: const EdgeInsets.only(right: AppSpacing.xl),
       color: cs.errorContainer,
-      child: Icon(Icons.delete_outline, color: cs.onErrorContainer),
+      child: Icon(AppGlyph.delete, color: cs.onErrorContainer),
     ),
     // 等待落盘后由 store 通知移除条目；失败时保留，不留下已滑走的假删除。
     confirmDismiss: (_) async {
@@ -678,6 +681,7 @@ class _NovelBookmarkGroupCard extends StatelessWidget {
             ),
             for (final bookmark in bookmarks)
               _dismissible(
+                context,
                 id: 'novel_bookmark_${bookmark.id}',
                 cs: cs,
                 remove: () => onRemove(bookmark),
@@ -689,7 +693,7 @@ class _NovelBookmarkGroupCard extends StatelessWidget {
                   horizontalTitleGap: AppSpacing.sm,
                   minLeadingWidth: AppIconSize.sm,
                   leading: Icon(
-                    Icons.bookmark,
+                    AppGlyph.chapterMarker,
                     size: AppIconSize.sm,
                     color: cs.primary,
                   ),
@@ -717,10 +721,7 @@ class _NovelBookmarkGroupCard extends StatelessWidget {
                   ),
                   onTap: () => onOpen(bookmark),
                   // 与漫画书签条目一致：尾部只放导航箭头，删除走左滑。
-                  trailing: Icon(
-                    Icons.chevron_right,
-                    color: cs.onSurfaceVariant,
-                  ),
+                  trailing: Icon(AppGlyph.more, color: cs.onSurfaceVariant),
                 ),
               ),
           ],

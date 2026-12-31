@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/remote_notice.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -30,24 +31,24 @@ class NoticeVisualStyle {
     InkTheme? ink,
   }) {
     final dark = cs.brightness == Brightness.dark;
-    final (defaultAccent, icon) = switch (type) {
+    final (defaultAccent, glyph) = switch (type) {
       RemoteNoticeType.tip => (
         AppStatusColors.success(cs),
-        Icons.lightbulb_outline,
+        AppGlyph.lightbulbOutline,
       ),
       RemoteNoticeType.warning => (
         AppStatusColors.noticeWarning(cs),
-        Icons.warning_amber_rounded,
+        AppGlyph.warning,
       ),
       RemoteNoticeType.important => (
         AppStatusColors.noticeImportant(cs),
-        Icons.priority_high_rounded,
+        AppGlyph.priorityHighRounded,
       ),
       RemoteNoticeType.caution => (
         AppStatusColors.danger(cs),
-        Icons.report_gmailerrorred_rounded,
+        AppGlyph.reportGmailerrorredRounded,
       ),
-      RemoteNoticeType.note => (cs.primary, Icons.info_outline_rounded),
+      RemoteNoticeType.note => (cs.primary, AppGlyph.about),
     };
     final accent = ink?.ink ?? defaultAccent;
     return NoticeVisualStyle(
@@ -58,7 +59,7 @@ class NoticeVisualStyle {
       ),
       iconSurface: accent.withValues(alpha: dark ? 0.18 : 0.11),
       titleColor: cs.onSurface,
-      icon: icon,
+      icon: glyph,
     );
   }
 

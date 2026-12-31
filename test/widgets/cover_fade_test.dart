@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/models/comic.dart' hide Theme;
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/adaptive_motion.dart';
 import 'package:kira/widgets/comic_cover_card.dart';
 import 'package:kira/widgets/cover_image.dart';
@@ -138,7 +139,7 @@ void main() {
 
   testWidgets('CoverPlaceholder remains static', (tester) async {
     await pumpCover(tester, const CoverPlaceholder(), disableAnimations: false);
-    expect(find.byIcon(Icons.image_outlined), findsOneWidget);
+    expect(find.byIcon(AppGlyph.image), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(CoverPlaceholder),

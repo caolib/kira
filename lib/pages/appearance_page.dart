@@ -13,6 +13,7 @@ import '../main.dart' show isDesktop;
 import '../models/app_theme_option.dart';
 import '../models/theme_settings.dart';
 import '../models/user_manager.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';
@@ -58,11 +59,11 @@ class _AppearancePageState extends State<AppearancePage>
   bool _applyingRate = false;
 
   static const _navMeta = {
-    'comic': (Icons.menu_book_outlined, Icons.menu_book),
-    'novel': (Icons.auto_stories_outlined, Icons.auto_stories),
-    'search': (Icons.search_outlined, Icons.search),
-    'bookshelf': (Icons.favorite_border, Icons.favorite),
-    'profile': (Icons.person_outline, Icons.person),
+    'comic': (AppGlyph.comic, AppGlyph.comicSelected),
+    'novel': (AppGlyph.novel, AppGlyph.novelSelected),
+    'search': (AppGlyph.search, AppGlyph.searchSelected),
+    'bookshelf': (AppGlyph.heart, AppGlyph.heartFilled),
+    'profile': (AppGlyph.profile, AppGlyph.profileSelected),
   };
 
   String _navLabel(String key, AppLocalizations l10n) => switch (key) {
@@ -339,9 +340,11 @@ class _AppearancePageState extends State<AppearancePage>
       SettingAnchor(
         id: 'appearance.appearanceBottomNavLabelMode',
         child: SettingsChoiceTile(
-          leading: Icon(Icons.text_fields_rounded, color: cs.onSurfaceVariant),
+          leading: Icon(AppGlyph.textFields, color: cs.onSurfaceVariant),
           title: Text(l10n.appearanceBottomNavLabelMode),
           trailing: SelectTile<BottomNavLabelMode>(
+            arrowIcon: AppGlyph.expand,
+            checkIcon: AppGlyph.check,
             wrapPillLabel: ink != null,
             value: _user.bottomNavLabelMode,
             items: [
@@ -355,7 +358,7 @@ class _AppearancePageState extends State<AppearancePage>
       SettingAnchor(
         id: 'appearance.appearanceNavSwipeTitle',
         child: SettingsSwitchTile(
-          secondary: Icon(Icons.swipe_outlined, color: cs.onSurfaceVariant),
+          secondary: Icon(AppGlyph.swipeOutlined, color: cs.onSurfaceVariant),
           title: Text(l10n.appearanceNavSwipeTitle),
           value: _user.theme.navSwipeEnabled,
           onChanged: (value) =>
@@ -365,7 +368,7 @@ class _AppearancePageState extends State<AppearancePage>
       SettingAnchor(
         id: 'appearance.appearanceFloatingNavTitle',
         child: SettingsSwitchTile(
-          secondary: Icon(Icons.layers_outlined, color: cs.onSurfaceVariant),
+          secondary: Icon(AppGlyph.layersOutlined, color: cs.onSurfaceVariant),
           title: Text(l10n.appearanceFloatingNavTitle),
           value: _user.theme.floatingNavEnabled,
           onChanged: (value) =>
@@ -386,7 +389,7 @@ class _AppearancePageState extends State<AppearancePage>
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
                     child: Icon(
-                      Icons.swap_vert,
+                      AppGlyph.sort,
                       color: cs.onSurfaceVariant,
                       size: 20,
                     ),
@@ -489,7 +492,7 @@ class _AppearancePageState extends State<AppearancePage>
           SettingAnchor(
             id: 'appearance.appearanceCardShadowSize',
             child: _AppearanceSliderControl(
-              icon: Icons.view_agenda_outlined,
+              icon: AppGlyph.viewAgendaOutlined,
               title: l10n.appearanceCardShadowSize,
               valueText: cardShadowElevation.toStringAsFixed(1),
               value: cardShadowElevation,
@@ -525,7 +528,7 @@ class _AppearancePageState extends State<AppearancePage>
       id: 'appearance.appearanceAppIcon',
       child: ink == null
           ? SettingsSection(
-              icon: Icons.switch_account_outlined,
+              icon: AppGlyph.switchAccountOutlined,
               title: l10n.appearanceAppIcon,
               child: logoChoices,
             )
@@ -545,9 +548,11 @@ class _AppearancePageState extends State<AppearancePage>
         ? SettingAnchor(
             id: 'appearance.appearanceRefreshRateTitle',
             child: SettingsChoiceTile(
-              leading: const Icon(Icons.monitor_heart_outlined),
+              leading: const Icon(AppGlyph.monitorHeartOutlined),
               title: Text(l10n.appearanceRefreshRateTitle),
               trailing: SelectTile<int>(
+                arrowIcon: AppGlyph.expand,
+                checkIcon: AppGlyph.check,
                 wrapPillLabel: ink != null,
                 value: _user.displayModeRefreshRate,
                 items: [
@@ -601,9 +606,11 @@ class _AppearancePageState extends State<AppearancePage>
         child: ink != null
             ? _InkStyleSamples(onChanged: _selectInterfaceStyle)
             : ListTile(
-                leading: const Icon(Icons.style_outlined),
+                leading: const Icon(AppGlyph.styleOutlined),
                 title: Text(l10n.appearanceInterfaceStyle),
                 trailing: SelectTile<InterfaceStyle>(
+                  arrowIcon: AppGlyph.expand,
+                  checkIcon: AppGlyph.check,
                   value: _user.theme.interfaceStyle,
                   menuMaxCharacters: 4,
                   items: [
@@ -623,7 +630,7 @@ class _AppearancePageState extends State<AppearancePage>
       SettingAnchor(
         id: 'appearance.appearanceThemeMode',
         child: SettingsChoiceTile(
-          leading: const Icon(Icons.settings_brightness),
+          leading: const Icon(AppGlyph.settingsBrightness),
           title: Text(l10n.appearanceThemeMode),
           trailing: ink != null
               ? _InkModeSelector(
@@ -632,6 +639,8 @@ class _AppearancePageState extends State<AppearancePage>
                   onChanged: _user.setThemeMode,
                 )
               : SelectTile<ThemeMode>(
+                  arrowIcon: AppGlyph.expand,
+                  checkIcon: AppGlyph.check,
                   value: _user.themeMode,
                   items: modes,
                   onChanged: (v) => _user.setThemeMode(v),
@@ -642,7 +651,7 @@ class _AppearancePageState extends State<AppearancePage>
         id: 'appearance.appearanceDarkCoverBrightness',
         child: ink != null
             ? _InkSlider(
-                icon: Icons.brightness_low_outlined,
+                icon: AppGlyph.brightnessLowOutlined,
                 title: l10n.appearanceDarkCoverBrightness,
                 valueText: '$coverBrightnessPercent%',
                 slider: brightnessSlider,
@@ -655,7 +664,7 @@ class _AppearancePageState extends State<AppearancePage>
                     Row(
                       children: [
                         Icon(
-                          Icons.brightness_low_outlined,
+                          AppGlyph.brightnessLowOutlined,
                           color: cs.onSurfaceVariant,
                         ),
                         const SizedBox(width: AppSpacing.lg),
@@ -692,7 +701,7 @@ class _AppearancePageState extends State<AppearancePage>
     final themeStyleSection = SettingAnchor(
       id: 'appearance.appearanceThemeStyle',
       child: SettingsSection(
-        icon: Icons.palette_outlined,
+        icon: AppGlyph.appearance,
         title: l10n.appearanceThemeStyle,
         child: useDynamicColor
             ? const SizedBox.shrink()
@@ -751,7 +760,7 @@ class _AppearancePageState extends State<AppearancePage>
             id: 'appearance.appearanceDynamicColor',
             child: SwitchListTile(
               secondary: Icon(
-                Icons.colorize_rounded,
+                AppGlyph.colorizeRounded,
                 color: cs.onSurfaceVariant,
               ),
               title: Text(l10n.appearanceDynamicColor),
@@ -763,7 +772,10 @@ class _AppearancePageState extends State<AppearancePage>
         SettingAnchor(
           id: 'appearance.appearanceAmoledDark',
           child: SwitchListTile(
-            secondary: Icon(Icons.contrast_rounded, color: cs.onSurfaceVariant),
+            secondary: Icon(
+              AppGlyph.contrastRounded,
+              color: cs.onSurfaceVariant,
+            ),
             title: Text(l10n.appearanceAmoledDark),
             value: _user.theme.amoledDark,
             onChanged: (value) => unawaited(_user.theme.setAmoledDark(value)),
@@ -777,7 +789,7 @@ class _AppearancePageState extends State<AppearancePage>
       id: 'appearance.appearanceReduceMotionTitle',
       child: SettingsSwitchTile(
         secondary: Icon(
-          Icons.motion_photos_off_outlined,
+          AppGlyph.motionPhotosOffOutlined,
           color: cs.onSurfaceVariant,
         ),
         title: Text(l10n.appearanceReduceMotionTitle),

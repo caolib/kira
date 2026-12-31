@@ -8,9 +8,11 @@ import '../l10n/app_localizations.dart';
 import '../models/api_ordering.dart';
 import '../models/comic.dart' hide Theme;
 import '../routing/app_router.dart';
+import '../theme/app_glyph.dart';
 import '../utils/app_logger.dart';
 import '../utils/network_error.dart';
 import '../utils/screen_layout.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/back_to_top_button.dart';
 import '../widgets/comic_card_skeleton.dart';
 import '../widgets/comic_hero_tags.dart';
@@ -204,6 +206,7 @@ class _RankingPageState extends State<RankingPage> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: AppBackButton.implied(context),
         title: Text(_title(l10n), maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           Padding(
@@ -213,12 +216,12 @@ class _RankingPageState extends State<RankingPage> {
                 ButtonSegment(
                   value: ApiOrdering.popular,
                   label: Text(l10n.popularOrder),
-                  icon: const Icon(Icons.whatshot, size: 16),
+                  icon: const Icon(AppGlyph.heat, size: 16),
                 ),
                 ButtonSegment(
                   value: ApiOrdering.datetimeUpdated,
                   label: Text(l10n.updateOrder),
-                  icon: const Icon(Icons.schedule, size: 16),
+                  icon: const Icon(AppGlyph.recent, size: 16),
                 ),
               ],
               selected: {_ordering},
@@ -268,7 +271,11 @@ class _RankingPageState extends State<RankingPage> {
                       hasScrollBody: false,
                       child: _error == null
                           ? Center(child: Text(_emptyText(l10n)))
-                          : ErrorRetryView(message: _error, onRetry: _load),
+                          : ErrorRetryView(
+                              icon: AppGlyph.cloudOff,
+                              message: _error,
+                              onRetry: _load,
+                            ),
                     )
                   else
                     SliverPadding(

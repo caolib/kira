@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 
 /// Shared cover-image placeholder / error tile.
@@ -21,7 +22,7 @@ class CoverPlaceholder extends StatelessWidget {
       color: cs.surfaceContainerHighest,
       child: Center(
         child: Icon(
-          isError ? Icons.broken_image_outlined : Icons.image_outlined,
+          isError ? AppGlyph.brokenCover : AppGlyph.image,
           color: cs.onSurfaceVariant,
           size: AppIconSize.placeholder,
         ),

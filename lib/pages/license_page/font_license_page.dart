@@ -12,7 +12,10 @@ class FontLicensePage extends StatelessWidget {
     final font = findFontLicense(fontId);
 
     return Scaffold(
-      appBar: AppBar(title: Text(font?.name ?? l10n.licenseFontsTitle)),
+      appBar: AppBar(
+        leading: AppBackButton.implied(context),
+        title: Text(font?.name ?? l10n.licenseFontsTitle),
+      ),
       body: SafeArea(
         top: false,
         child: LayoutBuilder(

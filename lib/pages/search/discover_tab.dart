@@ -499,7 +499,7 @@ class _DiscoverTabState extends State<_DiscoverTab>
     FilterChipOption(
       label: l10n.searchFilterAll,
       value: '',
-      icon: Icons.public,
+      icon: AppGlyph.region,
       selected: _selectedTop == null,
     ),
     for (final t in _copyFilters.tops)
@@ -514,7 +514,7 @@ class _DiscoverTabState extends State<_DiscoverTab>
     FilterChipOption(
       label: l10n.searchFilterAll,
       value: '',
-      icon: Icons.local_offer_outlined,
+      icon: AppGlyph.tag,
       selected: _selectedTag == null,
     ),
     for (final t in _tags)
@@ -529,13 +529,13 @@ class _DiscoverTabState extends State<_DiscoverTab>
     FilterChipOption(
       label: l10n.popularOrder,
       value: ApiOrdering.popular,
-      icon: Icons.whatshot,
+      icon: AppGlyph.heat,
       selected: _ordering == ApiOrdering.popular,
     ),
     FilterChipOption(
       label: l10n.updateOrder,
       value: ApiOrdering.datetimeUpdated,
-      icon: Icons.schedule,
+      icon: AppGlyph.recent,
       selected: _ordering == ApiOrdering.datetimeUpdated,
     ),
   ];
@@ -580,7 +580,7 @@ class _DiscoverTabState extends State<_DiscoverTab>
                 if (_canResetFilters)
                   filterRowButton(
                     onPressed: _resetFilters,
-                    icon: Icons.restart_alt,
+                    icon: AppGlyph.reset,
                     label: l10n.resetButton,
                   ),
               ],
@@ -658,6 +658,7 @@ class _DiscoverTabState extends State<_DiscoverTab>
                   ),
                 if (!_searching && _listFailed && !_hasResults)
                   SliverErrorRetryView(
+                    icon: AppGlyph.cloudOff,
                     message: _listError == null
                         ? l10n.discoverRequestFailed
                         : NetworkError.message(_listError!),
@@ -672,7 +673,7 @@ class _DiscoverTabState extends State<_DiscoverTab>
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
-                            Icons.auto_stories_outlined,
+                            AppGlyph.comic,
                             size: AppIconSize.empty,
                             color: cs.onSurfaceVariant,
                           ),

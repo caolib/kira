@@ -12,6 +12,7 @@ import '../providers/epub_providers.dart';
 import '../providers/novel_providers.dart';
 import '../repositories/epub_library.dart';
 import '../routing/app_router.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -19,6 +20,7 @@ import '../utils/app_logger.dart';
 import '../utils/novel_bookmark_store.dart';
 import '../utils/novel_chapter_display.dart';
 import '../utils/toast.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/app_loading_indicator.dart';
 import '../widgets/book_brief.dart';
 import '../widgets/comic_info_chips.dart';
@@ -329,18 +331,24 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
     if (_lookupBookId == null) return _missingBook(l10n);
     if (state.isLoading) {
       return Scaffold(
-        appBar: AppBar(title: Text(l10n.epubLibraryTitle)),
+        appBar: AppBar(
+          leading: AppBackButton.implied(context),
+          title: Text(l10n.epubLibraryTitle),
+        ),
         body: const Center(child: AppLoadingIndicator()),
       );
     }
     if (state.error case final error?) {
       return Scaffold(
-        appBar: AppBar(title: Text(l10n.epubLibraryTitle)),
+        appBar: AppBar(
+          leading: AppBackButton.implied(context),
+          title: Text(l10n.epubLibraryTitle),
+        ),
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: ErrorRetryView(
-              icon: Icons.error_outline,
+              icon: AppGlyph.errorOutline,
               message: epubErrorMessage(error, l10n: l10n),
               onRetry: () => ref.invalidate(epubBookGroupsProvider),
             ),
@@ -353,7 +361,10 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
   }
 
   Widget _missingBook(AppLocalizations l10n) => Scaffold(
-    appBar: AppBar(title: Text(l10n.epubLibraryTitle)),
+    appBar: AppBar(
+      leading: AppBackButton.implied(context),
+      title: Text(l10n.epubLibraryTitle),
+    ),
     body: SafeArea(
       child: NovelEmptyView(
         message: l10n.epubErrorNotFound,
@@ -468,7 +479,7 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Icon(
-                  Icons.keyboard_arrow_down,
+                  AppGlyph.expand,
                   size: AppIconSize.sm,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -559,6 +570,7 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
       },
       child: Scaffold(
         appBar: AppBar(
+          leading: AppBackButton.implied(context),
           title: Text(
             _manageVolumes
                 ? l10n.selectedCount(selectedBooks.length, l10n.novelVolumeUnit)
@@ -574,9 +586,10 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
                 onPressed: _busy
                     ? null
                     : () => setState(() => _manageVolumes = true),
-                icon: const Icon(Icons.checklist),
+                icon: const Icon(AppGlyph.checklist),
               ),
               PopupMenuButton<_EpubGroupAction>(
+                icon: const Icon(AppGlyph.moreHorizRounded),
                 tooltip: l10n.moreButton,
                 enabled: !_busy,
                 onSelected: (action) => unawaited(_editGroup(group, action)),
@@ -605,7 +618,9 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
                           _selectedBookIds.addAll(books.map((book) => book.id));
                         }
                       }),
-                icon: Icon(allSelected ? Icons.deselect : Icons.select_all),
+                icon: Icon(
+                  allSelected ? AppGlyph.deselect : AppGlyph.selectAll,
+                ),
               ),
               IconButton(
                 tooltip: l10n.epubDetachVolumes,
@@ -615,19 +630,19 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
                         (books.length < 2 && !group.isManual)
                     ? null
                     : () => unawaited(_detachSelected(group)),
-                icon: const Icon(Icons.call_split_outlined),
+                icon: const Icon(AppGlyph.callSplitOutlined),
               ),
               IconButton(
                 tooltip: l10n.deleteButton,
                 onPressed: _busy || selectedBooks.isEmpty
                     ? null
                     : () => unawaited(_deleteSelected(group)),
-                icon: const Icon(Icons.delete_outline),
+                icon: const Icon(AppGlyph.delete),
               ),
               IconButton(
                 tooltip: l10n.cancelButton,
                 onPressed: _busy ? null : _clearSelection,
-                icon: const Icon(Icons.close),
+                icon: const Icon(AppGlyph.close),
               ),
             ],
           ],
@@ -654,7 +669,7 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
                           message: l10n.epubPublisher(publisher),
                           excludeFromSemantics: true,
                           child: InfoChip(
-                            icon: Icons.business_outlined,
+                            icon: AppGlyph.businessOutlined,
                             label: publisher,
                             color: theme.colorScheme.primaryContainer,
                             textColor: theme.colorScheme.onPrimaryContainer,
@@ -667,7 +682,7 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
               if (descriptionBook != null)
                 _infoSection(
                   title: l10n.epubDescriptionTitle,
-                  icon: Icons.subject,
+                  icon: AppGlyph.subject,
                   showHeader: books.length > 1,
                   trailing: books.length == 1
                       ? null
@@ -860,7 +875,7 @@ class _EpubBookmarkButtonState extends ConsumerState<_EpubBookmarkButton> {
     return IconButton(
       key: const ValueKey('epub_series_bookmark'),
       tooltip: grouped ? l10n.bookmarkRemove : l10n.bookmarkAdd,
-      icon: Icon(grouped ? Icons.bookmark_added : Icons.bookmark_add_outlined),
+      icon: Icon(grouped ? AppGlyph.bookmarkAdded : AppGlyph.bookmarkAdd),
       onPressed: _loading || _updating || !widget.enabled
           ? null
           : () => unawaited(_toggle()),

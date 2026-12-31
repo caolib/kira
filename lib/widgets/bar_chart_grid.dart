@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 
@@ -112,7 +113,7 @@ class _BarChartGridState extends State<BarChartGrid> {
         Row(
           children: [
             _NavButton(
-              icon: Icons.chevron_left_rounded,
+              icon: AppGlyph.chevronLeftRounded,
               onTap: allowBackward
                   ? () => setState(() => _offsetDays -= widget.stepDays)
                   : null,
@@ -127,7 +128,7 @@ class _BarChartGridState extends State<BarChartGrid> {
             ),
             const SizedBox(width: AppSpacing.sm),
             _NavButton(
-              icon: Icons.chevron_right_rounded,
+              icon: AppGlyph.more,
               onTap: allowForward
                   ? () => setState(() => _offsetDays += widget.stepDays)
                   : null,

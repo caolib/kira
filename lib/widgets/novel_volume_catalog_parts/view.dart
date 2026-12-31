@@ -90,7 +90,7 @@ extension _NovelCatalogView on _NovelVolumeCatalogState {
                   tooltip: _listLayout
                       ? l10n.novelDetailGridLayout
                       : l10n.novelDetailListLayout,
-                  icon: _listLayout ? Icons.grid_view : Icons.view_list,
+                  icon: _listLayout ? AppGlyph.gridView : AppGlyph.viewList,
                   onPressed: _saving
                       ? null
                       : () => unawaited(
@@ -104,7 +104,7 @@ extension _NovelCatalogView on _NovelVolumeCatalogState {
                 _action(
                   keyName: 'novel-catalog-sort',
                   tooltip: _reversed ? l10n.sortReverse : l10n.sortNormal,
-                  icon: _reversed ? Icons.arrow_downward : Icons.arrow_upward,
+                  icon: _reversed ? AppGlyph.descending : AppGlyph.ascending,
                   onPressed: () {
                     _setState(() => _reversed = !_reversed);
                     _scheduleLocation();
@@ -115,9 +115,7 @@ extension _NovelCatalogView on _NovelVolumeCatalogState {
                   tooltip: _autoLocate
                       ? l10n.comicDetailDisableAutoLocate
                       : l10n.comicDetailEnableAutoLocate,
-                  icon: _autoLocate
-                      ? Icons.my_location
-                      : Icons.location_searching,
+                  icon: _autoLocate ? AppGlyph.locate : AppGlyph.locateOff,
                   active: _autoLocate,
                   onPressed: _saving
                       ? null
@@ -187,7 +185,7 @@ extension _NovelCatalogView on _NovelVolumeCatalogState {
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.sm),
             child: ErrorRetryView(
-              icon: Icons.error_outline,
+              icon: AppGlyph.errorOutline,
               message:
                   widget.errorMessage?.call(error) ?? novelErrorMessage(error),
               onRetry: () => unawaited(_loadDetail(volume.id)),
@@ -301,15 +299,15 @@ extension _NovelCatalogView on _NovelVolumeCatalogState {
                     children: [
                       if (isVolume || isIllustrations)
                         Icon(
-                          isIllustrations
-                              ? Icons.collections_outlined
+                          (isIllustrations
+                              ? AppGlyph.collectionsOutlined
                               : widget.selectionMode
                               ? volume.isSelected
-                                    ? Icons.check_circle
-                                    : Icons.radio_button_unchecked
+                                    ? AppGlyph.checkCircleFilled
+                                    : AppGlyph.circle
                               : selected
-                              ? Icons.bookmark
-                              : Icons.menu_book_outlined,
+                              ? AppGlyph.chapterMarker
+                              : AppGlyph.novel),
                           size: AppIconSize.lg,
                           color: selected
                               ? cs.onSecondaryContainer
@@ -363,7 +361,7 @@ extension _NovelCatalogView on _NovelVolumeCatalogState {
                       if (isVolume && volume.isDownloaded) ...[
                         const SizedBox(width: AppSpacing.sm),
                         Icon(
-                          Icons.download_done,
+                          AppGlyph.checkCircle,
                           size: AppIconSize.sm,
                           color: cs.primary,
                         ),
@@ -371,11 +369,11 @@ extension _NovelCatalogView on _NovelVolumeCatalogState {
                       if (!widget.selectionMode &&
                           (isVolume || isIllustrations))
                         Icon(
-                          isIllustrations
-                              ? Icons.chevron_right
+                          (isIllustrations
+                              ? AppGlyph.more
                               : _expanded.contains(volume.id)
-                              ? Icons.expand_less
-                              : Icons.expand_more,
+                              ? AppGlyph.collapse
+                              : AppGlyph.expand),
                           size: AppIconSize.lg,
                           color: cs.onSurfaceVariant,
                         ),

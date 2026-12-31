@@ -359,7 +359,7 @@ class _AppFontCardState extends State<_AppFontCard> {
                 ? const EdgeInsets.symmetric(horizontal: AppSpacing.lg)
                 : EdgeInsets.zero,
             child: _AppearanceSliderControl(
-              icon: Icons.format_size_rounded,
+              icon: AppGlyph.textFields,
               title: l10n.appearanceTextScale,
               valueText: _textScaleLabel(defaultFontSize),
               semanticFormatterCallback: _textScaleLabel,
@@ -396,7 +396,7 @@ class _AppFontCardState extends State<_AppFontCard> {
             leading:
                 ink != null && MediaQuery.textScalerOf(context).scale(16) > 22
                 ? null
-                : Icon(Icons.text_fields, color: cs.onSurfaceVariant),
+                : Icon(AppGlyph.textFields, color: cs.onSurfaceVariant),
             title: Text(l10n.appearanceAppFont),
             subtitle: Text(
               currentLabel,
@@ -422,7 +422,7 @@ class _AppFontCardState extends State<_AppFontCard> {
                             height: 40,
                             child: PopupMenuButton<_AppFontAddAction>(
                               tooltip: l10n.appearanceAddCustomFont,
-                              icon: Icon(Icons.add_rounded, color: cs.primary),
+                              icon: Icon(AppGlyph.add, color: cs.primary),
                               iconSize: 22,
                               padding: EdgeInsets.zero,
                               onSelected: (action) {
@@ -466,10 +466,7 @@ class _AppFontCardState extends State<_AppFontCard> {
                     IconButton(
                       tooltip: l10n.refreshButton,
                       onPressed: () => _loadFonts(force: true),
-                      icon: Icon(
-                        Icons.refresh_rounded,
-                        color: cs.onSurfaceVariant,
-                      ),
+                      icon: Icon(AppGlyph.refresh, color: cs.onSurfaceVariant),
                       iconSize: 22,
                       visualDensity: VisualDensity.compact,
                       padding: EdgeInsets.zero,
@@ -487,7 +484,7 @@ class _AppFontCardState extends State<_AppFontCard> {
                     height: 40,
                     child: Center(
                       child: Icon(
-                        Icons.expand_more,
+                        AppGlyph.expand,
                         size: 22,
                         color: cs.onSurfaceVariant,
                       ),
@@ -605,11 +602,7 @@ class _AppFontCardState extends State<_AppFontCard> {
     if (!isDownloaded && font.url.isNotEmpty) {
       actions.add(
         IconButton(
-          icon: Icon(
-            Icons.download_outlined,
-            size: 20,
-            color: colorScheme.primary,
-          ),
+          icon: Icon(AppGlyph.download, size: 20, color: colorScheme.primary),
           tooltip: l10n.appearanceFontDownloadTooltip,
           onPressed: () => _downloadFont(font.name),
           visualDensity: VisualDensity.compact,
@@ -623,7 +616,7 @@ class _AppFontCardState extends State<_AppFontCard> {
       actions.add(
         IconButton(
           icon: Icon(
-            Icons.delete_outline,
+            AppGlyph.delete,
             size: 20,
             color: colorScheme.onSurfaceVariant,
           ),

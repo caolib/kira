@@ -53,9 +53,7 @@ class _NovelQueueTaskCard extends StatelessWidget {
                 children: [
                   if (selecting) ...[
                     Icon(
-                      selected
-                          ? Icons.check_circle
-                          : Icons.radio_button_unchecked,
+                      (selected ? AppGlyph.checkCircleFilled : AppGlyph.circle),
                       color: selected ? cs.primary : cs.onSurfaceVariant,
                     ),
                     const SizedBox(width: AppSpacing.sm),
@@ -101,18 +99,14 @@ class _NovelQueueTaskCard extends StatelessWidget {
                           : l10n.downloadPauseButton,
                       onPressed: canPause || canResume ? onTogglePause : null,
                       icon: Icon(
-                        canResume
-                            ? Icons.play_arrow_rounded
-                            : Icons.pause_rounded,
+                        canResume ? AppGlyph.play : AppGlyph.pauseRounded,
                       ),
                     ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       tooltip: canRetry ? l10n.retryButton : l10n.deleteButton,
                       onPressed: canRetry ? onRetry : onDelete,
-                      icon: Icon(
-                        canRetry ? Icons.refresh : Icons.delete_outline,
-                      ),
+                      icon: Icon(canRetry ? AppGlyph.refresh : AppGlyph.delete),
                     ),
                   ],
                 ],
@@ -184,10 +178,7 @@ class _NovelTaskCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final placeholder = ColoredBox(
       color: colorScheme.surfaceContainerHighest,
-      child: Icon(
-        Icons.auto_stories_outlined,
-        color: colorScheme.onSurfaceVariant,
-      ),
+      child: Icon(AppGlyph.novel, color: colorScheme.onSurfaceVariant),
     );
     return ClipRRect(
       borderRadius: AppRadius.smR,
@@ -234,7 +225,7 @@ class _BatchSummaryBanner extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(Icons.error_outline, size: 20, color: cs.onErrorContainer),
+            Icon(AppGlyph.errorOutline, size: 20, color: cs.onErrorContainer),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
@@ -249,7 +240,7 @@ class _BatchSummaryBanner extends StatelessWidget {
             ),
             IconButton(
               onPressed: onDismiss,
-              icon: const Icon(Icons.close),
+              icon: const Icon(AppGlyph.close),
               iconSize: 18,
               color: cs.onErrorContainer,
               tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
@@ -301,9 +292,7 @@ class _ComicQueueTaskCard extends StatelessWidget {
                 children: [
                   if (selecting) ...[
                     Icon(
-                      selected
-                          ? Icons.check_circle
-                          : Icons.radio_button_unchecked,
+                      (selected ? AppGlyph.checkCircleFilled : AppGlyph.circle),
                       size: 22,
                       color: selected ? cs.primary : cs.onSurfaceVariant,
                     ),
@@ -344,15 +333,15 @@ class _ComicQueueTaskCard extends StatelessWidget {
                           : l10n.downloadPauseButton,
                       icon: Icon(
                         task.status == ComicDownloadTaskStatus.paused
-                            ? Icons.play_arrow_rounded
-                            : Icons.pause_rounded,
+                            ? AppGlyph.play
+                            : AppGlyph.pauseRounded,
                       ),
                     ),
                     IconButton(
                       onPressed: onDelete,
                       visualDensity: VisualDensity.compact,
                       tooltip: l10n.deleteButton,
-                      icon: const Icon(Icons.delete_outline),
+                      icon: const Icon(AppGlyph.delete),
                     ),
                   ],
                 ],
@@ -406,7 +395,7 @@ class _ComicQueueTaskCard extends StatelessWidget {
           )
         else
           Icon(
-            isPaused ? Icons.pause_circle_outline : Icons.schedule,
+            isPaused ? AppGlyph.pauseCircleOutline : AppGlyph.recent,
             size: 14,
             color: cs.onSurfaceVariant,
           ),

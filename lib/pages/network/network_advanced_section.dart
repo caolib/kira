@@ -30,7 +30,7 @@ extension _NetworkAdvancedSection on _NetworkPageState {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.tune_rounded, color: cs.onSurfaceVariant),
+                      Icon(AppGlyph.settings, color: cs.onSurfaceVariant),
                       const SizedBox(width: AppSpacing.lg),
                       Expanded(
                         child: Text(
@@ -39,9 +39,7 @@ extension _NetworkAdvancedSection on _NetworkPageState {
                         ),
                       ),
                       Icon(
-                        _advancedExpanded
-                            ? Icons.expand_less_rounded
-                            : Icons.expand_more_rounded,
+                        _advancedExpanded ? AppGlyph.collapse : AppGlyph.expand,
                         color: cs.onSurfaceVariant,
                       ),
                     ],
@@ -326,7 +324,7 @@ extension _NetworkAdvancedSection on _NetworkPageState {
                     : l10n.commentSettingsAddButton,
                 onPressed: onToggleAdd,
                 icon: Icon(
-                  adding ? Icons.close_rounded : Icons.add_rounded,
+                  adding ? AppGlyph.close : AppGlyph.add,
                   size: AppIconSize.lg,
                 ),
               ),
@@ -428,9 +426,7 @@ extension _NetworkAdvancedSection on _NetworkPageState {
                     return Row(
                       children: [
                         Icon(
-                          isSelected
-                              ? Icons.radio_button_checked_rounded
-                              : Icons.radio_button_unchecked_rounded,
+                          isSelected ? AppGlyph.radioChecked : AppGlyph.circle,
                           size: AppIconSize.lg,
                           color: isSelected ? cs.primary : cs.onSurfaceVariant,
                         ),
@@ -454,13 +450,13 @@ extension _NetworkAdvancedSection on _NetworkPageState {
                         if (isCustom) ...[
                           const SizedBox(width: AppSpacing.sm),
                           _hostRowAction(
-                            icon: Icons.edit_outlined,
+                            icon: AppGlyph.editOutlined,
                             tooltip: l10n.aiConfigEdit,
                             color: cs.onSurfaceVariant,
                             onTap: onEdit,
                           ),
                           _hostRowAction(
-                            icon: Icons.delete_outline_rounded,
+                            icon: AppGlyph.delete,
                             tooltip: l10n.deleteButton,
                             color: cs.error,
                             onTap: onRemove,
@@ -532,7 +528,7 @@ extension _NetworkAdvancedSection on _NetworkPageState {
                   ),
                   visualDensity: VisualDensity.standard,
                 ),
-                icon: const Icon(Icons.add_rounded, size: AppIconSize.md),
+                icon: const Icon(AppGlyph.add, size: AppIconSize.md),
                 label: Text(l10n.commentSettingsAddButton),
               ),
             ],
@@ -571,7 +567,7 @@ extension _NetworkAdvancedSection on _NetworkPageState {
                             color: cs.primary,
                           ),
                         )
-                      : const Icon(Icons.auto_fix_high, size: AppIconSize.md),
+                      : const Icon(AppGlyph.autoFixHigh, size: AppIconSize.md),
                   label: Text(l10n.networkFill),
                 ),
               ),
@@ -580,7 +576,7 @@ extension _NetworkAdvancedSection on _NetworkPageState {
                     ? null
                     : _resetCopyAdvancedSettings,
                 style: secondaryStyle,
-                icon: const Icon(Icons.restart_alt, size: AppIconSize.md),
+                icon: const Icon(AppGlyph.reset, size: AppIconSize.md),
                 label: Text(l10n.commentSettingsResetButton),
               ),
             ],
@@ -593,7 +589,7 @@ extension _NetworkAdvancedSection on _NetworkPageState {
             minimumSize: const Size(48, 48),
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           ),
-          icon: const Icon(Icons.save_outlined, size: AppIconSize.md),
+          icon: const Icon(AppGlyph.saveOutlined, size: AppIconSize.md),
           label: Text(l10n.commentSettingsSaveButton),
         ),
       ],

@@ -10,6 +10,7 @@ import 'package:kira/pages/home_page.dart';
 import 'package:kira/providers/repository_providers.dart';
 import 'package:kira/repositories/manga_home_repository.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/cover_image.dart';
 import 'package:kira/widgets/section_header.dart';
@@ -148,7 +149,7 @@ void main() {
         final label = find.descendant(of: fab, matching: find.text(source));
         final icon = find.descendant(
           of: fab,
-          matching: find.byIcon(Icons.swap_horiz),
+          matching: find.byIcon(AppGlyph.switchSource),
         );
         final material = find.descendant(
           of: fab,
@@ -192,6 +193,7 @@ void main() {
     expect(button.foregroundColor, isNull);
     expect(button.shape, isNull);
     expect(button.heroTag, 'home-source-switch');
+    expect(find.byIcon(AppGlyph.switchSource), findsOneWidget);
   });
 
   for (final layout in [

@@ -79,10 +79,7 @@ class _CopyCollapsibleSectionState extends State<_CopyCollapsibleSection> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(l10n.moreButton),
-                              const Icon(
-                                Icons.chevron_right,
-                                size: AppIconSize.md,
-                              ),
+                              const Icon(AppGlyph.more, size: AppIconSize.md),
                             ],
                           ),
                         ),
@@ -95,7 +92,7 @@ class _CopyCollapsibleSectionState extends State<_CopyCollapsibleSection> {
                         ),
                         curve: Curves.easeOut,
                         child: Icon(
-                          Icons.expand_more,
+                          AppGlyph.expand,
                           size: AppIconSize.xl,
                           color: cs.onSurfaceVariant,
                         ),
@@ -147,7 +144,7 @@ class _CopyTopicEntry extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
             child: Row(
               children: [
-                Icon(Icons.topic_outlined, size: 20, color: cs.primary),
+                Icon(AppGlyph.topics, size: 20, color: cs.primary),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
@@ -159,7 +156,7 @@ class _CopyTopicEntry extends StatelessWidget {
                     ),
                   ),
                 ),
-                Icon(Icons.chevron_right, size: 22, color: cs.onSurfaceVariant),
+                Icon(AppGlyph.more, size: 22, color: cs.onSurfaceVariant),
               ],
             ),
           ),

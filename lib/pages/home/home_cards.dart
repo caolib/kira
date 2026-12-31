@@ -107,7 +107,7 @@ class _MangaCard extends StatelessWidget {
             const SizedBox(height: 2),
             Row(
               children: [
-                Icon(Icons.local_fire_department, size: 12, color: cs.primary),
+                Icon(AppGlyph.heat, size: 12, color: cs.primary),
                 const SizedBox(width: 2),
                 ComicCardSurface.fitMeta(
                   context,
@@ -196,7 +196,13 @@ class _ImagePlaceholder extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return Container(
       color: cs.surfaceContainerHighest,
-      child: Center(child: Icon(icon, color: cs.onSurfaceVariant, size: 32)),
+      child: Center(
+        child: Icon(
+          icon,
+          color: cs.onSurfaceVariant,
+          size: AppIconSize.placeholder,
+        ),
+      ),
     );
   }
 }
@@ -249,7 +255,7 @@ class ComicCard extends StatelessWidget {
           const SizedBox(height: 2),
           Row(
             children: [
-              Icon(Icons.local_fire_department, size: 12, color: cs.primary),
+              Icon(AppGlyph.heat, size: 12, color: cs.primary),
               const SizedBox(width: 2),
               Flexible(
                 child: Text(

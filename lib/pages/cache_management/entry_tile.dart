@@ -50,13 +50,13 @@ class _CacheEntryTile extends StatelessWidget {
                   : l10n.cacheShowSensitiveTooltip,
               onPressed: onToggleSensitive,
               icon: Icon(
-                revealed ? Icons.visibility_off_rounded : Icons.visibility,
+                revealed ? AppGlyph.visibilityOff : AppGlyph.visibility,
               ),
             ),
           IconButton(
             tooltip: l10n.deleteButton,
             onPressed: onDelete,
-            icon: Icon(Icons.delete_outline_rounded, color: cs.error),
+            icon: Icon(AppGlyph.delete, color: cs.error),
           ),
         ],
       ),
@@ -110,7 +110,7 @@ class _CacheEntryTile extends StatelessWidget {
                   Navigator.pop(dialogContext, true);
                 }
               },
-              icon: const Icon(Icons.copy_rounded),
+              icon: const Icon(AppGlyph.copyText),
               label: Text(l10n.copyButton),
             ),
           ],
@@ -138,13 +138,13 @@ class _ErrorView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline_rounded, size: 40),
+            const Icon(AppGlyph.errorOutline, size: 40),
             const SizedBox(height: AppSpacing.md),
             Text(error, textAlign: TextAlign.center),
             const SizedBox(height: AppSpacing.lg),
             FilledButton.icon(
               onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded),
+              icon: const Icon(AppGlyph.refresh),
               label: Text(AppLocalizations.of(context)!.retryButton),
             ),
           ],

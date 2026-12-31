@@ -462,7 +462,7 @@ void main() {
       '保存关键词',
     );
     expect(api.searchRequests, [('保存关键词', 0)]);
-    await tester.tap(find.byIcon(Icons.clear));
+    await tester.tap(find.byTooltip('清空搜索内容'));
     await tester.pumpAndSettle();
     expect(find.text(_book.name), findsOneWidget);
     final footer = find.byType(LoadMoreFooter);

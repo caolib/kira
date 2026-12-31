@@ -11,6 +11,7 @@ import '../api/hitokoto_api.dart';
 import '../l10n/app_localizations.dart';
 import '../models/user_manager.dart';
 import '../routing/app_router.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -23,6 +24,7 @@ import '../utils/device_environment.dart';
 import '../utils/kira_links.dart';
 import '../utils/screen_layout.dart';
 import '../utils/toast.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/github_markdown.dart';
 import '../widgets/select_tile.dart';
 import '../widgets/setting_action_tile.dart';
@@ -109,7 +111,10 @@ class _AboutPageState extends State<AboutPage> {
     final tt = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.aboutTitle)),
+      appBar: AppBar(
+        leading: AppBackButton.implied(context),
+        title: Text(l10n.aboutTitle),
+      ),
       body: FutureBuilder<PackageInfo>(
         future: PackageInfo.fromPlatform(),
         builder: (context, snapshot) {
@@ -179,7 +184,7 @@ class _AboutPageState extends State<AboutPage> {
                       axis: Axis.horizontal,
                       children: [
                         SettingActionTile(
-                          icon: const Icon(Icons.language),
+                          icon: const Icon(AppGlyph.region),
                           label: l10n.aboutWebsiteLabel,
                           onTap: () =>
                               _openExternalLink('https://${KiraLinks.webHost}'),
@@ -201,7 +206,7 @@ class _AboutPageState extends State<AboutPage> {
                         SettingAnchor(
                           id: 'about.aboutLogTitle',
                           child: SettingActionTile(
-                            icon: const Icon(Icons.bug_report_outlined),
+                            icon: const Icon(AppGlyph.bugReportOutlined),
                             label: l10n.aboutLogTitle,
                             onTap: () => context.pushNamed(AppRoutes.appLog),
                           ),
@@ -329,7 +334,7 @@ class _UpdateCardState extends State<_UpdateCard> {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                Icon(Icons.error_outline, size: 20, color: cs.error),
+                Icon(AppGlyph.errorOutline, size: 20, color: cs.error),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
@@ -413,15 +418,13 @@ class _UpdateCardState extends State<_UpdateCard> {
                           ? null
                           : () => _openUrl(info.releasePageUrl),
                       icon: Icon(
-                        Icons.open_in_new,
+                        AppGlyph.openInNew,
                         size: 20,
                         color: cs.onSurfaceVariant,
                       ),
                     ),
                     Icon(
-                      _cardExpanded
-                          ? Icons.expand_less_rounded
-                          : Icons.expand_more_rounded,
+                      _cardExpanded ? AppGlyph.collapse : AppGlyph.expand,
                       color: cs.onSurfaceVariant,
                     ),
                     const SizedBox(width: AppSpacing.sm),

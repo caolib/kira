@@ -19,9 +19,11 @@ import '../backup/backup_settings.dart';
 import '../backup/webdav_config.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/backup_providers.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
 import '../utils/app_logger.dart';
 import '../utils/toast.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/error_retry_view.dart';
 import '../widgets/setting_search_target.dart';
 import 'backup/backup_content_controls.dart';
@@ -788,6 +790,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       canPop: !_working,
       child: Scaffold(
         appBar: AppBar(
+          leading: AppBackButton.implied(context),
           title: Text(l10n.backupTitle),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(48 + AppSpacing.md),
@@ -808,12 +811,12 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                         ButtonSegment(
                           value: true,
                           label: Text(l10n.backupWebDav),
-                          icon: const Icon(Icons.cloud_outlined),
+                          icon: const Icon(AppGlyph.cloudOutlined),
                         ),
                         ButtonSegment(
                           value: false,
                           label: Text(l10n.backupLocal),
-                          icon: const Icon(Icons.folder_outlined),
+                          icon: const Icon(AppGlyph.folderOutlined),
                         ),
                       ],
                       selected: {_webDav},
@@ -872,6 +875,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
             : null,
         body: _loadError != null
             ? ErrorRetryView(
+                icon: AppGlyph.cloudOff,
                 message: backupErrorMessage(_loadError!, l10n),
                 onRetry: _loadSettings,
               )
@@ -957,7 +961,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                                       : () => _perform(
                                           () => _export(remote: false),
                                         ),
-                                  icon: const Icon(Icons.save_alt_rounded),
+                                  icon: const Icon(AppGlyph.download),
                                   label: Text(l10n.backupSaveLocal),
                                 ),
                               ),
@@ -967,7 +971,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                                   onPressed: _busy
                                       ? null
                                       : () => _perform(_importLocal),
-                                  icon: const Icon(Icons.file_open_outlined),
+                                  icon: const Icon(AppGlyph.fileOpenOutlined),
                                   label: Text(l10n.backupImportLocal),
                                 ),
                               ),

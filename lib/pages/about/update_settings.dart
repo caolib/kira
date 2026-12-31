@@ -123,10 +123,7 @@ extension _AboutPageUpdateSettings on _AboutPageState {
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   IconButton(
-                    icon: const Icon(
-                      Icons.delete_outline_rounded,
-                      size: AppIconSize.md,
-                    ),
+                    icon: const Icon(AppGlyph.delete, size: AppIconSize.md),
                     tooltip: l10n.deleteButton,
                     color: cs.error,
                     visualDensity: VisualDensity.compact,
@@ -161,7 +158,7 @@ extension _AboutPageUpdateSettings on _AboutPageState {
             ),
           ),
           Icon(
-            Icons.arrow_drop_down_rounded,
+            AppGlyph.arrowDropDown,
             size: AppIconSize.lg,
             color: cs.onSurfaceVariant,
           ),
@@ -198,13 +195,15 @@ extension _AboutPageUpdateSettings on _AboutPageState {
         ? AppStatusColors.fill(border, alpha: 0.14)
         : cs.surfaceContainerHighest;
     return SelectTile<String>(
+      arrowIcon: AppGlyph.expand,
+      checkIcon: AppGlyph.check,
       value: _user.updateChannel,
       foregroundColor: fg,
       backgroundColor: background,
       borderSide: BorderSide(color: border),
       leadingIcon: unsupported
-          ? Icons.error_outline_rounded
-          : (isBeta ? Icons.science_outlined : Icons.flag_outlined),
+          ? AppGlyph.errorOutline
+          : (isBeta ? AppGlyph.scienceOutlined : AppGlyph.flagOutlined),
       items: [
         SelectItem('stable', l10n.aboutStableChannelShort),
         const SelectItem('beta', 'beta'),
@@ -293,7 +292,7 @@ extension _AboutPageUpdateSettings on _AboutPageState {
         SettingAnchor(
           id: 'about.aboutCheckUpdateTitle',
           child: ListTile(
-            leading: const Icon(Icons.system_update_alt),
+            leading: const Icon(AppGlyph.systemUpdateAlt),
             title: Text(l10n.aboutCheckUpdateTitle),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
@@ -303,7 +302,7 @@ extension _AboutPageUpdateSettings on _AboutPageState {
                   child: _buildUpdateChannelSelect(cs, l10n),
                 ),
                 const SizedBox(width: AppSpacing.xs),
-                const Icon(Icons.chevron_right),
+                const Icon(AppGlyph.more),
               ],
             ),
             onTap: () => AppUpdateService.checkAndPrompt(context),
@@ -312,11 +311,13 @@ extension _AboutPageUpdateSettings on _AboutPageState {
         SettingAnchor(
           id: 'about.aboutAutoCheckUpdateTitle',
           child: ListTile(
-            leading: const Icon(Icons.autorenew),
+            leading: const Icon(AppGlyph.refresh),
             title: Text(l10n.aboutAutoCheckUpdateTitle),
             trailing: Semantics(
               label: l10n.aboutAutoCheckUpdateTitle,
               child: SelectTile<UpdateCheckFrequency>(
+                arrowIcon: AppGlyph.expand,
+                checkIcon: AppGlyph.check,
                 value: _user.updateCheckFrequency,
                 items: [
                   SelectItem(UpdateCheckFrequency.never, l10n.updateCheckNever),
@@ -342,7 +343,7 @@ extension _AboutPageUpdateSettings on _AboutPageState {
         SettingAnchor(
           id: 'about.aboutMirrorPrefixTitle',
           child: ListTile(
-            leading: const Icon(Icons.public),
+            leading: const Icon(AppGlyph.region),
             title: Text(l10n.aboutMirrorPrefixTitle),
             trailing: _buildUpdateMirrorDropdown(l10n),
           ),
@@ -356,15 +357,15 @@ extension _AboutPageUpdateSettings on _AboutPageState {
     return SettingTileGroup(
       children: [
         ListTile(
-          leading: const Icon(Icons.gavel_outlined),
+          leading: const Icon(AppGlyph.gavelOutlined),
           title: Text(l10n.disclaimerTitle),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const Icon(AppGlyph.more),
           onTap: () => context.pushNamed(AppRoutes.disclaimer),
         ),
         ListTile(
-          leading: const Icon(Icons.copyright_outlined),
+          leading: const Icon(AppGlyph.copyrightOutlined),
           title: Text(l10n.aboutLicenseTitle),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const Icon(AppGlyph.more),
           onTap: () => context.pushNamed(AppRoutes.license),
         ),
         ListTile(
@@ -375,13 +376,13 @@ extension _AboutPageUpdateSettings on _AboutPageState {
             colorFilter: ColorFilter.mode(cs.onSurfaceVariant, BlendMode.srcIn),
           ),
           title: Text(l10n.aboutRepositoryLabel),
-          trailing: const Icon(Icons.open_in_new),
+          trailing: const Icon(AppGlyph.openInNew),
           onTap: () => _openExternalLink(_AboutPageState._repoUrl),
         ),
         ListTile(
-          leading: const Icon(Icons.feedback_outlined),
+          leading: const Icon(AppGlyph.feedbackOutlined),
           title: Text(l10n.aboutFeedbackLabel),
-          trailing: const Icon(Icons.open_in_new),
+          trailing: const Icon(AppGlyph.openInNew),
           onTap: () => _openExternalLink(
             'https://github.com/caolib/kira/issues/new/choose',
           ),

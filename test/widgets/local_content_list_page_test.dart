@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/download_manager.dart';
 import 'package:kira/utils/folder_opener.dart';
 import 'package:kira/widgets/local_content_list_page.dart';
@@ -97,11 +98,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.longPress(find.byIcon(Icons.broken_image_outlined).first);
+    await tester.longPress(find.byIcon(AppGlyph.brokenCover).first);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('全选'));
     await tester.pumpAndSettle();
-    final deleteButton = find.widgetWithIcon(IconButton, Icons.delete_outline);
+    final deleteButton = find.widgetWithIcon(IconButton, AppGlyph.delete);
     final submit = tester.widget<IconButton>(deleteButton).onPressed!;
     await tester.tap(deleteButton);
     await tester.pumpAndSettle();
@@ -120,7 +121,7 @@ void main() {
     expect(calls, [
       {'a', 'b'},
     ]);
-    expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+    expect(find.byIcon(AppGlyph.brokenCover), findsOneWidget);
     expect(find.byTooltip('删除'), findsNothing);
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
@@ -139,7 +140,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.longPress(find.byIcon(Icons.broken_image_outlined));
+    await tester.longPress(find.byIcon(AppGlyph.brokenCover));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('删除'));
     await tester.pumpAndSettle();
