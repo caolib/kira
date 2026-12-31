@@ -50,17 +50,17 @@ extension _NovelCatalogView on _NovelVolumeCatalogState {
                           segments: [
                             ButtonSegment(
                               value: 'volumes',
-                              label: Text(
-                                widget.groupLabel!,
-                                style: Theme.of(
-                                  context,
-                                ).textTheme.bodyMedium?.copyWith(fontSize: 13),
-                              ),
+                              label: Text(widget.groupLabel!),
                             ),
                           ],
                           selected: const {'volumes'},
                           onSelectionChanged: (_) {},
                           style: ButtonStyle(
+                            textStyle: WidgetStatePropertyAll(
+                              Theme.of(
+                                context,
+                              ).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                            ),
                             visualDensity: VisualDensity.compact,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             side: WidgetStatePropertyAll(
