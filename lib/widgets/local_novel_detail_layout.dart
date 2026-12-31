@@ -8,6 +8,7 @@ import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import 'comic_info_chips.dart';
+import 'fab_frame.dart';
 
 class LocalNovelDetailHeader extends StatelessWidget {
   const LocalNovelDetailHeader({
@@ -168,18 +169,20 @@ class LocalNovelResumeButton extends StatelessWidget {
       locationName,
       if (_percent case final percent?) '$percent%',
     ].where((part) => part.isNotEmpty).join(' · ');
-    return FloatingActionButton.extended(
-      heroTag: heroTag,
-      onPressed: onPressed,
-      icon: const Icon(Icons.play_arrow, size: AppIconSize.lg),
-      label: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 220),
-        child: Text(
-          label.isEmpty
-              ? AppLocalizations.of(context)!.novelContinueReading
-              : label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+    return FabFrame(
+      child: FloatingActionButton.extended(
+        heroTag: heroTag,
+        onPressed: onPressed,
+        icon: const Icon(Icons.play_arrow, size: AppIconSize.lg),
+        label: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 220),
+          child: Text(
+            label.isEmpty
+                ? AppLocalizations.of(context)!.novelContinueReading
+                : label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ),
     );

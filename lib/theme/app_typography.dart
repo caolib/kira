@@ -81,10 +81,12 @@ class AppTypography {
   static TextStyle? fabLabel(TextTheme tt) =>
       tt.labelLarge?.copyWith(fontSize: 13, fontWeight: FontWeight.w600);
 
-  /// 使用主题底色的 FAB 要配套使用其前景色，避免正文颜色盖住反白文字。
-  static TextStyle? themedFabLabel(ThemeData theme) => fabLabel(
-    theme.textTheme,
-  )?.copyWith(color: theme.floatingActionButtonTheme.foregroundColor);
+  /// 显式设置文字样式的 FAB 也沿用主题指定的字重和前景色。
+  static TextStyle? themedFabLabel(ThemeData theme) =>
+      theme.floatingActionButtonTheme.extendedTextStyle ??
+      fabLabel(
+        theme.textTheme,
+      )?.copyWith(color: theme.floatingActionButtonTheme.foregroundColor);
 }
 
 @immutable

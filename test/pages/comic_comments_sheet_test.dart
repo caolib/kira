@@ -9,6 +9,7 @@ import 'package:kira/api/user/user_api.dart';
 import 'package:kira/models/comic_comment.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/comic_comments_sheet.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -387,6 +388,30 @@ void main() {
   });
 
   for (final brightness in [Brightness.light, Brightness.dark]) {
+    testWidgets('漫绘 $brightness 作品评论的回顶和关闭按钮具备操作提示且保留点击区域', (tester) async {
+      final theme = InkTheme.apply(ThemeData(brightness: brightness));
+      await tester.pumpWidget(
+        wrapWithApp(
+          const ComicCommentsSheet(comicId: 'comic-test', comicName: '测试漫画'),
+          theme: theme,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      for (final (icon, hint) in [
+        (Icons.arrow_upward_rounded, '回到顶部'),
+        (Icons.keyboard_arrow_down_rounded, '关闭'),
+      ]) {
+        final button = buttonFor(icon);
+        expect(
+          find.ancestor(of: button, matching: find.byTooltip(hint)),
+          findsOneWidget,
+        );
+        expect(tester.getSize(button), const Size.square(52));
+        expect(button.hitTestable(), findsOneWidget);
+      }
+    });
+
     testWidgets('作品评论在 $brightness 下评论用主色、辅助按钮用次色并保留布局', (tester) async {
       await tester.pumpWidget(
         wrapWithApp(

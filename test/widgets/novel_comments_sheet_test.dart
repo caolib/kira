@@ -16,6 +16,7 @@ import 'package:kira/providers/app_providers.dart';
 import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/providers/settings_providers.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/account_avatar.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/comment_skeleton.dart';
@@ -179,6 +180,7 @@ class _Harness {
     bool allowPosting = true,
     String? replyId,
     bool dark = false,
+    ThemeData? theme,
     bool reducedMotion = false,
     double textScale = 1,
     double keyboardInset = 0,
@@ -225,9 +227,9 @@ class _Harness {
           locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          theme: ThemeData(
-            brightness: dark ? Brightness.dark : Brightness.light,
-          ),
+          theme:
+              theme ??
+              ThemeData(brightness: dark ? Brightness.dark : Brightness.light),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear(textScale),
@@ -694,7 +696,32 @@ void main() {
     });
   }
 
-  testWidgets('禁评只隐藏发表入口，历史评论与回复仍可浏览', (tester) async {
+  for (final brightness in Brightness.values) {
+    testWidgets('墨线 $brightness 禁评时发表按钮保持纸底描边，回顶和关闭仍可用', (tester) async {
+      final h = _Harness();
+      h.api.load = (_, _) async => _page([_comment]);
+      final theme = InkTheme.apply(ThemeData(brightness: brightness));
+      final ink = theme.extension<InkTheme>()!;
+      await h.pump(tester, allowPosting: false, theme: theme);
+      await tester.pumpAndSettle();
+      for (final name in ['post', 'scroll-top', 'close']) {
+        final button = find.byKey(ValueKey('novel-comment-$name-action'));
+        final surface = tester.widget<Material>(
+          find.descendant(of: button, matching: find.byType(Material)),
+        );
+        expect(surface.color, ink.paper, reason: name);
+        expect(surface.shape, ink.fabShape);
+        expect(tester.widget<FilledButton>(button).enabled, name != 'post');
+        final icon = find.descendant(of: button, matching: find.byType(Icon));
+        expect(
+          IconTheme.of(tester.element(icon)).color,
+          name == 'post' ? ink.secondary : ink.ink,
+        );
+      }
+    });
+  }
+
+  testWidgets('禁评只禁用发表入口，历史评论与回复仍可浏览', (tester) async {
     final h = _Harness();
     h.user.switchAccount('copy-a');
     h.api.load = (replyId, _) async => replyId == null

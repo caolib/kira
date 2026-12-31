@@ -34,30 +34,34 @@ extension _NovelDetailReadButtonPart on _NovelDetailPageState {
                     ),
                   ),
             ),
-            child: FloatingActionButton.extended(
-              heroTag: 'novel_continue_reading',
-              onPressed: _canRead ? () => _read() : null,
-              tooltip: [
-                continuing ? l10n.novelContinueReading : l10n.novelStartReading,
-                if (volumeName.isNotEmpty) volumeName,
-                ?progressLabel,
-              ].join(' · '),
-              extendedPadding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-              ),
-              extendedIconLabelSpacing: AppSpacing.sm,
-              icon: const Icon(Icons.play_arrow, size: AppIconSize.lg),
-              label: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: labelWidth),
-                // 单行：卷名 · 百分比，超长省略，不再折成两行。
-                child: Text(
-                  [
-                    if (volumeName.isNotEmpty) volumeName,
-                    ?progressLabel,
-                  ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.themedFabLabel(theme),
+            child: FabFrame(
+              child: FloatingActionButton.extended(
+                heroTag: 'novel_continue_reading',
+                onPressed: _canRead ? () => _read() : null,
+                tooltip: [
+                  continuing
+                      ? l10n.novelContinueReading
+                      : l10n.novelStartReading,
+                  if (volumeName.isNotEmpty) volumeName,
+                  ?progressLabel,
+                ].join(' · '),
+                extendedPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                ),
+                extendedIconLabelSpacing: AppSpacing.sm,
+                icon: const Icon(Icons.play_arrow, size: AppIconSize.lg),
+                label: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: labelWidth),
+                  // 单行：卷名 · 百分比，超长省略，不再折成两行。
+                  child: Text(
+                    [
+                      if (volumeName.isNotEmpty) volumeName,
+                      ?progressLabel,
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.themedFabLabel(theme),
+                  ),
                 ),
               ),
             ),

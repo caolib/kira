@@ -26,6 +26,7 @@ import '../utils/time_format.dart';
 import '../utils/toast.dart';
 import '../widgets/chapter_list_action_style.dart';
 import '../widgets/comic_info_chips.dart';
+import '../widgets/fab_frame.dart';
 import '../widgets/local_content_list_page.dart';
 import 'comic_detail_page.dart'
     show comicDetailUsesTwoPane, comicDetailInfoPaneWidth, chapterTileExtent;
@@ -1004,49 +1005,53 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
                 alignment: WrapAlignment.end,
                 children: [
                   if (nextChapter != null && _isLastBrowseComplete)
-                    FloatingActionButton.extended(
-                      heroTag: 'local_next_chapter',
+                    FabFrame(
+                      child: FloatingActionButton.extended(
+                        heroTag: 'local_next_chapter',
+                        onPressed: () => context
+                            .pushNamed(
+                              AppRoutes.reader,
+                              pathParameters: {
+                                'pathWord': widget.pathWord,
+                                'chapterUuid': nextChapter.chapterUuid,
+                              },
+                              extra: ReaderExtra(
+                                comicName: comic.name,
+                                group: selectedGroup,
+                                chapterName: nextChapter.chapterName,
+                              ),
+                            )
+                            .then((_) => _reloadHistoryAfterReading()),
+                        icon: const Icon(Icons.skip_next, size: 20),
+                        label: Text(
+                          _truncateNextChapterName(nextChapter.chapterName),
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                    ),
+                  FabFrame(
+                    child: FloatingActionButton.extended(
+                      heroTag: 'local_continue_reading',
                       onPressed: () => context
                           .pushNamed(
                             AppRoutes.reader,
                             pathParameters: {
                               'pathWord': widget.pathWord,
-                              'chapterUuid': nextChapter.chapterUuid,
+                              'chapterUuid': _lastBrowseId!,
                             },
                             extra: ReaderExtra(
                               comicName: comic.name,
                               group: selectedGroup,
-                              chapterName: nextChapter.chapterName,
+                              chapterName: _lastBrowseName ?? '',
+                              initialPage: _lastBrowsePage,
                             ),
                           )
                           .then((_) => _reloadHistoryAfterReading()),
-                      icon: const Icon(Icons.skip_next, size: 20),
+                      icon: const Icon(Icons.play_arrow, size: 20),
                       label: Text(
-                        _truncateNextChapterName(nextChapter.chapterName),
+                        _continueReadingLabel(),
                         style: const TextStyle(fontSize: 13),
                       ),
-                    ),
-                  FloatingActionButton.extended(
-                    heroTag: 'local_continue_reading',
-                    onPressed: () => context
-                        .pushNamed(
-                          AppRoutes.reader,
-                          pathParameters: {
-                            'pathWord': widget.pathWord,
-                            'chapterUuid': _lastBrowseId!,
-                          },
-                          extra: ReaderExtra(
-                            comicName: comic.name,
-                            group: selectedGroup,
-                            chapterName: _lastBrowseName ?? '',
-                            initialPage: _lastBrowsePage,
-                          ),
-                        )
-                        .then((_) => _reloadHistoryAfterReading()),
-                    icon: const Icon(Icons.play_arrow, size: 20),
-                    label: Text(
-                      _continueReadingLabel(),
-                      style: const TextStyle(fontSize: 13),
                     ),
                   ),
                 ],

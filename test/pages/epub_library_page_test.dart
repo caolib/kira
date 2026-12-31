@@ -234,22 +234,29 @@ void main() {
     teardownSecureCredentialStoreForTest();
   });
 
-  testWidgets('墨线导入按钮的文字和进度圈都使用反白色', (tester) async {
+  testWidgets('墨线导入按钮使用纸面底色，文字和进度圈均为墨色', (tester) async {
     final theme = InkTheme.apply(ThemeData.light());
-    final foreground = theme.extension<InkTheme>()!.onSolid;
+    final ink = theme.extension<InkTheme>()!;
     await tester.pumpWidget(
       wrapWithApp(
         const EpubImportFab(onPressed: null, importing: true),
         theme: theme,
       ),
     );
+    final surface = tester.widget<Material>(
+      find.descendant(
+        of: find.byType(FloatingActionButton),
+        matching: find.byType(Material),
+      ),
+    );
+    expect(surface.color, ink.paper);
     expect(
       tester
           .renderObject<RenderParagraph>(find.text('导入 EPUB'))
           .text
           .style
           ?.color,
-      foreground,
+      ink.ink,
     );
     expect(
       tester
@@ -257,7 +264,7 @@ void main() {
             find.byType(CircularProgressIndicator),
           )
           .color,
-      foreground,
+      ink.ink,
     );
   });
 

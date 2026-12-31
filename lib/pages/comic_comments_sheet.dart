@@ -10,7 +10,6 @@ import '../l10n/app_localizations.dart';
 import '../models/comic_comment.dart';
 import '../models/user_manager.dart';
 import '../theme/app_radius.dart';
-import '../theme/app_shadows.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_status_colors.dart';
 import '../theme/ink_theme.dart';
@@ -21,6 +20,7 @@ import '../utils/toast.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/comment_skeleton.dart';
 import '../widgets/expandable_comment_text.dart';
+import '../widgets/fab_frame.dart';
 import '../widgets/load_more_footer.dart';
 import '../widgets/merged_comment_content.dart';
 import '../widgets/text_controller_scope.dart';
@@ -197,29 +197,6 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
                   child: ValueListenableBuilder<bool>(
                     valueListenable: showFloatingButtons,
                     builder: (context, showFloatingButtons, child) {
-                      final ink = InkTheme.maybeOf(context);
-                      final buttonStyle = FilledButton.styleFrom(
-                        backgroundColor: cs.secondaryContainer,
-                        foregroundColor: cs.onSecondaryContainer,
-                        elevation: ink == null ? 6 : 0,
-                        shadowColor: ink == null
-                            ? AppShadows.floatingTint(0.22)
-                            : Colors.transparent,
-                        side: ink == null
-                            ? null
-                            : BorderSide(color: ink.border, width: 1.5),
-                        minimumSize: const Size(0, 52),
-                        maximumSize: const Size.fromHeight(52),
-                        fixedSize: const Size.fromHeight(52),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: ink == null
-                              ? AppRadius.smR
-                              : BorderRadius.zero,
-                        ),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      );
-
                       return AnimatedSlide(
                         offset: showFloatingButtons
                             ? Offset.zero
@@ -236,15 +213,10 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
-                                FilledButton.icon(
-                                  style: buttonStyle.copyWith(
-                                    backgroundColor: WidgetStatePropertyAll(
-                                      cs.primary,
-                                    ),
-                                    foregroundColor: WidgetStatePropertyAll(
-                                      cs.onPrimary,
-                                    ),
-                                  ),
+                                floatingToolbarButton(
+                                  context,
+                                  backgroundColor: cs.primary,
+                                  foregroundColor: cs.onPrimary,
                                   onPressed: _showPostCommentDialog,
                                   icon: const Icon(Icons.comment_outlined),
                                   label: Text(l10n.chapterCommentsComment),
@@ -253,54 +225,22 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
                                 Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    SizedBox.square(
-                                      dimension: 52,
-                                      child: FilledButton(
-                                        style: buttonStyle.copyWith(
-                                          padding: const WidgetStatePropertyAll(
-                                            EdgeInsets.zero,
-                                          ),
-                                          minimumSize:
-                                              const WidgetStatePropertyAll(
-                                                Size.square(52),
-                                              ),
-                                          maximumSize:
-                                              const WidgetStatePropertyAll(
-                                                Size.square(52),
-                                              ),
-                                        ),
-                                        onPressed: _scrollToTop,
-                                        child: const Center(
-                                          child: Icon(
-                                            Icons.arrow_upward_rounded,
-                                          ),
-                                        ),
+                                    floatingToolbarButton(
+                                      context,
+                                      tooltip: l10n.backToTop,
+                                      onPressed: _scrollToTop,
+                                      icon: const Icon(
+                                        Icons.arrow_upward_rounded,
                                       ),
                                     ),
                                     const SizedBox(height: AppSpacing.sm),
-                                    SizedBox.square(
-                                      dimension: 52,
-                                      child: FilledButton(
-                                        style: buttonStyle.copyWith(
-                                          padding: const WidgetStatePropertyAll(
-                                            EdgeInsets.zero,
-                                          ),
-                                          minimumSize:
-                                              const WidgetStatePropertyAll(
-                                                Size.square(52),
-                                              ),
-                                          maximumSize:
-                                              const WidgetStatePropertyAll(
-                                                Size.square(52),
-                                              ),
-                                        ),
-                                        onPressed: () =>
-                                            Navigator.of(context).maybePop(),
-                                        child: const Center(
-                                          child: Icon(
-                                            Icons.keyboard_arrow_down_rounded,
-                                          ),
-                                        ),
+                                    floatingToolbarButton(
+                                      context,
+                                      tooltip: l10n.closeButton,
+                                      onPressed: () =>
+                                          Navigator.of(context).maybePop(),
+                                      icon: const Icon(
+                                        Icons.keyboard_arrow_down_rounded,
                                       ),
                                     ),
                                   ],

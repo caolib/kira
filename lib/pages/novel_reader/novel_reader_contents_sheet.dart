@@ -16,6 +16,7 @@ import '../../theme/ink_theme.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/novel_chapter_display.dart';
 import '../../widgets/error_retry_view.dart';
+import '../../widgets/fab_frame.dart';
 import '../../widgets/select_tile.dart';
 import 'novel_reader_illustrations.dart';
 
@@ -332,14 +333,16 @@ class _NovelReaderContentsSheetState extends State<NovelReaderContentsSheet> {
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
             child: Align(
               alignment: AlignmentDirectional.centerEnd,
-              child: FloatingActionButton.extended(
-                key: const ValueKey('novel-toc-catalog'),
-                heroTag: 'novel-toc-catalog',
-                tooltip: l10n.novelReaderCatalog,
-                icon: const Icon(Icons.library_books_outlined),
-                label: Text(l10n.novelReaderCatalog),
-                onPressed: () =>
-                    Navigator.of(context).pop(novelReaderCatalogExit),
+              child: FabFrame(
+                child: FloatingActionButton.extended(
+                  key: const ValueKey('novel-toc-catalog'),
+                  heroTag: 'novel-toc-catalog',
+                  tooltip: l10n.novelReaderCatalog,
+                  icon: const Icon(Icons.library_books_outlined),
+                  label: Text(l10n.novelReaderCatalog),
+                  onPressed: () =>
+                      Navigator.of(context).pop(novelReaderCatalogExit),
+                ),
               ),
             ),
           ),

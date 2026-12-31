@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'app_typography.dart';
+
 /// 正文、图片和沉浸工具栏沿用原主题。阅读面板从边界外获取应用主题。
 class ReaderTheme extends StatelessWidget {
   const ReaderTheme({super.key, required this.child});
@@ -69,6 +71,9 @@ class InkTheme extends ThemeExtension<InkTheme> {
   final Color onSolid;
   final Color border;
   final Color shadow;
+
+  RoundedRectangleBorder get fabShape =>
+      RoundedRectangleBorder(side: BorderSide(color: border, width: 2));
 
   static InkTheme? maybeOf(BuildContext context) =>
       Theme.of(context).extension<InkTheme>();
@@ -247,10 +252,14 @@ class InkTheme extends ThemeExtension<InkTheme> {
       outlinedButtonTheme: OutlinedButtonThemeData(style: outline),
       iconButtonTheme: const IconButtonThemeData(style: button),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        shape: square,
-        backgroundColor: solid,
-        foregroundColor: onSolid,
+        shape: fabShape,
+        backgroundColor: paper,
+        foregroundColor: ink,
+        extendedTextStyle: AppTypography.fabLabel(
+          text,
+        )?.copyWith(color: ink, fontWeight: FontWeight.w900),
         elevation: 0,
+        disabledElevation: 0,
         focusElevation: 0,
         hoverElevation: 0,
         highlightElevation: 0,

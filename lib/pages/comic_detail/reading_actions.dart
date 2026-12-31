@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_icon_sizes.dart';
-import '../../theme/app_radius.dart';
-import '../../theme/app_shadows.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/ink_theme.dart';
+import '../../widgets/fab_frame.dart';
 
 class ComicDetailReadingActions extends StatelessWidget {
   const ComicDetailReadingActions({
@@ -52,23 +51,26 @@ class ComicDetailReadingActions extends StatelessWidget {
                   .clamp(0.0, double.infinity)
             : double.infinity;
 
-        return FloatingActionButton.extended(
-          key: key,
-          heroTag: heroTag,
-          clipBehavior: Clip.antiAlias,
-          backgroundColor: backgroundColor,
-          foregroundColor: foregroundColor,
-          extendedPadding: _extendedPadding,
-          extendedIconLabelSpacing: _extendedIconLabelSpacing,
-          onPressed: onPressed,
-          icon: Icon(icon, size: AppIconSize.lg),
-          label: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: labelMaxWidth),
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: labelStyle,
+        final ink = InkTheme.maybeOf(context);
+        return FabFrame(
+          child: FloatingActionButton.extended(
+            key: key,
+            heroTag: heroTag,
+            clipBehavior: Clip.antiAlias,
+            backgroundColor: ink == null ? backgroundColor : null,
+            foregroundColor: ink == null ? foregroundColor : null,
+            extendedPadding: _extendedPadding,
+            extendedIconLabelSpacing: _extendedIconLabelSpacing,
+            onPressed: onPressed,
+            icon: Icon(icon, size: AppIconSize.lg),
+            label: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: labelMaxWidth),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: labelStyle,
+              ),
             ),
           ),
         );
@@ -81,8 +83,7 @@ class ComicDetailReadingActions extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final ink = InkTheme.maybeOf(context);
-    final labelStyle = AppTypography.fabLabel(theme.textTheme);
+    final labelStyle = AppTypography.themedFabLabel(theme);
 
     final hasReading = onNext != null || onContinue != null;
     return Column(
@@ -90,37 +91,12 @@ class ComicDetailReadingActions extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         if (onBackToTop != null)
-          Tooltip(
-            message: l10n.backToTop,
-            child: SizedBox.square(
-              dimension: 52,
-              child: FilledButton(
-                key: const ValueKey('comic_back_to_top_action'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: cs.secondaryContainer,
-                  foregroundColor: cs.onSecondaryContainer,
-                  elevation: ink == null ? 6 : 0,
-                  shadowColor: ink == null
-                      ? AppShadows.floatingTint(0.22)
-                      : Colors.transparent,
-                  side: ink == null
-                      ? null
-                      : BorderSide(color: ink.border, width: 1.5),
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size.square(52),
-                  maximumSize: const Size.square(52),
-                  fixedSize: const Size.square(52),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: ink == null
-                        ? AppRadius.smR
-                        : BorderRadius.zero,
-                  ),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                onPressed: onBackToTop,
-                child: const Icon(Icons.arrow_upward_rounded),
-              ),
-            ),
+          floatingToolbarButton(
+            context,
+            key: const ValueKey('comic_back_to_top_action'),
+            tooltip: l10n.backToTop,
+            onPressed: onBackToTop,
+            icon: const Icon(Icons.arrow_upward_rounded),
           ),
         if (onBackToTop != null && hasReading)
           const SizedBox(height: AppSpacing.sm),

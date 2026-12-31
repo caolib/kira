@@ -223,7 +223,7 @@ void main() {
     );
     expect(
       tester.renderObject<RenderParagraph>(resumeLabel).text.style?.color,
-      theme.extension<InkTheme>()!.onSolid,
+      theme.extension<InkTheme>()!.ink,
     );
     expect(tester.getSize(find.byType(ComicCardSurface)), const Size(120, 160));
     expect(

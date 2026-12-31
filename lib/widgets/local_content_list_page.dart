@@ -17,6 +17,7 @@ import '../utils/folder_opener.dart';
 import '../utils/network_error.dart';
 import '../utils/toast.dart';
 import 'cover_selection_badge.dart';
+import 'fab_frame.dart';
 
 /// Abstraction over local content entries for the list page.
 abstract class LocalContentEntry {
@@ -508,13 +509,15 @@ class _LocalContentListPageState extends State<LocalContentListPage> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                FloatingActionButton.extended(
-                  heroTag: '${widget.heroTagPrefix}_open_folder',
-                  onPressed: _openDownloadFolder,
-                  icon: const Icon(Icons.folder_open, size: 20),
-                  label: Text(
-                    l10n.openDownloadFolder,
-                    style: const TextStyle(fontSize: 13),
+                FabFrame(
+                  child: FloatingActionButton.extended(
+                    heroTag: '${widget.heroTagPrefix}_open_folder',
+                    onPressed: _openDownloadFolder,
+                    icon: const Icon(Icons.folder_open, size: 20),
+                    label: Text(
+                      l10n.openDownloadFolder,
+                      style: const TextStyle(fontSize: 13),
+                    ),
                   ),
                 ),
                 if (trailing != null) ...[

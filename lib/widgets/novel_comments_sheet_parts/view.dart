@@ -96,26 +96,8 @@ extension _NovelCommentsViewPart on _NovelCommentsSheetState {
 
   /// 向下滚动隐藏，向上滚动或抵达底部时恢复。
   Widget _buildFloatingButtons(BuildContext context) {
-    final ink = InkTheme.maybeOf(context);
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final squareStyle = FilledButton.styleFrom(
-      backgroundColor: cs.secondaryContainer,
-      foregroundColor: cs.onSecondaryContainer,
-      elevation: ink == null ? 6 : 0,
-      shadowColor: ink == null
-          ? AppShadows.floatingTint(0.22)
-          : Colors.transparent,
-      side: ink == null ? null : BorderSide(color: ink.border, width: 1.5),
-      minimumSize: const Size.square(52),
-      maximumSize: const Size.square(52),
-      fixedSize: const Size.square(52),
-      padding: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: ink == null ? AppRadius.smR : BorderRadius.zero,
-      ),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    );
     return Positioned(
       right: AppSpacing.lg,
       bottom: AppSpacing.lg,
@@ -156,20 +138,11 @@ extension _NovelCommentsViewPart on _NovelCommentsSheetState {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              FilledButton.icon(
+              floatingToolbarButton(
+                context,
                 key: const ValueKey('novel-comment-post-action'),
-                style: squareStyle.copyWith(
-                  backgroundColor: WidgetStatePropertyAll(cs.primary),
-                  foregroundColor: WidgetStatePropertyAll(cs.onPrimary),
-                  fixedSize: const WidgetStatePropertyAll(Size.fromHeight(52)),
-                  minimumSize: const WidgetStatePropertyAll(Size(0, 52)),
-                  maximumSize: const WidgetStatePropertyAll(
-                    Size.fromHeight(52),
-                  ),
-                  padding: const WidgetStatePropertyAll(
-                    EdgeInsets.symmetric(horizontal: 14),
-                  ),
-                ),
+                backgroundColor: cs.primary,
+                foregroundColor: cs.onPrimary,
                 onPressed: _posting || !widget.allowPosting
                     ? null
                     : () => _showPostDialog(),
@@ -180,30 +153,20 @@ extension _NovelCommentsViewPart on _NovelCommentsSheetState {
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SizedBox.square(
-                    dimension: 52,
-                    child: Tooltip(
-                      message: l10n.backToTop,
-                      child: FilledButton(
-                        key: const ValueKey('novel-comment-scroll-top-action'),
-                        style: squareStyle,
-                        onPressed: _scrollToTop,
-                        child: const Icon(Icons.arrow_upward_rounded),
-                      ),
-                    ),
+                  floatingToolbarButton(
+                    context,
+                    key: const ValueKey('novel-comment-scroll-top-action'),
+                    tooltip: l10n.backToTop,
+                    onPressed: _scrollToTop,
+                    icon: const Icon(Icons.arrow_upward_rounded),
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  SizedBox.square(
-                    dimension: 52,
-                    child: Tooltip(
-                      message: l10n.closeButton,
-                      child: FilledButton(
-                        key: const ValueKey('novel-comment-close-action'),
-                        style: squareStyle,
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        child: const Icon(Icons.keyboard_arrow_down_rounded),
-                      ),
-                    ),
+                  floatingToolbarButton(
+                    context,
+                    key: const ValueKey('novel-comment-close-action'),
+                    tooltip: l10n.closeButton,
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: const Icon(Icons.keyboard_arrow_down_rounded),
                   ),
                 ],
               ),

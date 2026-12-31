@@ -1,12 +1,61 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/pages/comic_detail/reading_actions.dart';
+import 'package:kira/theme/ink_theme.dart';
 
 import '../../test_helpers.dart';
 
 void main() {
   setUp(setupSecureCredentialStoreForTest);
   tearDown(teardownSecureCredentialStoreForTest);
+
+  testWidgets('墨线续读、下一话和回顶都沿用首页纸面、描边和硬影', (tester) async {
+    for (final base in [ThemeData.light(), ThemeData.dark()]) {
+      final theme = InkTheme.apply(base);
+      final ink = theme.extension<InkTheme>()!;
+      await tester.pumpWidget(
+        wrapWithApp(
+          ComicDetailReadingActions(
+            continueLabel: '第12话',
+            onContinue: () {},
+            nextLabel: '第13话',
+            onNext: () {},
+            onBackToTop: () {},
+          ),
+          theme: theme,
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final name in ['continue', 'next', 'back_to_top']) {
+        final button = find.byKey(ValueKey('comic_${name}_action'));
+        final surface = tester.widget<Material>(
+          find.descendant(of: button, matching: find.byType(Material)),
+        );
+        expect(surface.color, ink.paper);
+        expect(
+          surface.shape,
+          RoundedRectangleBorder(side: BorderSide(color: ink.border, width: 2)),
+        );
+        final frame = tester.widget<DecoratedBox>(
+          find.ancestor(of: button, matching: find.byType(DecoratedBox)).first,
+        );
+        expect((frame.decoration as BoxDecoration).boxShadow, [
+          BoxShadow(color: ink.shadow, offset: const Offset(3, 3)),
+        ]);
+        final icon = find.descendant(of: button, matching: find.byType(Icon));
+        expect(IconTheme.of(tester.element(icon)).color, ink.ink);
+      }
+      for (final label in ['第12话', '第13话']) {
+        final style = tester
+            .renderObject<RenderParagraph>(find.text(label))
+            .text
+            .style!;
+        expect(style.color, ink.ink);
+        expect(style.fontWeight, FontWeight.w900);
+      }
+    }
+  });
 
   Future<void> pumpActions(
     WidgetTester tester, {

@@ -13,6 +13,7 @@ import '../utils/download_manager.dart';
 import '../utils/novel_download_manager.dart';
 import '../utils/toast.dart';
 import '../widgets/download_settings_sheet.dart';
+import '../widgets/fab_frame.dart';
 import '../widgets/select_tile.dart';
 import '../widgets/setting_search_target.dart';
 import 'local_comics_page.dart';
@@ -185,15 +186,17 @@ class _DownloadCenterPageState extends State<DownloadCenterPage>
 
   /// 统一打开同一个下载设置面板（同时包含漫画与轻小说配置）。
   Widget _settingsFab(String heroTag) {
-    return FloatingActionButton(
-      heroTag: heroTag,
-      tooltip: AppLocalizations.of(context)!.downloadSettingsTitle,
-      onPressed: () => showDownloadSettingsSheet(
-        context,
-        downloads: _comicDownloads,
-        novelDownloads: _novelDownloads,
+    return FabFrame(
+      child: FloatingActionButton(
+        heroTag: heroTag,
+        tooltip: AppLocalizations.of(context)!.downloadSettingsTitle,
+        onPressed: () => showDownloadSettingsSheet(
+          context,
+          downloads: _comicDownloads,
+          novelDownloads: _novelDownloads,
+        ),
+        child: const Icon(Icons.settings_outlined),
       ),
-      child: const Icon(Icons.settings_outlined),
     );
   }
 

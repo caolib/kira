@@ -15,6 +15,7 @@ import '../utils/toast.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/bar_chart_grid.dart';
 import '../widgets/error_retry_view.dart';
+import '../widgets/fab_frame.dart';
 import '../widgets/heatmap_grid.dart';
 import '../widgets/section_header.dart';
 import '../widgets/setting_search_target.dart';
@@ -499,10 +500,12 @@ class _StatsPageState extends ConsumerState<StatsPage> {
       appBar: AppBar(title: Text(l10n.statsTitle)),
       body: enabled ? _buildEnabledBody() : _buildDisabledBody(),
       floatingActionButton: enabled
-          ? FloatingActionButton(
-              onPressed: _showSettingsSheet,
-              tooltip: l10n.statsSettings,
-              child: const Icon(Icons.tune_rounded),
+          ? FabFrame(
+              child: FloatingActionButton(
+                onPressed: _showSettingsSheet,
+                tooltip: l10n.statsSettings,
+                child: const Icon(Icons.tune_rounded),
+              ),
             )
           : null,
     );
