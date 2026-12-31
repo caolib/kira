@@ -11,7 +11,7 @@ import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/cache_management_page.dart';
 import 'package:kira/repositories/novel_repository.dart';
 import 'package:kira/utils/font_manager.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
+import 'package:kira/widgets/app_loading_indicator.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -76,7 +76,7 @@ Future<void> _pumpPage(WidgetTester tester) async {
     // 加载链路 rooted 在 runAsync 的真实 zone 里，fake async 时钟推不动它，
     // 固定延时等待会有竞态。
     for (var i = 0; i < 250; i++) {
-      if (find.byType(ExpressiveLoadingIndicator).evaluate().isEmpty) {
+      if (find.byType(AppLoadingIndicator).evaluate().isEmpty) {
         break;
       }
       await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -182,7 +182,7 @@ Future<void> _confirmDeletion(WidgetTester tester, Finder button) async {
       await Future<void>.delayed(const Duration(milliseconds: 20));
       await tester.pump();
       if (find.textContaining('已删除').evaluate().isNotEmpty &&
-          find.byType(ExpressiveLoadingIndicator).evaluate().isEmpty) {
+          find.byType(AppLoadingIndicator).evaluate().isEmpty) {
         completed = true;
         break;
       }

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_localizations.dart';
@@ -17,6 +16,7 @@ import '../utils/network_error.dart';
 import '../utils/remote_notice_service.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/notice_card.dart';
 import '../widgets/section_header.dart';
@@ -327,7 +327,7 @@ class _NoticeCenterPageState extends State<NoticeCenterPage> {
       return const [
         Padding(
           padding: EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-          child: Center(child: ExpressiveLoadingIndicator()),
+          child: Center(child: AppLoadingIndicator()),
         ),
       ];
     }

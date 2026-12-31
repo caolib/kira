@@ -10,9 +10,11 @@ import 'package:kira/pages/novel_reader/novel_reader_contents_sheet.dart';
 import 'package:kira/pages/novel_reader/novel_reader_illustrations.dart';
 import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/repositories/novel_repository.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/novel_bookmark_store.dart';
+import 'package:kira/widgets/app_loading_indicator.dart';
+import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/error_retry_view.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test_helpers.dart';
@@ -54,7 +56,7 @@ class _Repository implements NovelRepository {
 }
 
 void _expectPatternedLoading() {
-  expect(find.byType(ExpressiveLoadingIndicator), findsOneWidget);
+  expect(find.byType(AppLoadingIndicator), findsOneWidget);
   expect(find.byType(CircularProgressIndicator), findsNothing);
 }
 
@@ -85,7 +87,7 @@ void main() {
 
       pending.complete(await SharedPreferences.getInstance());
       await tester.pumpAndSettle();
-      expect(find.byType(ExpressiveLoadingIndicator), findsNothing);
+      expect(find.byType(AppLoadingIndicator), findsNothing);
       expect(find.text('还没有书签'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
@@ -113,9 +115,43 @@ void main() {
 
     repository.pendingDetail.complete(repository.detail);
     await tester.pumpAndSettle();
-    expect(find.byType(ExpressiveLoadingIndicator), findsNothing);
+    expect(find.byType(AppLoadingIndicator), findsNothing);
     expect(find.text('第一章'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('从阅读正文打开目录时沿用外层漫绘加载动画', (tester) async {
+    final repository = _Repository();
+    const reader = ValueKey('reader');
+    await tester.pumpWidget(
+      wrapWithApp(
+        const ReaderTheme(child: SizedBox(key: reader)),
+        theme: InkTheme.apply(ThemeData.dark()),
+      ),
+    );
+    final context = tester.element(find.byKey(reader));
+    expect(InkTheme.maybeOf(context), isNull);
+    unawaited(
+      showAppSheet<void>(
+        context,
+        title: '目录',
+        child: NovelReaderContentsSheet(
+          repository: repository,
+          pathWord: 'book',
+          volumeId: 'v1',
+          entryIndex: 0,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.byType(AppLoadingIndicator), findsOneWidget);
+    expect(find.bySemanticsLabel('加载中'), findsOneWidget);
+
+    repository.pendingDetail.complete(repository.detail);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppLoadingIndicator), findsNothing);
+    expect(find.text('第一章'), findsOneWidget);
   });
 
   testWidgets('illustration loading and retry keep the theme primary color', (
@@ -135,13 +171,15 @@ void main() {
     _expectPatternedLoading();
     expect(
       tester
-          .widget<ExpressiveLoadingIndicator>(
-            find.byType(ExpressiveLoadingIndicator),
-          )
+          .widget<AppLoadingIndicator>(find.byType(AppLoadingIndicator))
           .color,
       Theme.of(
-        tester.element(find.byType(ExpressiveLoadingIndicator)),
+        tester.element(find.byType(AppLoadingIndicator)),
       ).colorScheme.primary,
+    );
+    expect(
+      tester.getSize(find.byType(AppLoadingIndicator)),
+      const Size.square(64),
     );
     expect(
       tester.getSize(find.byKey(const ValueKey('novel-illustration-0'))).height,
@@ -150,7 +188,7 @@ void main() {
 
     pending.completeError(const FormatException('test failure'));
     await tester.pumpAndSettle();
-    expect(find.byType(ExpressiveLoadingIndicator), findsNothing);
+    expect(find.byType(AppLoadingIndicator), findsNothing);
     expect(find.byType(ErrorRetryView), findsOneWidget);
 
     pending = Completer<List<int>>();
@@ -159,12 +197,10 @@ void main() {
     _expectPatternedLoading();
     expect(
       tester
-          .widget<ExpressiveLoadingIndicator>(
-            find.byType(ExpressiveLoadingIndicator),
-          )
+          .widget<AppLoadingIndicator>(find.byType(AppLoadingIndicator))
           .color,
       Theme.of(
-        tester.element(find.byType(ExpressiveLoadingIndicator)),
+        tester.element(find.byType(AppLoadingIndicator)),
       ).colorScheme.primary,
     );
     pending.complete(
@@ -182,7 +218,7 @@ void main() {
       () => precacheImage(image.image, tester.element(find.byType(Image))),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(ExpressiveLoadingIndicator), findsNothing);
+    expect(find.byType(AppLoadingIndicator), findsNothing);
     expect(find.byType(Image), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

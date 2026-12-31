@@ -400,9 +400,7 @@ class _SearchTabState extends State<_SearchTab>
                           const SliverToBoxAdapter(
                             child: Padding(
                               padding: EdgeInsets.all(AppSpacing.xl),
-                              child: Center(
-                                child: ExpressiveLoadingIndicator(),
-                              ),
+                              child: Center(child: AppLoadingIndicator()),
                             ),
                           ),
                         if (_keywords.isNotEmpty)

@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 
 import '../api/novel/novel_api.dart' show novelErrorMessage;
 import '../l10n/app_localizations.dart';
@@ -19,6 +18,7 @@ import '../utils/app_logger.dart';
 import '../utils/cover_brightness_filter.dart';
 import '../utils/novel_download_manager.dart';
 import '../utils/toast.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/local_content_list_page.dart';
 import '../widgets/local_novel_detail_layout.dart';
 import '../widgets/novel_volume_catalog.dart';
@@ -374,7 +374,7 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
     final tt = Theme.of(context).textTheme;
     final local = _downloads.localInfo(widget.pathWord);
     if (local == null || _downloads.localVolumeIds(widget.pathWord).isEmpty) {
-      return const Scaffold(body: Center(child: ExpressiveLoadingIndicator()));
+      return const Scaffold(body: Center(child: AppLoadingIndicator()));
     }
     final book = local.book;
     final volumes = _downloads.localVolumes(widget.pathWord);

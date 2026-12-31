@@ -83,7 +83,7 @@ extension _NovelCommentsViewPart on _NovelCommentsSheetState {
                     : _comments.loading
                     ? const Padding(
                         padding: EdgeInsets.symmetric(vertical: 12),
-                        child: Center(child: ExpressiveLoadingIndicator()),
+                        child: Center(child: AppLoadingIndicator()),
                       )
                     : const SizedBox(height: 32),
               ),

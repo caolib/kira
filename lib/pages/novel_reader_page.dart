@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../api/novel/novel_api.dart';
@@ -38,6 +37,7 @@ import '../utils/novel_tts/novel_tts_settings.dart';
 import '../utils/reader_system_ui.dart';
 import '../utils/reading_stats.dart';
 import '../utils/toast.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/error_retry_view.dart';
 import '../widgets/reader_status_overlay.dart';

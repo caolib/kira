@@ -172,6 +172,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deleteButton => '删除';
 
   @override
+  String get loadingInProgress => '加载中';
+
+  @override
   String get loadingFailed => '加载失败';
 
   @override
@@ -5206,6 +5209,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get deleteButton => '刪除';
+
+  @override
+  String get loadingInProgress => '載入中';
 
   @override
   String get loadingFailed => '載入失敗';

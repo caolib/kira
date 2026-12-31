@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 
 import '../api/novel/novel_api.dart' show novelErrorMessage;
 import '../l10n/app_localizations.dart';
@@ -20,6 +19,7 @@ import '../utils/adaptive_motion.dart';
 import '../utils/app_logger.dart';
 import '../utils/novel_chapter_display.dart';
 import '../utils/toast.dart';
+import 'app_loading_indicator.dart';
 import 'chapter_list_action_style.dart';
 import 'error_retry_view.dart';
 

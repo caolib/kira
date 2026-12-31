@@ -32,11 +32,11 @@ import 'package:kira/utils/novel_bookmark_store.dart';
 import 'package:kira/utils/novel_download_store.dart';
 import 'package:kira/utils/novel_illustration_cache.dart';
 import 'package:kira/utils/novel_reading_store.dart';
+import 'package:kira/widgets/app_loading_indicator.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/error_retry_view.dart';
 import 'package:kira/widgets/reader_status_overlay.dart';
 import 'package:kira/widgets/select_tile.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_helpers.dart';
@@ -783,7 +783,7 @@ void main() {
         findsNothing,
       );
       await tester.pump(const Duration(milliseconds: 250));
-      expect(find.byType(ExpressiveLoadingIndicator), findsOneWidget);
+      expect(find.byType(AppLoadingIndicator), findsOneWidget);
       expect(
         find.byKey(const ValueKey('novel-reader-back')).hitTestable(),
         findsNothing,
@@ -867,7 +867,7 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 250));
-      expect(find.byType(ExpressiveLoadingIndicator), findsOneWidget);
+      expect(find.byType(AppLoadingIndicator), findsOneWidget);
       expect(back, findsNothing);
       expect(settings, findsNothing);
       pending.complete(_volume());
@@ -955,7 +955,7 @@ void main() {
       expectSystemBarBackgrounds();
       await _tapToolbar(tester, 'novel-reader-next');
       await tester.pump(const Duration(milliseconds: 250));
-      expect(find.byType(ExpressiveLoadingIndicator), findsOneWidget);
+      expect(find.byType(AppLoadingIndicator), findsOneWidget);
       expectSystemBarBackgrounds();
       if (fail) {
         pending.completeError(const NovelApiException('network unavailable'));
@@ -977,11 +977,11 @@ void main() {
     repository.pending['v1'] = pending;
     await _mount(tester, repository, store, settle: false);
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byType(ExpressiveLoadingIndicator), findsOneWidget);
+    expect(find.byType(AppLoadingIndicator), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     pending.complete(_volume());
     await _settle(tester);
-    expect(find.byType(ExpressiveLoadingIndicator), findsNothing);
+    expect(find.byType(AppLoadingIndicator), findsNothing);
     expect(find.byType(NovelReaderViewport), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _remove(tester);

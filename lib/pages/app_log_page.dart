@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_radius.dart';
@@ -12,6 +11,7 @@ import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/toast.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/error_retry_view.dart';
 import '../widgets/select_tile.dart';
@@ -244,7 +244,7 @@ class _AppLogPageState extends State<AppLogPage> {
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting &&
                     !snapshot.hasData) {
-                  return const Center(child: ExpressiveLoadingIndicator());
+                  return const Center(child: AppLoadingIndicator());
                 }
 
                 // 读取失败必须与「没有日志」区分开：否则目录不可用会被当成

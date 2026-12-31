@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:gal/gal.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/user_manager.dart';
@@ -19,6 +18,7 @@ import '../../utils/app_logger.dart';
 import '../../utils/network_error.dart';
 import '../../utils/reader_image_saver.dart';
 import '../../utils/toast.dart';
+import '../../widgets/app_loading_indicator.dart';
 import '../../widgets/app_sheet.dart';
 import '../../widgets/settings_section.dart';
 import 'reader_settings_controls.dart';
@@ -340,9 +340,7 @@ class _ReaderImageViewerState extends State<ReaderImageViewer> {
         imageUrl: widget.imageSource,
         cacheManager: widget.cacheManager,
         fit: BoxFit.contain,
-        placeholder: (_, _) => const Center(
-          child: ExpressiveLoadingIndicator(color: ReaderChrome.onSurface),
-        ),
+        placeholder: (_, _) => const Center(child: AppLoadingIndicator.image()),
         errorWidget: (_, _, _) => const _ReaderImageViewerError(),
       );
     }

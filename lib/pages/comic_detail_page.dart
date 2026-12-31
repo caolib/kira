@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../api/api_client.dart';
@@ -37,6 +36,7 @@ import '../utils/share_origin.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
 import '../widgets/app_hero.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/book_brief.dart';
 import '../widgets/book_detail_header.dart';
@@ -706,7 +706,7 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
         ],
       ),
       body: _loadingComic
-          ? const Center(child: ExpressiveLoadingIndicator())
+          ? const Center(child: AppLoadingIndicator())
           : _comic == null
           ? ErrorRetryView(
               icon: Icons.error_outline,

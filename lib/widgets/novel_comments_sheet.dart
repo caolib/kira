@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 
 import '../api/novel/novel_api.dart' show novelErrorMessage;
 import '../l10n/app_localizations.dart';
@@ -28,6 +27,7 @@ import '../utils/comment_text.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
 import 'account_avatar.dart';
+import 'app_loading_indicator.dart';
 import 'app_sheet.dart';
 import 'comment_skeleton.dart';
 import 'error_retry_view.dart';

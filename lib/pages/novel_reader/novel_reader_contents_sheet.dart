@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import '../../api/novel/novel_api.dart' show novelErrorMessage;
@@ -15,6 +14,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/ink_theme.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/novel_chapter_display.dart';
+import '../../widgets/app_loading_indicator.dart';
 import '../../widgets/error_retry_view.dart';
 import '../../widgets/fab_frame.dart';
 import '../../widgets/select_tile.dart';
@@ -234,7 +234,7 @@ class _NovelReaderContentsSheetState extends State<NovelReaderContentsSheet> {
           Divider(height: 1, color: ink?.border),
           Expanded(
             child: _loading
-                ? const Center(child: ExpressiveLoadingIndicator())
+                ? const Center(child: AppLoadingIndicator())
                 : _detailFailed
                 ? Center(
                     child: SingleChildScrollView(

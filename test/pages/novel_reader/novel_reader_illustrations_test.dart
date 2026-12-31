@@ -10,10 +10,10 @@ import 'package:kira/models/novel.dart';
 import 'package:kira/models/reader_settings.dart';
 import 'package:kira/pages/novel_reader/novel_reader_illustrations.dart';
 import 'package:kira/pages/reader/reader_image_viewer.dart';
+import 'package:kira/widgets/app_loading_indicator.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/error_retry_view.dart';
 import 'package:kira/widgets/pinch_zoomable.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../test_helpers.dart';
@@ -97,9 +97,7 @@ void main() {
     );
     expect(
       tester
-          .widget<ExpressiveLoadingIndicator>(
-            find.byType(ExpressiveLoadingIndicator),
-          )
+          .widget<AppLoadingIndicator>(find.byType(AppLoadingIndicator))
           .color,
       Colors.green,
     );

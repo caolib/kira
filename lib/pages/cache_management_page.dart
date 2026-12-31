@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../api/api_client.dart';
@@ -24,6 +23,7 @@ import '../utils/novel_illustration_cache.dart';
 import '../utils/reading_history.dart';
 import '../utils/settings_reload.dart';
 import '../utils/toast.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/setting_search_target.dart';
 
 part 'cache_management/cache_models.dart';
@@ -303,7 +303,7 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
         ],
       ),
       body: _loading
-          ? const Center(child: ExpressiveLoadingIndicator())
+          ? const Center(child: AppLoadingIndicator())
           : _error != null
           ? _ErrorView(error: _error!, onRetry: _loadEntries)
           : SettingsListView(

@@ -26,10 +26,10 @@ import 'package:kira/routing/app_router.dart';
 import 'package:kira/utils/novel_bookmark_store.dart';
 import 'package:kira/utils/novel_download_manager.dart';
 import 'package:kira/utils/novel_reading_store.dart';
+import 'package:kira/widgets/app_loading_indicator.dart';
 import 'package:kira/widgets/comment_skeleton.dart';
 import 'package:kira/widgets/novel_comments_sheet.dart';
 import 'package:kira/widgets/novel_paged_controller.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_helpers.dart';
@@ -1487,7 +1487,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(h.api.commentCalls, 2);
     await tester.scrollUntilVisible(
-      find.byType(ExpressiveLoadingIndicator),
+      find.byType(AppLoadingIndicator),
       200,
       scrollable: find
           .descendant(
@@ -1497,7 +1497,7 @@ void main() {
           .first,
       maxScrolls: 8,
     );
-    expect(find.byType(ExpressiveLoadingIndicator), findsOneWidget);
+    expect(find.byType(AppLoadingIndicator), findsOneWidget);
     expect(find.byType(CommentSkeleton), findsNothing);
     expect(find.text('原评论 9'), findsOneWidget);
     more.complete(
@@ -1508,7 +1508,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(ExpressiveLoadingIndicator), findsNothing);
+    expect(find.byType(AppLoadingIndicator), findsNothing);
     expect(find.text('新评论'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

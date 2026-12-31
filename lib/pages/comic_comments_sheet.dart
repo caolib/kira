@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 
 import '../api/api_client.dart';
 import '../l10n/app_localizations.dart';
@@ -17,6 +16,7 @@ import '../utils/comment_text.dart';
 import '../utils/network_error.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/comment_skeleton.dart';
 import '../widgets/expandable_comment_text.dart';
@@ -358,7 +358,7 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
             if (_loadingMore) {
               return const Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
-                child: Center(child: ExpressiveLoadingIndicator()),
+                child: Center(child: AppLoadingIndicator()),
               );
             }
             // 翻页失败：保留已加载评论，同时把真实原因和重试入口放到列表底部。

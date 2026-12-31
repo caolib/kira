@@ -183,7 +183,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
     final l10n = AppLocalizations.of(context)!;
     final document = _document;
     final request = _request;
-    if (_loading) return const Center(child: ExpressiveLoadingIndicator());
+    if (_loading) return const Center(child: AppLoadingIndicator());
     if (_error != null) return _buildError();
     if (document == null || document.itemCount == 0) {
       return Center(

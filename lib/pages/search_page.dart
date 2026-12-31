@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_client.dart';
@@ -20,6 +19,7 @@ import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/network_error.dart';
 import '../utils/screen_layout.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/back_to_top_button.dart';
 import '../widgets/branch_bottom_slack.dart';
 import '../widgets/comic_card_skeleton.dart';

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 
 import '../api/api_client.dart';
 import '../api/user/user_api.dart';
@@ -10,6 +9,7 @@ import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../utils/app_logger.dart';
 import '../utils/network_error.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/login_node_status.dart';
 
 class RegisterPrefill {
@@ -221,7 +221,7 @@ class _RegisterPageState extends State<RegisterPage> {
             ),
             const SizedBox(height: AppSpacing.lg),
             if (_loadingQuestions)
-              const Center(child: ExpressiveLoadingIndicator())
+              const Center(child: AppLoadingIndicator())
             else ...[
               DropdownButtonFormField<String>(
                 initialValue: _selectedQuestion,

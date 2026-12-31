@@ -5,7 +5,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -13,7 +12,9 @@ import '../../models/novel_reader_rich.dart';
 import '../../providers/epub_providers.dart';
 import '../../repositories/epub_library.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/reader_chrome.dart';
 import '../../utils/app_logger.dart';
+import '../../widgets/app_loading_indicator.dart';
 import '../../widgets/error_retry_view.dart';
 import 'novel_reader_document.dart';
 
@@ -497,11 +498,16 @@ class _NovelReaderOriginalEpubState extends State<NovelReaderOriginalEpub> {
         children: [
           if (page != null)
             ColoredBox(
-              color: Colors
-                  .white, // neutral canvas outside the book, never tinted by reader theme
+              color: ReaderChrome.epubPaper,
               child: _fixed ? _fixedView(page) : _webView(page),
             ),
-          if (!_ready) const Center(child: ExpressiveLoadingIndicator()),
+          if (!_ready)
+            Center(
+              child: AppLoadingIndicator(
+                color: page == null ? null : ReaderChrome.epubInk,
+                backgroundColor: page == null ? null : ReaderChrome.epubPaper,
+              ),
+            ),
           if (_ready &&
               !_fixed &&
               _atEnd &&

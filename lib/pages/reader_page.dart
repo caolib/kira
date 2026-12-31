@@ -15,7 +15,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -46,6 +45,7 @@ import '../utils/reader_system_ui.dart';
 import '../utils/reading_history.dart';
 import '../utils/reading_stats.dart';
 import '../utils/toast.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/collapsible_content.dart';
 import '../widgets/collapsible_switch_tile.dart';
@@ -654,7 +654,12 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
           key: _readingViewportKey,
           children: [
             if (_loading)
-              const Center(child: ExpressiveLoadingIndicator())
+              const Center(
+                child: AppLoadingIndicator(
+                  color: ReaderChrome.onSurface,
+                  backgroundColor: ReaderChrome.surface,
+                ),
+              )
             else if (_detail != null)
               _buildDesktopReadingSurface(
                 _isPageMode ? _buildPageMode() : _buildScrollMode(),

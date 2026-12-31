@@ -9,9 +9,11 @@ import 'package:kira/api/api_client.dart';
 import 'package:kira/api/manga/manga_api.dart';
 import 'package:kira/models/chapter.dart';
 import 'package:kira/models/user_manager.dart';
+import 'package:kira/pages/reader/reader_image_viewer.dart';
 import 'package:kira/pages/reader_page.dart';
 import 'package:kira/utils/bookmark_store.dart';
 import 'package:kira/utils/reading_history.dart';
+import 'package:kira/widgets/app_loading_indicator.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -230,6 +232,47 @@ void main() {
     BookmarkStore().debugReset();
     ApiClient.setTestInstance(originalApi);
     teardownSecureCredentialStoreForTest();
+  });
+
+  testWidgets('待加载的漫画页和全屏看图使用 64dp 动画，减少动画时可静止', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    const url = 'https://images.invalid/reader/waiting.png';
+    const provider = CachedNetworkImageProvider(url);
+    // 将两种解码尺寸停在首帧前，不访问网络。
+    for (final image in <ImageProvider>[
+      provider,
+      ResizeImage(provider, width: tester.view.physicalSize.width.round()),
+    ]) {
+      final key = await image.obtainKey(ImageConfiguration.empty);
+      imageCache.putIfAbsent(
+        key,
+        () => OneFrameImageStreamCompleter(Completer<ImageInfo>().future),
+      );
+      addTearDown(() => imageCache.evict(key));
+    }
+    final chapter = _chapter(
+      'last',
+    ).copyWith(isDownloaded: false, contents: [url]);
+    ApiClient.setTestInstance(_ReaderApi(_ReaderMangaApi({'last': chapter})));
+    await _openReader(tester, pageMode: true);
+    final loading = find.byType(AppLoadingIndicator);
+    expect(tester.getSize(loading), const Size.square(64));
+    final network = tester.widget<CachedNetworkImage>(
+      find.byType(CachedNetworkImage),
+    );
+    final viewer = ReaderImageViewer(
+      imageSource: url,
+      cacheManager: network.cacheManager,
+      pageNumber: 1,
+      pageCount: 1,
+    );
+    unawaited(Navigator.of(tester.element(loading)).push(viewer.asRoute()));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderImageViewer), findsOneWidget);
+    expect(tester.getSize(loading), const Size.square(64));
+    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
   Future<_ReaderMangaApi> openOnlineChapter(WidgetTester tester) async {

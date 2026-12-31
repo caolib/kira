@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/comic.dart' as comic_model;
@@ -24,6 +23,7 @@ import '../utils/network_error.dart';
 import '../utils/reading_history.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/chapter_list_action_style.dart';
 import '../widgets/comic_info_chips.dart';
 import '../widgets/fab_frame.dart';
@@ -687,7 +687,7 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
     final grouped = _downloads.downloadedChaptersGrouped(widget.pathWord);
 
     if (info == null || grouped.isEmpty) {
-      return const Scaffold(body: Center(child: ExpressiveLoadingIndicator()));
+      return const Scaffold(body: Center(child: AppLoadingIndicator()));
     }
 
     final comic = info.comic;

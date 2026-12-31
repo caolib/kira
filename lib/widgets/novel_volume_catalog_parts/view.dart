@@ -80,7 +80,7 @@ extension _NovelCatalogView on _NovelVolumeCatalogState {
                     child: Center(
                       child: SizedBox.square(
                         dimension: 22,
-                        child: ExpressiveLoadingIndicator(),
+                        child: AppLoadingIndicator(),
                       ),
                     ),
                   ),
@@ -197,7 +197,7 @@ extension _NovelCatalogView on _NovelVolumeCatalogState {
       }
       return Center(
         child: detail == null
-            ? const ExpressiveLoadingIndicator()
+            ? const AppLoadingIndicator()
             : Text(l10n.novelReaderEmptyVolume),
       );
     }

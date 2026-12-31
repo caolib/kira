@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 
 import '../api/novel/novel_api.dart' show novelErrorMessage;
 import '../l10n/app_localizations.dart';
@@ -24,6 +23,7 @@ import '../utils/download_manager.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
 import '../widgets/app_hero.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/book_detail_header.dart';
 import '../widgets/comic_info_chips.dart';
@@ -737,7 +737,7 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
         children: [
           if (book == null)
             (_detailLoading
-                ? const Center(child: ExpressiveLoadingIndicator())
+                ? const Center(child: AppLoadingIndicator())
                 : ErrorRetryView(
                     message: novelErrorMessage(
                       _detailError,

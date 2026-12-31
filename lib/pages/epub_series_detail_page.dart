@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 
 import '../api/novel/novel_api.dart' show novelErrorMessage;
 import '../l10n/app_localizations.dart';
@@ -20,6 +19,7 @@ import '../utils/app_logger.dart';
 import '../utils/novel_bookmark_store.dart';
 import '../utils/novel_chapter_display.dart';
 import '../utils/toast.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/book_brief.dart';
 import '../widgets/comic_info_chips.dart';
 import '../widgets/epub_cover.dart';
@@ -330,7 +330,7 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
     if (state.isLoading) {
       return Scaffold(
         appBar: AppBar(title: Text(l10n.epubLibraryTitle)),
-        body: const Center(child: ExpressiveLoadingIndicator()),
+        body: const Center(child: AppLoadingIndicator()),
       );
     }
     if (state.error case final error?) {

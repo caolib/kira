@@ -56,6 +56,7 @@
   "confirmButton": "确认",
   "cancelButton": "取消",
   "deleteButton": "删除",
+  "loadingInProgress": "加载中",
   "loadingFailed": "加载失败",
   "retryButton": "重试",
   "startupFailedTitle": "启动失败",

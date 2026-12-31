@@ -1,36 +1,49 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
+import 'package:kira/theme/ink_theme.dart';
+import 'package:kira/theme/reader_chrome.dart';
+import 'package:kira/widgets/app_loading_indicator.dart';
+import 'package:kira/widgets/app_loading_indicator/ink_loading_painter.dart';
+
+import '../test_helpers.dart';
 
 void main() {
-  group('ExpressiveLoadingIndicator', () {
-    testWidgets('renders without error', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: ExpressiveLoadingIndicator())),
-      );
-      expect(find.byType(ExpressiveLoadingIndicator), findsOneWidget);
-    });
+  setUp(setupSecureCredentialStoreForTest);
+  tearDown(teardownSecureCredentialStoreForTest);
 
-    testWidgets('renders outlined style without error', (tester) async {
+  for (final theme in [ThemeData.light(), InkTheme.apply(ThemeData.dark())]) {
+    testWidgets('${theme.brightness} 图片占位放大到 64dp，黑色画布始终使用浅色墨线', (
+      tester,
+    ) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: ExpressiveLoadingIndicator(
-              style: ExpressiveLoadingIndicatorStyle.outlined,
-            ),
+        wrapWithApp(
+          const Column(
+            children: [
+              AppLoadingIndicator.image(),
+              AppLoadingIndicator(),
+              SizedBox.square(
+                dimension: 36,
+                child: AppLoadingIndicator.image(),
+              ),
+            ],
           ),
+          theme: theme,
         ),
       );
-      expect(find.byType(ExpressiveLoadingIndicator), findsOneWidget);
-    });
-
-    testWidgets('animation runs without error', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: ExpressiveLoadingIndicator())),
+      final indicators = find.byType(AppLoadingIndicator);
+      expect(tester.getSize(indicators.at(0)), const Size.square(64));
+      expect(tester.getSize(indicators.at(1)), const Size.square(48));
+      expect(tester.getSize(indicators.at(2)), const Size.square(36));
+      final image = tester.widget<CustomPaint>(
+        find.descendant(
+          of: indicators.first,
+          matching: find.byType(CustomPaint),
+        ),
       );
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.byType(ExpressiveLoadingIndicator), findsOneWidget);
+      final painter = image.painter as InkLoadingPainter;
+      expect(painter.ink, ReaderChrome.onSurface);
+      expect(painter.paper, ReaderChrome.surface);
+      expect(painter.dark, isTrue);
     });
-  });
+  }
 }

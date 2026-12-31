@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 
 import '../api/novel/novel_api.dart' show novelErrorMessage;
 import '../l10n/app_localizations.dart';
@@ -23,6 +22,7 @@ import '../utils/novel_reading_store.dart';
 import '../utils/screen_layout.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/bookmark_group_header.dart';
 import '../widgets/epub_cover.dart';
 import '../widgets/error_retry_view.dart';
@@ -464,7 +464,7 @@ class NovelBookmarksPageState extends ConsumerState<NovelBookmarksPage>
       ],
     );
 
-    if (_loading) return const Center(child: ExpressiveLoadingIndicator());
+    if (_loading) return const Center(child: AppLoadingIndicator());
     return RefreshIndicator(
       onRefresh: () => _load(refresh: true),
       child: CustomScrollView(

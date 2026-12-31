@@ -385,6 +385,12 @@ abstract class AppLocalizations {
   /// **'删除'**
   String get deleteButton;
 
+  /// No description provided for @loadingInProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'加载中'**
+  String get loadingInProgress;
+
   /// No description provided for @loadingFailed.
   ///
   /// In zh, this message translates to:

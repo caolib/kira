@@ -6,7 +6,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show PlatformException;
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 import 'package:system_fonts/system_fonts.dart';
 
 import '../l10n/app_localizations.dart';
@@ -23,6 +22,7 @@ import '../utils/display_mode_preference.dart';
 import '../utils/font_manager.dart';
 import '../utils/screen_layout.dart';
 import '../utils/toast.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/ink_illustration.dart';
 import '../widgets/ink_panel_screen.dart';
 import '../widgets/ink_settings.dart';

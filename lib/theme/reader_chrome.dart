@@ -16,6 +16,10 @@ class ReaderChrome {
   /// Primary text and icons on [surface].
   static const Color onSurface = Color(0xFFFFFFFF);
 
+  /// 原版 EPUB 的 WebView 外围保持白纸黑墨，不受自定义阅读主题影响。
+  static const Color epubPaper = Colors.white;
+  static const Color epubInk = Colors.black;
+
   /// Secondary text (≈ white70).
   static const Color onSurfaceMuted = Color(0xB3FFFFFF);
 

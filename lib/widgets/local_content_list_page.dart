@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../l10n/app_localizations.dart';
@@ -16,6 +15,7 @@ import '../utils/download_manager.dart' show LocalComicEntry;
 import '../utils/folder_opener.dart';
 import '../utils/network_error.dart';
 import '../utils/toast.dart';
+import 'app_loading_indicator.dart';
 import 'cover_selection_badge.dart';
 import 'fab_frame.dart';
 
@@ -400,7 +400,7 @@ class _LocalContentListPageState extends State<LocalContentListPage> {
     );
 
     final body = _loading
-        ? const Center(child: ExpressiveLoadingIndicator())
+        ? const Center(child: AppLoadingIndicator())
         : items.isEmpty
         ? Center(
             child: Column(

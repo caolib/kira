@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/comic.dart' hide Theme;
@@ -26,6 +25,7 @@ import '../utils/network_error.dart';
 import '../utils/settings_rebuild_guard.dart';
 import '../utils/time_format.dart';
 import '../widgets/app_hero.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/branch_bottom_slack.dart';
 import '../widgets/collapsible_content.dart';
 import '../widgets/comic_card_surface.dart';
@@ -272,7 +272,7 @@ class _HomePageState extends ConsumerState<HomePage>
     if (_loading) {
       return Scaffold(
         floatingActionButton: _buildSourceFab(),
-        body: const Center(child: ExpressiveLoadingIndicator()),
+        body: const Center(child: AppLoadingIndicator()),
       );
     }
 

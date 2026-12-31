@@ -196,7 +196,7 @@ extension _NovelDetailSliversPart on _NovelDetailPageState {
         const SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.all(32),
-            child: Center(child: ExpressiveLoadingIndicator()),
+            child: Center(child: AppLoadingIndicator()),
           ),
         )
       else if (_volumesFailed && _volumes.isEmpty)

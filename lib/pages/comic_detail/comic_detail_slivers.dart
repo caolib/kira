@@ -301,7 +301,7 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
                         child: Center(
                           child: SizedBox.square(
                             dimension: 22,
-                            child: ExpressiveLoadingIndicator(),
+                            child: AppLoadingIndicator(),
                           ),
                         ),
                       ),
@@ -325,7 +325,7 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
         const SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.all(32),
-            child: Center(child: ExpressiveLoadingIndicator()),
+            child: Center(child: AppLoadingIndicator()),
           ),
         )
       else if (_chapters.isNotEmpty)

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
+
+import 'app_loading_indicator.dart';
 
 /// 列表底部的「加载更多」按钮。
 ///
@@ -39,7 +40,7 @@ class LoadMoreFooter extends StatelessWidget {
             child: loading
                 ? const SizedBox.square(
                     dimension: 28,
-                    child: ExpressiveLoadingIndicator(),
+                    child: AppLoadingIndicator(),
                   )
                 : OutlinedButton.icon(
                     onPressed: onPressed,

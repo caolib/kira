@@ -84,7 +84,7 @@ class _FontPickerDialogState extends State<_FontPickerDialog> {
                       return const Center(
                         child: Padding(
                           padding: EdgeInsets.all(24),
-                          child: ExpressiveLoadingIndicator(),
+                          child: AppLoadingIndicator(),
                         ),
                       );
                     }

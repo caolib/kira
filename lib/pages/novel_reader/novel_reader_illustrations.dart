@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 
 import '../../api/novel/novel_api.dart' show novelErrorMessage;
 import '../../l10n/app_localizations.dart';
@@ -16,6 +15,7 @@ import '../../theme/reader_chrome.dart';
 import '../../utils/adaptive_motion.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/reader_system_ui.dart';
+import '../../widgets/app_loading_indicator.dart';
 import '../../widgets/app_sheet.dart';
 import '../../widgets/error_retry_view.dart';
 import '../../widgets/pinch_zoomable.dart';
@@ -680,14 +680,13 @@ class _IllustrationImage extends StatefulWidget {
 }
 
 class _IllustrationImageState extends State<_IllustrationImage> {
-  // Keep unloaded rows non-zero until decoding finishes, so a lazy list does
-  // not request every illustration while their intrinsic sizes are unknown.
-  Widget _placeholder(BuildContext context) => AspectRatio(
-    aspectRatio: 1,
-    child: Center(
-      child: ExpressiveLoadingIndicator(
-        color: Theme.of(context).colorScheme.primary,
-      ),
+  // 下载和首帧解码属于同一次加载；占位布局变化时复用指示器状态。
+  final _loadingKey = GlobalKey();
+
+  Widget _loading(BuildContext context) => Center(
+    child: AppLoadingIndicator.image(
+      key: _loadingKey,
+      color: Theme.of(context).colorScheme.primary,
     ),
   );
 
@@ -731,7 +730,10 @@ class _IllustrationImageState extends State<_IllustrationImage> {
       initialData: widget.initialResult,
       builder: (context, snapshot) {
         final result = snapshot.data;
-        if (result == null) return _placeholder(context);
+        if (result == null) {
+          // 解码前预留高度，避免懒列表一次性请求所有插图。
+          return AspectRatio(aspectRatio: 1, child: _loading(context));
+        }
         final bytes = result.bytes;
         if (bytes == null) return _error(context, result.error);
         Offset? tapPosition;
@@ -761,13 +763,7 @@ class _IllustrationImageState extends State<_IllustrationImage> {
                 ? l10n.novelReaderIllustration
                 : widget.entry.name,
             frameBuilder: (context, child, frame, synchronous) =>
-                synchronous || frame != null
-                ? child
-                : Center(
-                    child: ExpressiveLoadingIndicator(
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
+                synchronous || frame != null ? child : _loading(context),
             errorBuilder: (context, error, stack) => _error(context, error),
           ),
         );

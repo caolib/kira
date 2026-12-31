@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 
 import '../../models/novel_reader_rich.dart';
 import '../../models/novel_reader_settings.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_status_colors.dart';
 import '../../theme/novel_reader_theme.dart';
+import '../../widgets/app_loading_indicator.dart';
 import '../../widgets/novel_page_curl.dart';
 import 'novel_reader_chapter_divider.dart';
 import 'novel_reader_dialogue.dart';
@@ -792,7 +792,7 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
         }
         final paginator = _paginator;
         if (paginator == null || _paginationPending) {
-          return const Center(child: ExpressiveLoadingIndicator());
+          return const Center(child: AppLoadingIndicator());
         }
         return AbsorbPointer(
           absorbing: _restoring,

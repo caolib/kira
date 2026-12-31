@@ -493,7 +493,7 @@ extension _ReaderImagePipeline on _ReaderPageState {
           // 与背景同色即视觉隐形；保留 ColoredBox 是为了让加载区域
           // 维持点击热区（透明时点击会穿透到列表手势）。
           color: ReaderChrome.surface,
-          child: const Center(child: ExpressiveLoadingIndicator()),
+          child: const Center(child: AppLoadingIndicator.image()),
         ),
         errorWidget: (_, _, error) {
           final attempts = _imageRetryCounts[key] ?? 0;

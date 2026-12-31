@@ -22,11 +22,11 @@ import 'package:kira/repositories/novel_repository.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/novel_illustration_cache.dart';
 import 'package:kira/utils/novel_reading_store.dart';
+import 'package:kira/widgets/app_loading_indicator.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/error_retry_view.dart';
 import 'package:kira/widgets/pinch_zoomable.dart';
 import 'package:kira/widgets/select_tile.dart';
-import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -181,8 +181,7 @@ Future<void> _settle(WidgetTester tester) async {
   // tests, advancing the fake clock alone can leave its loading ticker running.
   final loading = find.byWidgetPredicate(
     (widget) =>
-        widget is ExpressiveLoadingIndicator ||
-        widget is LinearProgressIndicator,
+        widget is AppLoadingIndicator || widget is LinearProgressIndicator,
   );
   for (
     var attempt = 0;
