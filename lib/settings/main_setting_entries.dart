@@ -56,7 +56,7 @@ List<SettingSearchEntry> mainSettingEntries() {
       'appearanceInterfaceStyle',
       (l) => l.appearanceInterfaceStyle,
       (l) => l.appearanceTitle,
-      aliases: const ['墨线分镜', '墨線分鏡', '漫画风', '漫畫風', '墨水屏', '墨水螢幕', 'e-ink'],
+      aliases: const ['漫绘', '漫繪', '漫画风', '漫畫風', '墨水屏', '墨水螢幕', 'e-ink'],
     ),
     entry(
       'appearance',

@@ -2,13 +2,16 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/theme_settings.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/appearance_page.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/font_manager.dart';
+import 'package:kira/widgets/ink_settings.dart';
 import 'package:kira/widgets/select_tile.dart';
 import 'package:kira/widgets/setting_search_target.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -151,9 +154,31 @@ Future<void> _openMenu(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Widget _followStyle(BuildContext context, Widget? child) {
+  final settings = UserManager().theme;
+  return ListenableBuilder(
+    listenable: settings,
+    builder: (context, _) {
+      final base = settings.themeMode == ThemeMode.dark
+          ? ThemeData.dark()
+          : ThemeData.light();
+      return Theme(
+        data: settings.interfaceStyle == InterfaceStyle.ink
+            ? InkTheme.apply(base)
+            : base,
+        child: child!,
+      );
+    },
+  );
+}
+
 Future<void> _selectStyle(WidgetTester tester, String label) async {
-  await tester.tap(find.byType(SelectTile<InterfaceStyle>));
-  await tester.pumpAndSettle();
+  if (UserManager().theme.interfaceStyle == InterfaceStyle.standard) {
+    await tester.tap(find.byType(SelectTile<InterfaceStyle>));
+    await tester.pumpAndSettle();
+  } else {
+    expect(find.byType(SelectTile<InterfaceStyle>), findsNothing);
+  }
   await tester.tap(find.text(label).last);
   await tester.pumpAndSettle();
 }
@@ -224,6 +249,7 @@ void main() {
               targetId: 'appearance.appearanceInterfaceStyle',
               child: AppearancePage(),
             ),
+            builder: _followStyle,
             wrapInScaffold: false,
           ),
         );
@@ -277,9 +303,9 @@ void main() {
         }
 
         expectStandard();
-        await _selectStyle(tester, '墨线分镜');
+        await _selectStyle(tester, '漫绘');
         expect(theme.interfaceStyle, InterfaceStyle.ink);
-        expect(find.text('墨线分镜'), findsOneWidget);
+        expect(find.text('漫绘'), findsOneWidget);
         expect(prefs.getString('interface_style'), 'ink');
         for (final key in [
           'ThemeStyle',
@@ -301,20 +327,23 @@ void main() {
         ]) {
           expect(anchor(key), findsOneWidget, reason: key);
         }
-        for (final mode in [
-          ThemeMode.light,
-          ThemeMode.dark,
-          ThemeMode.system,
+        expect(find.byType(InkSettingsGroup), findsNWidgets(4));
+        expect(find.byType(SelectTile<ThemeMode>), findsNothing);
+        for (final (mode, label) in [
+          (ThemeMode.light, '浅色'),
+          (ThemeMode.dark, '深色'),
+          (ThemeMode.system, '系统'),
         ]) {
-          await theme.setThemeMode(mode);
+          await tester.tap(find.text(label));
           await tester.pumpAndSettle();
+          expect(theme.themeMode, mode);
           expect(
             tester
-                .widget<SelectTile<ThemeMode>>(
-                  find.byType(SelectTile<ThemeMode>),
+                .widget<SegmentedButton<ThemeMode>>(
+                  find.byType(SegmentedButton<ThemeMode>),
                 )
-                .value,
-            mode,
+                .selected,
+            {mode},
           );
           expect(theme.interfaceStyle, InterfaceStyle.ink);
         }
@@ -384,14 +413,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.runAsync(() => FontManager().listDownloadedFonts());
-    await _selectStyle(tester, '墨线分镜');
+    await _selectStyle(tester, '漫绘');
     expect(find.text('无法保存界面风格：写入本地设置失败'), findsOneWidget);
     expect(find.text('默认'), findsOneWidget);
     expect(UserManager().theme.interfaceStyle, InterfaceStyle.standard);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     platform.throwError = true;
-    await _selectStyle(tester, '墨线分镜');
+    await _selectStyle(tester, '漫绘');
     expect(find.text('无法保存界面风格：磁盘空间不足'), findsOneWidget);
     expect(find.text('默认'), findsOneWidget);
     expect(
@@ -402,12 +431,103 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('漫绘小样切回默认失败时保留漫绘选中状态和实际错误', (tester) async {
+    final theme = UserManager().theme;
+    await theme.setInterfaceStyle(InterfaceStyle.ink);
+    final platform = _RejectStyle()..throwError = true;
+    SharedPreferencesStorePlatform.instance = platform;
+    await tester.pumpWidget(
+      wrapWithApp(
+        const AppearancePage(),
+        builder: _followStyle,
+        wrapInScaffold: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => FontManager().listDownloadedFonts());
+    await _selectStyle(tester, '默认');
+    expect(theme.interfaceStyle, InterfaceStyle.ink);
+    expect(find.text('无法保存界面风格：磁盘空间不足'), findsOneWidget);
+    expect(tester.getSemantics(find.text('漫绘')), isSemantics(isSelected: true));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('漫绘 320 深色大字搜索定位到亮度，滑动保存且导航栏联动', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 740);
+    addTearDown(tester.view.reset);
+    final user = UserManager();
+    await user.theme.setInterfaceStyle(InterfaceStyle.ink);
+    await user.setThemeMode(ThemeMode.dark);
+    await user.theme.setFloatingNavEnabled(false);
+    await user.setBottomNavLabelMode(BottomNavLabelMode.always);
+    const id = 'appearance.appearanceDarkCoverBrightness';
+    await tester.pumpWidget(
+      wrapWithApp(
+        const SettingSearchScope(targetId: id, child: AppearancePage()),
+        wrapInScaffold: false,
+        builder: (context, child) => MediaQuery.withClampedTextScaling(
+          minScaleFactor: 2.5,
+          child: _followStyle(context, child),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => FontManager().listDownloadedFonts());
+    final target = find.byKey(const ValueKey('setting-highlight-$id'));
+    final slider = find.descendant(of: target, matching: find.byType(Slider));
+    expect(slider.hitTestable(), findsOneWidget);
+    expect(find.text('字体与动效'), findsOneWidget);
+    expect(find.text('应用字体'), findsOneWidget);
+    expect(find.text('应用图标'), findsOneWidget);
+    expect(find.text('屏幕刷新率'), findsOneWidget);
+    expect(find.text('导航栏'), findsOneWidget);
+    expect(tester.widget<Slider>(slider).divisions, 18);
+    await tester.tapAt(tester.getCenter(slider));
+    await tester.pumpAndSettle();
+    expect(user.darkModeCoverBrightness, closeTo(.55, .001));
+    expect(find.text('55%'), findsOneWidget);
+    expect(
+      (await SharedPreferences.getInstance()).getDouble(
+        'dark_mode_cover_brightness',
+      ),
+      closeTo(.55, .001),
+    );
+    for (final label in ['减少动画', '悬浮导航栏']) {
+      final tile = find.widgetWithText(ListTile, label);
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+    }
+    expect(user.theme.reduceMotion, isTrue);
+    expect(user.theme.floatingNavEnabled, isTrue);
+    expect(user.bottomNavLabelMode, BottomNavLabelMode.selectedOnly);
+    for (final label in ['选中时显示', '自动 · 60Hz', '漫画']) {
+      final text = find.text(label);
+      expect(text, findsOneWidget);
+      final paragraph = tester.renderObject<RenderParagraph>(text);
+      expect(paragraph.didExceedMaxLines, isFalse, reason: label);
+      expect(
+        paragraph.size.height,
+        greaterThanOrEqualTo(
+          paragraph.getMaxIntrinsicHeight(paragraph.size.width),
+        ),
+        reason: label,
+      );
+    }
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('繁体界面可在独立的 widget 测试中切换和重载', (tester) async {
     final theme = UserManager().theme;
     await theme.setInterfaceStyle(InterfaceStyle.ink);
     await tester.pumpWidget(
       wrapWithApp(
         const AppearancePage(),
+        builder: _followStyle,
         locale: const Locale.fromSubtags(
           languageCode: 'zh',
           scriptCode: 'Hant',
@@ -418,7 +538,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.runAsync(() => FontManager().listDownloadedFonts());
     expect(find.text('介面風格'), findsOneWidget);
-    expect(find.text('墨線分鏡'), findsOneWidget);
+    expect(find.text('漫繪'), findsOneWidget);
     await _selectStyle(tester, '預設');
     expect(theme.interfaceStyle, InterfaceStyle.standard);
     expect(find.text('預設'), findsOneWidget);

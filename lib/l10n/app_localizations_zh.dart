@@ -556,6 +556,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chapterUnit => '章';
 
   @override
+  String get profilePreferencesGroup => '偏好设置';
+
+  @override
+  String get profileReadingDataGroup => '阅读与数据';
+
+  @override
+  String get profileMessagesAboutGroup => '消息与关于';
+
+  @override
+  String get generalHabitsGroup => '使用习惯';
+
+  @override
+  String get generalToolsGroup => '工具';
+
+  @override
   String get generalTitle => '通用';
 
   @override
@@ -702,6 +717,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tokenCopiedToast => '令牌已复制';
 
   @override
+  String get appearanceFontMotionGroup => '字体与动效';
+
+  @override
+  String get appearanceNavigationGroup => '导航栏';
+
+  @override
+  String get appearanceIconDisplayGroup => '图标与显示';
+
+  @override
   String get appearanceTitle => '外观';
 
   @override
@@ -758,7 +782,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appearanceInterfaceStyleDefault => '默认';
 
   @override
-  String get appearanceInterfaceStyleInk => '墨线分镜';
+  String get appearanceInterfaceStyleInk => '漫绘';
 
   @override
   String get appearanceInterfaceStyleSaveFailed => '无法保存界面风格：写入本地设置失败';
@@ -5568,6 +5592,21 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get chapterUnit => '章';
 
   @override
+  String get profilePreferencesGroup => '偏好設定';
+
+  @override
+  String get profileReadingDataGroup => '閱讀與資料';
+
+  @override
+  String get profileMessagesAboutGroup => '訊息與關於';
+
+  @override
+  String get generalHabitsGroup => '使用習慣';
+
+  @override
+  String get generalToolsGroup => '工具';
+
+  @override
   String get generalTitle => '通用';
 
   @override
@@ -5714,6 +5753,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get tokenCopiedToast => '權杖已複製';
 
   @override
+  String get appearanceFontMotionGroup => '字型與動效';
+
+  @override
+  String get appearanceNavigationGroup => '導覽列';
+
+  @override
+  String get appearanceIconDisplayGroup => '圖示與顯示';
+
+  @override
   String get appearanceTitle => '外觀';
 
   @override
@@ -5770,7 +5818,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get appearanceInterfaceStyleDefault => '預設';
 
   @override
-  String get appearanceInterfaceStyleInk => '墨線分鏡';
+  String get appearanceInterfaceStyleInk => '漫繪';
 
   @override
   String get appearanceInterfaceStyleSaveFailed => '無法儲存介面風格：寫入本機設定失敗';

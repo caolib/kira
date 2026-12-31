@@ -212,8 +212,13 @@ void main() {
       final router = GoRouter.of(tester.element(find.byType(GeneralPage)));
       final originalScheme = _app(tester).theme!.colorScheme;
       Future<void> selectStyle(String label) async {
-        await tester.tap(find.byType(SelectTile<InterfaceStyle>));
-        await tester.pumpAndSettle();
+        if (settings.interfaceStyle == InterfaceStyle.standard) {
+          await tester.tap(find.byType(SelectTile<InterfaceStyle>));
+          await tester.pumpAndSettle();
+        } else {
+          expect(find.byType(SelectTile<InterfaceStyle>), findsNothing);
+          expect(find.byType(SegmentedButton<ThemeMode>), findsOneWidget);
+        }
         await tester.tap(find.text(label).last);
         await tester.pumpAndSettle();
       }
@@ -224,7 +229,7 @@ void main() {
 
       unawaited(router.pushNamed<void>(AppRoutes.appearance));
       await tester.pumpAndSettle();
-      await selectStyle('墨线分镜');
+      await selectStyle('漫绘');
       expectInk(AppearancePage);
       unawaited(router.pushNamed<void>(AppRoutes.search));
       await pumpSearchFrames(tester);

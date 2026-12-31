@@ -6,12 +6,15 @@ import '../l10n/app_localizations.dart';
 import '../models/user_manager.dart';
 import '../routing/app_router.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/dialog_width.dart';
 import '../utils/screen_layout.dart';
 import '../utils/settings_backup.dart';
 import '../utils/settings_reload.dart';
 import '../utils/toast.dart';
+import '../widgets/ink_illustration.dart';
+import '../widgets/ink_settings.dart';
 import '../widgets/select_tile.dart';
 import '../widgets/setting_search_target.dart';
 import '../widgets/setting_tile_group.dart';
@@ -93,107 +96,119 @@ class _GeneralPageState extends State<GeneralPage> {
     final isWide =
         ScreenLayout.contentWidth(screenWidth) >= ScreenLayout.wideBreakpoint;
 
-    // 宽屏双栏:左列设置组,右列备份 + 重置;窄屏维持单列纵向排布。
-    final settingsGroup = SettingTileGroup(
-      children: [
-        SettingAnchor(
-          id: 'general.bannerVisibleTitle',
-          child: SwitchListTile(
-            secondary: const Icon(Icons.view_carousel_outlined),
-            title: Text(l10n.bannerVisibleTitle),
-            value: _user.bannerVisible,
-            onChanged: _user.setBannerVisible,
+    final ink = InkTheme.maybeOf(context);
+    final settings = [
+      SettingAnchor(
+        id: 'general.bannerVisibleTitle',
+        child: SettingsSwitchTile(
+          secondary: const Icon(Icons.view_carousel_outlined),
+          title: Text(l10n.bannerVisibleTitle),
+          value: _user.bannerVisible,
+          onChanged: _user.setBannerVisible,
+        ),
+      ),
+      SettingAnchor(
+        id: 'general.autoCheckClipboardSharedLinksTitle',
+        child: SettingsSwitchTile(
+          secondary: const Icon(Icons.content_paste_search_rounded),
+          title: Text(l10n.autoCheckClipboardSharedLinksTitle),
+          value: _user.general.autoCheckClipboardSharedLinks,
+          onChanged: _user.general.setAutoCheckClipboardSharedLinks,
+        ),
+      ),
+      SettingAnchor(
+        id: 'general.backExitConfirmTitle',
+        child: SettingsSwitchTile(
+          secondary: const Icon(Icons.exit_to_app_rounded),
+          title: Text(l10n.backExitConfirmTitle),
+          value: _user.theme.backExitConfirm,
+          onChanged: _user.theme.setBackExitConfirm,
+        ),
+      ),
+      SettingAnchor(
+        id: 'general.novelTitle',
+        child: SettingsSwitchTile(
+          secondary: const Icon(Icons.auto_stories_outlined),
+          title: Text(l10n.novelTitle),
+          value: _user.showNovel,
+          onChanged: _user.theme.setShowNovel,
+        ),
+      ),
+      SettingAnchor(
+        id: 'general.languageTitle',
+        child: SettingsChoiceTile(
+          leading: const Icon(Icons.language_rounded),
+          title: Text(l10n.languageTitle),
+          trailing: SelectTile<String>(
+            value: _user.locale,
+            items: [
+              SelectItem('', l10n.languageSystem),
+              SelectItem('zh', l10n.languageSimplified),
+              SelectItem('zh-Hant', l10n.languageTraditional),
+            ],
+            onChanged: _user.setLocale,
           ),
         ),
-        SettingAnchor(
-          id: 'general.autoCheckClipboardSharedLinksTitle',
-          child: SwitchListTile(
-            secondary: const Icon(Icons.content_paste_search_rounded),
-            title: Text(l10n.autoCheckClipboardSharedLinksTitle),
-            value: _user.general.autoCheckClipboardSharedLinks,
-            onChanged: _user.general.setAutoCheckClipboardSharedLinks,
-          ),
+      ),
+      SettingAnchor(
+        id: 'general.cacheManagementTitle',
+        child: ListTile(
+          leading: const Icon(Icons.storage_rounded),
+          title: Text(l10n.cacheManagementTitle),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.pushNamed(AppRoutes.cacheManagement),
         ),
-        SettingAnchor(
-          id: 'general.backExitConfirmTitle',
-          child: SwitchListTile(
-            secondary: const Icon(Icons.exit_to_app_rounded),
-            title: Text(l10n.backExitConfirmTitle),
-            value: _user.theme.backExitConfirm,
-            onChanged: _user.theme.setBackExitConfirm,
-          ),
+      ),
+    ];
+    final tools = [
+      SettingAnchor(
+        id: 'general.aiConfigTitle',
+        child: ListTile(
+          leading: const Icon(Icons.smart_toy_outlined),
+          title: Text(l10n.aiConfigTitle),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.pushNamed(AppRoutes.aiConfig),
         ),
-        SettingAnchor(
-          id: 'general.novelTitle',
-          child: SwitchListTile(
-            secondary: const Icon(Icons.auto_stories_outlined),
-            title: Text(l10n.novelTitle),
-            value: _user.showNovel,
-            onChanged: _user.theme.setShowNovel,
-          ),
+      ),
+    ];
+    final reset = SettingAnchor(
+      id: 'general.resetAppTitle',
+      child: ListTile(
+        leading: Icon(
+          ink == null ? Icons.restart_alt_rounded : Icons.warning_amber_rounded,
         ),
-        SettingAnchor(
-          id: 'general.languageTitle',
-          child: ListTile(
-            leading: const Icon(Icons.language_rounded),
-            title: Text(l10n.languageTitle),
-            trailing: SelectTile<String>(
-              value: _user.locale,
-              items: [
-                SelectItem('', l10n.languageSystem),
-                SelectItem('zh', l10n.languageSimplified),
-                SelectItem('zh-Hant', l10n.languageTraditional),
-              ],
-              onChanged: _user.setLocale,
-            ),
-          ),
-        ),
-        SettingAnchor(
-          id: 'general.cacheManagementTitle',
-          child: ListTile(
-            leading: const Icon(Icons.storage_rounded),
-            title: Text(l10n.cacheManagementTitle),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.pushNamed(AppRoutes.cacheManagement),
-          ),
-        ),
-      ],
+        title: Text(l10n.resetAppTitle),
+        trailing: _resetting
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.chevron_right),
+        onTap: _resetting ? null : _resetApp,
+      ),
     );
-    final aiConfigGroup = SettingTileGroup(
-      children: [
-        SettingAnchor(
-          id: 'general.aiConfigTitle',
-          child: ListTile(
-            leading: const Icon(Icons.smart_toy_outlined),
-            title: Text(l10n.aiConfigTitle),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.pushNamed(AppRoutes.aiConfig),
-          ),
-        ),
-      ],
-    );
-    final resetGroup = SettingTileGroup(
-      children: [
-        SettingAnchor(
-          id: 'general.resetAppTitle',
-          child: ListTile(
-            leading: const Icon(Icons.restart_alt_rounded),
-            title: Text(l10n.resetAppTitle),
-            trailing: _resetting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.chevron_right),
-            onTap: _resetting ? null : _resetApp,
-          ),
-        ),
-      ],
-    );
+    final settingsGroup = ink == null
+        ? SettingTileGroup(children: settings)
+        : InkSettingsGroup(
+            number: 1,
+            title: l10n.generalHabitsGroup,
+            children: settings,
+          );
+    final aiConfigGroup = ink == null
+        ? SettingTileGroup(children: tools)
+        : InkSettingsGroup(
+            number: 2,
+            title: l10n.generalToolsGroup,
+            illustration: const InkIllustration(slot: 'general/1', width: 48),
+            children: tools,
+          );
+    final resetGroup = ink == null
+        ? SettingTileGroup(children: [reset])
+        : InkSettingsWarning(child: reset);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.generalTitle)),
+      appBar: settingsAppBar(context, l10n.generalTitle, slot: 'general/0'),
       body: SettingsListView(
         padding: EdgeInsets.fromLTRB(hp, 8, hp, 8),
         children: [
@@ -263,6 +278,7 @@ class _ResetAppDialogState extends State<_ResetAppDialog> {
     final requiredText = l10n.resetAppTitle;
 
     return AlertDialog(
+      scrollable: InkTheme.maybeOf(context) != null,
       title: Text(l10n.confirmResetAppTitle),
       content: SizedBox(
         width: dialogContentWidth(context, 420),

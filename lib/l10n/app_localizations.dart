@@ -1075,6 +1075,36 @@ abstract class AppLocalizations {
   /// **'章'**
   String get chapterUnit;
 
+  /// No description provided for @profilePreferencesGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'偏好设置'**
+  String get profilePreferencesGroup;
+
+  /// No description provided for @profileReadingDataGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'阅读与数据'**
+  String get profileReadingDataGroup;
+
+  /// No description provided for @profileMessagesAboutGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'消息与关于'**
+  String get profileMessagesAboutGroup;
+
+  /// No description provided for @generalHabitsGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用习惯'**
+  String get generalHabitsGroup;
+
+  /// No description provided for @generalToolsGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'工具'**
+  String get generalToolsGroup;
+
   /// No description provided for @generalTitle.
   ///
   /// In zh, this message translates to:
@@ -1351,6 +1381,24 @@ abstract class AppLocalizations {
   /// **'令牌已复制'**
   String get tokenCopiedToast;
 
+  /// No description provided for @appearanceFontMotionGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'字体与动效'**
+  String get appearanceFontMotionGroup;
+
+  /// No description provided for @appearanceNavigationGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'导航栏'**
+  String get appearanceNavigationGroup;
+
+  /// No description provided for @appearanceIconDisplayGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'图标与显示'**
+  String get appearanceIconDisplayGroup;
+
   /// No description provided for @appearanceTitle.
   ///
   /// In zh, this message translates to:
@@ -1462,7 +1510,7 @@ abstract class AppLocalizations {
   /// No description provided for @appearanceInterfaceStyleInk.
   ///
   /// In zh, this message translates to:
-  /// **'墨线分镜'**
+  /// **'漫绘'**
   String get appearanceInterfaceStyleInk;
 
   /// No description provided for @appearanceInterfaceStyleSaveFailed.

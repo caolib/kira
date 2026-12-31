@@ -133,9 +133,19 @@ void main() {
         isNotNull,
       );
       expect(find.byType(SvgPicture), findsNWidgets(4));
-      for (final label in ['01', '02', '03', '墨线分镜']) {
+      for (final label in ['01', '02', '03', '漫绘', '偏好设置', '阅读与数据', '消息与关于']) {
         expect(find.text(label), findsOneWidget);
       }
+      expect(
+        tester.getCenter(find.text('01')).dy,
+        closeTo(tester.getCenter(find.text('偏好设置')).dy, 1),
+      );
+      expect(
+        tester.getBottomLeft(find.text('01')).dy,
+        lessThan(tester.getTopLeft(find.text('通用')).dy),
+      );
+      expect(tester.widget<Text>(find.text('01')).style?.color, ink.onSolid);
+      expect(tester.widget<Text>(find.text('漫绘')).style?.color, ink.ink);
       final groups = find.byType(SettingTileGroup);
       expect(groups, findsNWidgets(3));
       for (final group in tester.widgetList<SettingTileGroup>(groups)) {

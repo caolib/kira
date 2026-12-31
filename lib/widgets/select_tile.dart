@@ -86,6 +86,9 @@ final class SelectTile<T> extends StatefulWidget {
   /// 胶囊内文本区域的最大宽度；默认 168，空间充足时调用方可放宽。
   final double pillMaxWidth;
 
+  /// 在可换行的设置行中用足可用宽度，过长的当前值折行显示。
+  final bool wrapPillLabel;
+
   const SelectTile({
     super.key,
     required this.value,
@@ -97,6 +100,7 @@ final class SelectTile<T> extends StatefulWidget {
     this.leadingIcon,
     this.menuMaxCharacters,
     this.pillMaxWidth = 168,
+    this.wrapPillLabel = false,
   });
 
   @override
@@ -458,14 +462,19 @@ class _SelectTileState<T> extends State<SelectTile<T>> {
                 Flexible(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      maxWidth: _labelWidth == null
-                          ? widget.pillMaxWidth
-                          : math.min(widget.pillMaxWidth, _labelWidth!),
+                      maxWidth: widget.wrapPillLabel
+                          ? _labelWidth ?? double.infinity
+                          : math.min(
+                              widget.pillMaxWidth,
+                              _labelWidth ?? double.infinity,
+                            ),
                     ),
                     child: Text(
                       label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: widget.wrapPillLabel ? null : 1,
+                      overflow: widget.wrapPillLabel
+                          ? TextOverflow.clip
+                          : TextOverflow.ellipsis,
                       style: tt.bodyMedium?.copyWith(color: foreground),
                     ),
                   ),

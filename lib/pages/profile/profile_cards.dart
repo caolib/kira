@@ -121,12 +121,13 @@ extension _ProfileCards on _ProfilePageState {
     if (InkTheme.maybeOf(context) == null) return row;
     return LayoutBuilder(
       builder: (context, constraints) {
-        // 分镜占据左侧空间，放不下进度和至少三个字时改为上下排列。
+        // 给书名留出可辨认的开头。大字下即使短百分比放得下，也别挤到只剩两三个字。
         final em = MediaQuery.textScalerOf(
           context,
         ).scale(style?.fontSize ?? 12);
+        final nameChars = trimmedName.runes.length.clamp(0, 5);
         if (constraints.maxWidth >=
-            (progress.length + 3) * em + AppSpacing.sm) {
+            (progress.length + nameChars) * em + AppSpacing.sm) {
           return row;
         }
         return Column(
@@ -251,7 +252,7 @@ extension _ProfileCards on _ProfilePageState {
     await _loadContinueRecord();
   }
 
-  /// 墨线分镜将阅读统计和备份归到数据组，默认主题保持原分组。
+  /// 漫绘将阅读统计和备份归到数据组，默认主题保持原分组。
   Widget _buildDataSettingsCard() {
     final l10n = AppLocalizations.of(context)!;
     return _ProfileGroup(

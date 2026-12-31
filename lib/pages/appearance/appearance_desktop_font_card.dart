@@ -76,6 +76,25 @@ class _DesktopFontCardState extends State<_DesktopFontCard> {
     final tt = Theme.of(context).textTheme;
     final current = widget.user.desktopFontFamily;
     final hasCustom = current.isNotEmpty;
+    if (InkTheme.maybeOf(context) != null) {
+      return ListTile(
+        leading: const Icon(Icons.font_download_outlined),
+        title: Text(l10n.appearanceDesktopFont),
+        subtitle: Text(
+          hasCustom ? current : l10n.appearanceSystemDefault,
+          style: tt.bodySmall?.copyWith(fontFamily: hasCustom ? current : null),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: _applying
+            ? const SizedBox.square(
+                dimension: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.arrow_drop_down),
+        onTap: _applying ? null : _pickFont,
+      );
+    }
 
     return Card(
       color: cs.surfaceBright,

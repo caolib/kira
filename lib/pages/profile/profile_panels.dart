@@ -19,101 +19,16 @@ class _ProfileGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = InkTheme.maybeOf(context);
     if (ink == null) return SettingTileGroup(children: children);
-    final theme = Theme.of(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // 先给入口、进度和箭头留宽，再分配左侧分镜。
-        final large = MediaQuery.textScalerOf(context).scale(16) > 22;
-        final strip = (constraints.maxWidth * (large ? .16 : .23)).clamp(
-          44.0,
-          76.0,
-        );
-        return Container(
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            color: ink.border,
-            boxShadow: [
-              BoxShadow(color: ink.shadow, offset: const Offset(3, 3)),
-            ],
-          ),
-          child: ColoredBox(
-            color: ink.paper,
-            child: Stack(
-              children: [
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
-                  width: strip,
-                  child: ExcludeSemantics(
-                    child: CustomPaint(
-                      painter: _PanelScreen(
-                        ink,
-                        theme.colorScheme.surfaceContainerHigh,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(left: 5, top: 6),
-                            child: Transform.rotate(
-                              angle: -.105,
-                              child: Text(
-                                '0${panel.index + 1}',
-                                textScaler: TextScaler.noScaling,
-                                style: theme.textTheme.headlineSmall?.copyWith(
-                                  fontWeight: FontWeight.w900,
-                                  fontStyle: FontStyle.italic,
-                                  height: 1,
-                                  letterSpacing: -1,
-                                  shadows: [
-                                    for (final dx in [-1.0, 1.0])
-                                      for (final dy in [-1.0, 1.0])
-                                        Shadow(
-                                          color: ink.paper,
-                                          offset: Offset(dx, dy),
-                                        ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          const Spacer(),
-                          _print(
-                            ink,
-                            panel.art,
-                            strip - 3,
-                            panel == _Panel.about ? 50 : 80,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.only(left: strip),
-                  child: ListTileTheme.merge(
-                    contentPadding: const EdgeInsets.only(
-                      left: AppSpacing.xs,
-                      right: AppSpacing.sm,
-                    ),
-                    horizontalTitleGap: AppSpacing.sm,
-                    minLeadingWidth: AppIconSize.lg,
-                    minTileHeight: kMinInteractiveDimension,
-                    titleTextStyle: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                    child: SettingTileGroup(
-                      showFrame: false,
-                      children: children,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
+    final l10n = AppLocalizations.of(context)!;
+    return InkSettingsGroup(
+      number: panel.index + 1,
+      title: switch (panel) {
+        _Panel.general => l10n.profilePreferencesGroup,
+        _Panel.data => l10n.profileReadingDataGroup,
+        _Panel.about => l10n.profileMessagesAboutGroup,
       },
+      illustration: _print(ink, panel.art, 42, 32),
+      children: children,
     );
   }
 }
@@ -129,18 +44,28 @@ class _AppearanceTitle extends StatelessWidget {
       if (constraints.maxWidth < MediaQuery.textScalerOf(context).scale(108)) {
         return title;
       }
+      final ink = InkTheme.maybeOf(context)!;
       return Row(
         children: [
           title,
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              l10n.appearanceInterfaceStyleInk,
-              textAlign: TextAlign.end,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.meta(Theme.of(context).textTheme)?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+          const Spacer(),
+          Transform.rotate(
+            angle: -.085,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: ink.paper,
+                border: Border.all(color: ink.border, width: 1.5),
+                boxShadow: [
+                  BoxShadow(color: ink.shadow, offset: const Offset(1, 1)),
+                ],
+              ),
+              child: Text(
+                l10n.appearanceInterfaceStyleInk,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: ink.ink,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
             ),
           ),
@@ -221,7 +146,7 @@ class _AccountBalloon extends StatelessWidget {
                   ),
                   if (cat >= 60)
                     CustomPaint(
-                      painter: _PanelScreen(ink, null),
+                      painter: _PanelScreen(ink),
                       child: _print(ink, 'reader', cat, cat * 84 / 160),
                     ),
                 ],
@@ -267,49 +192,22 @@ class _PrintColors extends ColorMapper {
 }
 
 class _PanelScreen extends CustomPainter {
-  const _PanelScreen(this.ink, this.background);
+  const _PanelScreen(this.ink);
   final InkTheme ink;
-  final Color? background;
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
     final paint = Paint();
-    final mask = Path();
-    if (background case final color?) {
-      mask.addPolygon([
-        Offset.zero,
-        Offset(w, 0),
-        Offset(.75 * w, h),
-        Offset(0, h),
-      ], true);
-      canvas.drawPath(mask, paint..color = color);
-      canvas.drawLine(
-        Offset(w, 0),
-        Offset(.75 * w, h),
-        paint
-          ..color = ink.border
-          ..strokeWidth = 2.5,
-      );
-      canvas.drawPath(
-        Path()..addPolygon(const [
-          Offset(5, 34),
-          Offset(41, 30),
-          Offset(36, 33),
-          Offset(6, 36),
-        ], true),
-        paint..color = ink.ink,
-      );
-    } else {
-      mask.addPolygon([
+    final mask = Path()
+      ..addPolygon([
         Offset(0, .6 * h),
         Offset(.26 * w, .18 * h),
         Offset(.84 * w, 0),
         Offset(w, .72 * h),
         Offset(.4 * w, h),
       ], true);
-    }
     canvas.save();
     canvas.clipPath(mask);
     canvas.drawPoints(
@@ -319,7 +217,7 @@ class _PanelScreen extends CustomPainter {
           for (double x = 2; x < w; x += 3.6) Offset(x, y),
       ],
       paint
-        ..color = ink.ink.withValues(alpha: background == null ? .35 : .48)
+        ..color = ink.ink.withValues(alpha: .35)
         ..strokeCap = StrokeCap.round
         ..strokeWidth = 1.25,
     );
@@ -327,8 +225,7 @@ class _PanelScreen extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PanelScreen old) =>
-      old.ink != ink || old.background != background;
+  bool shouldRepaint(_PanelScreen old) => old.ink != ink;
 }
 
 class _BalloonOutline extends CustomPainter {

@@ -28,6 +28,7 @@ import '../utils/screen_layout.dart';
 
 import '../widgets/account_avatar.dart';
 import '../widgets/branch_bottom_slack.dart';
+import '../widgets/ink_settings.dart';
 import '../widgets/setting_tile_group.dart';
 import '../widgets/settings_search_bar.dart';
 part 'profile/profile_cards.dart';
