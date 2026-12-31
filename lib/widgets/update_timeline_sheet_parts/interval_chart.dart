@@ -75,6 +75,13 @@ class _IntervalChartState extends State<_IntervalChart> {
     final count = _count;
     final plotHeight = count == 1 ? 56.0 : 104.0;
     final labelHeight = textSize * 2 + AppSpacing.xs;
+    // 基准日没有柱子；其余列共用话数行，横滑时日期和选中线不跳动。
+    final chapterHeight =
+        widget.days.skip(1).any((day) => day.chapters.length > 1)
+        ? textSize * 1.5
+        : 0.0;
+    final chartHeight =
+        plotHeight + labelHeight * 2 + chapterHeight + AppSpacing.sm;
     return LayoutBuilder(
       builder: (context, constraints) {
         final minWidth = math.max(kMinInteractiveDimension, textSize * 4);
@@ -99,13 +106,14 @@ class _IntervalChartState extends State<_IntervalChart> {
                 : widget.days[count - index],
             plotHeight,
             labelHeight,
+            chapterHeight,
           ),
         );
         return Focus(
           autofocus: true,
           onKeyEvent: (_, event) => _onKey(event, width),
           child: SizedBox(
-            height: plotHeight + labelHeight * 2 + AppSpacing.sm + gutter,
+            height: chartHeight + gutter,
             child: ScrollConfiguration(
               behavior: ScrollConfiguration.of(
                 context,
@@ -123,6 +131,7 @@ class _IntervalChartState extends State<_IntervalChart> {
     UpdateDay? day,
     double plotHeight,
     double labelHeight,
+    double chapterHeight,
   ) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
@@ -130,13 +139,15 @@ class _IntervalChartState extends State<_IntervalChart> {
     final l10n = AppLocalizations.of(context)!;
     final selected = day == widget.selected;
     final interval = day?.intervalDays ?? widget.elapsedDays!;
+    final chapterLabel = day != null && day.chapters.length > 1
+        ? l10n.timelineChapters(day.chapters.length)
+        : null;
     final label = day == null
         ? l10n.timelineSinceLatest(interval)
         : [
             _dateLabel(day),
             l10n.timelineInterval(interval),
-            if (day.chapters.length > 1)
-              l10n.timelineChapters(day.chapters.length),
+            ?chapterLabel,
           ].join(' · ');
     final height = plotHeight * math.min(interval / _ceiling, 1.0);
     final fill = selected
@@ -210,6 +221,22 @@ class _IntervalChartState extends State<_IntervalChart> {
                   ),
                 ),
               ),
+              if (chapterHeight > 0)
+                SizedBox(
+                  height: chapterHeight,
+                  child: chapterLabel == null
+                      ? null
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            chapterLabel.replaceFirst(' ', ''),
+                            style: AppTypography.meta(tt)?.copyWith(
+                              color: cs.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                ),
               SizedBox(
                 height: AppSpacing.xs,
                 width: AppSpacing.xl,

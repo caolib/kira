@@ -723,6 +723,44 @@ void main() {
     expect(rail.indicatorColor, ink.solid);
     expect(rail.selectedIconTheme?.color, ink.onSolid);
     expect(rail.unselectedIconTheme?.color, ink.ink);
+    expect(rail.indicatorShape, isNotNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('漫绘横屏以气泡指向内容区，矮屏放大文字后仍能切换和滚动至快捷入口', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 360);
+    addTearDown(tester.view.reset);
+    final router = await _pumpShell(
+      tester,
+      theme: InkTheme.apply(ThemeData.light()),
+      textScale: 2,
+    );
+    await _pumpThroughWarmUp(tester);
+    final rail = find.byType(NavigationRail);
+    final shape = tester.widget<NavigationRail>(rail).indicatorShape!;
+    final bubble = shape.getOuterPath(const Rect.fromLTWH(0, 0, 56, 32));
+    expect(bubble.contains(const Offset(28, 16)), isTrue);
+    expect(bubble.contains(const Offset(53, 18)), isTrue);
+    expect(bubble.contains(const Offset(53, 9)), isFalse);
+    expect(
+      tester.widget<VerticalDivider>(find.byType(VerticalDivider)).thickness,
+      2,
+    );
+
+    await tester.tap(find.text('轻小说'));
+    await tester.pumpAndSettle();
+    expect(find.text('page-novel'), findsOneWidget);
+    expect(tester.widget<NavigationRail>(rail).selectedIndex, 1);
+    final download = find.text('下载');
+    await tester.ensureVisible(download);
+    await tester.pumpAndSettle();
+    await tester.tap(download);
+    await tester.pumpAndSettle();
+    expect(find.text('page-download-center'), findsOneWidget);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('page-novel'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -850,6 +888,11 @@ void main() {
 
     final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
     expect(rail.groupAlignment, 0.0);
+    expect(rail.indicatorShape, isNull);
+    expect(
+      tester.widget<VerticalDivider>(find.byType(VerticalDivider)).thickness,
+      1,
+    );
 
     for (final entry in [
       ('书签', 'page-bookmarks'),

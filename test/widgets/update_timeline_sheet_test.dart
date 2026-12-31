@@ -119,8 +119,17 @@ void main() {
       tester.getCenter(_node(dates[2])).dx,
     );
     expect(find.bySemanticsLabel('2022-05-04 · 间隔 7 天 · 2 话'), findsOneWidget);
+    final count = find.descendant(
+      of: _bar(dates.first),
+      matching: find.text('2话'),
+    );
+    expect(count.hitTestable(), findsOneWidget);
+    expect(
+      tester.getTopLeft(count).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(find.text('05-04')).dy),
+    );
     final origin = tester.getTopLeft(_chart);
-    await tester.tap(_bar(dates.first));
+    await tester.tap(count);
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(_chart), origin);
     expect(
@@ -146,6 +155,41 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
     await tester.pumpAndSettle();
     expect(find.byType(AppSheet), findsNothing);
+  });
+
+  testWidgets('仅多话柱显示话数，基准日不占行，单话和至今留空对齐', (tester) async {
+    Future<double> chartHeight({String? extraDay}) async {
+      final timeline = UpdateTimeline.chapters([
+        _chapter('01', '2024-01-01'),
+        _chapter('02', '2024-01-08'),
+        _chapter('03', '2024-01-15'),
+        if (extraDay != null) _chapter('04', extraDay),
+      ], latestChapterId: '03');
+      await _open(tester, timeline, traditional: true);
+      return tester.getSize(_chart).height;
+    }
+
+    final labels = find.descendant(
+      of: _chart,
+      matching: find.textContaining('話'),
+    );
+    final compact = await chartHeight();
+    expect(labels, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
+    await tester.pumpAndSettle();
+    expect(await chartHeight(extraDay: '2024-01-01'), compact);
+    expect(labels, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
+    await tester.pumpAndSettle();
+    expect(await chartHeight(extraDay: '2024-01-15'), greaterThan(compact));
+    expect(labels, findsOneWidget);
+    expect(
+      find.descendant(of: _bar('2024-01-15'), matching: find.text('2話')),
+      findsOneWidget,
+    );
+    final dateY = tester.getCenter(find.text('01-15')).dy;
+    expect(tester.getCenter(find.text('01-08')).dy, dateY);
+    expect(tester.getCenter(find.text('至今')).dy, dateY);
   });
 
   testWidgets('按新到旧默认展开首日、超长章名及日期未知项', (tester) async {

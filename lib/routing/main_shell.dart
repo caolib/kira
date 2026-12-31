@@ -363,8 +363,8 @@ class _MainShellState extends State<MainShell>
                           l10n: l10n,
                         ),
                         VerticalDivider(
-                          width: 1,
-                          thickness: 1,
+                          width: ink == null ? 1 : 2,
+                          thickness: ink == null ? 1 : 2,
                           color:
                               ink?.border ??
                               Theme.of(context).colorScheme.outlineVariant
@@ -435,6 +435,7 @@ class _MainShellState extends State<MainShell>
                   ),
                   backgroundColor: Colors.transparent,
                   indicatorColor: ink?.solid,
+                  indicatorShape: ink == null ? null : _RailBubble(ink.shadow),
                   selectedIconTheme: ink == null
                       ? null
                       : IconThemeData(color: ink.onSolid),
@@ -468,19 +469,18 @@ class _MainShellState extends State<MainShell>
 
   Widget _buildSideNavShortcuts(AppLocalizations l10n) {
     final cs = Theme.of(context).colorScheme;
+    final ink = InkTheme.maybeOf(context);
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.sm),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            width: 28,
+            width: ink == null ? 28 : 48,
             child: Divider(
-              height: 1,
-              thickness: 1,
-              color:
-                  InkTheme.maybeOf(context)?.border ??
-                  cs.outlineVariant.withValues(alpha: 0.6),
+              height: ink == null ? 1 : 2,
+              thickness: ink == null ? 1 : 2,
+              color: ink?.border ?? cs.outlineVariant.withValues(alpha: 0.6),
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -742,6 +742,54 @@ class _MainShellState extends State<MainShell>
   }
 }
 
+/// 气泡尖角指向内容区。选中、悬停和键盘焦点共用这条轮廓，热区仍由侧栏管理。
+class _RailBubble extends ShapeBorder {
+  const _RailBubble(this.shadow);
+
+  final Color shadow;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  ShapeBorder scale(double t) => this;
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    final rtl = textDirection == TextDirection.rtl;
+    double x(double t) => rect.left + rect.width * (rtl ? 1 - t : t);
+    double y(double t) => rect.top + rect.height * t;
+    return Path()
+      ..moveTo(x(.09), y(.07))
+      ..lineTo(x(.84), y(0))
+      ..lineTo(x(.85), y(.38))
+      ..lineTo(x(1), y(.56))
+      ..lineTo(x(.86), y(.62))
+      ..lineTo(x(.87), y(.88))
+      ..lineTo(x(.06), y(.94))
+      ..close();
+  }
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      getOuterPath(rect, textDirection: textDirection);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    final frame = getOuterPath(rect, textDirection: textDirection);
+    final offset = Offset(textDirection == TextDirection.rtl ? -3 : 3, 3);
+    // ShapeDecoration 已填好气泡，只在轮廓外绘制留白后的硬影。
+    canvas.drawPath(
+      Path.combine(
+        PathOperation.difference,
+        frame.shift(offset),
+        frame.shift(offset / 3),
+      ),
+      Paint()..color = shadow,
+    );
+  }
+}
+
 /// 侧边栏快捷入口按钮：与 [NavigationRailDestination] 保持相同的宽度与图文层级。
 class _SideNavShortcutButton extends StatelessWidget {
   const _SideNavShortcutButton({
@@ -765,7 +813,9 @@ class _SideNavShortcutButton extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: AppRadius.lgR,
+          borderRadius: InkTheme.maybeOf(context) == null
+              ? AppRadius.lgR
+              : BorderRadius.zero,
           onTap: onTap,
           child: SizedBox(
             width: 64,

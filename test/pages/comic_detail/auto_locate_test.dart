@@ -1322,14 +1322,15 @@ void main() {
     expect(manga.queries, 1);
   });
 
-  testWidgets('完结漫画保留已等待天数，但不预计下一话', (tester) async {
+  testWidgets('完结漫画显示末话日期，隐藏已等待天数、至今柱和下一话预计', (tester) async {
     screen(tester, const Size(375, 812));
     await readChapter(202, listPage: 2);
     final manga = _TimelineManga(latestId: 'chapter-202', status: '已完結');
     await openDetail(tester, manga);
     await openTimeline(tester);
-    expect(find.textContaining(RegExp(r'已 \d+ 天未更新')), findsOneWidget);
-    expect(find.text('至今'), findsOneWidget);
+    expect(find.text('已完结于 2022-03-08'), findsOneWidget);
+    expect(find.textContaining('未更新'), findsNothing);
+    expect(find.text('至今'), findsNothing);
     expect(find.textContaining('预计'), findsNothing);
     expect(manga.offsets, [200]);
   });
