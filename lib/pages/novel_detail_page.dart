@@ -25,11 +25,13 @@ import '../utils/time_format.dart';
 import '../utils/toast.dart';
 import '../widgets/app_hero.dart';
 import '../widgets/app_sheet.dart';
+import '../widgets/book_detail_header.dart';
 import '../widgets/comic_info_chips.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/cover_placeholder.dart';
 import '../widgets/download_settings_sheet.dart';
 import '../widgets/error_retry_view.dart';
+import '../widgets/fab_frame.dart';
 import '../widgets/novel_comments_sheet.dart';
 import '../widgets/novel_hero_tags.dart';
 import '../widgets/novel_volume_catalog.dart';
@@ -763,20 +765,22 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
                       padding: EdgeInsets.only(
                         bottom: showReadButton ? AppSpacing.md : 0,
                       ),
-                      child: FloatingActionButton(
-                        heroTag: 'novel_download_center',
-                        tooltip: l10n.downloadCenterTitle,
-                        onPressed: () => context
-                            .pushNamed(
-                              AppRoutes.downloadCenter,
-                              queryParameters: {
-                                'tab': _hasDownloadTasks ? '2' : '1',
-                              },
-                            )
-                            .then((_) => _onDownloadsChanged()),
-                        child: const Icon(
-                          Icons.download_for_offline,
-                          size: AppIconSize.xl,
+                      child: FabFrame(
+                        child: FloatingActionButton(
+                          heroTag: 'novel_download_center',
+                          tooltip: l10n.downloadCenterTitle,
+                          onPressed: () => context
+                              .pushNamed(
+                                AppRoutes.downloadCenter,
+                                queryParameters: {
+                                  'tab': _hasDownloadTasks ? '2' : '1',
+                                },
+                              )
+                              .then((_) => _onDownloadsChanged()),
+                          child: const Icon(
+                            Icons.download_for_offline,
+                            size: AppIconSize.xl,
+                          ),
                         ),
                       ),
                     ),

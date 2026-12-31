@@ -13,7 +13,11 @@ class DetailCover extends StatelessWidget {
       height: 160,
       child: InkTheme.maybeOf(context) == null
           ? ClipRRect(borderRadius: AppRadius.mdR, child: image)
-          : ComicCardSurface(child: image),
+          // 把倾斜放在 Hero 内，飞行动画仍使用轴对齐的 120×160 槽位。
+          : Transform.rotate(
+              angle: -.052,
+              child: ComicCardSurface(child: image),
+            ),
     );
   }
 }
@@ -26,15 +30,22 @@ class DetailTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    final ink = InkTheme.maybeOf(context);
     final title = Text(
       name,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      style: Theme.of(
-        context,
-      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+      style: ink == null
+          ? tt.titleMedium?.copyWith(fontWeight: FontWeight.bold)
+          : tt.titleLarge?.copyWith(
+              color: ink.ink,
+              fontWeight: FontWeight.w900,
+              height: 1.2,
+              fontStyle: FontStyle.italic,
+            ),
     );
-    if (InkTheme.maybeOf(context) == null) return title;
+    if (ink == null) return title;
     return LayoutBuilder(
       builder: (_, constraints) => Row(
         children: [
@@ -68,115 +79,107 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
         // ── 漫画信息卡片 ──
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _hero(
-                ComicHeroTags.cover,
-                DetailCover(
-                  child: CoverImage(
-                    url: comic.cover,
-                    width: 120,
-                    height: 160,
-                    placeholder: ColoredBox(color: cs.surfaceContainerHighest),
-                    errorWidget: Container(
-                      color: cs.surfaceContainerHighest,
-                      child: Icon(
-                        Icons.broken_image,
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
+          child: BookDetailHeader(
+            coverUrl: comic.cover,
+            cover: _hero(
+              ComicHeroTags.cover,
+              DetailCover(
+                child: CoverImage(
+                  url: comic.cover,
+                  width: 120,
+                  height: 160,
+                  placeholder: ColoredBox(color: cs.surfaceContainerHighest),
+                  errorWidget: Container(
+                    color: cs.surfaceContainerHighest,
+                    child: Icon(Icons.broken_image, color: cs.onSurfaceVariant),
                   ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    DetailTitle(name: comic.name, slot: 'comic.detail.title'),
-                    const SizedBox(height: AppSpacing.sm),
-                    if (authors.isNotEmpty ||
-                        comic.status != null ||
-                        comic.region != null ||
-                        comic.themes.isNotEmpty)
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final author in authors)
-                            AuthorChip(
-                              author: author,
-                              onTap: () => _openAuthorWorks(author),
-                            ),
-                          if (comic.status != null)
-                            InfoChip(
-                              icon: Icons.timelapse,
-                              label: comic.status!['display'] ?? '',
-                              color: cs.primaryContainer,
-                              textColor: cs.onPrimaryContainer,
-                            ),
-                          if (comic.region != null)
-                            InfoChip(
-                              icon: Icons.public,
-                              label: comic.region!['display'] ?? '',
-                              color: cs.secondaryContainer,
-                              textColor: cs.onSecondaryContainer,
-                            ),
-                          for (final theme in comic.themes)
-                            ThemeChip(
-                              theme: theme,
-                              onTap: () => _openThemeWorks(theme),
-                              color: cs.tertiaryContainer,
-                              textColor: cs.onTertiaryContainer,
-                            ),
-                        ],
-                      ),
-                    if (comic.popular > 0) ...[
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.local_fire_department,
-                            size: 14,
-                            color: cs.primary,
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          Text(
-                            formatPopularCount(context, comic.popular),
-                            style: tt.labelSmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
+            ),
+            info: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DetailTitle(name: comic.name, slot: 'comic.detail.title'),
+                const SizedBox(height: AppSpacing.sm),
+                if (authors.isNotEmpty ||
+                    comic.status != null ||
+                    comic.region != null ||
+                    comic.themes.isNotEmpty)
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final author in authors)
+                        AuthorChip(
+                          author: author,
+                          onTap: () => _openAuthorWorks(author),
+                        ),
+                      if (comic.status != null)
+                        InfoChip(
+                          icon: Icons.timelapse,
+                          label: comic.status!['display'] ?? '',
+                          color: cs.primaryContainer,
+                          textColor: cs.onPrimaryContainer,
+                        ),
+                      if (comic.region != null)
+                        InfoChip(
+                          icon: Icons.public,
+                          label: comic.region!['display'] ?? '',
+                          color: cs.secondaryContainer,
+                          textColor: cs.onSecondaryContainer,
+                        ),
+                      for (final theme in comic.themes)
+                        ThemeChip(
+                          theme: theme,
+                          onTap: () => _openThemeWorks(theme),
+                          color: cs.tertiaryContainer,
+                          textColor: cs.onTertiaryContainer,
+                        ),
                     ],
-                    if (comic.datetimeUpdated != null) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.update,
-                            size: 14,
+                  ),
+                if (comic.popular > 0) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.local_fire_department,
+                        size: 14,
+                        color: cs.primary,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Flexible(
+                        child: Text(
+                          formatPopularCount(context, comic.popular),
+                          style: tt.labelSmall?.copyWith(
                             color: cs.onSurfaceVariant,
                           ),
-                          const SizedBox(width: AppSpacing.xs),
-                          Text(
-                            TimeFormat.relativeOf(
-                              comic.datetimeUpdated!,
-                              AppLocalizations.of(context)!,
-                            ),
-                            style: tt.labelSmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ],
-                  ],
-                ),
-              ),
-            ],
+                  ),
+                ],
+                if (comic.datetimeUpdated != null) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Row(
+                    children: [
+                      Icon(Icons.update, size: 14, color: cs.onSurfaceVariant),
+                      const SizedBox(width: AppSpacing.xs),
+                      Flexible(
+                        child: Text(
+                          TimeFormat.relativeOf(
+                            comic.datetimeUpdated!,
+                            AppLocalizations.of(context)!,
+                          ),
+                          style: tt.labelSmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
         // ── 简介 ──（横屏左栏空间充裕，默认展开；竖屏仍折叠 3 行）

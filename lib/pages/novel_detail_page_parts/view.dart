@@ -26,7 +26,9 @@ extension _NovelDetailViewPart on _NovelDetailPageState {
       children: [
         Icon(icon, size: 14, color: color),
         const SizedBox(width: AppSpacing.xs),
-        Text(label, style: tt.labelSmall?.copyWith(color: color)),
+        Flexible(
+          child: Text(label, style: tt.labelSmall?.copyWith(color: color)),
+        ),
       ],
     );
   }

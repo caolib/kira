@@ -13,96 +13,87 @@ extension _NovelDetailSliversPart on _NovelDetailPageState {
       SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildCover(book),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    DetailTitle(name: book.name, slot: 'novel.detail.title'),
-                    const SizedBox(height: AppSpacing.sm),
-                    if (authors.isNotEmpty ||
-                        statusLabel.isNotEmpty ||
-                        book.regionDisplay.isNotEmpty ||
-                        book.themes.isNotEmpty)
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final author in authors)
-                            InfoChip(
-                              icon: Icons.person_outline,
-                              label: author.name,
-                              color: cs.primaryContainer,
-                              textColor: cs.onPrimaryContainer,
-                              onTap: author.pathWord.trim().isEmpty
-                                  ? null
-                                  : () => _openTag(
-                                      author,
-                                      NovelFilterKind.author,
-                                    ),
-                            ),
-                          if (statusLabel.isNotEmpty)
-                            InfoChip(
-                              icon: Icons.timelapse,
-                              label: statusLabel,
-                              color: cs.primaryContainer,
-                              textColor: cs.onPrimaryContainer,
-                            ),
-                          if (book.regionDisplay.isNotEmpty)
-                            InfoChip(
-                              icon: Icons.public,
-                              label: book.regionDisplay,
-                              color: cs.secondaryContainer,
-                              textColor: cs.onSecondaryContainer,
-                            ),
-                          for (final theme in book.themes)
-                            InfoChip(
-                              icon: Icons.label_outline,
-                              label: theme.name,
-                              color: cs.tertiaryContainer,
-                              textColor: cs.onTertiaryContainer,
-                              onTap: theme.pathWord.trim().isEmpty
-                                  ? null
-                                  : () =>
-                                        _openTag(theme, NovelFilterKind.theme),
-                            ),
-                        ],
-                      ),
-                    if (book.popular > 0) ...[
-                      const SizedBox(height: 10),
-                      _buildMetaRow(
-                        Icons.local_fire_department,
-                        formatPopularCount(context, book.popular),
-                        tt,
-                        cs.primary,
-                      ),
+          child: BookDetailHeader(
+            coverUrl: book.cover,
+            cover: _buildCover(book),
+            info: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DetailTitle(name: book.name, slot: 'novel.detail.title'),
+                const SizedBox(height: AppSpacing.sm),
+                if (authors.isNotEmpty ||
+                    statusLabel.isNotEmpty ||
+                    book.regionDisplay.isNotEmpty ||
+                    book.themes.isNotEmpty)
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final author in authors)
+                        InfoChip(
+                          icon: Icons.person_outline,
+                          label: author.name,
+                          color: cs.primaryContainer,
+                          textColor: cs.onPrimaryContainer,
+                          onTap: author.pathWord.trim().isEmpty
+                              ? null
+                              : () => _openTag(author, NovelFilterKind.author),
+                        ),
+                      if (statusLabel.isNotEmpty)
+                        InfoChip(
+                          icon: Icons.timelapse,
+                          label: statusLabel,
+                          color: cs.primaryContainer,
+                          textColor: cs.onPrimaryContainer,
+                        ),
+                      if (book.regionDisplay.isNotEmpty)
+                        InfoChip(
+                          icon: Icons.public,
+                          label: book.regionDisplay,
+                          color: cs.secondaryContainer,
+                          textColor: cs.onSecondaryContainer,
+                        ),
+                      for (final theme in book.themes)
+                        InfoChip(
+                          icon: Icons.label_outline,
+                          label: theme.name,
+                          color: cs.tertiaryContainer,
+                          textColor: cs.onTertiaryContainer,
+                          onTap: theme.pathWord.trim().isEmpty
+                              ? null
+                              : () => _openTag(theme, NovelFilterKind.theme),
+                        ),
                     ],
-                    if (book.datetimeUpdated.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      _buildMetaRow(
-                        Icons.update,
-                        TimeFormat.relativeOf(book.datetimeUpdated, l10n),
-                        tt,
-                        cs.onSurfaceVariant,
-                      ),
-                    ],
-                    if (book.lastChapterName case final name?) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      _buildMetaRow(
-                        Icons.menu_book_outlined,
-                        name,
-                        tt,
-                        cs.onSurfaceVariant,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
+                  ),
+                if (book.popular > 0) ...[
+                  const SizedBox(height: 10),
+                  _buildMetaRow(
+                    Icons.local_fire_department,
+                    formatPopularCount(context, book.popular),
+                    tt,
+                    cs.primary,
+                  ),
+                ],
+                if (book.datetimeUpdated.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  _buildMetaRow(
+                    Icons.update,
+                    TimeFormat.relativeOf(book.datetimeUpdated, l10n),
+                    tt,
+                    cs.onSurfaceVariant,
+                  ),
+                ],
+                if (book.lastChapterName case final name?) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  _buildMetaRow(
+                    Icons.menu_book_outlined,
+                    name,
+                    tt,
+                    cs.onSurfaceVariant,
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
