@@ -8,6 +8,12 @@ class ComicCardSurface extends StatelessWidget {
 
   const ComicCardSurface({super.key, required this.child});
 
+  static const _depth = 3.0;
+  static const _border = 2.0;
+
+  /// 墨线封面实际画面与外框底边之间的描边和硬影。
+  static const inkBottomInset = _border + _depth;
+
   static TextStyle? titleStyleOf(BuildContext context) {
     final style = Theme.of(context).textTheme.bodySmall;
     return InkTheme.maybeOf(context) == null
@@ -23,22 +29,24 @@ class ComicCardSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = InkTheme.maybeOf(context);
     if (ink != null) {
-      const depth = 3.0;
       return Container(
         // 包含实影的整块封面都应响应外层 GestureDetector。
         color: Colors.transparent,
-        padding: const EdgeInsets.only(right: depth, bottom: depth),
+        padding: const EdgeInsets.only(right: _depth, bottom: _depth),
         child: DecoratedBox(
           // 让描边和硬影直接相接。封面宽度落在分数像素时，外沿不能再
           // 叠加一层纸色 Material，否则会从抗锯齿边缘透出灰线。
           decoration: BoxDecoration(
             color: ink.border,
             boxShadow: [
-              BoxShadow(color: ink.shadow, offset: const Offset(depth, depth)),
+              BoxShadow(
+                color: ink.shadow,
+                offset: const Offset(_depth, _depth),
+              ),
             ],
           ),
           child: Padding(
-            padding: const EdgeInsets.all(2),
+            padding: const EdgeInsets.all(_border),
             child: Material(
               color: ink.paper,
               clipBehavior: Clip.hardEdge,

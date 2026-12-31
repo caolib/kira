@@ -2,6 +2,9 @@ part of '../home_page.dart';
 
 // ── Banner ──
 
+double _bannerImageHeight(double width) =>
+    (width / (16 / 9)).clamp(140.0, 240.0);
+
 class _MangaBannerItem {
   final String cover;
   final String title;
@@ -56,45 +59,57 @@ class _MangaBannerCarouselState extends State<_MangaBannerCarousel> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final ink = InkTheme.maybeOf(context);
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        // banner 卡片严格按 16:9 固定比例：宽度 = 可用宽 − 两侧 padding，
-        // 高度随之联动，保证任何窗口宽度下都不会被拉扁或压窄。
         final bannerWidth = math.max(1.0, constraints.maxWidth - widget.hp * 2);
-        final bannerHeight = (bannerWidth / (16 / 9)).clamp(140.0, 240.0);
+        // 在轮播动画外排好每一页，整组共用最高一页的高度。
+        final inkLayouts = ink == null
+            ? null
+            : [
+                for (final (page, item) in widget.items.indexed)
+                  _InkBannerLayout(
+                    context,
+                    ink: ink,
+                    item: item,
+                    width: bannerWidth,
+                    page: page,
+                    count: widget.items.length,
+                  ),
+              ];
         return Padding(
           padding: EdgeInsets.symmetric(horizontal: widget.hp),
           child: Column(
             children: [
               SizedBox(
-                height: bannerHeight + 8,
-                child: Stack(
-                  children: [
-                    CrossfadeCarousel(
-                      itemCount: widget.items.length,
-                      onPageChanged: (page) => setState(() => _page = page),
-                      itemBuilder: (_, i, imageScale) {
-                        final item = widget.items[i % widget.items.length];
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: AspectRatio(
-                            aspectRatio: 16 / 9,
-                            child: _MangaBannerCard(
-                              item: item,
-                              imageScale: imageScale,
-                              onTap: item.comic == null
-                                  ? null
-                                  : () => widget.onTap(item.comic!),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
+                height:
+                    inkLayouts
+                        ?.map((layout) => layout.height)
+                        .reduce(math.max) ??
+                    _bannerImageHeight(bannerWidth) + 8,
+                child: CrossfadeCarousel(
+                  itemCount: widget.items.length,
+                  onPageChanged: (page) => setState(() => _page = page),
+                  itemBuilder: (_, i, imageScale) {
+                    final item = widget.items[i];
+                    final card = _MangaBannerCard(
+                      item: item,
+                      imageScale: imageScale,
+                      onTap: item.comic == null
+                          ? null
+                          : () => widget.onTap(item.comic!),
+                      inkLayout: inkLayouts?[i],
+                    );
+                    if (inkLayouts != null) return card;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: AspectRatio(aspectRatio: 16 / 9, child: card),
+                    );
+                  },
                 ),
               ),
-              if (widget.items.length > 1)
+              if (widget.items.length > 1 && ink == null)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
                   child: Row(
@@ -131,16 +146,35 @@ class _MangaBannerCard extends StatelessWidget {
   final _MangaBannerItem item;
   final VoidCallback? onTap;
   final double imageScale;
+  final _InkBannerLayout? inkLayout;
 
   const _MangaBannerCard({
     required this.item,
     required this.onTap,
     required this.imageScale,
+    required this.inkLayout,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final image = Transform.scale(
+      scale: imageScale,
+      child: CoverBrightnessFilter(
+        child: CoverImage(
+          url: item.cover,
+          placeholder: const _ImagePlaceholder(icon: Icons.book),
+          errorWidget: const _ImagePlaceholder(icon: Icons.broken_image),
+        ),
+      ),
+    );
+    if (inkLayout case final layout?) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: _InkMangaBanner(layout: layout, image: image),
+      );
+    }
     final cs = theme.colorScheme;
     final tt = theme.textTheme;
     final isDark = cs.brightness == Brightness.dark;
@@ -156,18 +190,7 @@ class _MangaBannerCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Transform.scale(
-              scale: imageScale,
-              child: CoverBrightnessFilter(
-                child: CoverImage(
-                  url: item.cover,
-                  placeholder: const _ImagePlaceholder(icon: Icons.book),
-                  errorWidget: const _ImagePlaceholder(
-                    icon: Icons.broken_image,
-                  ),
-                ),
-              ),
-            ),
+            image,
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

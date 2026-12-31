@@ -33,9 +33,12 @@ import '../widgets/comic_hero_tags.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/crossfade_carousel.dart';
 import '../widgets/error_retry_view.dart';
+import '../widgets/fab_frame.dart';
+import '../widgets/ink_panel_screen.dart';
 import '../widgets/section_header.dart';
 
 part 'home/home_banner.dart';
+part 'home/home_ink_banner.dart';
 part 'home/home_cards.dart';
 part 'home/home_copy_widgets.dart';
 part 'home/home_sections.dart';
@@ -490,34 +493,17 @@ class _HomePageState extends ConsumerState<HomePage>
     final isCopy = _isCopySource;
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final ink = theme.extension<InkTheme>();
-    final button = FloatingActionButton.extended(
-      heroTag: 'home-source-switch',
-      tooltip: isCopy ? l10n.switchToHotHome : l10n.switchToCopyHome,
-      onPressed: () => _user.setMangaHomeSource(isCopy ? 'hot' : 'copy'),
-      backgroundColor: ink?.paper,
-      foregroundColor: ink?.ink,
-      shape: ink == null
-          ? null
-          : RoundedRectangleBorder(
-              side: BorderSide(color: ink.border, width: 2),
-            ),
-      icon: const Icon(Icons.swap_horiz, size: AppIconSize.lg),
-      label: Text(
-        isCopy ? l10n.homeSourceCopy : l10n.homeSourceHot,
-        style: ink == null
-            ? AppTypography.themedFabLabel(theme)
-            : AppTypography.fabLabel(
-                theme.textTheme,
-              )?.copyWith(color: ink.ink, fontWeight: FontWeight.w900),
+    return FabFrame(
+      child: FloatingActionButton.extended(
+        heroTag: 'home-source-switch',
+        tooltip: isCopy ? l10n.switchToHotHome : l10n.switchToCopyHome,
+        onPressed: () => _user.setMangaHomeSource(isCopy ? 'hot' : 'copy'),
+        icon: const Icon(Icons.swap_horiz, size: AppIconSize.lg),
+        label: Text(
+          isCopy ? l10n.homeSourceCopy : l10n.homeSourceHot,
+          style: AppTypography.themedFabLabel(theme),
+        ),
       ),
-    );
-    if (ink == null) return button;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        boxShadow: [BoxShadow(color: ink.shadow, offset: const Offset(3, 3))],
-      ),
-      child: button,
     );
   }
 

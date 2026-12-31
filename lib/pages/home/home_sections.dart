@@ -119,31 +119,39 @@ class _MangaSection extends StatelessWidget {
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(hp, 0, hp, 6),
-            child: Row(
-              children: [
-                Icon(icon, size: 20, color: cs.primary),
-                const SizedBox(width: 6),
-                Text(
-                  title,
-                  style: tt.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                const Spacer(),
-                if (onMore != null)
-                  TextButton(
-                    onPressed: onMore,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          l10n.moreButton,
-                          style: TextStyle(color: cs.primary),
+            child: InkTheme.maybeOf(context) != null
+                ? SectionHeader(title: title, icon: icon, onMore: onMore)
+                : Row(
+                    children: [
+                      Icon(icon, size: 20, color: cs.primary),
+                      const SizedBox(width: 6),
+                      Text(
+                        title,
+                        style: tt.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
                         ),
-                        Icon(Icons.chevron_right, size: 18, color: cs.primary),
-                      ],
-                    ),
+                      ),
+                      const Spacer(),
+                      if (onMore != null)
+                        TextButton(
+                          onPressed: onMore,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                l10n.moreButton,
+                                style: TextStyle(color: cs.primary),
+                              ),
+                              Icon(
+                                Icons.chevron_right,
+                                size: 18,
+                                color: cs.primary,
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
-              ],
-            ),
           ),
           child,
         ],
