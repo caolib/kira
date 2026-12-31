@@ -7,6 +7,8 @@ import '../l10n/app_localizations.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
+import 'ink_illustration.dart';
 
 part 'filter_chip_row_parts/justified_tag_wrap.dart';
 
@@ -36,11 +38,15 @@ class FilterChipRow extends StatelessWidget {
   final ValueChanged<FilterChipOption> onTap;
   final Widget? trailing;
 
+  /// 墨线主题下，选项与行尾操作之间的手绘位置标识。
+  final String? illustrationSlot;
+
   const FilterChipRow({
     super.key,
     required this.options,
     required this.onTap,
     this.trailing,
+    this.illustrationSlot,
   });
 
   @override
@@ -59,9 +65,11 @@ class FilterChipRow extends StatelessWidget {
     final rowHeight = math.max(38.0, labelPainter.height + AppSpacing.lg);
     labelPainter.dispose();
 
+    final slot = InkTheme.maybeOf(context) == null ? null : illustrationSlot;
     final chips = SizedBox(
       height: rowHeight,
       child: ListView.separated(
+        shrinkWrap: slot != null,
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.zero,
         itemCount: options.length,
@@ -86,11 +94,29 @@ class FilterChipRow extends StatelessWidget {
       ),
     );
 
-    if (trailing == null) return chips;
+    // 先让选项按实际宽度排版，放不下仍可横滑，手绘只用剩余空间。
+    final content = slot == null
+        ? chips
+        : LayoutBuilder(
+            builder: (context, constraints) => Row(
+              children: [
+                ConstrainedBox(constraints: constraints.loosen(), child: chips),
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: AppSpacing.sm,
+                    ),
+                    child: InkIllustration(slot: slot),
+                  ),
+                ),
+              ],
+            ),
+          );
+    if (trailing == null) return content;
     return Row(
       children: [
         // 可滚动部分占据剩余宽度，trailing 固定在最右。
-        Expanded(child: chips),
+        Expanded(child: content),
         const SizedBox(width: AppSpacing.sm),
         trailing!,
       ],

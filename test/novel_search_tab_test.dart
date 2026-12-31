@@ -135,6 +135,79 @@ void main() {
   });
   tearDown(teardownSecureCredentialStoreForTest);
 
+  testWidgets('墨线排序手绘紧跟更新，切换排序后避开重置并保持行高', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final api = _Api();
+    await _pump(tester, api, theme: InkTheme.apply(ThemeData.light()));
+    await tester.pumpAndSettle();
+    final updated = find.widgetWithText(FilterChip, '更新');
+    final drawing = find.descendant(
+      of: find.byType(FilterChipRow),
+      matching: find.byType(InkIllustration),
+    );
+    final row = find.byType(FilterChipRow).first;
+    final bounds = tester.getRect(drawing);
+    expect(bounds.width, greaterThan(0));
+    expect(bounds.left, greaterThan(tester.getRect(updated).right));
+    expect(bounds.center.dy, tester.getCenter(updated).dy);
+    expect(tester.getSize(row).height, tester.getSize(updated).height);
+
+    await tester.tap(updated);
+    await tester.pumpAndSettle();
+    expect(api.bookRequests.last.$2, '-datetime_updated');
+    final reset = find.byType(FilterRowResetButton);
+    expect(tester.getRect(drawing), bounds);
+    expect(bounds.right, lessThan(tester.getRect(reset).left));
+    expect(tester.getRect(reset).right, tester.getRect(row).right);
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+    expect(api.bookRequests.last.$2, '-popular');
+    expect(tester.getRect(drawing), bounds);
+    expect(reset, findsNothing);
+  });
+
+  testWidgets('墨线窄屏大字优先保留排序横滑和重置，空白不足不画手绘', (tester) async {
+    tester.view.physicalSize = const Size(320, 850);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final api = _Api();
+    await _pump(
+      tester,
+      api,
+      theme: InkTheme.apply(ThemeData.dark()),
+      textScale: 2,
+    );
+    await tester.pumpAndSettle();
+    final updated = find.widgetWithText(FilterChip, '更新');
+    await tester.tap(updated);
+    await tester.pumpAndSettle();
+    expect(api.bookRequests.last.$2, '-datetime_updated');
+    final row = find.byType(FilterChipRow).first;
+    expect(
+      find.descendant(
+        of: find.descendant(of: row, matching: find.byType(InkIllustration)),
+        matching: find.byType(CustomPaint),
+      ),
+      findsNothing,
+    );
+    final reset = find.byType(FilterRowResetButton);
+    final resetBounds = tester.getRect(reset);
+    final before = tester.getCenter(updated).dx;
+    await tester.drag(
+      find.widgetWithText(FilterChip, '热度'),
+      const Offset(-100, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(updated).dx, lessThan(before));
+    expect(tester.getRect(reset), resetBounds);
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+    expect(api.bookRequests.last.$2, '-popular');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('墨线小说空搜索显示手绘并保留空结果文字', (tester) async {
     final api = _Api()..search = (_, _) async => _page([]);
     await _pump(tester, api, theme: InkTheme.apply(ThemeData.dark()));
@@ -157,6 +230,7 @@ void main() {
     await _pump(tester, _Api());
     await tester.pumpAndSettle();
     expect(find.byType(SearchBar), findsOneWidget);
+    expect(find.byType(InkIllustration), findsNothing);
     expect(find.byTooltip('本地书库'), findsNothing);
   });
 

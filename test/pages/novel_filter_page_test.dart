@@ -16,12 +16,14 @@ import 'package:kira/providers/app_providers.dart';
 import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/repositories/novel_repository.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/app_storage.dart';
 import 'package:kira/utils/novel_download_manager.dart';
 import 'package:kira/utils/novel_reading_store.dart';
 import 'package:kira/widgets/comic_info_chips.dart';
 import 'package:kira/widgets/error_retry_view.dart';
 import 'package:kira/widgets/filter_chip_row.dart';
+import 'package:kira/widgets/ink_illustration.dart';
 import 'package:kira/widgets/load_more_footer.dart';
 import 'package:kira/widgets/novel_widgets.dart';
 import 'package:kira/widgets/shimmer_skeleton.dart';
@@ -29,6 +31,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../novel_api_test.dart'
     show NovelTestAdapter, NovelTestUser, novelJsonResponse;
+import '../test_helpers.dart';
 
 const _author = NovelTag(name: '雨森焚火', pathWord: ' yusentakibi ');
 const _theme = NovelTag(name: '爱情', pathWord: 'aiqing');
@@ -159,7 +162,11 @@ class _Harness {
       .where((request) => request.uri.path == '/api/v3/books')
       .toList();
 
-  Future<void> pump(WidgetTester tester, {bool fromHome = false}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    bool fromHome = false,
+    ThemeData? theme,
+  }) async {
     tester.view.physicalSize = const Size(500, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -195,6 +202,7 @@ class _Harness {
           userManagerProvider.overrideWithValue(user),
         ],
         child: MaterialApp.router(
+          theme: theme,
           routerConfig: router,
           locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -231,8 +239,10 @@ void _expectQuery(
 void main() {
   setUpAll(() => SharedPreferences.setMockInitialValues({}));
   setUp(() async {
+    setupSecureCredentialStoreForTest();
     await (await AppStorage.sharedPreferences()).clear();
   });
+  tearDown(teardownSecureCredentialStoreForTest);
 
   for (final (kind, tag) in [
     (NovelFilterKind.author, _author),
@@ -285,6 +295,29 @@ void main() {
     (NovelFilterKind.author, _author),
     (NovelFilterKind.theme, _theme),
   ]) {
+    testWidgets('墨线${kind.name}筛选页在更新右侧显示手绘', (tester) async {
+      final harness = _Harness();
+      await harness.pump(tester, theme: InkTheme.apply(ThemeData.dark()));
+      await _tapTag(tester, tag);
+      final updated = find.widgetWithText(FilterChip, '更新');
+      final drawing = find.descendant(
+        of: find.byType(FilterChipRow),
+        matching: find.byType(InkIllustration),
+      );
+      expect(tester.getSize(drawing).width, greaterThan(0));
+      expect(
+        tester.getRect(drawing).left,
+        greaterThan(tester.getRect(updated).right),
+      );
+      await tester.tap(updated);
+      await tester.pumpAndSettle();
+      expect(
+        harness.bookRequests.last.queryParameters['ordering'],
+        '-datetime_updated',
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('${kind.name}加载更多失败实际重试，保留筛选及原始offset', (tester) async {
       final harness = _Harness();
       var attempts = 0;

@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../theme/ink_theme.dart';
 
+part 'ink_illustration_parts/animals.dart';
+part 'ink_illustration_parts/desk.dart';
+part 'ink_illustration_parts/journeys.dart';
+
 /// A static margin drawing. [slot] identifies a location, not a list index
 /// or a widget instance. Use a page prefix when reusing the same layout.
 class InkIllustration extends StatelessWidget {
@@ -64,7 +68,43 @@ class InkIllustration extends StatelessWidget {
   }
 }
 
-enum _Drawing { cat, paws, comet, peekingCat, plane, sleepingCat, book, pen }
+enum _Drawing {
+  cat(Size(62, 46)),
+  paws(Size(74, 38)),
+  comet(Size(78, 40)),
+  peekingCat(Size(62, 46)),
+  plane(Size(76, 44)),
+  sleepingCat(Size(76, 44)),
+  book(Size(64, 46)),
+  pen(Size(76, 44)),
+  rabbit,
+  whale,
+  sparrow,
+  panda,
+  jellyfish,
+  fox,
+  snail,
+  owl,
+  teacup,
+  bookStack,
+  letter,
+  deskLamp,
+  camera,
+  headphones,
+  inkBottle,
+  alarmClock,
+  rocket,
+  ringedPlanet,
+  paperBoat,
+  tent,
+  rainCloud,
+  sprout,
+  mountains,
+  hotAirBalloon;
+
+  const _Drawing([this.bounds = const Size(72, 44)]);
+  final Size bounds;
+}
 
 class _InkPainter extends CustomPainter {
   const _InkPainter(this.drawing, this.ink, this.paper);
@@ -82,15 +122,7 @@ class _InkPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     final fill = Paint()..color = paper;
-    final bounds = switch (drawing) {
-      _Drawing.cat || _Drawing.peekingCat => const Size(62, 46),
-      _Drawing.paws => const Size(74, 38),
-      _Drawing.comet => const Size(78, 40),
-      _Drawing.plane ||
-      _Drawing.sleepingCat ||
-      _Drawing.pen => const Size(76, 44),
-      _Drawing.book => const Size(64, 46),
-    };
+    final bounds = drawing.bounds;
     final scale = math.min(
       size.width / bounds.width,
       size.height / bounds.height,
@@ -101,6 +133,7 @@ class _InkPainter extends CustomPainter {
       (size.height - bounds.height * scale) / 2,
     );
     canvas.scale(scale);
+    late final sketch = _Sketch(canvas, stroke, fill);
     switch (drawing) {
       case _Drawing.cat:
         _cat(canvas, stroke, fill);
@@ -118,6 +151,54 @@ class _InkPainter extends CustomPainter {
         _book(canvas, stroke, fill);
       case _Drawing.pen:
         _pen(canvas, stroke, fill..color = ink);
+      case _Drawing.rabbit:
+        sketch.rabbit();
+      case _Drawing.whale:
+        sketch.whale();
+      case _Drawing.sparrow:
+        sketch.sparrow();
+      case _Drawing.panda:
+        sketch.panda();
+      case _Drawing.jellyfish:
+        sketch.jellyfish();
+      case _Drawing.fox:
+        sketch.fox();
+      case _Drawing.snail:
+        sketch.snail();
+      case _Drawing.owl:
+        sketch.owl();
+      case _Drawing.teacup:
+        sketch.teacup();
+      case _Drawing.bookStack:
+        sketch.bookStack();
+      case _Drawing.letter:
+        sketch.letter();
+      case _Drawing.deskLamp:
+        sketch.deskLamp();
+      case _Drawing.camera:
+        sketch.camera();
+      case _Drawing.headphones:
+        sketch.headphones();
+      case _Drawing.inkBottle:
+        sketch.inkBottle();
+      case _Drawing.alarmClock:
+        sketch.alarmClock();
+      case _Drawing.rocket:
+        sketch.rocket();
+      case _Drawing.ringedPlanet:
+        sketch.ringedPlanet();
+      case _Drawing.paperBoat:
+        sketch.paperBoat();
+      case _Drawing.tent:
+        sketch.tent();
+      case _Drawing.rainCloud:
+        sketch.rainCloud();
+      case _Drawing.sprout:
+        sketch.sprout();
+      case _Drawing.mountains:
+        sketch.mountains();
+      case _Drawing.hotAirBalloon:
+        sketch.hotAirBalloon();
     }
     canvas.restore();
   }
@@ -441,4 +522,38 @@ class _InkPainter extends CustomPainter {
       drawing != oldDelegate.drawing ||
       ink != oldDelegate.ink ||
       paper != oldDelegate.paper;
+}
+
+/// 新线稿共用 72 × 44 画布，沿用原有的圆头墨线和纸色填充。
+class _Sketch {
+  _Sketch(this.canvas, this.stroke, this.paper);
+
+  final Canvas canvas;
+  final Paint stroke;
+  final Paint paper;
+  late final ink = Paint()..color = stroke.color;
+
+  void lines(Path path) => canvas.drawPath(path, stroke);
+  void solid(Path path) => canvas.drawPath(path, ink);
+
+  void outline(Path path) {
+    canvas.drawPath(path, paper);
+    lines(path);
+  }
+
+  void dot(double x, double y, [double radius = 1.9]) =>
+      canvas.drawCircle(Offset(x, y), radius, ink);
+
+  void ring(double x, double y, double radius) =>
+      canvas.drawCircle(Offset(x, y), radius, stroke);
+
+  void sparkle(double x, double y, [double radius = 4]) {
+    lines(
+      Path()
+        ..moveTo(x - radius, y + .5)
+        ..lineTo(x + radius, y - .5)
+        ..moveTo(x - .5, y - radius)
+        ..lineTo(x + .5, y + radius),
+    );
+  }
 }

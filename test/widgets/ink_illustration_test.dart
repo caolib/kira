@@ -9,13 +9,14 @@ import 'package:kira/widgets/ink_illustration.dart';
 import '../test_helpers.dart';
 
 const _boundary = ValueKey('drawing');
+const _drawingCount = 32;
 
-Future<Uint8List> _pixels(WidgetTester tester) async {
+Future<Uint8List> _pixels(WidgetTester tester, {double pixelRatio = 2}) async {
   final boundary = tester.renderObject<RenderRepaintBoundary>(
     find.byKey(_boundary),
   );
   final bytes = await tester.runAsync(() async {
-    final image = await boundary.toImage(pixelRatio: 2);
+    final image = await boundary.toImage(pixelRatio: pixelRatio);
     try {
       return (await image.toByteData())!.buffer.asUint8List();
     } finally {
@@ -61,28 +62,86 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('固定种子生成八种不重复的线稿，重建和明暗切换不改变轮廓', (tester) async {
+  testWidgets('固定种子生成 32 种不重复的线稿，重建和明暗切换不改变轮廓', (tester) async {
     final masks = <List<int>>[];
-    for (var seed = 0; seed < 8; seed++) {
+    for (var seed = 0; seed < _drawingCount; seed++) {
       await draw(tester, seed: seed);
       expect(tester.getSize(_paint), const Size(56, 32));
-      final mask = _alpha(await _pixels(tester));
+      final day = await _pixels(tester);
+      final mask = _alpha(day);
       expect(mask.where((a) => a > 0).length, greaterThan(180));
       expect(mask.where((a) => a == 0).length, greaterThan(mask.length ~/ 3));
       for (final previous in masks) {
         expect(mask, isNot(equals(previous)));
       }
       masks.add(mask);
+      await draw(tester, seed: seed, theme: dark);
+      final night = await _pixels(tester);
+      expect(night, isNot(equals(day)), reason: 'seed=$seed');
+      expect(_alpha(night), mask, reason: 'seed=$seed');
     }
     await draw(tester, seed: 0);
-    final first = await _pixels(tester);
-    expect(_alpha(first), masks.first);
-    await draw(tester, seed: 0, theme: dark);
-    final night = await _pixels(tester);
-    expect(night, isNot(equals(first)));
-    expect(_alpha(night), masks.first);
+    expect(_alpha(await _pixels(tester)), masks.first);
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
+
+  for (final (width, height) in [(28, 18), (40, 20)]) {
+    testWidgets('32 款手绘在 $width×$height 下均有墨线且不越界', (tester) async {
+      const columns = 8;
+      const gap = 2;
+      final cellWidth = width + gap * 2;
+      final cellHeight = height + gap * 2;
+      final gridWidth = cellWidth * columns;
+      await tester.pumpWidget(
+        wrapWithApp(
+          Center(
+            child: RepaintBoundary(
+              key: _boundary,
+              child: SizedBox(
+                width: gridWidth.toDouble(),
+                child: Wrap(
+                  children: [
+                    for (var seed = 0; seed < _drawingCount; seed++)
+                      Padding(
+                        padding: EdgeInsets.all(gap.toDouble()),
+                        child: InkIllustration(
+                          slot: '',
+                          seed: seed,
+                          width: width.toDouble(),
+                          height: height.toDouble(),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          theme: light,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final pixels = await _pixels(tester, pixelRatio: 1);
+      final ink = List.filled(_drawingCount, 0);
+      for (var i = 0; i < pixels.length; i += 4) {
+        final alpha = pixels[i + 3];
+        if (alpha == 0) continue;
+        final x = i ~/ 4 % gridWidth;
+        final y = i ~/ 4 ~/ gridWidth;
+        final seed = y ~/ cellHeight * columns + x ~/ cellWidth;
+        final dx = x % cellWidth - gap;
+        final dy = y % cellHeight - gap;
+        if (dx < 0 || dx >= width || dy < 0 || dy >= height) {
+          fail('seed=$seed 在 ($x, $y) 绘出边界');
+        }
+        // 浅色主题的白色纸底也不透明，只统计深色墨线。
+        if (alpha >= 128 && pixels[i] < 128) ink[seed]++;
+      }
+      for (var seed = 0; seed < ink.length; seed++) {
+        expect(ink[seed], isPositive, reason: 'seed=$seed');
+      }
+    });
+  }
 
   testWidgets('缺省种子在移出树后仍稳定，相邻编号不重复', (tester) async {
     await draw(tester);

@@ -1,8 +1,8 @@
-# 墨线分镜全局主题开发计划
+# 漫绘全局主题开发计划
 
 ## 背景与目标
 
-把已确认的 [「墨线分镜」HTML 稿](../build/previews/manga-theme-ink.html) 落到 Flutter，作为可随时切换的全局界面风格。保留 A 的章标和网点、B 的立体封面框、斜切按钮及爆炸更新标，增加 C 的随机手绘点缀。普通屏可正常使用，墨水屏沿用「减少动画」。原有「黑白」配色变体与默认界面不变。
+把已确认的 [「漫绘」HTML 稿](../build/previews/manga-theme-ink.html) 落到 Flutter，作为可随时切换的全局界面风格。保留 A 的章标和网点、B 的立体封面框、斜切按钮及爆炸更新标，增加 C 的随机手绘点缀。普通屏可正常使用，墨水屏沿用「减少动画」。原有「黑白」配色变体与默认界面不变。
 
 ## 并行执行方案（本轮仅写计划，等待用户明确开始）
 
@@ -41,7 +41,7 @@
 
 ## 1. 外观入口与偏好
 
-- `lib/pages/appearance_page.dart` 在外观顶部用现有 `SettingAnchor` + `SelectTile` 增加「界面风格：默认 / 墨线分镜」，单列、双列及动态取色开启时均可见。浅色、深色、跟随系统独立生效；保留字体、字号、深色封面亮度、导航与动效设置。
+- `lib/pages/appearance_page.dart` 在外观顶部用现有 `SettingAnchor` + `SelectTile` 增加「界面风格：默认 / 漫绘」，单列、双列及动态取色开启时均可见。浅色、深色、跟随系统独立生效；保留字体、字号、深色封面亮度、导航与动效设置。
 - 墨线启用时隐藏暂不生效的配色变体、主题色、动态取色、AMOLED 纯黑和普通卡片阴影设置，不改写原值，切回默认完整恢复。`lib/settings/main_setting_entries.dart` 登记入口和「漫画风、墨水屏」等搜索词；搜索被隐藏项时，优先用 `SettingSearchPrerequisite` 引导到界面风格，默认模式保持原有前置逻辑。简繁 ARB 同步，运行 `flutter gen-l10n`。
 - `lib/models/theme_settings.dart` 单独持有 `interface_style`（稳定字符串 `default` / `ink`），缺失或未知值回退默认。沿用 `initFromPrefs` 和 `UserManager` 的通知转发；写入成功仅通知一次，失败保持原选择并提示原因。`lib/backup/backup_category.dart` 的 `BackupSchema._stringKeys` 登记为设置，不变更其他偏好和旧备份协议。
 

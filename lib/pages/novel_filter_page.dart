@@ -161,6 +161,8 @@ class _NovelFilterPageState extends ConsumerState<NovelFilterPage> {
                           AppSpacing.sm,
                         ),
                         child: FilterChipRow(
+                          illustrationSlot:
+                              'novel.filter.${widget.kind.name}.ordering',
                           options: [
                             FilterChipOption(
                               label: l10n.popularOrder,
