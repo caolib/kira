@@ -34,7 +34,9 @@ import 'package:kira/widgets/ink_sort_button.dart';
 import 'package:kira/widgets/load_more_footer.dart';
 import 'package:kira/widgets/update_badge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
+import '../account_storage_test_support.dart';
 import '../novel_api_test.dart' show NovelTestUser;
 import '../test_helpers.dart';
 import 'search_page_test_support.dart' show installSearchImageCache;
@@ -61,7 +63,7 @@ class _User extends NovelTestUser {
         );
 
   void switchAccount(String name) {
-    token = 'token-$name';
+    token = '12345-$name';
     copyToken = name;
   }
 
@@ -78,6 +80,7 @@ class _MangaApi extends Fake implements MangaApi {
   int total = 42;
   int calls = 0;
   final offsets = <int>[];
+  final limits = <int>[];
   final pages = <int, List<BookshelfItem>>{};
   Completer<({List<BookshelfItem> list, int total})>? pending;
 
@@ -89,6 +92,7 @@ class _MangaApi extends Fake implements MangaApi {
   }) async {
     calls++;
     offsets.add(offset);
+    limits.add(limit);
     if (pending case final request?) return request.future;
     return (
       list:
@@ -158,7 +162,7 @@ class _NovelRepo extends NovelBookshelfRepository {
     return NovelShelfCache(
       items: total == 0 ? [] : items,
       total: total,
-      scope: 'account',
+      scope: '10040',
       cacheTime: DateTime.now(),
     );
   }
@@ -195,7 +199,7 @@ class _LocalLibrary extends EpubLibrary {
 }
 
 class _Harness {
-  final user = _User()..copyToken = 'account';
+  final user = _User()..copyToken = '10040';
   final library = _LocalLibrary();
   final manga = _MangaApi();
   late final comicRepo = _ComicRepo(user);
@@ -321,6 +325,7 @@ Future<void> _readChapter(
 }
 
 void main() {
+  final defaultPrefsStore = SharedPreferencesStorePlatform.instance;
   setUpAll(installSearchImageCache);
   setUp(() async {
     await ReadingHistory.flush();
@@ -428,30 +433,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('墨线深色窄屏漫画空书架保留刷新按钮和手绘', (tester) async {
+  testWidgets('墨线深色窄屏漫画空架和筛选无匹配使用不同手绘，仅空架有刷新按钮', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 720);
     addTearDown(tester.view.reset);
     final h = _Harness();
     h.manga.total = 0;
     await h.pump(tester, ink: true, dark: true);
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is InkIllustration && widget.slot == 'bookshelf.comic.empty',
-      ),
-      findsOneWidget,
+    Finder illustration(String state) => find.byWidgetPredicate(
+      (widget) =>
+          widget is InkIllustration && widget.slot == 'bookshelf.comic.$state',
     );
+    expect(tester.getSize(illustration('empty')), const Size(96, 64));
+    expect(find.text('书架空空如也'), findsOneWidget);
+    expect(find.text('去找点好看的漫画吧'), findsOneWidget);
+    await _toggleFilter(tester, '有更新');
     h.manga.total = 1;
     await tester.tap(find.byIcon(AppGlyph.refresh));
     await settle(tester);
+    expect(tester.getSize(illustration('filtered')), const Size(80, 48));
+    final filtered = find.widgetWithText(SliverFillRemaining, '没有漫画更新');
+    expect(tester.widget<SliverFillRemaining>(filtered).hasScrollBody, isFalse);
+    expect(find.text('刷新'), findsNothing);
+    await _toggleFilter(tester, '有更新');
     expect(find.text('漫画0'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('页面使用真实缓存按主账号和排序隔离，切回可离线命中', (tester) async {
     final h = _Harness();
-    h.user.switchAccount('A');
+    h.user.switchAccount('10020');
     h.manga.pages[0] = [_item('A更新顺序')];
     await h.pump(tester, useStoredCache: true);
     h.manga.pages[0] = [_item('A阅读顺序')];
@@ -465,11 +476,11 @@ void main() {
 
     // 令牌字段没有变，仍应按稳定账号标识切换。
     h.manga.pages[0] = [_item('B阅读顺序')];
-    h.user.copyToken = 'B';
+    h.user.copyToken = '10021';
     await settle(tester);
     expect(find.text('B阅读顺序'), findsOneWidget);
     expect(find.text('A阅读顺序'), findsNothing);
-    h.user.copyToken = 'A';
+    h.user.copyToken = '10020';
     await settle(tester);
     expect(find.text('A阅读顺序'), findsOneWidget);
     expect(h.manga.calls, 3);
@@ -481,7 +492,7 @@ void main() {
     await h.pump(tester);
     expect(find.text('旧账号收藏'), findsOneWidget);
     final request = h.manga.pending = Completer();
-    h.user.switchAccount('B');
+    h.user.switchAccount('10021');
     await tester.pump();
     await tester.pump();
     expect(find.text('旧账号收藏'), findsNothing);
@@ -499,7 +510,7 @@ void main() {
     await h.pump(tester, waitForLoad: false);
     h.comicRepo.pending = null;
     h.manga.pages[0] = [_item('新账号收藏')];
-    h.user.switchAccount('B');
+    h.user.switchAccount('10021');
     await settle(tester);
     old.complete(
       ComicBookshelfData(
@@ -546,7 +557,7 @@ void main() {
       expect(h.manga.calls, 2);
       h.manga.pending = null;
       h.manga.pages[0] = [_item('新账号收藏')];
-      h.user.switchAccount('B');
+      h.user.switchAccount('10021');
       await tester.pump();
       await tester.pump();
       old.complete((list: [_item('旧账号迟到')], total: 7));
@@ -915,6 +926,102 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  group('书架筛选偏好', () {
+    const legacy = 'flutter.bookshelf_show_update_only';
+    const update = 'flutter.local_bookshelf_show_update_only';
+    const unread = 'flutter.local_bookshelf_show_unread';
+    const novelUpdate = 'flutter.local_novel_bookshelf_show_update_only';
+    const novelUnread = 'flutter.local_novel_bookshelf_show_unread';
+    late AccountPreferencesPlatform platform;
+
+    setUp(() {
+      // 外层 setMockInitialValues 替换了平台实现，切回通道以观察实际写入。
+      SharedPreferencesStorePlatform.instance = defaultPrefsStore;
+      platform = AccountPreferencesPlatform()..install();
+    });
+    tearDown(() => platform.dispose());
+
+    Iterable<(String, Object?)> writes() => platform.operations
+        .where((op) => op.key.contains('bookshelf_show_'))
+        .map((op) => (op.key, op.value));
+
+    testWidgets('漫画先迁移再删旧键并补未读；保存首项返回 false 仍按序写完', (tester) async {
+      platform.values[legacy] = true;
+      final h = _Harness();
+      await h.pump(tester);
+      expect(writes(), [(update, true), (legacy, null), (unread, true)]);
+      final filter = tester.widget<BookshelfFilterButton>(_filterButton());
+      expect(filter.showUpdateOnly && filter.showUnread, isTrue);
+
+      platform.operations.clear();
+      platform.failKey = 'local_bookshelf_show_update_only';
+      platform.failValue = false;
+      filter.onUpdateOnlyChanged(false);
+      filter.onUpdateOnlyChanged(false);
+      await settle(tester);
+      expect(writes(), [(update, false), (unread, true), (legacy, null)]);
+      expect(
+        tester.widget<BookshelfFilterButton>(_filterButton()).showUpdateOnly,
+        isFalse,
+      );
+      expect(h.manga.calls, 1);
+
+      await tester.pumpWidget(const SizedBox());
+      SharedPreferences.resetStatic();
+      platform.operations.clear();
+      await _Harness().pump(tester);
+      expect(
+        tester.widget<BookshelfFilterButton>(_filterButton()).showUpdateOnly,
+        isTrue,
+      );
+      expect(writes(), isEmpty);
+    });
+
+    testWidgets('漫画显式关闭优先于旧键，仅清理旧键，不补未读', (tester) async {
+      platform.values.addAll({legacy: true, update: false});
+      await _Harness().pump(tester);
+      expect(writes(), [(legacy, null)]);
+      final filter = tester.widget<BookshelfFilterButton>(_filterButton());
+      expect(filter.showUpdateOnly || filter.showUnread, isFalse);
+    });
+
+    testWidgets('小说补未读未完成时抢先修改，迟到的迁移不覆盖选择也不清漫画旧键', (tester) async {
+      final h = _Harness();
+      await h.pump(tester);
+      platform.values.addAll({legacy: true, novelUpdate: true});
+      SharedPreferences.resetStatic();
+      final gate = Completer<void>();
+      platform.beforeWrite = (key, _) async {
+        if (key == novelUnread) {
+          platform.beforeWrite = null;
+          await gate.future;
+        }
+      };
+      await tester.tap(find.text('轻小说'));
+      await settle(tester);
+      expect(writes(), [(novelUnread, true)]);
+      final button = _filterButton(scope: find.byType(NovelBookshelfPage));
+      final filter = tester.widget<BookshelfFilterButton>(button);
+      expect(filter.showUpdateOnly || filter.showUnread, isFalse);
+      filter.onUnreadChanged(true);
+      filter.onUnreadChanged(true);
+      await settle(tester);
+      gate.complete();
+      await settle(tester);
+      expect(writes(), [
+        (novelUnread, true),
+        (novelUpdate, false),
+        (novelUnread, true),
+      ]);
+      expect(platform.values[legacy], isTrue);
+      final edited = tester.widget<BookshelfFilterButton>(button);
+      expect(edited.showUpdateOnly, isFalse);
+      expect(edited.showUnread, isTrue);
+      expect(find.text('轻小说 (0/73)'), findsOneWidget);
+      expect(h.novelRepo.calls, 1);
+    });
+  });
+
   testWidgets('未读筛选、角标转化、空状态文案及旧版自动双勾迁移', (tester) async {
     SharedPreferences.setMockInitialValues({
       'local_bookshelf_show_update_only': true,
@@ -1079,6 +1186,27 @@ void main() {
     await settle(tester);
     expect(small.manga.calls, 1);
     expect(small.manga.offsets, [0]);
+  });
+
+  testWidgets('完整刷新缓存去重结果，详情返回按展示数刷新但缓存原始列表', (tester) async {
+    final h = _Harness();
+    h.manga.total = 5;
+    h.manga.pages[0] = [_item('甲'), _item('乙'), _item('乙')];
+    await h.pump(tester, withRouter: true);
+    expect(h.comicRepo.cached!.items.map((e) => e.comic.name), ['甲', '乙']);
+    expect(find.text('乙'), findsOneWidget);
+    expect(find.text('加载更多（3/5）'), findsOneWidget);
+
+    await tester.tap(find.text('甲'));
+    await settle(tester);
+    h.manga.pages[0] = [_item('丙'), _item('丙')];
+    GoRouter.of(tester.element(find.text('详情目标'))).pop();
+    await settle(tester);
+    expect(h.manga.offsets, [0, 0]);
+    expect(h.manga.limits.last, 2);
+    expect(find.text('丙'), findsOneWidget);
+    expect(h.comicRepo.cached!.items.map((e) => e.comic.name), ['丙', '丙']);
+    expect(find.text('加载更多（2/5）'), findsOneWidget);
   });
 
   testWidgets('书架分页空页终止且去重不改变服务端偏移', (tester) async {

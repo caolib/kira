@@ -134,15 +134,15 @@ class _Downloads extends ChangeNotifier implements NovelDownloadManager {
 class _Harness {
   final repository = _Repository();
   final store = _Store();
+  final bookmarkStore = NovelBookmarkStore.forTesting(
+    prefs: SharedPreferences.getInstance(),
+  );
   late GoRouter router;
   NovelReaderExtra? opened;
   String? openedVolume;
 
   Future<void> pump(WidgetTester tester, {ThemeData? theme}) async {
     final downloads = _Downloads();
-    final bookmarks = NovelBookmarkStore.forTesting(
-      prefs: SharedPreferences.getInstance(),
-    );
     router = GoRouter(
       routes: [
         GoRoute(
@@ -165,7 +165,7 @@ class _Harness {
     );
     addTearDown(router.dispose);
     addTearDown(downloads.dispose);
-    addTearDown(bookmarks.dispose);
+    addTearDown(bookmarkStore.dispose);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -175,7 +175,7 @@ class _Harness {
           novelReadingStoreProvider.overrideWithValue(store),
           novelDownloadStoreProvider.overrideWithValue(_DownloadStore()),
           novelDownloadManagerProvider.overrideWithValue(downloads),
-          novelBookmarkStoreProvider.overrideWithValue(bookmarks),
+          novelBookmarkStoreProvider.overrideWithValue(bookmarkStore),
         ],
         child: wrapWithApp(
           Router.withConfig(config: router),
@@ -230,6 +230,47 @@ void main() {
       tester.widget<InkIllustration>(find.byType(InkIllustration)).slot,
       'novel.detail.title',
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('小说详情只统计本书的段落书签，取消保留、确认删除整组', (tester) async {
+    final h = _Harness();
+    await h.bookmarkStore.toggle(progress: _progress('v1'));
+    await h.bookmarkStore.toggle(progress: _progress('v2'));
+    await h.bookmarkStore.toggle(
+      progress: _progress('v1').copyWith(pathWord: 'other'),
+    );
+    await h.pump(tester);
+    final button = _key('novel_detail_bookmark');
+    expect(tester.widget<IconButton>(button).tooltip, '取消书签');
+    await _tap(tester, button);
+    expect(find.text('该作品有 2 条书签，取消书签会一并删除。'), findsOneWidget);
+    await _tap(tester, find.widgetWithText(TextButton, '取消'));
+    expect(h.bookmarkStore.bookmarks, hasLength(3));
+    expect(h.bookmarkStore.hasGroup('book'), isTrue);
+    expect(find.text('已取消书签'), findsNothing);
+
+    await _tap(tester, button);
+    await _tap(tester, find.widgetWithText(FilledButton, '删除'));
+    expect(h.bookmarkStore.groups.single.pathWord, 'other');
+    expect(h.bookmarkStore.bookmarks.single.pathWord, 'other');
+    expect(tester.widget<IconButton>(button).tooltip, '添加书签');
+    expect(find.text('已取消书签'), findsOneWidget);
+  });
+
+  testWidgets('小说详情在删除确认期间卸载，不再删除书签组', (tester) async {
+    final h = _Harness();
+    await h.bookmarkStore.toggle(progress: _progress('v1'));
+    await h.pump(tester);
+    await _tap(tester, _key('novel_detail_bookmark'));
+    // 弹窗在根 Navigator 上，替换内层路由只卸载其下的详情页。
+    h.router.go('/reader/book/v1');
+    await tester.pumpAndSettle();
+    expect(find.byType(NovelDetailPage, skipOffstage: false), findsNothing);
+    await _tap(tester, find.widgetWithText(FilledButton, '删除'));
+    expect(h.bookmarkStore.hasGroup('book'), isTrue);
+    expect(h.bookmarkStore.bookmarks.single.volumeId, 'v1');
+    expect(find.text('已取消书签'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

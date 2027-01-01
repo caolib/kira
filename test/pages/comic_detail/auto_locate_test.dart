@@ -18,6 +18,7 @@ import 'package:kira/repositories/comic_detail_repository.dart';
 import 'package:kira/routing/app_router.dart';
 import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/app_storage.dart';
+import 'package:kira/utils/bookmark_store.dart';
 import 'package:kira/utils/download_manager.dart';
 import 'package:kira/utils/reading_history.dart';
 import 'package:kira/widgets/app_sheet.dart';
@@ -478,6 +479,47 @@ void main() {
     }
   }
 
+  testWidgets('漫画详情只添加书签组，空组直接取消，有页码书签时先确认', (tester) async {
+    final store = BookmarkStore()..debugReset();
+    addTearDown(store.debugReset);
+    await openDetail(tester, _Manga(total: 1), reduceMotion: true);
+    final button = find.byKey(const ValueKey('comic_detail_bookmark'));
+    Future<void> tapBookmark() async {
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    expect(tester.widget<IconButton>(button).tooltip, '添加书签');
+    await tapBookmark();
+    expect(store.groups.single.pathWord, _pathWord);
+    expect(store.groups.single.comicName, '测试漫画');
+    expect(store.bookmarks, isEmpty);
+    expect(find.text('已添加书签'), findsOneWidget);
+    expect(tester.widget<IconButton>(button).tooltip, '取消书签');
+    await tapBookmark();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(store.groups, isEmpty);
+    expect(find.text('已取消书签'), findsOneWidget);
+
+    await store.toggle(
+      pathWord: _pathWord,
+      comicName: '测试漫画',
+      chapterUuid: 'chapter-0',
+      chapterName: '章节 0',
+      page: 3,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(button).tooltip, '取消书签');
+    await tapBookmark();
+    expect(find.text('该作品有 1 条书签，取消书签会一并删除。'), findsOneWidget);
+    expect(store.bookmarks.single.page, 3);
+    await tester.tap(find.widgetWithText(FilledButton, '删除'));
+    await tester.pumpAndSettle();
+    expect(store.groups, isEmpty);
+    expect(store.bookmarks, isEmpty);
+    expect(tester.widget<IconButton>(button).tooltip, '添加书签');
+  });
+
   testWidgets('在线详情标签保留作者筛选、作品跳转、名称回退和缺失路径提示', (tester) async {
     screen(tester, const Size(480, 920));
     final router = GoRouter(
@@ -575,6 +617,33 @@ void main() {
     final chapter = tester.widget<ChapterCard>(card(2));
     expect(chapter.isLocateHighlighted, isFalse);
     expect(chapter.isLastRead, isTrue);
+  });
+
+  testWidgets('定位移出吸顶栏遮挡，目标已完整可见时不重置滚动位置', (tester) async {
+    screen(tester, const Size(375, 667));
+    final manga = _Manga(total: 100);
+    await readChapter(0);
+    await openDetail(tester, manga, reduceMotion: true);
+    final position = Scrollable.of(tester.element(card(0))).position;
+    final view = find.byType(CustomScrollView);
+    // 首行仍在视口内，但被吸顶工具栏完全盖住。
+    position.jumpTo(tester.getTopLeft(card(0)).dy - tester.getTopLeft(view).dy);
+    await tester.pumpAndSettle();
+    expect(card(0).hitTestable(), findsNothing);
+    await tester.tap(find.byTooltip(_enable));
+    await tester.pumpAndSettle();
+    expectHighlight(tester, 0);
+
+    await tester.tap(find.widgetWithIcon(FilledButton, AppGlyph.locate));
+    await tester.pumpAndSettle();
+    position.jumpTo(60);
+    await tester.pumpAndSettle();
+    expect(card(0).hitTestable(), findsOneWidget);
+    await tester.tap(find.byTooltip(_enable));
+    await tester.pumpAndSettle();
+    expectHighlight(tester, 0);
+    expect(position.pixels, 60);
+    expect(manga.offsets, [0]);
   });
 
   testWidgets('进入横屏详情，仅滚动右侧章节栏并保留历史分页', (tester) async {
@@ -959,7 +1028,7 @@ void main() {
   });
 
   Future<void> login(String id) => UserManager().saveLogin(
-    token: 'token-$id',
+    token: '12345-$id',
     userId: id,
     username: id,
     nickname: id,

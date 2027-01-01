@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 
 import '../l10n/app_localizations.dart';
@@ -31,6 +30,8 @@ import '../widgets/chapter_list_action_style.dart';
 import '../widgets/comic_info_chips.dart';
 import '../widgets/fab_frame.dart';
 import '../widgets/local_content_list_page.dart';
+import 'comic_detail/auto_locate_button.dart';
+import 'comic_detail/chapter_grid_viewport.dart';
 import 'comic_detail/metadata.dart';
 import 'comic_detail/reading_labels.dart';
 import 'local_comics/local_comic_groups.dart';
@@ -299,15 +300,10 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
     bool Function() isCurrent,
   ) async {
     final gridContext = _chapterGridKey.currentContext;
-    final grid = gridContext?.findRenderObject();
-    if (gridContext == null || grid is! RenderSliverGrid || !grid.attached) {
-      return;
-    }
-    final position = Scrollable.maybeOf(
-      gridContext,
-      axis: Axis.vertical,
-    )?.position;
-    if (position == null || !position.hasContentDimensions) return;
+    if (gridContext == null) return;
+    final viewport = ComicChapterGridViewport.maybeOf(gridContext);
+    if (viewport == null) return;
+    final position = viewport.position;
 
     final reversed = _reversed;
     final group = _selectedGroup;
@@ -323,40 +319,12 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
       (chapter) => chapter.chapterUuid == id,
     );
     if (index < 0) return;
-    // 使用网格实际布局计算目标行，不要求离屏卡片已构建。
-    final tile = grid.gridDelegate
-        .getLayout(grid.constraints)
-        .getGeometryForChildIndex(index);
-    final gridStart = RenderAbstractViewport.of(
-      grid,
-    ).getOffsetToReveal(grid, 0).offset;
     final visibleExtent = (position.viewportDimension - _locateBottomPadding)
         .clamp(0.0, position.viewportDimension);
-    final top = gridStart + tile.scrollOffset;
-    final bottom = top + tile.mainAxisExtent;
-    final current = position.pixels;
-    if (top < current || bottom > current + visibleExtent) {
-      final inset = ((visibleExtent - tile.mainAxisExtent) / 2).clamp(
-        0.0,
-        position.viewportDimension,
-      );
-      final offset = (top - inset).clamp(
-        position.minScrollExtent,
-        position.maxScrollExtent,
-      );
-      final duration = adaptiveDuration(
-        context,
-        const Duration(milliseconds: 240),
-      );
-      if (duration == Duration.zero) {
-        position.jumpTo(offset);
-      } else {
-        await position.animateTo(
-          offset,
-          duration: duration,
-          curve: Curves.easeOutCubic,
-        );
-      }
+    final offset = viewport.offsetToReveal(index, visibleExtent: visibleExtent);
+    if (offset != null) {
+      final animation = viewport.scrollTo(context, offset);
+      if (animation != null) await animation;
       // 手势打断滚动、切换分组或排序时，不在旧位置高亮。
       if (!gridContext.mounted ||
           !isCurrent() ||

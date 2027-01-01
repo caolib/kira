@@ -381,39 +381,18 @@ class _ComicBookmarksPageState extends State<_ComicBookmarksPage>
     List<ComicBookmark> removed, {
     List<ComicBookmarkGroup> removedGroups = const [],
   }) {
-    final l10n = AppLocalizations.of(context)!;
-    // 与消息正文同色,避免默认 primary 蓝色按钮在通知条上过于扎眼。
-    final btnStyle = TextButton.styleFrom(
-      foregroundColor: Theme.of(context).colorScheme.onInverseSurface,
+    final snackBar = bookmarkUndoSnackBar(
+      context,
+      message: message,
+      onUndo: () {
+        _store.restoreAll(removed, groups: removedGroups);
+        _messenger?.hideCurrentSnackBar();
+      },
+      onClose: () => _messenger?.hideCurrentSnackBar(),
     );
-    // SnackBar 原生只支持单个 action,这里用 content 内嵌 Row 放「撤销」「关闭」
-    // 两个按钮,让用户既能撤销删除,也能手动关掉通知。
     _messenger
       ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 5),
-          content: Row(
-            children: [
-              Expanded(child: Text(message)),
-              TextButton(
-                style: btnStyle,
-                onPressed: () {
-                  _store.restoreAll(removed, groups: removedGroups);
-                  _messenger?.hideCurrentSnackBar();
-                },
-                child: Text(l10n.bookmarkUndo),
-              ),
-              TextButton(
-                style: btnStyle,
-                onPressed: () => _messenger?.hideCurrentSnackBar(),
-                child: Text(l10n.closeButton),
-              ),
-            ],
-          ),
-          behavior: SnackBarBehavior.fixed,
-        ),
-      );
+      ..showSnackBar(snackBar);
   }
 
   Future<void> _remove(ComicBookmark bookmark) async {

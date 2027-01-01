@@ -562,6 +562,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final novel in [false, true]) {
+    testWidgets('${novel ? '轻小说' : '漫画'}删除仅有一条书签的组：保留原提示，关闭不撤销', (
+      tester,
+    ) async {
+      await seedBookmarks();
+      await _pump(tester, novelStore);
+      if (novel) await _showNovels(tester);
+      final header = novel
+          ? _header('novel-a')
+          : find.byKey(const ValueKey('bookmark_group_comic-a'));
+      await revealBookmarkActions(tester, header);
+      await tester.tap(find.text('删除').hitTestable());
+      await tester.pumpAndSettle();
+
+      final bar = tester.widget<SnackBar>(find.byType(SnackBar));
+      expect(bar.behavior, SnackBarBehavior.fixed);
+      expect(bar.duration, const Duration(seconds: 5));
+      expect(find.text(novel ? '已删除书签' : '已删除 1 条书签'), findsOneWidget);
+      expect(find.text('撤销').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('关闭'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SnackBar), findsNothing);
+      expect(header, findsNothing);
+      expect(novelStore.groups.isEmpty, novel);
+      expect(BookmarkStore().groups.isEmpty, !novel);
+    });
+  }
+
   testWidgets('整组删除仅移除目标小说组头，撤销完整恢复并持久化', (tester) async {
     await seedBookmarks();
     await novelStore.toggle(progress: _position().copyWith(paragraphIndex: 44));

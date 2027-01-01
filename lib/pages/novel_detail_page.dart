@@ -19,7 +19,6 @@ import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
-import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/download_manager.dart';
 import '../utils/time_format.dart';
@@ -46,6 +45,7 @@ import 'comic_detail_page.dart'
         DetailTitle,
         comicDetailUsesTwoPane,
         comicDetailInfoPaneWidth;
+import 'detail_bookmark_group.dart';
 import 'novel_filter_page.dart';
 
 part 'novel_detail_page_parts/read_button.dart';
@@ -143,51 +143,19 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
     setState(() => _bookmarkGrouped = _bookmarkStore.hasGroup(widget.pathWord));
   }
 
-  /// 右上角书签按钮：把这部轻小说加进书签页。只登记分组、不写具体书签，
-  /// 所以在书签页里表现为「只有组头、没有条目」。
-  ///
-  /// 取消书签等于删掉整个书签组，组内还有书签时先弹窗确认。
-  Future<void> _toggleBookmarkGroup() async {
-    final l10n = AppLocalizations.of(context)!;
-    if (_bookmarkStore.hasGroup(widget.pathWord)) {
-      final count = _bookmarkStore.bookmarks
-          .where((bookmark) => bookmark.pathWord == widget.pathWord)
-          .length;
-      if (count > 0) {
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(l10n.bookmarkRemove),
-            content: Text(l10n.bookmarkRemoveGroupContent(count)),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text(l10n.cancelButton),
-              ),
-              FilledButton(
-                style: InkTheme.maybeOf(ctx)?.dangerButtonStyle,
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text(l10n.deleteButton),
-              ),
-            ],
-          ),
-        );
-        if (confirmed != true || !mounted) return;
-      }
-      await _bookmarkStore.removeGroup(widget.pathWord);
-      if (!mounted) return;
-      showToast(context, l10n.bookmarkRemoved);
-      return;
-    }
-    final book = _detail?.book;
-    await _bookmarkStore.addGroup(
+  Future<void> _toggleBookmarkGroup() => toggleDetailBookmarkGroup(
+    context,
+    hasGroup: _bookmarkStore.hasGroup(widget.pathWord),
+    bookmarkCount: () => _bookmarkStore.bookmarks
+        .where((bookmark) => bookmark.pathWord == widget.pathWord)
+        .length,
+    addGroup: () => _bookmarkStore.addGroup(
       pathWord: widget.pathWord,
-      name: book?.name ?? '',
-      cover: book?.cover ?? '',
-    );
-    if (!mounted) return;
-    showToast(context, l10n.bookmarkAdded);
-  }
+      name: _detail?.book.name ?? '',
+      cover: _detail?.book.cover ?? '',
+    ),
+    removeGroup: () => _bookmarkStore.removeGroup(widget.pathWord),
+  );
 
   @override
   void didUpdateWidget(covariant NovelDetailPage oldWidget) {

@@ -252,46 +252,25 @@ class NovelBookmarksPageState extends ConsumerState<NovelBookmarksPage>
     List<NovelBookmarkGroup> removedGroups = const [],
   }) {
     final l10n = AppLocalizations.of(context)!;
-    final style = TextButton.styleFrom(
-      foregroundColor: Theme.of(context).colorScheme.onInverseSurface,
+    final snackBar = bookmarkUndoSnackBar(
+      context,
+      message: removed.length <= 1
+          ? l10n.bookmarkDeleted
+          : l10n.bookmarksGroupDeleted(removed.length),
+      onUndo: () {
+        _messenger?.hideCurrentSnackBar();
+        unawaited(
+          _update(() async {
+            await _store.restoreAll(removed, groups: removedGroups);
+            return const [];
+          }, undo: true),
+        );
+      },
+      onClose: () => _messenger?.hideCurrentSnackBar(),
     );
     _messenger
       ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.fixed,
-          duration: const Duration(seconds: 5),
-          content: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  removed.length <= 1
-                      ? l10n.bookmarkDeleted
-                      : l10n.bookmarksGroupDeleted(removed.length),
-                ),
-              ),
-              TextButton(
-                style: style,
-                onPressed: () {
-                  _messenger?.hideCurrentSnackBar();
-                  unawaited(
-                    _update(() async {
-                      await _store.restoreAll(removed, groups: removedGroups);
-                      return const [];
-                    }, undo: true),
-                  );
-                },
-                child: Text(l10n.bookmarkUndo),
-              ),
-              TextButton(
-                style: style,
-                onPressed: () => _messenger?.hideCurrentSnackBar(),
-                child: Text(l10n.closeButton),
-              ),
-            ],
-          ),
-        ),
-      );
+      ..showSnackBar(snackBar);
   }
 
   Future<void> _open(NovelBookmark bookmark) async {

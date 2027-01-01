@@ -67,27 +67,14 @@ extension _ComicDetailAutoLocate on _ComicDetailPageState {
     bool Function() isCurrent,
   ) async {
     final gridContext = _chapterGridKey.currentContext;
-    final grid = gridContext?.findRenderObject();
-    if (gridContext == null || grid is! RenderSliverGrid || !grid.attached) {
-      return;
-    }
-    final position = Scrollable.maybeOf(
-      gridContext,
-      axis: Axis.vertical,
-    )?.position;
-    if (position == null || !position.hasContentDimensions) return;
+    if (gridContext == null) return;
+    final viewport = ComicChapterGridViewport.maybeOf(gridContext);
+    if (viewport == null) return;
+    final position = viewport.position;
 
     final reversed = _reversed;
     final index = _displayChapters.indexWhere((chapter) => chapter.uuid == id);
     if (index < 0) return;
-    // 使用网格实际布局计算目标行，不要求离屏卡片已构建。
-    final tile = grid.gridDelegate
-        .getLayout(grid.constraints)
-        .getGeometryForChildIndex(index);
-    // getOffsetToReveal 已从起点扣除吸顶栏；可用高度也要排除顶部和底部遮挡。
-    final gridStart = RenderAbstractViewport.of(
-      grid,
-    ).getOffsetToReveal(grid, 0).offset;
     final controls = _chapterControlsKey.currentContext?.findRenderObject();
     final pinnedExtent = controls is RenderSliver
         ? controls.geometry?.maxScrollObstructionExtent ?? 0.0
@@ -96,31 +83,10 @@ extension _ComicDetailAutoLocate on _ComicDetailPageState {
         position.viewportDimension -
         pinnedExtent -
         _readingActionsBottomPadding;
-    final top = gridStart + tile.scrollOffset;
-    final bottom = top + tile.mainAxisExtent;
-    final current = position.pixels;
-    if (top < current || bottom > current + visibleExtent) {
-      final inset = ((visibleExtent - tile.mainAxisExtent) / 2).clamp(
-        0.0,
-        position.viewportDimension,
-      );
-      final offset = (top - inset).clamp(
-        position.minScrollExtent,
-        position.maxScrollExtent,
-      );
-      final duration = adaptiveDuration(
-        context,
-        const Duration(milliseconds: 240),
-      );
-      if (duration == Duration.zero) {
-        position.jumpTo(offset);
-      } else {
-        await position.animateTo(
-          offset,
-          duration: duration,
-          curve: Curves.easeOutCubic,
-        );
-      }
+    final offset = viewport.offsetToReveal(index, visibleExtent: visibleExtent);
+    if (offset != null) {
+      final animation = viewport.scrollTo(context, offset);
+      if (animation != null) await animation;
       // 手势打断滚动、切换布局或排序时，不在旧位置高亮。
       if (!gridContext.mounted ||
           !isCurrent() ||

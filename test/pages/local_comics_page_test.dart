@@ -648,6 +648,84 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
+  testWidgets('减少动画时直接跳到倒序网格末行，定位描边在 1.5 秒后消失', (tester) async {
+    _setView(tester);
+    final harness = await _Harness.create(
+      tester,
+      groups: const {'default': '默认'},
+      seeds: _chapterSeeds('default', '第', 97),
+    );
+    await _Harness.seedHistory(
+      group: 'default',
+      chapterUuid: 'default-1',
+      chapterName: '第1话',
+    );
+    await harness.pump(tester);
+    final position = Scrollable.of(
+      tester.element(find.byType(SliverGrid)),
+    ).position;
+    final target = find.widgetWithText(AnimatedContainer, '第1话');
+    expect(target, findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('local-comic-locate')));
+    // 只完成偏好回写、帧后定位和重建，不推进动画时钟。
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(position.pixels, position.maxScrollExtent);
+    expect(target.hitTestable(), findsOneWidget);
+
+    double highlightAlpha() {
+      final card = tester.widget<AnimatedContainer>(target);
+      final decoration = card.foregroundDecoration! as BoxDecoration;
+      return decoration.border!.top.color.a;
+    }
+
+    expect(highlightAlpha(), 1);
+    await tester.pump(const Duration(milliseconds: 1499));
+    expect(highlightAlpha(), 1);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(highlightAlpha(), 0);
+    expect(_continueLabel(tester), contains('第1话'));
+  });
+
+  testWidgets('待定位时快速切组不滚到旧组，管理态切回也不触发定位', (tester) async {
+    _setView(tester);
+    final harness = await _Harness.create(
+      tester,
+      groups: const {'default': '默认', 'extra': '番外'},
+      seeds: [
+        ..._chapterSeeds('default', '第', 97),
+        ..._chapterSeeds('extra', '番外第', 97),
+      ],
+    );
+    await _Harness.seedHistory(
+      group: 'default',
+      chapterUuid: 'default-1',
+      chapterName: '第1话',
+    );
+    await harness.pump(tester);
+    final position = Scrollable.of(
+      tester.element(find.byType(SliverGrid)),
+    ).position;
+    await tester.tap(find.byKey(const ValueKey('local-comic-locate')));
+    await tester.pump();
+    await tester.tap(find.text('番外(97)'));
+    await tester.pumpAndSettle();
+    expect(ReaderSettings().autoLocateLastReadChapter, isTrue);
+    expect(position.pixels, 0);
+    expect(_continueFab, findsNothing);
+
+    await tester.tap(find.widgetWithIcon(IconButton, AppGlyph.checklist));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('本地(97)'));
+    await tester.pumpAndSettle();
+    expect(_continueLabel(tester), contains('第1话'));
+    expect(find.text('已选 0 章'), findsOneWidget);
+    expect(position.pixels, 0);
+  });
+
   testWidgets('无阅读记录时开启定位不弹错误提示', (tester) async {
     _setView(tester);
     final harness = await _Harness.create(
@@ -658,14 +736,33 @@ void main() {
     await harness.pump(tester);
 
     final locate = find.byKey(const ValueKey('local-comic-locate'));
+    void expectLocate(bool enabled) {
+      expect(
+        find.byTooltip(enabled ? '关闭自动定位上次阅读章节' : '开启自动定位上次阅读章节'),
+        findsOneWidget,
+      );
+      expect(
+        find.ancestor(
+          of: locate,
+          matching: find.byWidgetPredicate(
+            (w) => w is Semantics && w.properties.toggled == enabled,
+          ),
+        ),
+        findsOneWidget,
+      );
+    }
+
+    expectLocate(false);
     await tester.tap(locate);
     await tester.pumpAndSettle();
     expect(ReaderSettings().autoLocateLastReadChapter, isTrue);
+    expectLocate(true);
     expect(find.byType(SnackBar), findsNothing);
 
     await tester.tap(locate);
     await tester.pumpAndSettle();
     expect(ReaderSettings().autoLocateLastReadChapter, isFalse);
+    expectLocate(false);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('reader_auto_locate_last_read_chapter'), isFalse);
     expect(find.byType(SnackBar), findsNothing);

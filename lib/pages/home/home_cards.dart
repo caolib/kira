@@ -56,6 +56,26 @@ class _MangaHorizontalList extends StatelessWidget {
   }
 }
 
+Widget _buildComicCardCover({
+  required String url,
+  required String? heroTagBase,
+  double width = double.infinity,
+}) {
+  final cover = ComicCardSurface(
+    child: CoverBrightnessFilter(
+      child: CoverImage(url: url, width: width, height: double.infinity),
+    ),
+  );
+  if (heroTagBase == null) return cover;
+  return AppHero(
+    tag: ComicHeroTags.cover(heroTagBase),
+    createRectTween: ComicHeroTags.createRectTween,
+    placeholderBuilder: (_, heroSize, _) =>
+        SizedBox(width: heroSize.width, height: heroSize.height),
+    child: cover,
+  );
+}
+
 class _MangaCard extends StatelessWidget {
   final Comic comic;
   final double width;
@@ -84,17 +104,10 @@ class _MangaCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: _hero(
-                ComicHeroTags.cover,
-                ComicCardSurface(
-                  child: CoverBrightnessFilter(
-                    child: CoverImage(
-                      url: comic.cover,
-                      width: width,
-                      height: double.infinity,
-                    ),
-                  ),
-                ),
+              child: _buildComicCardCover(
+                url: comic.cover,
+                heroTagBase: heroTagBase,
+                width: width,
               ),
             ),
             const SizedBox(height: 6),
@@ -139,25 +152,6 @@ class _MangaCard extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  Widget _hero(String Function(String base) tagOf, Widget child) {
-    final base = heroTagBase;
-    if (base == null) return child;
-    return AppHero(
-      tag: tagOf(base),
-      createRectTween: ComicHeroTags.createRectTween,
-      placeholderBuilder: _buildHeroPlaceholder,
-      child: child,
-    );
-  }
-
-  Widget _buildHeroPlaceholder(
-    BuildContext context,
-    Size heroSize,
-    Widget child,
-  ) {
-    return SizedBox(width: heroSize.width, height: heroSize.height);
   }
 }
 
@@ -237,17 +231,9 @@ class ComicCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: _hero(
-              ComicHeroTags.cover,
-              ComicCardSurface(
-                child: CoverBrightnessFilter(
-                  child: CoverImage(
-                    url: comic.cover,
-                    width: double.infinity,
-                    height: double.infinity,
-                  ),
-                ),
-              ),
+            child: _buildComicCardCover(
+              url: comic.cover,
+              heroTagBase: heroTagBase,
             ),
           ),
           const SizedBox(height: 6),
@@ -286,25 +272,6 @@ class ComicCard extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  Widget _hero(String Function(String base) tagOf, Widget child) {
-    final base = heroTagBase;
-    if (base == null) return child;
-    return AppHero(
-      tag: tagOf(base),
-      createRectTween: ComicHeroTags.createRectTween,
-      placeholderBuilder: _buildHeroPlaceholder,
-      child: child,
-    );
-  }
-
-  Widget _buildHeroPlaceholder(
-    BuildContext context,
-    Size heroSize,
-    Widget child,
-  ) {
-    return SizedBox(width: heroSize.width, height: heroSize.height);
   }
 
   static String formatPopular(int n, AppLocalizations l10n) {

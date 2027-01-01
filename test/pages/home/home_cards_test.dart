@@ -8,6 +8,7 @@ import 'package:kira/widgets/app_hero.dart';
 import 'package:kira/widgets/comic_card_surface.dart';
 import 'package:kira/widgets/comic_cover_card.dart';
 import 'package:kira/widgets/comic_hero_tags.dart';
+import 'package:kira/widgets/cover_image.dart';
 import 'package:kira/widgets/update_badge.dart';
 
 import '../../test_helpers.dart';
@@ -22,6 +23,25 @@ void main() {
     datetimeUpdated: '2020-03-04',
     popular: 123456789,
   );
+
+  testWidgets('首页网格卡未传标签时封面填满槽位但不参与 Hero 飞行', (tester) async {
+    await tester.pumpWidget(
+      wrapWithApp(
+        SizedBox(
+          width: 120,
+          height: 210,
+          child: ComicCard(comic: comic, onTap: () {}),
+        ),
+      ),
+    );
+
+    expect(find.byType(AppHero), findsNothing);
+    expect(find.byType(Hero), findsNothing);
+    final image = tester.widget<CoverImage>(find.byType(CoverImage));
+    expect(image.url, comic.cover);
+    expect(image.width, double.infinity);
+    expect(image.height, double.infinity);
+  });
 
   for (final home in [true, false]) {
     testWidgets('${home ? '首页' : '通用'}漫画卡保留封面 Hero、单行标题、窄列点击与减动效', (

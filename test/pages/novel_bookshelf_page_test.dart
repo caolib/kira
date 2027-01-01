@@ -99,7 +99,7 @@ class _Api implements NovelApi {
 
 class _Harness {
   _Harness();
-  final user = _User()..copyToken = 'account-a';
+  final user = _User()..copyToken = '10041';
   late final api = _Api(user);
   late final repo = NovelBookshelfRepository(api: api);
   final active = ValueNotifier(false);
@@ -264,9 +264,17 @@ void main() {
     tester.view.physicalSize = const Size(320, 800);
     addTearDown(tester.view.reset);
     final h = _Harness();
-    h.api.respond = (_, _, _) async => _page([_entry('已追平')]);
+    h.api.respond = (_, _, _) async => _page([]);
     await h.pump(tester, ink: true, dark: true, textScale: 1.7);
     await _settle(tester);
+    final emptyIllustration = find.byWidgetPredicate(
+      (widget) =>
+          widget is InkIllustration && widget.slot == 'bookshelf.novel.empty',
+    );
+    expect(tester.getSize(emptyIllustration), const Size(96, 64));
+    expect(find.text('去找点好看的轻小说吧'), findsOneWidget);
+    expect(find.text('刷新'), findsOneWidget);
+    h.api.respond = (_, _, _) async => _page([_entry('已追平')]);
     final sort = find.byType(InkSortButton);
     expect(find.widgetWithText(InkSortButton, '收藏'), findsOneWidget);
     final count = h.api.calls.length;
@@ -363,7 +371,7 @@ void main() {
       'old',
     );
 
-    h.user.copyToken = 'account-b';
+    h.user.copyToken = '10042';
     await _settle(tester);
     expect(find.text('小说'), findsOneWidget);
     expect(find.byType(UpdateBadge), findsNothing);
@@ -428,16 +436,16 @@ void main() {
   testWidgets('账号和 host 切换立即清空旧卡片，跨账号新鲜缓存不会一直 loading', (tester) async {
     final h = _Harness();
     h.api.respond = (scope, _, _) async => _page([_entry(scope)]);
-    h.user.copyToken = 'account-b';
+    h.user.copyToken = '10042';
     await _complete(tester, h.repo.load());
-    h.user.copyToken = 'account-a';
+    h.user.copyToken = '10041';
     await h.pump(tester);
     await _settle(tester);
-    expect(find.text('copy.invalid-account-a'), findsOneWidget);
-    h.user.copyToken = 'account-b';
+    expect(find.text('copy.invalid-10041'), findsOneWidget);
+    h.user.copyToken = '10042';
     await _settle(tester);
-    expect(find.text('copy.invalid-account-a'), findsNothing);
-    expect(find.text('copy.invalid-account-b'), findsOneWidget);
+    expect(find.text('copy.invalid-10041'), findsNothing);
+    expect(find.text('copy.invalid-10042'), findsOneWidget);
     expect(find.byType(ComicCardSkeleton), findsNothing);
     expect(h.api.calls.length, 2);
 
@@ -450,7 +458,7 @@ void main() {
     pending.complete(_page([_entry('新线路')]));
     await _settle(tester);
     expect(find.text('新线路'), findsOneWidget);
-    h.user.token = 'HOT-stays-logged-in';
+    h.user.token = '10029';
     h.user.copyToken = null;
     await _settle(tester);
     expect(find.byType(NovelBookCard), findsNothing);
@@ -460,14 +468,14 @@ void main() {
 
   testWidgets('旧首屏迟到不能覆盖新身份缓存', (tester) async {
     final h = _Harness();
-    h.user.copyToken = 'account-b';
+    h.user.copyToken = '10042';
     h.api.respond = (_, _, _) async => _page([_entry('乙账号')]);
     await _complete(tester, h.repo.load());
-    h.user.copyToken = 'account-a';
+    h.user.copyToken = '10041';
     final old = Completer<NovelPage<NovelShelfEntry>>();
     h.api.respond = (_, _, _) => old.future;
     await h.pump(tester);
-    h.user.copyToken = 'account-b';
+    h.user.copyToken = '10042';
     await _settle(tester);
     expect(find.text('乙账号'), findsOneWidget);
     old.complete(_page([_entry('甲账号旧首屏')]));
@@ -599,6 +607,13 @@ void main() {
     await h.pump(tester);
     await _settle(tester);
     expect(find.text('书架还是空的，去发现喜欢的小说吧'), findsOneWidget);
+    expect(find.byIcon(AppGlyph.heart), findsOneWidget);
+    expect(
+      tester
+          .widget<SliverFillRemaining>(find.byType(SliverFillRemaining))
+          .hasScrollBody,
+      isTrue,
+    );
     await tester.tap(find.text('刷新'));
     await _settle(tester);
     expect(h.api.calls.length, 2);
@@ -642,7 +657,7 @@ void main() {
   for (final phase in ['首屏', '刷新', '分页', '取消收藏']) {
     testWidgets('$phase 401 清空列表并只进入 COPY 登录，HOT 不退出', (tester) async {
       final h = _Harness();
-      h.user.token = 'HOT-account';
+      h.user.token = '10028';
       var expired = phase == '首屏';
       final error = phase == '分页'
           ? DioException(
@@ -676,7 +691,7 @@ void main() {
       expect(find.text('登录已过期'), findsOneWidget);
       expect(find.byType(NovelBookCard), findsNothing);
       expect(await _complete(tester, h.repo.loadFromCache()), isNull);
-      expect(h.user.token, 'HOT-account');
+      expect(h.user.token, '10028');
       await tester.tap(find.text('去登录'));
       await _settle(tester);
       expect(h.loginCopyOnly, 'true');
@@ -690,7 +705,7 @@ void main() {
         throw const NovelApiException('过期', code: 401);
     await h.pump(tester);
     await _settle(tester);
-    h.user.copyToken = 'account-b';
+    h.user.copyToken = '10042';
     await _settle(tester);
     await tester.tap(find.text('稍后再说'));
     await _settle(tester);
@@ -839,12 +854,39 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     final small = _Harness();
-    small.user.copyToken = 'account-b';
+    small.user.copyToken = '10042';
     small.user.bookshelfRefreshPages = 3;
     small.api.respond = (_, _, _) async => _page([_entry('仅一页')], total: 1);
     await small.pump(tester);
     await _settle(tester);
     expect(small.api.calls.map((call) => call.$3), [0]);
+  });
+
+  testWidgets('预取按响应偏移推进，空页保留手动入口，手动分页不前进即停止', (tester) async {
+    final h = _Harness();
+    h.user.bookshelfRefreshPages = 3;
+    h.api.respond = (_, _, offset) async {
+      if (offset == 0) return _page([_entry('甲')], total: 10);
+      if (offset == 1) {
+        return _page([_entry('甲'), _entry('乙')], offset: 3, total: 9);
+      }
+      return _page([], offset: offset);
+    };
+    await h.pump(tester);
+    await _pumpFrames(tester);
+    await _settle(tester);
+    expect(h.api.calls.map((call) => call.$3), [0, 1, 5]);
+    expect(find.text('甲'), findsOneWidget);
+    expect(find.text('乙'), findsOneWidget);
+    expect(find.text('加载更多（5/9）'), findsOneWidget);
+
+    h.api.respond = (_, _, _) async =>
+        _page([_entry('丙')], offset: 4, total: 9);
+    await _more(tester);
+    await _settle(tester);
+    expect(h.api.calls.map((call) => call.$3), [0, 1, 5, 5]);
+    expect(find.text('丙'), findsOneWidget);
+    expect(find.byType(LoadMoreFooter), findsNothing);
   });
 
   testWidgets('仅手动刷新跳过恢复、详情返回与失效通知联网', (tester) async {

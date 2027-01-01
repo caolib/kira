@@ -13,6 +13,39 @@ import '../utils/adaptive_motion.dart';
 import '../utils/app_logger.dart';
 import '../utils/toast.dart';
 
+/// 整组和单条删除共用通知样式；撤销时恢复与隐藏通知的先后由各页面决定。
+SnackBar bookmarkUndoSnackBar(
+  BuildContext context, {
+  required String message,
+  required VoidCallback onUndo,
+  required VoidCallback onClose,
+}) {
+  final l10n = AppLocalizations.of(context)!;
+  final style = TextButton.styleFrom(
+    foregroundColor: Theme.of(context).colorScheme.onInverseSurface,
+  );
+  // 原生 action 只支持一个按钮，放在正文中以同时提供撤销和关闭。
+  return SnackBar(
+    behavior: SnackBarBehavior.fixed,
+    duration: const Duration(seconds: 5),
+    content: Row(
+      children: [
+        Expanded(child: Text(message)),
+        TextButton(
+          style: style,
+          onPressed: onUndo,
+          child: Text(l10n.bookmarkUndo),
+        ),
+        TextButton(
+          style: style,
+          onPressed: onClose,
+          child: Text(l10n.closeButton),
+        ),
+      ],
+    ),
+  );
+}
+
 /// 左滑只展开操作，不论滑多远都不直接删除整组。
 class BookmarkGroupHeader extends StatefulWidget {
   const BookmarkGroupHeader({

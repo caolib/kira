@@ -52,9 +52,12 @@ import '../widgets/error_retry_view.dart';
 import '../widgets/ink_illustration.dart';
 import '../widgets/update_timeline_sheet.dart';
 import 'comic_comments_sheet.dart';
+import 'comic_detail/auto_locate_button.dart';
+import 'comic_detail/chapter_grid_viewport.dart';
 import 'comic_detail/metadata.dart';
 import 'comic_detail/reading_actions.dart';
 import 'comic_detail/reading_labels.dart';
+import 'detail_bookmark_group.dart';
 
 export '../widgets/book_detail_layout.dart'
     show chapterTileExtent, comicDetailInfoPaneWidth, comicDetailUsesTwoPane;
@@ -222,50 +225,19 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
     setState(() => _bookmarkGrouped = _bookmarkStore.hasGroup(widget.pathWord));
   }
 
-  /// 右上角书签按钮：把这部漫画加进书签页。只登记分组、不写具体书签，
-  /// 所以在书签页里表现为「只有组头、没有条目」。
-  ///
-  /// 取消书签等于删掉整个书签组，组内还有书签时先弹窗确认。
-  Future<void> _toggleBookmarkGroup() async {
-    final l10n = AppLocalizations.of(context)!;
-    if (_bookmarkStore.hasGroup(widget.pathWord)) {
-      final count = _bookmarkStore.bookmarks
-          .where((bookmark) => bookmark.pathWord == widget.pathWord)
-          .length;
-      if (count > 0) {
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(l10n.bookmarkRemove),
-            content: Text(l10n.bookmarkRemoveGroupContent(count)),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text(l10n.cancelButton),
-              ),
-              FilledButton(
-                style: InkTheme.maybeOf(ctx)?.dangerButtonStyle,
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text(l10n.deleteButton),
-              ),
-            ],
-          ),
-        );
-        if (confirmed != true || !mounted) return;
-      }
-      await _bookmarkStore.removeGroup(widget.pathWord);
-      if (!mounted) return;
-      showToast(context, l10n.bookmarkRemoved);
-      return;
-    }
-    await _bookmarkStore.addGroup(
+  Future<void> _toggleBookmarkGroup() => toggleDetailBookmarkGroup(
+    context,
+    hasGroup: _bookmarkStore.hasGroup(widget.pathWord),
+    bookmarkCount: () => _bookmarkStore.bookmarks
+        .where((bookmark) => bookmark.pathWord == widget.pathWord)
+        .length,
+    addGroup: () => _bookmarkStore.addGroup(
       pathWord: widget.pathWord,
       comicName: _comic?.name ?? '',
       cover: _comic?.cover ?? '',
-    );
-    if (!mounted) return;
-    showToast(context, l10n.bookmarkAdded);
-  }
+    ),
+    removeGroup: () => _bookmarkStore.removeGroup(widget.pathWord),
+  );
 
   Future<void> _initializePage() async {
     final locateOnEntry = _readerSettings.autoLocateLastReadChapter;

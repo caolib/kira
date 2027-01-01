@@ -73,7 +73,11 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
           ),
         ),
         _buildSortButton(cs),
-        _buildAutoLocateButton(cs),
+        buildComicAutoLocateButton(
+          _readerSettings,
+          cs,
+          onPressed: _savingAutoLocate ? null : _toggleAutoLocate,
+        ),
       ],
     ),
   );
@@ -100,30 +104,6 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
       ),
     );
   }
-
-  Widget _buildAutoLocateButton(ColorScheme cs) => ListenableBuilder(
-    listenable: _readerSettings,
-    builder: (context, _) {
-      final l10n = AppLocalizations.of(context)!;
-      final enabled = _readerSettings.autoLocateLastReadChapter;
-      return Tooltip(
-        message: enabled
-            ? l10n.comicDetailDisableAutoLocate
-            : l10n.comicDetailEnableAutoLocate,
-        child: Semantics(
-          toggled: enabled,
-          child: FilledButton.tonal(
-            onPressed: _savingAutoLocate ? null : _toggleAutoLocate,
-            style: chapterListActionStyle(cs, active: enabled),
-            child: Icon(
-              enabled ? AppGlyph.locate : AppGlyph.locateOff,
-              size: AppIconSize.lg,
-            ),
-          ),
-        ),
-      );
-    },
-  );
 
   Widget _buildSortButton(ColorScheme cs) {
     return FilledButton.tonal(

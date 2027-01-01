@@ -12,6 +12,10 @@ import 'package:kira/repositories/manga_home_repository.dart';
 import 'package:kira/routing/app_router.dart';
 import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
+import 'package:kira/utils/cover_brightness_filter.dart';
+import 'package:kira/widgets/app_hero.dart';
+import 'package:kira/widgets/comic_card_surface.dart';
+import 'package:kira/widgets/comic_hero_tags.dart';
 import 'package:kira/widgets/cover_image.dart';
 import 'package:kira/widgets/section_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -452,6 +456,28 @@ void main() {
     expect(find.text('刷新失败：暂无可显示内容'), findsOneWidget);
     expect(find.text('重试'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('拷贝推荐横滑卡的 Hero 包含外框，封面按列宽绘制且飞行占位等大', (tester) async {
+    await mount(tester);
+
+    final heroFinder = find.byType(AppHero);
+    final hero = tester.widget<AppHero>(heroFinder);
+    expect(hero.tag, 'comicHero:copy-rec:test:0:cover');
+    expect(hero.createRectTween, ComicHeroTags.createRectTween);
+    final surface = hero.child as ComicCardSurface;
+    final filter = surface.child as CoverBrightnessFilter;
+    final image = filter.child as CoverImage;
+    expect(image.width, tester.getSize(heroFinder).width);
+    expect(image.height, double.infinity);
+
+    const size = Size(97.5, 152.25);
+    final placeholder =
+        hero.placeholderBuilder!(tester.element(heroFinder), size, hero.child)
+            as SizedBox;
+    expect(placeholder.width, size.width);
+    expect(placeholder.height, size.height);
+    expect(placeholder.child, isNull);
   });
 
   testWidgets(

@@ -77,7 +77,15 @@ extension _LocalComicChapters on _LocalComicDetailPageState {
     padding: const EdgeInsets.only(left: AppSpacing.sm),
     child: Row(
       mainAxisSize: MainAxisSize.min,
-      children: [_buildSortButton(cs), _buildAutoLocateButton(cs)],
+      children: [
+        _buildSortButton(cs),
+        buildComicAutoLocateButton(
+          _readerSettings,
+          cs,
+          buttonKey: const ValueKey('local-comic-locate'),
+          onPressed: _savingAutoLocate ? null : _toggleAutoLocate,
+        ),
+      ],
     ),
   );
 
@@ -96,31 +104,6 @@ extension _LocalComicChapters on _LocalComicDetailPageState {
       ),
     );
   }
-
-  Widget _buildAutoLocateButton(ColorScheme cs) => ListenableBuilder(
-    listenable: _readerSettings,
-    builder: (context, _) {
-      final l10n = AppLocalizations.of(context)!;
-      final enabled = _readerSettings.autoLocateLastReadChapter;
-      return Tooltip(
-        message: enabled
-            ? l10n.comicDetailDisableAutoLocate
-            : l10n.comicDetailEnableAutoLocate,
-        child: Semantics(
-          toggled: enabled,
-          child: FilledButton.tonal(
-            key: const ValueKey('local-comic-locate'),
-            onPressed: _savingAutoLocate ? null : _toggleAutoLocate,
-            style: chapterListActionStyle(cs, active: enabled),
-            child: Icon(
-              enabled ? AppGlyph.locate : AppGlyph.locateOff,
-              size: AppIconSize.lg,
-            ),
-          ),
-        ),
-      );
-    },
-  );
 
   /// 渲染当前选中分组的章节网格。
   Widget _buildSelectedGroupChapterSliver(
