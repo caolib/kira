@@ -38,10 +38,7 @@ extension _NovelMergedComments on _NovelCommentsSheetState {
             ],
             showAvatar: _settings.showAvatar,
             showUserName: _settings.showUserName,
-            userStyle: tt.labelMedium?.copyWith(
-              color: cs.onSurfaceVariant.withValues(alpha: 0.78),
-              fontWeight: FontWeight.w500,
-            ),
+            userStyle: buildCommentUserStyle(tt, cs, compact: false),
             body: ExpandableCommentText(
               key: ValueKey('novel-merged-text-${entry.primaryComment.id}'),
               text: entry.content,

@@ -9,10 +9,13 @@ import 'package:kira/api/user/user_api.dart';
 import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/comic_comment.dart';
 import 'package:kira/models/user_manager.dart';
+import 'package:kira/pages/chapter_comments_sheet.dart'
+    show CommentFontScaler, CommentSettingsPanel;
 import 'package:kira/pages/comic_comments_sheet.dart';
 import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/app_sheet.dart';
+import 'package:kira/widgets/comment_skeleton.dart';
 import 'package:kira/widgets/ink_focus_lines.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -25,6 +28,8 @@ ComicComment _comment(
   String? userName,
   int replyCount = 0,
   int? parentId,
+  String? parentUserId,
+  String? parentUserName,
 }) => ComicComment(
   id: id,
   createAt: '2026-05-03 12:00:00',
@@ -34,6 +39,8 @@ ComicComment _comment(
   comment: content,
   replyCount: replyCount,
   parentId: parentId,
+  parentUserId: parentUserId,
+  parentUserName: parentUserName,
 );
 
 typedef _CommentPage = ({List<ComicComment> list, int total});
@@ -355,6 +362,138 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('漫画设置沿用紧凑字号基准，显示项逐次通知，关面板才过滤主评论与回复', (tester) async {
+    api.comments = [_comment(1, replyCount: 1), _comment(2, content: '隐藏主评论')];
+    api.replies[1] = [_comment(11, content: '隐藏回复')];
+    final theme = ThemeData.light();
+    await pumpSheet(
+      tester,
+      theme: theme.copyWith(
+        textTheme: theme.textTheme.copyWith(
+          bodyMedium: const TextStyle(fontSize: 20),
+          bodyLarge: const TextStyle(fontSize: 24),
+        ),
+      ),
+    );
+    await tester.tap(find.text('展开 1 条回复'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('评论设置'));
+    await tester.pumpAndSettle();
+    final sheet = tester.widget<AppSheet>(find.byType(AppSheet));
+    expect(sheet.avoidKeyboard, isTrue);
+    expect(sheet.child, isA<ExcludeSemantics>());
+    final panel = tester.widget<CommentSettingsPanel>(
+      find.byType(CommentSettingsPanel),
+    );
+    expect(panel.isChapterComments, isFalse);
+    expect(panel.showFilteringSettings, isTrue);
+    expect(find.byType(SegmentedButton<bool>), findsNothing);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 20);
+
+    final user = UserManager();
+    var notifications = 0;
+    void onChanged() => notifications++;
+    user.addListener(onChanged);
+    addTearDown(() => user.removeListener(onChanged));
+    panel.onShowAvatarChanged(false);
+    panel.onShowUserNameChanged(false);
+    panel.onShowCommentTimeChanged(false);
+    tester.widget<Slider>(find.byType(Slider)).onChanged!(25);
+    await tester.pumpAndSettle();
+    expect(notifications, 4);
+    expect(user.commentShowAvatar, isFalse);
+    expect(user.commentShowUserName, isFalse);
+    expect(user.commentShowTime, isFalse);
+    expect(
+      tester.widget<CommentFontScaler>(find.byType(CommentFontScaler)).scale,
+      1.25,
+    );
+
+    await user.setCommentBlockwords(['隐藏']);
+    await tester.pumpAndSettle();
+    expect(find.text('隐藏主评论'), findsOneWidget);
+    expect(find.text('隐藏回复'), findsOneWidget);
+    Navigator.of(tester.element(find.byType(CommentSettingsPanel))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('隐藏主评论'), findsNothing);
+    expect(find.text('隐藏回复'), findsNothing);
+    expect(find.text('暂无可显示的回复'), findsOneWidget);
+    expect(api.getRequests, [
+      (replyId: '', offset: 0),
+      (replyId: '1', offset: 0),
+    ]);
+  });
+
+  testWidgets('漫画回复加载失败显示原原因，追加失败保留内容并按原偏移重试', (tester) async {
+    api.comments = [_comment(1, replyCount: 4)];
+    await pumpSheet(tester);
+    final first = api.pendingReplies = Completer<_CommentPage>();
+    await tester.tap(find.text('展开 4 条回复'));
+    await tester.pump();
+    expect(find.byType(CommentReplySkeleton), findsNWidgets(3));
+    first.completeError(StateError('首次失败'));
+    await tester.pumpAndSettle();
+    expect(find.text('回复加载失败：Bad state: 首次失败'), findsOneWidget);
+    api.pendingReplies = null;
+    api.replies[1] = [_comment(11, content: '首条回复')];
+    await tester.tap(find.text('重试'));
+    await tester.pumpAndSettle();
+    final more = api.pendingReplies = Completer<_CommentPage>();
+    await tester.tap(find.text('加载更多回复 (1/4)'));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    more.completeError(StateError('追加失败'));
+    await tester.pumpAndSettle();
+    expect(find.text('首条回复'), findsOneWidget);
+    api.pendingReplies = null;
+    api.replies[1] = [_comment(12, content: '第二条回复')];
+    await tester.tap(find.text('重试加载更多回复'));
+    await tester.pumpAndSettle();
+    expect(find.text('第二条回复'), findsOneWidget);
+    expect(find.text('加载更多回复 (2/4)'), findsOneWidget);
+    expect(api.getRequests.skip(1).map((r) => r.offset), [0, 0, 1, 1]);
+  });
+
+  testWidgets('漫画回复按 ID 优先、名字回退隐藏楼主目标，分隔线与回复同缩进，长文点击仅展开', (tester) async {
+    await login();
+    await UserManager().setCommentShowAvatar(false);
+    const longText = '第一行\n第二行\n第三行\n第四行';
+    api.comments = [_comment(1, userName: '楼主', replyCount: 3)];
+    api.replies[1] = [
+      _comment(
+        11,
+        content: '同 ID',
+        parentUserId: ' reader-1 ',
+        parentUserName: '旧名',
+      ),
+      _comment(12, content: '无 ID', parentUserName: ' 楼主 '),
+      _comment(
+        13,
+        content: longText,
+        parentUserId: 'other',
+        parentUserName: ' 楼主 ',
+      ),
+    ];
+    await pumpSheet(tester);
+    await tester.tap(find.text('展开 3 条回复'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(AppGlyph.arrowRightAltRounded), findsOneWidget);
+    expect(find.text('旧名'), findsNothing);
+    expect(find.text('楼主'), findsNWidgets(2));
+    final divider = find.descendant(
+      of: card(1),
+      matching: find.byType(Divider),
+    );
+    final left = tester.getTopLeft(find.text('第一条评论')).dx;
+    expect(tester.getTopLeft(find.text('同 ID')).dx, left + 12);
+    expect(tester.getTopLeft(divider.first).dx, left + 12);
+    expect(tester.widget<Text>(find.text(longText)).maxLines, 3);
+    await tester.tap(find.text('展开全文'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.text(longText)).maxLines, isNull);
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
   testWidgets('楼中楼发送目标是回复ID，但计数与重新加载属于根评论', (tester) async {
     await login();
     api.comments = [_comment(1, content: '根评论', userName: '楼主', replyCount: 1)];
@@ -402,6 +541,7 @@ void main() {
     api.total = 4;
     await tester.longPress(card(1));
     await tester.pumpAndSettle();
+    expect(find.text('屏蔽用户'), findsNothing);
     await tester.tap(find.text('+1'));
     await tester.pumpAndSettle();
     expect(api.posts.last.replyId, isNull);

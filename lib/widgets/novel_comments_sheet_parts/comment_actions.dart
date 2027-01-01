@@ -56,80 +56,13 @@ extension _NovelCommentsActionsPart on _NovelCommentsSheetState {
   Future<void> _showCommentActionMenu(
     NovelComment comment, {
     NovelCommentDisplayEntry? entry,
-  }) async {
-    final l10n = AppLocalizations.of(context)!;
-    final content = (entry?.content ?? comment.comment).trim();
-    if (content.isEmpty) return;
-
-    final action = await showAppSheet<String>(
-      context,
-      title: l10n.chapterCommentsActionTitle,
-      child: Builder(
-        builder: (sheetContext) {
-          final cs = Theme.of(sheetContext).colorScheme;
-          final tt = Theme.of(sheetContext).textTheme;
-          return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: cs.surfaceContainerHighest,
-                    borderRadius: AppRadius.mdR,
-                    border: Border.all(color: cs.outlineVariant),
-                  ),
-                  child: Text(
-                    content,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: tt.bodyMedium,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                ListTile(
-                  leading: const Icon(AppGlyph.copyText),
-                  title: Text(l10n.copyButton),
-                  onTap: () => Navigator.of(sheetContext).pop('copy'),
-                ),
-                ListTile(
-                  leading: const Icon(AppGlyph.addCommentOutlined),
-                  title: const Text('+1'),
-                  subtitle: Text(l10n.chapterCommentsPlusOneSubtitle),
-                  onTap: () => Navigator.of(sheetContext).pop('plus_one'),
-                ),
-                if (entry?.isMerged != true)
-                  ListTile(
-                    leading: const Icon(AppGlyph.blockOutlined),
-                    title: Text(l10n.chapterCommentsBlockUser),
-                    subtitle: Text(
-                      l10n.chapterCommentsHideUserComments(comment.userName),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onTap: () => Navigator.of(sheetContext).pop('block'),
-                  ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-
-    if (!mounted || action == null) return;
-    if (action == 'copy') {
-      await Clipboard.setData(ClipboardData(text: content));
-      if (!mounted) return;
-      showToast(context, l10n.comicCommentCopied);
-    } else if (action == 'plus_one') {
-      await _plusOneComment(content);
-    } else if (action == 'block') {
-      await _blockCommentUser(comment);
-    }
-  }
+  }) => showCommentActionMenu(
+    context,
+    content: entry?.content ?? comment.comment,
+    userName: comment.userName,
+    onPlusOne: _plusOneComment,
+    onBlock: entry?.isMerged == true ? null : () => _blockCommentUser(comment),
+  );
 
   Future<void> _plusOneComment(String content) async {
     final l10n = AppLocalizations.of(context)!;

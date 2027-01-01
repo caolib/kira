@@ -19,8 +19,12 @@ import '../utils/time_format.dart';
 import '../utils/toast.dart';
 import '../widgets/app_loading_indicator.dart';
 import '../widgets/app_sheet.dart';
+import '../widgets/comment_action_menu.dart';
 import '../widgets/comment_block_dialog.dart';
+import '../widgets/comment_replies.dart';
+import '../widgets/comment_settings_panel.dart';
 import '../widgets/comment_skeleton.dart';
+import '../widgets/comment_text_style.dart';
 import '../widgets/expandable_comment_text.dart';
 import '../widgets/fab_frame.dart';
 import '../widgets/load_more_footer.dart';
@@ -28,8 +32,6 @@ import '../widgets/merged_comment_content.dart';
 import '../widgets/text_controller_scope.dart';
 import 'chapter_comments/comment_paging.dart';
 import 'chapter_comments/comment_scroll_behavior.dart';
-import 'chapter_comments_sheet.dart'
-    show CommentFontScaler, CommentSettingsPanel, buildCommentBodyStyle;
 import 'comic_comment_display.dart';
 part 'comic_comments/comic_actions.dart';
 part 'comic_comments/comic_data.dart';
@@ -380,6 +382,7 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
     TextTheme tt,
     ComicCommentDisplayEntry entry,
   ) {
+    final l10n = AppLocalizations.of(context)!;
     final comment = entry.primaryComment;
     final replyState = _replyStateOf(comment.id);
     final canExpandReplies = !entry.isMerged && _knownReplyCount(comment) > 0;
@@ -391,18 +394,15 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
       tt,
       compact: false,
     )?.copyWith(color: isHotMerged ? AppStatusColors.hotOf(context) : null);
-    final userStyle = _buildMergedCommentUserStyle(tt, cs, compact: false);
-    final timeStyle = tt.labelSmall?.copyWith(
-      color: cs.onSurfaceVariant.withValues(alpha: 0.72),
-      fontWeight: FontWeight.w400,
-    );
+    final userStyle = buildCommentUserStyle(tt, cs, compact: false);
+    final timeStyle = buildCommentTimeStyle(tt, cs);
 
     return GestureDetector(
       key: ValueKey('comic-comment-${comment.id}'),
       onTap: entry.isMerged
           ? () => _showMergedCommentUsersDialog(entry)
           : () => _showPostCommentDialog(replyTo: comment),
-      onLongPress: () => _showCommentActionMenuForEntry(entry),
+      onLongPress: () => _showCommentActionMenu(comment, entry: entry),
       child: ClipRRect(
         borderRadius: InkTheme.maybeOf(context) == null
             ? BorderRadius.circular(_mergedCardCornerRadius)
@@ -444,9 +444,7 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
                       Expanded(
                         child: Text(
                           comment.userName.trim().isEmpty
-                              ? AppLocalizations.of(
-                                  context,
-                                )!.commentSettingsAnonymousUser
+                              ? l10n.commentSettingsAnonymousUser
                               : comment.userName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -456,69 +454,38 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
                       if (showCommentTime) ...[
                         const SizedBox(width: AppSpacing.sm),
                         Text(
-                          TimeFormat.relativeOf(
-                            comment.createAt,
-                            AppLocalizations.of(context)!,
-                          ),
+                          TimeFormat.relativeOf(comment.createAt, l10n),
                           style: timeStyle,
                         ),
                       ],
                     ],
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  _buildCommentText(
-                    comment,
-                    bodyStyle: bodyStyle,
+                  ExpandableCommentText(
+                    key: ValueKey('comic-comment-text-${comment.id}'),
+                    text: comment.comment,
+                    style: bodyStyle,
                     backgroundColor: _comicCommentCardColor(cs),
                   ),
                 ],
                 if (canExpandReplies) ...[
                   const SizedBox(height: 10),
-                  _buildCommentActions(cs, tt, comment, replyState),
+                  buildCommentReplyToggle(
+                    context,
+                    expanded: replyState.expanded,
+                    label: replyState.expanded
+                        ? l10n.comicCommentCollapseReplies
+                        : l10n.comicCommentExpandReplies(
+                            _knownReplyCount(comment),
+                          ),
+                    onTap: () => _toggleReplies(comment),
+                  ),
                 ],
                 if (canExpandReplies && replyState.expanded)
-                  _buildReplySection(cs, tt, comment, replyState),
+                  _buildReplySection(comment, replyState),
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCommentActions(
-    ColorScheme cs,
-    TextTheme tt,
-    ComicComment comment,
-    _ComicReplyState replyState,
-  ) {
-    final l10n = AppLocalizations.of(context)!;
-    final actionStyle = tt.bodyMedium?.copyWith(
-      color: cs.onSurfaceVariant,
-      fontWeight: FontWeight.w500,
-    );
-
-    return InkWell(
-      borderRadius: AppRadius.fullR,
-      onTap: () => _toggleReplies(comment),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              (replyState.expanded ? AppGlyph.collapse : AppGlyph.expand),
-              size: 18,
-              color: cs.onSurfaceVariant,
-            ),
-            const SizedBox(width: 2),
-            Text(
-              replyState.expanded
-                  ? l10n.comicCommentCollapseReplies
-                  : l10n.comicCommentExpandReplies(_knownReplyCount(comment)),
-              style: actionStyle,
-            ),
-          ],
         ),
       ),
     );
@@ -530,18 +497,5 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
   static DateTime? _parseCommentTime(String dateStr) {
     if (dateStr.isEmpty) return null;
     return DateTime.tryParse(dateStr.replaceFirst(' ', 'T'));
-  }
-
-  Widget _buildCommentText(
-    ComicComment comment, {
-    required TextStyle? bodyStyle,
-    required Color backgroundColor,
-  }) {
-    return ExpandableCommentText(
-      key: ValueKey('comic-comment-text-${comment.id}'),
-      text: comment.comment,
-      style: bodyStyle,
-      backgroundColor: backgroundColor,
-    );
   }
 }

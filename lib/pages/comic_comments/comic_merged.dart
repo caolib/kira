@@ -100,7 +100,7 @@ extension _ComicMerged on _ComicCommentsSheetState {
     final tt = Theme.of(context).textTheme;
     final name = comment.userName.trim();
     final displayName = name.isEmpty ? l10n.commentSettingsAnonymousUser : name;
-    final userStyle = _buildMergedCommentUserStyle(
+    final userStyle = buildCommentUserStyle(
       tt,
       cs,
       compact: true,

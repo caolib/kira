@@ -1,4 +1,28 @@
-part of '../chapter_comments_sheet.dart';
+import 'package:flutter/material.dart';
+
+import '../api/ai_api.dart';
+import '../l10n/app_localizations.dart';
+import '../models/user_manager.dart';
+import '../theme/app_glyph.dart';
+import '../theme/app_spacing.dart';
+import '../utils/chapter_comment_paging.dart';
+import 'app_sheet.dart';
+import 'comment_text_style.dart';
+import 'reader_settings_fold.dart';
+import 'settings_section.dart';
+
+double _commentFontMinPx(double defaultFontSizePx) {
+  final minPx = defaultFontSizePx - 5;
+  return minPx < 10 ? 10 : minPx;
+}
+
+double _commentFontMaxPx(double defaultFontSizePx) => defaultFontSizePx + 14;
+
+double _commentFontScaleToPx(double defaultFontSizePx, double scale) =>
+    defaultFontSizePx * scale;
+
+double _commentFontPxToScale(double defaultFontSizePx, double fontSizePx) =>
+    fontSizePx / defaultFontSizePx;
 
 class CommentSettingsPanel extends StatefulWidget {
   final bool useCompactLayout;
@@ -42,6 +66,18 @@ class CommentSettingsPanel extends StatefulWidget {
     required this.onPreloadChanged,
     required this.onInitialPagesChanged,
   });
+
+  Future<void> show(BuildContext context, {required bool excludeSemantics}) {
+    final l10n = AppLocalizations.of(context)!;
+    return showAppSheet<void>(
+      context,
+      title: isChapterComments
+          ? l10n.commentSettingsTitle
+          : l10n.comicCommentSettingsTooltip,
+      avoidKeyboard: true,
+      child: excludeSemantics ? ExcludeSemantics(child: this) : this,
+    );
+  }
 
   @override
   State<CommentSettingsPanel> createState() => _CommentSettingsPanelState();
@@ -253,7 +289,7 @@ class _CommentSettingsPanelState extends State<CommentSettingsPanel> {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final defaultFontSizePx = _defaultCommentFontSizePx(
+    final defaultFontSizePx = defaultCommentFontSizePx(
       tt,
       compact: _useCompactLayout,
     );

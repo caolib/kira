@@ -307,58 +307,50 @@ extension _ChapterCommentPosting on _ChapterCommentsSheetState {
   }
 
   Future<void> _showCommentSettings() async {
-    await showAppSheet<void>(
-      context,
-      title: AppLocalizations.of(context)!.commentSettingsTitle,
-      avoidKeyboard: true,
-      child: ExcludeSemantics(
-        child: CommentSettingsPanel(
-          useCompactLayout: _useCompactLayout,
-          showUserAvatar: _showUserAvatar,
-          showUserName: _showUserName,
-          showCommentTime: _showCommentTime,
-          commentFontScale: _commentFontScale,
-          commentPreload: _user.commentPreload,
-          commentInitialPages: _user.commentInitialPages,
-          onLayoutChanged: (compact) {
-            if (!mounted) return;
-            _setState(() => _useCompactLayout = compact);
-            _user.setCommentCompactLayout(compact);
-          },
-          onShowAvatarChanged: (enabled) {
-            if (!mounted) return;
-            _setState(() => _showUserAvatar = enabled);
-            _user.setCommentShowAvatar(enabled);
-          },
-          onShowUserNameChanged: (enabled) {
-            if (!mounted) return;
-            _setState(() => _showUserName = enabled);
-            _user.setCommentShowUserName(enabled);
-          },
-          onShowCommentTimeChanged: (enabled) {
-            if (!mounted) return;
-            _setState(() => _showCommentTime = enabled);
-            _user.setCommentShowTime(enabled);
-          },
-          onFontScaleChanged: (scale) {
-            if (!mounted) return;
-            _setState(() => _commentFontScale = scale);
-            _user.setCommentFontScale(scale);
-          },
-          onPreloadChanged: (enabled) {
-            _user.setCommentPreload(enabled);
-            if (!enabled &&
-                _aiSettings.autoSummaryTiming ==
-                    AiAutoSummaryTiming.afterPreload) {
-              _aiSettings.setAutoSummaryTiming(AiAutoSummaryTiming.onOpen);
-            }
-          },
-          onInitialPagesChanged: (pages) {
-            _user.setCommentInitialPages(pages);
-          },
-        ),
-      ),
-    );
+    await CommentSettingsPanel(
+      useCompactLayout: _useCompactLayout,
+      showUserAvatar: _showUserAvatar,
+      showUserName: _showUserName,
+      showCommentTime: _showCommentTime,
+      commentFontScale: _commentFontScale,
+      commentPreload: _user.commentPreload,
+      commentInitialPages: _user.commentInitialPages,
+      onLayoutChanged: (compact) {
+        if (!mounted) return;
+        _setState(() => _useCompactLayout = compact);
+        _user.setCommentCompactLayout(compact);
+      },
+      onShowAvatarChanged: (enabled) {
+        if (!mounted) return;
+        _setState(() => _showUserAvatar = enabled);
+        _user.setCommentShowAvatar(enabled);
+      },
+      onShowUserNameChanged: (enabled) {
+        if (!mounted) return;
+        _setState(() => _showUserName = enabled);
+        _user.setCommentShowUserName(enabled);
+      },
+      onShowCommentTimeChanged: (enabled) {
+        if (!mounted) return;
+        _setState(() => _showCommentTime = enabled);
+        _user.setCommentShowTime(enabled);
+      },
+      onFontScaleChanged: (scale) {
+        if (!mounted) return;
+        _setState(() => _commentFontScale = scale);
+        _user.setCommentFontScale(scale);
+      },
+      onPreloadChanged: (enabled) {
+        _user.setCommentPreload(enabled);
+        if (!enabled &&
+            _aiSettings.autoSummaryTiming == AiAutoSummaryTiming.afterPreload) {
+          _aiSettings.setAutoSummaryTiming(AiAutoSummaryTiming.onOpen);
+        }
+      },
+      onInitialPagesChanged: (pages) {
+        _user.setCommentInitialPages(pages);
+      },
+    ).show(context, excludeSemantics: true);
     if (!mounted) return;
     // 编辑屏蔽词/屏蔽用户后，重新过滤已加载的评论。
     _setState(_rebuildGroupedEntries);

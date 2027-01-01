@@ -43,7 +43,7 @@ extension _ChapterCommentActions on _ChapterCommentsSheetState {
                     child: Text(
                       '$earliest ~ $latest',
                       textAlign: TextAlign.center,
-                      style: _buildCommentTimeStyle(tt, cs),
+                      style: buildCommentTimeStyle(tt, cs),
                     ),
                   ),
                 Flexible(
@@ -95,12 +95,12 @@ extension _ChapterCommentActions on _ChapterCommentsSheetState {
     final tt = Theme.of(context).textTheme;
     final name = comment.userName.trim();
     final displayName = name.isEmpty ? l10n.commentSettingsAnonymousUser : name;
-    final userStyle = _buildCommentUserStyle(
+    final userStyle = buildCommentUserStyle(
       tt,
       cs,
       compact: true,
     )?.copyWith(color: cs.onSurface);
-    final timeStyle = _buildCommentTimeStyle(
+    final timeStyle = buildCommentTimeStyle(
       tt,
       cs,
     )?.copyWith(color: cs.onSurfaceVariant);

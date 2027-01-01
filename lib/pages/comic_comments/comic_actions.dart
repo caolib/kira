@@ -1,159 +1,16 @@
 part of '../comic_comments_sheet.dart';
 
 extension _ComicActions on _ComicCommentsSheetState {
-  /// 顶级评论操作菜单（支持合并评论）。
-  Future<void> _showCommentActionMenuForEntry(
-    ComicCommentDisplayEntry entry,
-  ) async {
-    final l10n = AppLocalizations.of(context)!;
-    final content = entry.content.trim();
-    if (content.isEmpty) return;
-    final comment = entry.primaryComment;
-    final canBlock = !entry.isMerged;
-
-    final action = await showAppSheet<String>(
-      context,
-      title: l10n.chapterCommentsActionTitle,
-      child: Builder(
-        builder: (sheetContext) {
-          final cs = Theme.of(sheetContext).colorScheme;
-          final tt = Theme.of(sheetContext).textTheme;
-          return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: _comicCommentCardInsetColor(cs),
-                    borderRadius: AppRadius.mdR,
-                    border: Border.all(color: cs.outlineVariant),
-                  ),
-                  child: Text(
-                    content,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: tt.bodyMedium,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                ListTile(
-                  leading: const Icon(AppGlyph.copyText),
-                  title: Text(l10n.copyButton),
-                  onTap: () => Navigator.of(sheetContext).pop('copy'),
-                ),
-                ListTile(
-                  leading: const Icon(AppGlyph.addCommentOutlined),
-                  title: const Text('+1'),
-                  subtitle: Text(l10n.chapterCommentsPlusOneSubtitle),
-                  onTap: () => Navigator.of(sheetContext).pop('plus_one'),
-                ),
-                if (canBlock)
-                  ListTile(
-                    leading: const Icon(AppGlyph.blockOutlined),
-                    title: Text(l10n.chapterCommentsBlockUser),
-                    subtitle: Text(
-                      l10n.chapterCommentsHideUserComments(comment.userName),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onTap: () => Navigator.of(sheetContext).pop('block'),
-                  ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-
-    if (!mounted || action == null) return;
-    if (action == 'copy') {
-      await Clipboard.setData(ClipboardData(text: content));
-      if (!mounted) return;
-      showToast(context, l10n.comicCommentCopied);
-    } else if (action == 'plus_one') {
-      await _plusOneComment(content);
-    } else if (action == 'block') {
-      await _blockCommentUser(comment);
-    }
-  }
-
-  Future<void> _showCommentActionMenu(ComicComment comment) async {
-    final l10n = AppLocalizations.of(context)!;
-    final content = comment.comment.trim();
-    if (content.isEmpty) return;
-
-    final action = await showAppSheet<String>(
-      context,
-      title: l10n.chapterCommentsActionTitle,
-      child: Builder(
-        builder: (sheetContext) {
-          final cs = Theme.of(sheetContext).colorScheme;
-          final tt = Theme.of(sheetContext).textTheme;
-          return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: _comicCommentCardInsetColor(cs),
-                    borderRadius: AppRadius.mdR,
-                    border: Border.all(color: cs.outlineVariant),
-                  ),
-                  child: Text(
-                    content,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: tt.bodyMedium,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                ListTile(
-                  leading: const Icon(AppGlyph.copyText),
-                  title: Text(l10n.copyButton),
-                  onTap: () => Navigator.of(sheetContext).pop('copy'),
-                ),
-                ListTile(
-                  leading: const Icon(AppGlyph.addCommentOutlined),
-                  title: const Text('+1'),
-                  subtitle: Text(l10n.chapterCommentsPlusOneSubtitle),
-                  onTap: () => Navigator.of(sheetContext).pop('plus_one'),
-                ),
-                ListTile(
-                  leading: const Icon(AppGlyph.blockOutlined),
-                  title: Text(l10n.chapterCommentsBlockUser),
-                  subtitle: Text(
-                    l10n.chapterCommentsHideUserComments(comment.userName),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  onTap: () => Navigator.of(sheetContext).pop('block'),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-
-    if (!mounted || action == null) return;
-    if (action == 'copy') {
-      await Clipboard.setData(ClipboardData(text: content));
-      if (!mounted) return;
-      showToast(context, l10n.comicCommentCopied);
-    } else if (action == 'plus_one') {
-      await _plusOneComment(content);
-    } else if (action == 'block') {
-      await _blockCommentUser(comment);
-    }
-  }
+  Future<void> _showCommentActionMenu(
+    ComicComment comment, {
+    ComicCommentDisplayEntry? entry,
+  }) => showCommentActionMenu(
+    context,
+    content: entry?.content ?? comment.comment,
+    userName: comment.userName,
+    onPlusOne: _plusOneComment,
+    onBlock: entry?.isMerged == true ? null : () => _blockCommentUser(comment),
+  );
 
   Future<void> _blockCommentUser(ComicComment comment) async {
     final l10n = AppLocalizations.of(context)!;
@@ -174,47 +31,30 @@ extension _ComicActions on _ComicCommentsSheetState {
     showToast(context, l10n.chapterCommentsUserBlocked);
   }
 
+  ValueChanged<T> _displaySetting<T>(ValueChanged<T> save) => (value) {
+    if (!mounted) return;
+    _setState(() {});
+    save(value);
+  };
+
   Future<void> _showCommentSettings() async {
-    await showAppSheet<void>(
-      context,
-      title: AppLocalizations.of(context)!.comicCommentSettingsTooltip,
-      avoidKeyboard: true,
-      child: ExcludeSemantics(
-        child: CommentSettingsPanel(
-          isChapterComments: false,
-          useCompactLayout: _user.commentCompactLayout,
-          showUserAvatar: _user.commentShowAvatar,
-          showUserName: _user.commentShowUserName,
-          showCommentTime: _user.commentShowTime,
-          commentFontScale: _user.commentFontScale,
-          commentPreload: _user.commentPreload,
-          commentInitialPages: _user.commentInitialPages,
-          onLayoutChanged: (_) {},
-          onShowAvatarChanged: (v) {
-            if (!mounted) return;
-            _setState(() {});
-            _user.setCommentShowAvatar(v);
-          },
-          onShowUserNameChanged: (v) {
-            if (!mounted) return;
-            _setState(() {});
-            _user.setCommentShowUserName(v);
-          },
-          onShowCommentTimeChanged: (v) {
-            if (!mounted) return;
-            _setState(() {});
-            _user.setCommentShowTime(v);
-          },
-          onFontScaleChanged: (v) {
-            if (!mounted) return;
-            _setState(() {});
-            _user.setCommentFontScale(v);
-          },
-          onPreloadChanged: (v) => _user.setCommentPreload(v),
-          onInitialPagesChanged: (v) => _user.setCommentInitialPages(v),
-        ),
-      ),
-    );
+    await CommentSettingsPanel(
+      isChapterComments: false,
+      useCompactLayout: _user.commentCompactLayout,
+      showUserAvatar: _user.commentShowAvatar,
+      showUserName: _user.commentShowUserName,
+      showCommentTime: _user.commentShowTime,
+      commentFontScale: _user.commentFontScale,
+      commentPreload: _user.commentPreload,
+      commentInitialPages: _user.commentInitialPages,
+      onLayoutChanged: (_) {},
+      onShowAvatarChanged: _displaySetting(_user.setCommentShowAvatar),
+      onShowUserNameChanged: _displaySetting(_user.setCommentShowUserName),
+      onShowCommentTimeChanged: _displaySetting(_user.setCommentShowTime),
+      onFontScaleChanged: _displaySetting(_user.setCommentFontScale),
+      onPreloadChanged: _user.setCommentPreload,
+      onInitialPagesChanged: _user.setCommentInitialPages,
+    ).show(context, excludeSemantics: true);
     if (!mounted) return;
     // 编辑屏蔽词/屏蔽用户后，重新过滤已加载的评论。
     _applyBlockedFilter();

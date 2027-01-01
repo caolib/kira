@@ -235,8 +235,8 @@ class _CommentCardState extends State<_CommentCard> {
     final relativeTime = widget.relativeTime;
     final avatarSize = compact ? 20.0 : 28.0;
     final contentSpacing = compact ? 9.0 : 8.0;
-    final userStyle = _buildCommentUserStyle(tt, cs, compact: compact);
-    final timeStyle = _buildCommentTimeStyle(tt, cs);
+    final userStyle = buildCommentUserStyle(tt, cs, compact: compact);
+    final timeStyle = buildCommentTimeStyle(tt, cs);
     final showMetaRow = showAvatar || showUserName || showCommentTime;
     final isHotMergedComment =
         entry.isMerged && _isHotMergedComment(entry.count);

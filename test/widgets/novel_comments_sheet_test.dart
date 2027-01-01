@@ -606,6 +606,19 @@ void main() {
       find.byType(CommentSettingsPanel),
     );
     expect(panel.isChapterComments, isFalse);
+    expect(panel.useCompactLayout, isFalse);
+    final sheet = tester.widget<AppSheet>(
+      find.ancestor(
+        of: find.byType(CommentSettingsPanel),
+        matching: find.byType(AppSheet),
+      ),
+    );
+    expect(sheet.avoidKeyboard, isTrue);
+    expect(sheet.child, isNot(isA<ExcludeSemantics>()));
+    var notifications = 0;
+    void onChanged() => notifications++;
+    h.settings.addListener(onChanged);
+    addTearDown(() => h.settings.removeListener(onChanged));
     // 与漫画评论区一致：屏蔽词/群广告/黑名单过滤区对本评论区开放。
     expect(panel.showFilteringSettings, isTrue);
     // 显示三项 + 群广告开关；布局/初始页数/预加载/AI 总结仍不出现。
@@ -642,6 +655,7 @@ void main() {
     expect(prefs.getBool('comment_show_user_name'), isFalse);
     expect(prefs.getBool('comment_show_time'), isFalse);
     expect(prefs.getDouble('comment_font_scale'), 1.5);
+    expect(notifications, 4);
     expect(prefs.getBool('comment_block_group_spam'), isFalse);
     expect(prefs.containsKey('comment_preload'), isFalse);
     expect(prefs.containsKey('comment_initial_pages'), isFalse);
@@ -1028,6 +1042,16 @@ void main() {
     // 乙 → 甲 的回复目标（非 OP 回复）。
     expect(find.text('甲').last, findsOneWidget);
     expect(find.byIcon(AppGlyph.arrowRightAltRounded), findsOneWidget);
+    // 小说回复比正文多缩进 12，分隔线再多缩进 12。
+    final card = find.byKey(const ValueKey('novel-comment-$_parentId'));
+    final divider = find.descendant(of: card, matching: find.byType(Divider));
+    final left = tester.getTopLeft(find.text('评论正文')).dx;
+    final avatars = find.descendant(
+      of: card,
+      matching: find.byType(AccountAvatar),
+    );
+    expect(tester.getTopLeft(avatars.at(1)).dx, closeTo(left + 12, 0.01));
+    expect(tester.getTopLeft(divider.first).dx, closeTo(left + 24, 0.01));
     // 已加载 3/4 → 加载更多入口。
     expect(find.text('加载更多回复 (3/4)'), findsOneWidget);
     await tester.tap(find.text('加载更多回复 (3/4)'));

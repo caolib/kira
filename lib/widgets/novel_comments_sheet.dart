@@ -10,8 +10,6 @@ import '../api/novel/novel_api.dart' show novelErrorMessage;
 import '../l10n/app_localizations.dart';
 import '../models/novel.dart';
 import '../models/user_manager.dart';
-import '../pages/chapter_comments_sheet.dart'
-    show CommentFontScaler, CommentSettingsPanel, buildCommentBodyStyle;
 import '../providers/app_providers.dart';
 import '../providers/novel_providers.dart';
 import '../providers/settings_providers.dart';
@@ -30,8 +28,12 @@ import '../utils/toast.dart';
 import 'account_avatar.dart';
 import 'app_loading_indicator.dart';
 import 'app_sheet.dart';
+import 'comment_action_menu.dart';
 import 'comment_block_dialog.dart';
+import 'comment_replies.dart';
+import 'comment_settings_panel.dart';
 import 'comment_skeleton.dart';
+import 'comment_text_style.dart';
 import 'error_retry_view.dart';
 import 'expandable_comment_text.dart';
 import 'fab_frame.dart';
@@ -579,28 +581,23 @@ class _NovelCommentsSheetState extends ConsumerState<NovelCommentsSheet> {
   // ── Settings ───────────────────────────────────────────────────────────
 
   Future<void> _showSettings() async {
-    await showAppSheet<void>(
-      context,
-      title: AppLocalizations.of(context)!.comicCommentSettingsTooltip,
-      avoidKeyboard: true,
-      child: CommentSettingsPanel(
-        isChapterComments: false,
-        useCompactLayout: false,
-        showUserAvatar: _settings.showAvatar,
-        showUserName: _settings.showUserName,
-        showCommentTime: _settings.showTime,
-        commentFontScale: _settings.fontScale,
-        commentPreload: false,
-        commentInitialPages: 2,
-        onLayoutChanged: (_) {},
-        onShowAvatarChanged: _settings.setShowAvatar,
-        onShowUserNameChanged: _settings.setShowUserName,
-        onShowCommentTimeChanged: _settings.setShowTime,
-        onFontScaleChanged: _settings.setFontScale,
-        onPreloadChanged: (_) {},
-        onInitialPagesChanged: (_) {},
-      ),
-    );
+    await CommentSettingsPanel(
+      isChapterComments: false,
+      useCompactLayout: false,
+      showUserAvatar: _settings.showAvatar,
+      showUserName: _settings.showUserName,
+      showCommentTime: _settings.showTime,
+      commentFontScale: _settings.fontScale,
+      commentPreload: false,
+      commentInitialPages: 2,
+      onLayoutChanged: (_) {},
+      onShowAvatarChanged: _settings.setShowAvatar,
+      onShowUserNameChanged: _settings.setShowUserName,
+      onShowCommentTimeChanged: _settings.setShowTime,
+      onFontScaleChanged: _settings.setFontScale,
+      onPreloadChanged: (_) {},
+      onInitialPagesChanged: (_) {},
+    ).show(context, excludeSemantics: false);
   }
 
   @override
