@@ -23,6 +23,7 @@ import '../utils/reading_history.dart';
 import '../utils/settings_reload.dart';
 import '../utils/toast.dart';
 import '../widgets/app_back_button.dart';
+import '../widgets/app_expansion_arrow.dart';
 import '../widgets/app_loading_indicator.dart';
 import '../widgets/setting_search_target.dart';
 import '../widgets/warning_banner.dart';
@@ -456,6 +457,7 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
                                 trailing: Icon(section.category.icon),
                               )
                             : ExpansionTile(
+                                trailing: const AppExpansionArrow(),
                                 shape: const Border(),
                                 collapsedShape: const Border(),
                                 leading: Icon(section.category.icon),

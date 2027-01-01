@@ -36,8 +36,6 @@ extension _NetworkNodesSection on _NetworkPageState {
         trailing: SettingAnchor(
           id: 'network.networkSelectionMode',
           child: SelectTile<NetworkSelectionMode>(
-            arrowIcon: AppGlyph.expand,
-            checkIcon: AppGlyph.check,
             value: _user.networkSelectionMode,
             items: [
               SelectItem(NetworkSelectionMode.route, l10n.networkModeRoute),
@@ -85,8 +83,6 @@ extension _NetworkNodesSection on _NetworkPageState {
                     child: ListTile(
                       title: Text(l10n.networkAutoTestInterval),
                       trailing: SelectTile<int>(
-                        arrowIcon: AppGlyph.expand,
-                        checkIcon: AppGlyph.check,
                         value: _user.network.autoTestIntervalHours,
                         items: [
                           for (final hours

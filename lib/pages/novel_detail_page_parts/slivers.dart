@@ -197,7 +197,6 @@ extension _NovelDetailSliversPart on _NovelDetailPageState {
       else if (_volumesFailed && _volumes.isEmpty)
         SliverToBoxAdapter(
           child: ErrorRetryView(
-            icon: AppGlyph.cloudOff,
             message: novelErrorMessage(
               _volumesError,
               fallback: l10n.novelVolumesFailed,

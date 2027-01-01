@@ -407,7 +407,6 @@ class _SearchTabState extends State<_SearchTab>
                           _buildHotKeywords(l10n, cs, hp),
                         if (_keywordsFailed)
                           SliverErrorRetryView(
-                            icon: AppGlyph.cloudOff,
                             message: _keywordsError == null
                                 ? null
                                 : NetworkError.message(_keywordsError!),
@@ -416,7 +415,6 @@ class _SearchTabState extends State<_SearchTab>
                       ],
                       if (!_idle && !_searching && _searchFailed)
                         SliverErrorRetryView(
-                          icon: AppGlyph.cloudOff,
                           message: _searchError == null
                               ? l10n.searchRequestFailed
                               : NetworkError.message(_searchError!),

@@ -12,6 +12,7 @@ import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/reader/reader_image_viewer.dart';
 import 'package:kira/pages/reader/reader_long_press_zoom.dart';
 import 'package:kira/pages/reader_page.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/bookmark_store.dart';
 import 'package:kira/utils/reading_history.dart';
@@ -299,7 +300,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('reader-mode-card')),
-        matching: find.byIcon(Icons.check),
+        matching: find.byIcon(AppGlyph.check),
       ),
       findsNothing,
     );
@@ -358,7 +359,7 @@ void main() {
         final button = find.widgetWithText(TextButton, label);
         final check = find.descendant(
           of: button,
-          matching: find.byIcon(Icons.check),
+          matching: find.byIcon(AppGlyph.check),
         );
         expect(IconTheme.of(tester.element(check)).color, ink.onSolid);
         expect(
@@ -505,14 +506,14 @@ void main() {
       wakeRequests.clear();
       tester
           .widget<IconButton>(
-            find.widgetWithIcon(IconButton, Icons.play_circle_outline),
+            find.widgetWithIcon(IconButton, AppGlyph.playCircle),
           )
           .onPressed!();
       await tester.pump();
       expect(find.byTooltip('暂停自动滚动'), findsOneWidget);
       tester
           .widget<IconButton>(
-            find.widgetWithIcon(IconButton, Icons.pause_circle_filled),
+            find.widgetWithIcon(IconButton, AppGlyph.pauseCircleFilled),
           )
           .onPressed!();
       await tester.pumpAndSettle();
@@ -569,7 +570,7 @@ void main() {
         find.byTooltip('开启自动滚动'),
         showAgain ? findsOneWidget : findsNothing,
       );
-      expect(find.byIcon(Icons.pause_circle_filled), findsNothing);
+      expect(find.byIcon(AppGlyph.pauseCircleFilled), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }

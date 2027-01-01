@@ -27,7 +27,6 @@ extension _NovelCommentsViewPart on _NovelCommentsSheetState {
               )
             else if (_comments.error != null && _comments.items.isEmpty)
               SliverErrorRetryView(
-                icon: AppGlyph.cloudOff,
                 message: _errorMessage(
                   _comments.error,
                   l10n.novelCommentsFailed,

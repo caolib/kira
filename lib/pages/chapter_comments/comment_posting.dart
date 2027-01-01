@@ -309,7 +309,6 @@ extension _ChapterCommentPosting on _ChapterCommentsSheetState {
   Future<void> _showCommentSettings() async {
     await showAppSheet<void>(
       context,
-      closeIcon: AppGlyph.close,
       title: AppLocalizations.of(context)!.commentSettingsTitle,
       avoidKeyboard: true,
       child: ExcludeSemantics(

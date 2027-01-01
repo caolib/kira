@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/ink_heading.dart';
@@ -115,8 +116,8 @@ void main() {
           width: 300,
           child: AppSheetHeader(
             title: '长标题长标题长标题',
-            leading: Icon(Icons.arrow_back),
-            trailingActions: [Icon(Icons.settings), Icon(Icons.share)],
+            leading: Icon(AppGlyph.back),
+            trailingActions: [Icon(AppGlyph.gear), Icon(Icons.share)],
           ),
         ),
         theme: InkTheme.apply(ThemeData.light()),
@@ -126,13 +127,13 @@ void main() {
     final title = tester.getRect(find.text('长标题长标题长标题'));
     expect(
       title.left,
-      greaterThanOrEqualTo(tester.getRect(find.byIcon(Icons.arrow_back)).right),
+      greaterThanOrEqualTo(tester.getRect(find.byIcon(AppGlyph.back)).right),
     );
     expect(
       title.right,
-      lessThanOrEqualTo(tester.getRect(find.byIcon(Icons.settings)).left),
+      lessThanOrEqualTo(tester.getRect(find.byIcon(AppGlyph.gear)).left),
     );
-    expect(find.byIcon(Icons.close), findsOneWidget);
+    expect(find.byIcon(AppGlyph.close), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

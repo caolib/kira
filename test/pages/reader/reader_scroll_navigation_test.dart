@@ -11,6 +11,7 @@ import 'package:kira/models/chapter.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/reader/reader_image_viewer.dart';
 import 'package:kira/pages/reader_page.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/bookmark_store.dart';
 import 'package:kira/utils/reading_history.dart';
 import 'package:kira/widgets/app_loading_indicator.dart';
@@ -315,10 +316,12 @@ void main() {
       final manga = await openOnlineChapter(tester);
       final refresh = Completer<ChapterDetail>();
       manga.pending[('ch10', true)] = refresh;
-      await tester.tap(find.widgetWithIcon(IconButton, Icons.refresh));
+      await tester.tap(find.widgetWithIcon(IconButton, AppGlyph.refresh));
       await tester.pump();
       expect(manga.requestedChapters, ['ch10', 'ch10']);
-      await tester.tap(find.widgetWithIcon(IconButton, Icons.skip_next));
+      await tester.tap(
+        find.widgetWithIcon(IconButton, AppGlyph.skipNextRounded),
+      );
       await tester.pumpAndSettle();
       expect(find.text('ch11'), findsOneWidget);
       if (fail) {
@@ -336,16 +339,18 @@ void main() {
             .estimatedChildCount,
         4,
       );
-      await tester.tap(find.byIcon(Icons.bookmark_border));
+      await tester.tap(find.byIcon(AppGlyph.bookmarks));
       await tester.pumpAndSettle();
       final bookmark = BookmarkStore().bookmarks.single;
       expect(bookmark.chapterUuid, 'ch11');
       expect(bookmark.chapterName, 'ch11');
       expect(bookmark.page, 1);
-      await tester.tap(find.widgetWithIcon(IconButton, Icons.skip_next));
+      await tester.tap(
+        find.widgetWithIcon(IconButton, AppGlyph.skipNextRounded),
+      );
       await tester.pumpAndSettle();
       expect(manga.requestedChapters.last, 'ch12');
-      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.tap(find.byIcon(AppGlyph.back));
       await tester.pumpAndSettle();
       await ReadingHistory.flush();
       final record = await ReadingHistory.get('reader-scroll-test');
@@ -359,7 +364,7 @@ void main() {
     final manga = await openOnlineChapter(tester);
     final refresh = Completer<ChapterDetail>();
     manga.pending[('ch10', true)] = refresh;
-    await tester.tap(find.widgetWithIcon(IconButton, Icons.refresh));
+    await tester.tap(find.widgetWithIcon(IconButton, AppGlyph.refresh));
     await tester.pump();
     final controller = tester
         .widget<PageView>(find.byType(PageView))
@@ -377,7 +382,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ch10'), findsOneWidget);
     expect(controller.page, 2);
-    expect(find.widgetWithIcon(IconButton, Icons.refresh), findsOneWidget);
+    expect(find.widgetWithIcon(IconButton, AppGlyph.refresh), findsOneWidget);
     await ReadingHistory.flush();
     final record = await ReadingHistory.get('reader-scroll-test');
     expect(record?.chapterUuid, 'ch10');
@@ -395,7 +400,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
     manga.chapters['ch10'] = _chapter('ch10', next: 'ch12', pages: 5);
-    await tester.tap(find.widgetWithIcon(IconButton, Icons.refresh));
+    await tester.tap(find.widgetWithIcon(IconButton, AppGlyph.refresh));
     await tester.pumpAndSettle();
     expect(manga.requestedChapters.last, 'ch10');
     append.complete(_chapter('ch11', next: 'ch12', pages: 4));
@@ -407,7 +412,7 @@ void main() {
           .estimatedChildCount,
       5,
     );
-    await tester.tap(find.widgetWithIcon(IconButton, Icons.skip_next));
+    await tester.tap(find.widgetWithIcon(IconButton, AppGlyph.skipNextRounded));
     await tester.pumpAndSettle();
     expect(manga.requestedChapters.last, 'ch12');
   });

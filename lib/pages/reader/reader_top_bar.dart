@@ -49,7 +49,7 @@ class _ReaderTopBar extends StatelessWidget {
                   children: [
                     IconButton(
                       icon: const Icon(
-                        Icons.arrow_back,
+                        AppGlyph.back,
                         color: ReaderChrome.onSurface,
                       ),
                       tooltip: MaterialLocalizations.of(
@@ -71,7 +71,7 @@ class _ReaderTopBar extends StatelessWidget {
                     if (onEditTapRegions != null)
                       IconButton(
                         icon: const Icon(
-                          Icons.touch_app_outlined,
+                          AppGlyph.tap,
                           color: ReaderChrome.onSurface,
                         ),
                         tooltip: AppLocalizations.of(
@@ -91,7 +91,7 @@ class _ReaderTopBar extends StatelessWidget {
                                 ),
                               )
                             : const Icon(
-                                Icons.refresh,
+                                AppGlyph.refresh,
                                 color: ReaderChrome.onSurface,
                               ),
                         tooltip: AppLocalizations.of(context)!.readerRefresh,
@@ -100,7 +100,9 @@ class _ReaderTopBar extends StatelessWidget {
                     if (onToggleBookmark != null)
                       IconButton(
                         icon: Icon(
-                          isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                          isBookmarked
+                              ? AppGlyph.bookmarkFilled
+                              : AppGlyph.bookmarks,
                           color: isBookmarked
                               ? Colors.amberAccent
                               : ReaderChrome.onSurface,

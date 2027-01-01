@@ -8,6 +8,7 @@ import '../../l10n/app_localizations.dart';
 import '../../models/novel_dialogue_style.dart';
 import '../../models/novel_reader_settings.dart';
 import '../../models/novel_reader_status_settings.dart';
+import '../../theme/app_glyph.dart';
 import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
@@ -172,12 +173,12 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
               segments: [
                 ButtonSegment(
                   value: NovelReaderMode.scroll,
-                  icon: const Icon(Icons.view_day),
+                  icon: const Icon(AppGlyph.viewAgendaOutlined),
                   label: Text(l10n.readerScrollMode),
                 ),
                 ButtonSegment(
                   value: NovelReaderMode.paged,
-                  icon: const Icon(Icons.auto_stories),
+                  icon: const Icon(AppGlyph.openBook),
                   label: Text(l10n.readerPageMode),
                 ),
               ],
@@ -190,11 +191,11 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
               child: ListTile(
                 key: const ValueKey('novel-theme-settings-entry'),
                 contentPadding: EdgeInsets.zero,
-                leading: _cardIcon(Icons.palette_outlined),
+                leading: _cardIcon(AppGlyph.appearance),
                 minLeadingWidth: AppIconSize.lg,
                 horizontalTitleGap: AppSpacing.sm,
                 title: Text(l10n.novelReaderTheme),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const Icon(AppGlyph.more),
                 onTap: _openThemeSettings,
               ),
             ),
@@ -204,11 +205,11 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
                 child: ListTile(
                   key: const ValueKey('novel-tts-settings-entry'),
                   contentPadding: EdgeInsets.zero,
-                  leading: _cardIcon(Icons.headphones_outlined),
+                  leading: _cardIcon(AppGlyph.headphones),
                   minLeadingWidth: AppIconSize.lg,
                   horizontalTitleGap: AppSpacing.sm,
                   title: Text(l10n.novelTtsSettings),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const Icon(AppGlyph.more),
                   onTap: () => unawaited(widget.onOpenTtsSettings!()),
                 ),
               ),
@@ -218,7 +219,7 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
               key: const ValueKey('novel-typography-card'),
               title: l10n.novelReaderTypography,
               titleStyle: tt.bodyLarge,
-              icon: Icons.text_fields_outlined,
+              icon: AppGlyph.textFields,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -327,7 +328,7 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
               children: [
                 CollapsibleSwitchTile(
                   title: l10n.novelReaderFocusMode,
-                  leading: _cardIcon(Icons.center_focus_strong_outlined),
+                  leading: _cardIcon(AppGlyph.focus),
                   switchKey: const ValueKey('novel-focus-mode'),
                   expandKey: const ValueKey('novel-focus-details-toggle'),
                   adaptive: true,
@@ -409,7 +410,7 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
               key: const ValueKey('novel-page-turn-settings'),
               title: l10n.readerPageSection,
               titleStyle: tt.bodyLarge,
-              icon: Icons.auto_stories_outlined,
+              icon: AppGlyph.openBook,
               child: Column(
                 children: [
                   if (AppPlatform.supportsReaderVolumeKeys)
@@ -450,7 +451,7 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
               child: SwitchListTile.adaptive(
                 key: const ValueKey('novel-keep-screen-on'),
                 contentPadding: EdgeInsets.zero,
-                secondary: _cardIcon(Icons.lightbulb_outline),
+                secondary: _cardIcon(AppGlyph.lightbulbOutline),
                 title: Text(l10n.novelReaderKeepScreenOn),
                 value: _settings.keepScreenOn,
                 onChanged: (value) =>
@@ -461,7 +462,7 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
           const SizedBox(height: AppSpacing.sm),
           ReaderStatusSettingsSection(
             prefs: NovelReaderStatusSettings(),
-            leading: _cardIcon(Icons.widgets_outlined),
+            leading: _cardIcon(AppGlyph.dashboardOutlined),
             onChanged: () => widget.onChanged(_settings),
           ),
         ],
@@ -759,8 +760,13 @@ class _ColorField extends StatelessWidget {
           },
           enableShadesSelection: false,
           showColorCode: true,
+          selectedColorIcon: AppGlyph.check,
+          copyPasteBehavior: const ColorPickerCopyPasteBehavior(
+            copyIcon: AppGlyph.copyText,
+          ),
           colorCodeHasColor: true,
           showEditIconButton: true,
+          editIcon: AppGlyph.editOutlined,
           wheelDiameter: (MediaQuery.sizeOf(context).width - AppSpacing.lg * 4)
               .clamp(120.0, 220.0)
               .toDouble(),

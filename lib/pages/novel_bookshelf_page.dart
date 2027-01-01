@@ -599,7 +599,6 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     final cs = Theme.of(context).colorScheme;
     final confirmed = await showAppSheet<bool>(
       context,
-      closeIcon: AppGlyph.close,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -861,7 +860,6 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
                       )
                     else if (loadError != null && _items.isEmpty)
                       SliverErrorRetryView(
-                        icon: AppGlyph.cloudOff,
                         message: loadError.isEmpty
                             ? l10n.refreshFailed
                             : l10n.refreshFailedDetail(loadError),

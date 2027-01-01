@@ -23,8 +23,6 @@ extension _NetworkProxySection on _NetworkPageState {
               overflow: TextOverflow.ellipsis,
             ),
             trailing: SelectTile<NetworkProxyMode>(
-              arrowIcon: AppGlyph.expand,
-              checkIcon: AppGlyph.check,
               value: mode,
               items: [
                 SelectItem(NetworkProxyMode.system, l10n.networkProxySystem),

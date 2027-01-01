@@ -904,7 +904,6 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
               else if (_currentItemsEmpty && _loadError != null)
                 SliverFillRemaining(
                   child: ErrorRetryView(
-                    icon: AppGlyph.cloudOff,
                     message: AppLocalizations.of(
                       context,
                     )!.refreshFailedDetail(_loadError!),

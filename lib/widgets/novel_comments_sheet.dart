@@ -580,7 +580,6 @@ class _NovelCommentsSheetState extends ConsumerState<NovelCommentsSheet> {
   Future<void> _showSettings() async {
     await showAppSheet<void>(
       context,
-      closeIcon: AppGlyph.close,
       title: AppLocalizations.of(context)!.comicCommentSettingsTooltip,
       avoidKeyboard: true,
       child: CommentSettingsPanel(
@@ -617,7 +616,6 @@ class _NovelCommentsSheetState extends ConsumerState<NovelCommentsSheet> {
           Column(
             children: [
               AppSheetHeader(
-                closeIcon: AppGlyph.close,
                 title: widget.replyId == null
                     ? l10n.chapterCommentsComment
                     : l10n.novelReplyTitle,

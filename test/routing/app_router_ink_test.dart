@@ -29,6 +29,7 @@ import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/repositories/epub_library.dart';
 import 'package:kira/repositories/novel_repository.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/theme/novel_reader_theme.dart';
 import 'package:kira/theme/reader_chrome.dart';
@@ -191,6 +192,15 @@ void _expectInkPanel(WidgetTester tester, Finder content) {
   );
 }
 
+void _expectTablerIcons(WidgetTester tester, Finder scope) {
+  final icons = tester
+      .widgetList<Icon>(find.descendant(of: scope, matching: find.byType(Icon)))
+      .map((icon) => icon.icon)
+      .whereType<IconData>();
+  expect(icons, isNotEmpty);
+  expect(icons.map((icon) => icon.fontFamily), everyElement('KiraTabler'));
+}
+
 void _expectOriginal(WidgetTester tester, Finder finder) {
   final context = tester.element(finder);
   expect(InkTheme.maybeOf(context), isNull);
@@ -255,6 +265,7 @@ void main() {
     expect(settings, findsOneWidget);
     await tester.pumpAndSettle();
     _expectOriginal(tester, find.byType(ReaderPage));
+    _expectTablerIcons(tester, find.byType(ReaderPage));
     expect(
       tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
       ReaderChrome.surface,
@@ -293,6 +304,7 @@ void main() {
       await tester.pumpAndSettle();
       final page = find.byType(NovelReaderPage);
       _expectOriginal(tester, page);
+      _expectTablerIcons(tester, page);
       final reader = tester.widget<NovelReaderPage>(page);
       expect(reader.resume, epub);
       expect(reader.noDetailBelow, epub);
@@ -348,6 +360,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('novel-reader-settings')));
       await tester.pumpAndSettle();
       _expectInkPanel(tester, find.byType(NovelReaderSettingsSheet));
+      _expectTablerIcons(tester, find.byType(NovelReaderSettingsSheet));
       await tester.tap(
         find.byKey(const ValueKey('novel-theme-settings-entry')),
       );
@@ -381,7 +394,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     _expectOriginal(tester, find.byType(ReaderImageViewer));
-    await tester.tap(find.byIcon(Icons.settings));
+    await tester.tap(find.byIcon(AppGlyph.gear));
     await tester.pumpAndSettle();
     _expectInkPanel(tester, find.byType(AppSheet));
     _expectOriginal(tester, find.byType(ReaderImageViewer));
@@ -412,7 +425,7 @@ void main() {
     final ink = InkTheme.maybeOf(tester.element(menu))!;
     expect(ink.paper, Colors.white);
     expect(
-      tester.widget<Icon>(find.byIcon(Icons.bookmark).last).color,
+      tester.widget<Icon>(find.byIcon(AppGlyph.bookmarkFilled).last).color,
       ink.ink,
     );
     await tester.pumpWidget(const SizedBox.shrink());
@@ -432,6 +445,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('novel-reader-settings')));
     await tester.pumpAndSettle();
     _expectOriginal(tester, find.byType(NovelReaderSettingsSheet));
+    _expectTablerIcons(tester, find.byType(NovelReaderSettingsSheet));
     expect(find.byType(InkHeading), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });

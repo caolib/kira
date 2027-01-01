@@ -319,8 +319,13 @@ class _AppearancePageState extends State<AppearancePage>
           },
           enableShadesSelection: false,
           showColorCode: true,
+          selectedColorIcon: AppGlyph.check,
+          copyPasteBehavior: const ColorPickerCopyPasteBehavior(
+            copyIcon: AppGlyph.copyText,
+          ),
           colorCodeHasColor: true,
           showEditIconButton: true,
+          editIcon: AppGlyph.editOutlined,
           wheelDiameter: 220,
           wheelWidth: 20,
           wheelSquareBorderRadius: 12,
@@ -369,8 +374,6 @@ class _AppearancePageState extends State<AppearancePage>
           leading: Icon(AppGlyph.textFields, color: cs.onSurfaceVariant),
           title: Text(l10n.appearanceBottomNavLabelMode),
           trailing: SelectTile<BottomNavLabelMode>(
-            arrowIcon: AppGlyph.expand,
-            checkIcon: AppGlyph.check,
             wrapPillLabel: ink != null,
             value: _user.bottomNavLabelMode,
             items: [
@@ -577,8 +580,6 @@ class _AppearancePageState extends State<AppearancePage>
               leading: const Icon(AppGlyph.monitorHeartOutlined),
               title: Text(l10n.appearanceRefreshRateTitle),
               trailing: SelectTile<int>(
-                arrowIcon: AppGlyph.expand,
-                checkIcon: AppGlyph.check,
                 wrapPillLabel: ink != null,
                 value: _user.displayModeRefreshRate,
                 items: [
@@ -635,8 +636,6 @@ class _AppearancePageState extends State<AppearancePage>
                 leading: const Icon(AppGlyph.styleOutlined),
                 title: Text(l10n.appearanceInterfaceStyle),
                 trailing: SelectTile<InterfaceStyle>(
-                  arrowIcon: AppGlyph.expand,
-                  checkIcon: AppGlyph.check,
                   value: _user.theme.interfaceStyle,
                   menuMaxCharacters: 4,
                   items: [
@@ -665,8 +664,6 @@ class _AppearancePageState extends State<AppearancePage>
                   onChanged: _user.setThemeMode,
                 )
               : SelectTile<ThemeMode>(
-                  arrowIcon: AppGlyph.expand,
-                  checkIcon: AppGlyph.check,
                   value: _user.themeMode,
                   items: modes,
                   onChanged: (v) => _user.setThemeMode(v),

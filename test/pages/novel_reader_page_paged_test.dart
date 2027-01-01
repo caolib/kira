@@ -24,6 +24,7 @@ import 'package:kira/pages/novel_reader_page.dart';
 import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/repositories/epub_library.dart';
 import 'package:kira/repositories/novel_repository.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/novel_reader_theme.dart';
 import 'package:kira/utils/novel_bookmark_store.dart';
 import 'package:kira/utils/novel_reading_store.dart';
@@ -513,7 +514,7 @@ Future<void> _openSettings(WidgetTester tester) async {
 Future<void> _tapSheetSwitch(WidgetTester tester, String key) async {
   final expand = find.descendant(
     of: find.byKey(const ValueKey('novel-page-turn-settings')),
-    matching: find.byIcon(Icons.expand_more),
+    matching: find.byIcon(AppGlyph.expand),
   );
   if (expand.evaluate().isNotEmpty) {
     await tester.ensureVisible(expand);

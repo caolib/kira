@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../models/reader_settings.dart';
 import '../models/reader_status_prefs.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -104,7 +105,7 @@ class _ReaderStatusSettingsSectionState
           index: index,
           child: const SizedBox.square(
             dimension: 48,
-            child: Icon(Icons.drag_handle, size: AppIconSize.md),
+            child: Icon(AppGlyph.dragHandle, size: AppIconSize.md),
           ),
         ),
         Expanded(
@@ -166,12 +167,12 @@ class _ReaderStatusSettingsSectionState
       l10n.readerStatusOverlayBottomLeft,
     ];
     const positionIcons = [
-      Icons.north_west,
-      Icons.north,
-      Icons.north_east,
-      Icons.south_east,
-      Icons.south,
-      Icons.south_west,
+      AppGlyph.arrowUpLeft,
+      AppGlyph.arrowUp,
+      AppGlyph.arrowUpRight,
+      AppGlyph.arrowDownRight,
+      AppGlyph.arrowDown,
+      AppGlyph.arrowDownLeft,
     ];
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -354,6 +355,10 @@ class _ReaderStatusSettingsSectionState
             },
             enableShadesSelection: false,
             showColorCode: true,
+            selectedColorIcon: AppGlyph.check,
+            copyPasteBehavior: const ColorPickerCopyPasteBehavior(
+              copyIcon: AppGlyph.copyText,
+            ),
             colorCodeHasColor: true,
             wheelDiameter: 220,
             wheelWidth: AppSpacing.xl,

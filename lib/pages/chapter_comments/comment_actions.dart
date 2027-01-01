@@ -18,7 +18,6 @@ extension _ChapterCommentActions on _ChapterCommentsSheetState {
 
     await showAppSheet<void>(
       context,
-      closeIcon: AppGlyph.close,
       title: l10n.chapterCommentsComment,
       child: Builder(
         builder: (sheetContext) {

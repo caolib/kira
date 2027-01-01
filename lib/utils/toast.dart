@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
+import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_shadows.dart';
 import '../theme/app_spacing.dart';
@@ -138,9 +139,7 @@ class _ToastWidgetState extends State<_ToastWidget>
     final iconColor = ink == null
         ? fg
         : (widget.isError ? ink.danger : ink.success);
-    final icon = widget.isError
-        ? Icons.error_outline
-        : Icons.check_circle_outline;
+    final icon = widget.isError ? AppGlyph.errorOutline : AppGlyph.checkCircle;
     final media = MediaQuery.of(context);
     final textScale = media.textScaler.scale(14).clamp(14.0, 20.0);
 

@@ -316,7 +316,6 @@ class _AiConfigPageState extends State<AiConfigPage> {
     await showAppSheet<void>(
       context,
       title: l10n.aiConfigSessionHistory,
-      closeIcon: AppGlyph.close,
       child: StatefulBuilder(
         builder: (ctx, setLocal) {
           final cs = Theme.of(ctx).colorScheme;
@@ -456,7 +455,6 @@ class _AiConfigPageState extends State<AiConfigPage> {
     await showAppSheet<void>(
       context,
       title: l10n.chapterCommentsSwitchModel,
-      closeIcon: AppGlyph.close,
       child: Builder(
         builder: (ctx) {
           final cs = Theme.of(ctx).colorScheme;

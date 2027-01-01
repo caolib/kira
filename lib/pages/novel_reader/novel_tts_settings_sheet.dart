@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../theme/app_glyph.dart';
 import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
@@ -45,7 +46,7 @@ class _NovelTtsSettingsSheetState extends State<NovelTtsSettingsSheet> {
   }
 
   static IconData _voiceGenderIcon(bool isFemale) =>
-      isFemale ? Icons.face_3_rounded : Icons.face_6_rounded;
+      isFemale ? AppGlyph.voiceFemale : AppGlyph.voiceMale;
 
   List<SelectItem<String>> _buildVoiceItems(BuildContext context) {
     final femaleColor = _voiceGenderColor(context, true);
@@ -269,9 +270,7 @@ class _NovelTtsSettingsSheetState extends State<NovelTtsSettingsSheet> {
                   )
                 else
                   Icon(
-                    rowPlaying
-                        ? Icons.stop_circle_outlined
-                        : Icons.play_circle_outline,
+                    rowPlaying ? AppGlyph.stopCircle : AppGlyph.playCircle,
                     size: AppIconSize.lg,
                     color: selected ? activeColor : cs.onSurfaceVariant,
                   ),
@@ -323,9 +322,9 @@ class _NovelTtsSettingsSheetState extends State<NovelTtsSettingsSheet> {
                   key: toggleKey,
                   title: l10n.novelTtsPreview,
                   titleStyle: tt.titleSmall,
-                  icon: Icons.headphones_outlined,
+                  icon: AppGlyph.headphones,
                   trailing: Icon(
-                    _previewExpanded ? Icons.expand_less : Icons.expand_more,
+                    _previewExpanded ? AppGlyph.collapse : AppGlyph.expand,
                   ),
                   onTap: toggle,
                 ),
@@ -349,9 +348,7 @@ class _NovelTtsSettingsSheetState extends State<NovelTtsSettingsSheet> {
                       ),
                     ),
                     Icon(
-                      _previewExpanded
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.keyboard_arrow_down_rounded,
+                      _previewExpanded ? AppGlyph.collapse : AppGlyph.expand,
                       color: cs.onSurfaceVariant,
                     ),
                   ],

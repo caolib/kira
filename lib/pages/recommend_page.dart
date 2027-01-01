@@ -7,7 +7,6 @@ import '../api/api_client.dart';
 import '../l10n/app_localizations.dart';
 import '../models/comic.dart' hide Theme;
 import '../routing/app_router.dart';
-import '../theme/app_glyph.dart';
 import '../utils/app_logger.dart';
 import '../utils/network_error.dart';
 import '../utils/screen_layout.dart';
@@ -154,11 +153,7 @@ class _RecommendPageState extends State<RecommendPage> {
           ? BackToTopButton(onPressed: _scrollToTop)
           : null,
       body: _error != null && _comics.isEmpty
-          ? ErrorRetryView(
-              icon: AppGlyph.cloudOff,
-              message: _error,
-              onRetry: _load,
-            )
+          ? ErrorRetryView(message: _error, onRetry: _load)
           : _loading
           ? GridView.builder(
               padding: EdgeInsets.symmetric(horizontal: hp, vertical: 12),

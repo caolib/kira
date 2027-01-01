@@ -395,11 +395,7 @@ class _CopyListError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ErrorRetryView(
-      icon: AppGlyph.cloudOff,
-      message: message,
-      onRetry: onRetry,
-    );
+    return ErrorRetryView(message: message, onRetry: onRetry);
   }
 }
 

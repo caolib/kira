@@ -452,14 +452,20 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
         onSelected: (id) => setState(() => _descriptionBookId = id),
         itemBuilder: (_) => [
           for (final entry in descriptions)
-            CheckedPopupMenuItem<String>(
+            PopupMenuItem<String>(
               key: ValueKey('epub-description-option-${entry.id}'),
               value: entry.id,
-              checked: entry.id == book.id,
-              child: Text(
-                epubVolumeLabel(entry, group, l10n),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+              child: Semantics(
+                checked: entry.id == book.id,
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(entry.id == book.id ? AppGlyph.check : null),
+                  title: Text(
+                    epubVolumeLabel(entry, group, l10n),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ),
             ),
         ],

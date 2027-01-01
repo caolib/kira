@@ -906,6 +906,7 @@ class _BlockwordsEditorState extends State<_BlockwordsEditor> {
               for (var i = 0; i < _words.length; i++)
                 Chip(
                   label: Text(_words[i]),
+                  deleteIcon: const Icon(AppGlyph.close),
                   onDeleted: () => _removeWord(i),
                   visualDensity: VisualDensity.compact,
                 ),

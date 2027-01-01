@@ -31,7 +31,6 @@ Future<void> showDownloadSettingsSheet(
   final searchTarget = targetId ?? SettingSearchScope.targetOf(context);
   return showAppSheet<void>(
     context,
-    closeIcon: AppGlyph.close,
     title: AppLocalizations.of(context)!.downloadSettingsTitle,
     child: SettingSearchScope(
       targetId: searchTarget,

@@ -196,7 +196,6 @@ class _NovelFilterPageState extends ConsumerState<NovelFilterPage> {
                       )
                     else if (_books.items.isEmpty && _books.error != null)
                       SliverErrorRetryView(
-                        icon: AppGlyph.cloudOff,
                         message: novelErrorMessage(_books.error),
                         onRetry: () => unawaited(_books.refresh()),
                       )

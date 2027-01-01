@@ -8,15 +8,23 @@ abstract final class AppGlyph {
   static const accountCircleOutlined = IconData(0xef68, fontFamily: _family);
   static const add = IconData(0xeb0b, fontFamily: _family);
   static const addCommentOutlined = IconData(0xec9a, fontFamily: _family);
+  static const alarm = IconData(0xea04, fontFamily: _family);
+  static const alarmFilled = IconData(0xf709, fontFamily: _family);
   static const altRouteRounded = IconData(0xeb17, fontFamily: _family);
   static const android = IconData(0xec16, fontFamily: _family);
   static const appearance = IconData(0xeb01, fontFamily: _family);
+  static const arrowDown = descending;
+  static const arrowDownLeft = IconData(0xea13, fontFamily: _family);
+  static const arrowDownRight = IconData(0xea15, fontFamily: _family);
   static const arrowDropDown = IconData(0xfb2a, fontFamily: _family);
   static const arrowRightAltRounded = IconData(
     0xea1f,
     fontFamily: _family,
     matchTextDirection: true,
   );
+  static const arrowUp = ascending;
+  static const arrowUpLeft = IconData(0xea22, fontFamily: _family);
+  static const arrowUpRight = IconData(0xea24, fontFamily: _family);
   static const ascending = IconData(0xea25, fontFamily: _family);
   static const autoFixHigh = IconData(0xebcb, fontFamily: _family);
   static const back = IconData(
@@ -25,10 +33,17 @@ abstract final class AppGlyph {
     matchTextDirection: true,
   );
   static const backup = IconData(0xea75, fontFamily: _family);
+  static const batteryCharging = IconData(0xea33, fontFamily: _family);
+  static const batteryEmpty = IconData(0xea34, fontFamily: _family);
+  static const batteryFull = IconData(0xea32, fontFamily: _family);
+  static const batteryHalf = IconData(0xea30, fontFamily: _family);
+  static const batteryHigh = IconData(0xea31, fontFamily: _family);
+  static const batteryLow = IconData(0xea2f, fontFamily: _family);
   static const blockOutlined = IconData(0xea2e, fontFamily: _family);
   static const bolt = IconData(0xea38, fontFamily: _family);
   static const bookmarkAdd = IconData(0xfa60, fontFamily: _family);
   static const bookmarkAdded = IconData(0x103ee, fontFamily: _family);
+  static const bookmarkFilled = chapterMarker;
   static const bookmarks = IconData(0xea3a, fontFamily: _family);
   static const brightnessLowOutlined = IconData(0xeb7d, fontFamily: _family);
   static const brokenCover = IconData(0xecf6, fontFamily: _family);
@@ -39,6 +54,7 @@ abstract final class AppGlyph {
   static const callSplitOutlined = IconData(0xedb5, fontFamily: _family);
   static const campaignOutlined = IconData(0xed61, fontFamily: _family);
   static const caughtUp = checkCircle;
+  static const cellular = IconData(0xeccb, fontFamily: _family);
   static const chapterMarker = IconData(0xfa88, fontFamily: _family);
   static const chatBubble = IconData(0xfecf, fontFamily: _family);
   static const chatBubbleOutline = IconData(0xeaed, fontFamily: _family);
@@ -104,12 +120,14 @@ abstract final class AppGlyph {
   static const filter = IconData(0xeaa5, fontFamily: _family);
   static const finished = IconData(0xebaa, fontFamily: _family);
   static const flagOutlined = IconData(0xeaa6, fontFamily: _family);
+  static const focus = IconData(0xebd3, fontFamily: _family);
   static const folderOpen = IconData(0xfaf7, fontFamily: _family);
   static const folderOutlined = IconData(0xeaad, fontFamily: _family);
   static const fontDownloadOutlined = IconData(0xebc5, fontFamily: _family);
   static const gavelOutlined = IconData(0xef90, fontFamily: _family);
   static const gear = IconData(0xeb20, fontFamily: _family);
   static const gridView = IconData(0xedba, fontFamily: _family);
+  static const headphones = IconData(0xeabd, fontFamily: _family);
   static const heart = IconData(0xeabe, fontFamily: _family);
   static const heartFilled = IconData(0xf67c, fontFamily: _family);
   static const heat = IconData(0xec2c, fontFamily: _family);
@@ -125,6 +143,7 @@ abstract final class AppGlyph {
   static const lanOutlined = IconData(0xeb9d, fontFamily: _family);
   static const laptopMac = IconData(0xeb64, fontFamily: _family);
   static const layersOutlined = IconData(0xeef7, fontFamily: _family);
+  static const layoutColumns = IconData(0xead4, fontFamily: _family);
   static const libraryBooksOutlined = IconData(0xeff2, fontFamily: _family);
   static const lightbulbOutline = IconData(0xea51, fontFamily: _family);
   static const link = IconData(0xeade, fontFamily: _family);
@@ -138,7 +157,9 @@ abstract final class AppGlyph {
     fontFamily: _family,
     matchTextDirection: true,
   );
+  static const maximize = IconData(0xeaea, fontFamily: _family);
   static const mergeOutlined = IconData(0xedaf, fontFamily: _family);
+  static const minimize = IconData(0xeaf1, fontFamily: _family);
   static const monitorHeartOutlined = IconData(0xf0db, fontFamily: _family);
   static const more = IconData(
     0xea61,
@@ -154,13 +175,17 @@ abstract final class AppGlyph {
   static const notifications = IconData(0xea35, fontFamily: _family);
   static const novel = IconData(0xefc5, fontFamily: _family);
   static const novelSelected = IconData(0x10544, fontFamily: _family);
+  static const openBook = comic;
   static const openInNew = IconData(0xea99, fontFamily: _family);
   static const passwordRounded = IconData(0xf4ca, fontFamily: _family);
+  static const pauseCircleFilled = IconData(0x1052e, fontFamily: _family);
   static const pauseCircleOutline = IconData(0x102be, fontFamily: _family);
   static const pauseRounded = IconData(0xed45, fontFamily: _family);
   static const personAddAlt1 = IconData(0xeb4b, fontFamily: _family);
   static const phone = IconData(0xea8a, fontFamily: _family);
   static const play = IconData(0xf691, fontFamily: _family);
+  static const playCircle = IconData(0x102bd, fontFamily: _family);
+  static const playCircleFilled = IconData(0x1052d, fontFamily: _family);
   static const powerSettingsNewRounded = IconData(0xeb0d, fontFamily: _family);
   static const priorityHighRounded = IconData(0xefb4, fontFamily: _family);
   static const profile = IconData(0xeb4d, fontFamily: _family);
@@ -174,11 +199,19 @@ abstract final class AppGlyph {
   static const refresh = IconData(0xeb13, fontFamily: _family);
   static const region = IconData(0xeb54, fontFamily: _family);
   static const removeCircleOutline = IconData(0xea68, fontFamily: _family);
+  static const reply = IconData(
+    0xeb77,
+    fontFamily: _family,
+    matchTextDirection: true,
+  );
   static const reportGmailerrorredRounded = IconData(
     0xecc6,
     fontFamily: _family,
   );
   static const reset = IconData(0xebb4, fontFamily: _family);
+  static const rotateLeft = IconData(0xeb16, fontFamily: _family);
+  static const rotateRight = IconData(0xeb15, fontFamily: _family);
+  static const saveImage = IconData(0xf35f, fontFamily: _family);
   static const saveOutlined = IconData(0xeb62, fontFamily: _family);
   static const scienceOutlined = IconData(0xebd2, fontFamily: _family);
   static const search = IconData(0xfdaa, fontFamily: _family);
@@ -193,8 +226,23 @@ abstract final class AppGlyph {
   static const settingsBrightness = IconData(0xee1a, fontFamily: _family);
   static const share = IconData(0xeb21, fontFamily: _family);
   static const shieldOutlined = IconData(0xeb24, fontFamily: _family);
+  static const skipNextOutlined = IconData(
+    0xed49,
+    fontFamily: _family,
+    matchTextDirection: true,
+  );
   static const skipNextRounded = IconData(
     0xf694,
+    fontFamily: _family,
+    matchTextDirection: true,
+  );
+  static const skipPrevious = IconData(
+    0xf693,
+    fontFamily: _family,
+    matchTextDirection: true,
+  );
+  static const skipPreviousOutlined = IconData(
+    0xed48,
     fontFamily: _family,
     matchTextDirection: true,
   );
@@ -202,6 +250,7 @@ abstract final class AppGlyph {
   static const sort = IconData(0xeb5a, fontFamily: _family);
   static const stats = IconData(0xea59, fontFamily: _family);
   static const stop = IconData(0xf695, fontFamily: _family);
+  static const stopCircle = IconData(0x102bc, fontFamily: _family);
   static const storageRounded = IconData(0xea88, fontFamily: _family);
   static const styleOutlined = IconData(0xf510, fontFamily: _family);
   static const subject = IconData(0xea09, fontFamily: _family);
@@ -211,7 +260,9 @@ abstract final class AppGlyph {
   static const switchSource = IconData(0xedb0, fontFamily: _family);
   static const systemUpdateAlt = IconData(0xf864, fontFamily: _family);
   static const tag = IconData(0x10096, fontFamily: _family);
+  static const tap = IconData(0xef4f, fontFamily: _family);
   static const textFields = IconData(0xf2b1, fontFamily: _family);
+  static const toolbar = IconData(0xead3, fontFamily: _family);
   static const topics = IconData(0xeaae, fontFamily: _family);
   static const unchecked = IconData(0xeb2c, fontFamily: _family);
   static const updated = IconData(0xf7ca, fontFamily: _family);
@@ -220,5 +271,9 @@ abstract final class AppGlyph {
   static const viewList = IconData(0xef40, fontFamily: _family);
   static const visibility = IconData(0xea9a, fontFamily: _family);
   static const visibilityOff = IconData(0xecf0, fontFamily: _family);
+  static const voiceFemale = IconData(0xec86, fontFamily: _family);
+  static const voiceMale = IconData(0xec80, fontFamily: _family);
   static const warning = IconData(0xea06, fontFamily: _family);
+  static const wifi = IconData(0xeb52, fontFamily: _family);
+  static const wifiOff = IconData(0xecfa, fontFamily: _family);
 }

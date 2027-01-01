@@ -742,7 +742,6 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
             (_detailLoading
                 ? const Center(child: AppLoadingIndicator())
                 : ErrorRetryView(
-                    icon: AppGlyph.cloudOff,
                     message: novelErrorMessage(
                       _detailError,
                       fallback: l10n.novelLoadFailed,

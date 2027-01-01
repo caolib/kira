@@ -10,6 +10,7 @@ import 'package:kira/models/chapter.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/reader/reader_long_press_zoom.dart';
 import 'package:kira/pages/reader_page.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/bookmark_store.dart';
 import 'package:kira/utils/double_page_layout.dart';
 import 'package:kira/utils/reading_history.dart';
@@ -302,7 +303,7 @@ void main() {
     await tester.tapAt(const Offset(400, 300));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.tap(find.byIcon(AppGlyph.refresh));
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
@@ -642,7 +643,7 @@ void main() {
     await tester.tapAt(const Offset(400, 300));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.settings));
+    await tester.tap(find.byIcon(AppGlyph.gear));
     await tester.pumpAndSettle();
 
     final modeCard = find.byKey(const ValueKey('reader-mode-card'));

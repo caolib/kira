@@ -9,6 +9,7 @@ import '../../api/novel/novel_api.dart' show novelErrorMessage;
 import '../../l10n/app_localizations.dart';
 import '../../models/novel.dart';
 import '../../models/user_manager.dart';
+import '../../theme/app_glyph.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/ink_theme.dart';
 import '../../theme/reader_chrome.dart';
@@ -233,12 +234,12 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
                         segments: [
                           ButtonSegment(
                             value: false,
-                            icon: const Icon(Icons.view_day),
+                            icon: const Icon(AppGlyph.viewAgendaOutlined),
                             label: Text(l10n.readerScrollMode),
                           ),
                           ButtonSegment(
                             value: true,
-                            icon: const Icon(Icons.auto_stories),
+                            icon: const Icon(AppGlyph.openBook),
                             label: Text(l10n.readerPageMode),
                           ),
                         ],
@@ -255,17 +256,17 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
                         segments: [
                           ButtonSegment(
                             value: 0,
-                            icon: const Icon(Icons.arrow_forward),
+                            icon: const Icon(AppGlyph.arrowRightAltRounded),
                             label: Text(l10n.readerLeftToRight),
                           ),
                           ButtonSegment(
                             value: 1,
-                            icon: const Icon(Icons.arrow_back),
+                            icon: const Icon(AppGlyph.back),
                             label: Text(l10n.readerRightToLeft),
                           ),
                           ButtonSegment(
                             value: 2,
-                            icon: const Icon(Icons.arrow_downward),
+                            icon: const Icon(AppGlyph.arrowDown),
                             label: Text(l10n.readerTopToBottom),
                           ),
                         ],
@@ -611,7 +612,7 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
                                     color: ReaderChrome.onSurface,
                                     onPressed: () =>
                                         Navigator.of(context).pop(),
-                                    icon: const Icon(Icons.arrow_back),
+                                    icon: const Icon(AppGlyph.back),
                                   ),
                                   const SizedBox(width: AppSpacing.sm),
                                   Expanded(
@@ -631,7 +632,7 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
                                     tooltip: l10n.readerSettingsTitle,
                                     color: ReaderChrome.onSurface,
                                     onPressed: _showSettings,
-                                    icon: const Icon(Icons.settings_outlined),
+                                    icon: const Icon(AppGlyph.gear),
                                   ),
                                 ],
                               ),
@@ -712,7 +713,7 @@ class _IllustrationImageState extends State<_IllustrationImage> {
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: ErrorRetryView(
-        icon: Icons.broken_image_outlined,
+        icon: AppGlyph.brokenCover,
         message: error == null
             ? l10n.novelReaderImageFailed
             : '${l10n.novelReaderImageFailed}：${novelErrorMessage(error)}',

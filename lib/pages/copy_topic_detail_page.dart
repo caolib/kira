@@ -9,7 +9,6 @@ import '../models/comic.dart' hide Theme;
 import '../providers/repository_providers.dart';
 import '../repositories/copy_topic_repository.dart';
 import '../routing/app_router.dart';
-import '../theme/app_glyph.dart';
 import '../utils/app_logger.dart';
 import '../utils/network_error.dart';
 import '../utils/screen_layout.dart';
@@ -250,11 +249,7 @@ class _CopyTopicDetailPageState extends ConsumerState<CopyTopicDetailPage> {
         if (_error != null && _topic == null && _comics.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
-            child: ErrorRetryView(
-              icon: AppGlyph.cloudOff,
-              message: _error,
-              onRetry: _load,
-            ),
+            child: ErrorRetryView(message: _error, onRetry: _load),
           )
         else ...[
           if (_topic != null)

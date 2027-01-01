@@ -206,8 +206,6 @@ class _UnifiedDownloadQueueViewState extends State<_UnifiedDownloadQueueView>
               fit: BoxFit.scaleDown,
               alignment: AlignmentDirectional.centerStart,
               child: SelectTile<_QueueFilter>(
-                arrowIcon: AppGlyph.expand,
-                checkIcon: AppGlyph.check,
                 key: const ValueKey('download_queue_filter'),
                 value: _filter,
                 items: [

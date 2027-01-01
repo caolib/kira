@@ -500,7 +500,6 @@ class _NovelSearchTabState extends ConsumerState<NovelSearchTab>
                         )
                       else if (_visibleFailed)
                         SliverErrorRetryView(
-                          icon: AppGlyph.cloudOff,
                           message: novelErrorMessage(
                             _idle ? _books.error : _results.error,
                             fallback: _idle

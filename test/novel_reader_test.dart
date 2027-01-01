@@ -25,6 +25,7 @@ import 'package:kira/pages/novel_reader_page.dart';
 import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/repositories/novel_reader_source.dart';
 import 'package:kira/repositories/novel_repository.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/novel_reader_theme.dart';
 import 'package:kira/theme/reader_chrome.dart';
 import 'package:kira/utils/app_logger.dart';
@@ -1492,7 +1493,7 @@ void main() {
           final icon = tester.widget<Icon>(iconFinder);
           expect(
             icon.icon,
-            bookmarked ? Icons.bookmark : Icons.bookmark_border,
+            bookmarked ? AppGlyph.bookmarkFilled : AppGlyph.bookmarks,
           );
           expect(
             icon.color ?? IconTheme.of(tester.element(iconFinder)).color,
@@ -2415,7 +2416,7 @@ void main() {
             ),
           )
           .icon,
-      Icons.settings_outlined,
+      AppGlyph.gear,
     );
     await _slideTo(tester, 100);
     expect(_location(tester).anchor.entryIndex, 1);

@@ -8,6 +8,7 @@ import 'package:kira/models/novel_reader_status_settings.dart';
 import 'package:kira/models/reader_settings.dart';
 import 'package:kira/pages/novel_reader/novel_reader_dialogue.dart';
 import 'package:kira/pages/novel_reader/novel_reader_settings_sheet.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/app_icon_sizes.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/theme/novel_reader_theme.dart';
@@ -16,6 +17,7 @@ import 'package:kira/widgets/collapsible_content.dart';
 import 'package:kira/widgets/ink_heading.dart';
 import 'package:kira/widgets/reader_settings_fold.dart';
 import 'package:kira/widgets/reader_status_settings.dart';
+import 'package:kira/widgets/section_header.dart';
 import 'package:kira/widgets/select_tile.dart';
 import 'package:kira/widgets/settings_section.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -73,14 +75,16 @@ Future<void> _mount(
   await tester.pumpAndSettle();
 }
 
+Finder _expandArrow(Finder fold) => find.descendant(
+  of: find.descendant(of: fold, matching: find.byType(SectionHeader)),
+  matching: find.byIcon(AppGlyph.expand),
+);
+
 Future<void> _tapVisible(WidgetTester tester, String key) async {
   if (key == 'novel-theme-add' || key.startsWith('novel-custom-theme-')) {
     await _openTheme(tester);
     final fold = find.byKey(const ValueKey('novel-custom-theme-settings'));
-    if (find
-        .descendant(of: fold, matching: find.byIcon(Icons.expand_more))
-        .evaluate()
-        .isNotEmpty) {
+    if (_expandArrow(fold).evaluate().isNotEmpty) {
       await _toggleFold(tester, 'novel-custom-theme-settings');
     }
   }
@@ -457,10 +461,10 @@ void main() {
           matching: find.byType(ListTile),
         );
         for (final (header, expectedIcon) in [
-          (themeEntry, Icons.palette_outlined),
-          (focusHeader, Icons.center_focus_strong_outlined),
-          (screenOnHeader, Icons.lightbulb_outline),
-          (statusHeader, Icons.widgets_outlined),
+          (themeEntry, AppGlyph.appearance),
+          (focusHeader, AppGlyph.focus),
+          (screenOnHeader, AppGlyph.lightbulbOutline),
+          (statusHeader, AppGlyph.dashboardOutlined),
         ]) {
           expect(tester.widget<ListTile>(header).leading, isA<Icon>());
           final icon = tester.widget<Icon>(
@@ -474,15 +478,12 @@ void main() {
           expect(tester.getTopLeft(title).dx, closeTo(titleLeft, 1));
         }
         expect(
-          find.descendant(
-            of: themeEntry,
-            matching: find.byIcon(Icons.chevron_right),
-          ),
+          find.descendant(of: themeEntry, matching: find.byIcon(AppGlyph.more)),
           findsOneWidget,
         );
         for (final (key, expectedIcon) in [
-          ('novel-typography-card', Icons.text_fields_outlined),
-          ('novel-page-turn-settings', Icons.auto_stories_outlined),
+          ('novel-typography-card', AppGlyph.textFields),
+          ('novel-page-turn-settings', AppGlyph.openBook),
         ]) {
           final card = find.byKey(ValueKey(key));
           final fold = tester.widget<ReaderSettingsFold>(card);
@@ -501,10 +502,7 @@ void main() {
             tester.widget<Text>(title).style,
             Theme.of(tester.element(title)).textTheme.bodyLarge,
           );
-          expect(
-            find.descendant(of: card, matching: find.byIcon(Icons.expand_more)),
-            findsOneWidget,
-          );
+          expect(_expandArrow(card), findsOneWidget);
         }
         expect(tester.takeException(), isNull);
       },

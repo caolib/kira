@@ -21,8 +21,6 @@ void main() {
         wrapWithApp(
           Center(
             child: SelectTile<int>(
-              arrowIcon: AppGlyph.expand,
-              checkIcon: AppGlyph.check,
               value: selected,
               items: const [SelectItem(0, '默认'), SelectItem(1, '中文')],
               onChanged: (value) => selected = value,
@@ -139,7 +137,7 @@ void main() {
     expect(find.byIcon(Icons.science_outlined), findsOneWidget);
     final label = tester.widget<Text>(find.text('beta'));
     expect(label.style?.color, fg);
-    final arrow = tester.widget<Icon>(find.byIcon(Icons.keyboard_arrow_down));
+    final arrow = tester.widget<Icon>(find.byIcon(AppGlyph.expand));
     expect(arrow.color, fg);
   });
 
@@ -161,7 +159,7 @@ void main() {
       tester.element(find.byType(SelectTile<int>)),
     ).colorScheme;
     expect(
-      tester.widget<Icon>(find.byIcon(Icons.keyboard_arrow_down)).color,
+      tester.widget<Icon>(find.byIcon(AppGlyph.expand)).color,
       cs.onSurfaceVariant,
     );
     expect(find.byIcon(Icons.science_outlined), findsNothing);
@@ -395,7 +393,7 @@ void main() {
     );
     expect(rotation.duration, Duration.zero);
     expect(rotation.turns, 0.5);
-    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+    expect(find.byIcon(AppGlyph.expand), findsOneWidget);
     await tester.tap(find.text('手动'));
     await tester.pump();
     expect(selected, 1);

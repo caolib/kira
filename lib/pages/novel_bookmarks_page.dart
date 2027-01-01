@@ -476,7 +476,6 @@ class NovelBookmarksPageState extends ConsumerState<NovelBookmarksPage>
         slivers: [
           if (_failed)
             SliverErrorRetryView(
-              icon: AppGlyph.cloudOff,
               message: _loadError == null
                   ? l10n.bookmarksLoadFailed
                   : '${l10n.bookmarksLoadFailed}：'

@@ -658,7 +658,6 @@ class _DiscoverTabState extends State<_DiscoverTab>
                   ),
                 if (!_searching && _listFailed && !_hasResults)
                   SliverErrorRetryView(
-                    icon: AppGlyph.cloudOff,
                     message: _listError == null
                         ? l10n.discoverRequestFailed
                         : NetworkError.message(_listError!),

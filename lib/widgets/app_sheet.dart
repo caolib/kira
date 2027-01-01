@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../l10n/app_localizations.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -31,7 +32,7 @@ class AppSheet extends StatefulWidget {
     this.illustrationSlot,
     this.showCloseButton = true,
     this.closeButtonKey,
-    this.closeIcon = Icons.close,
+    this.closeIcon = AppGlyph.close,
     this.heightFactor,
     this.maxHeightFactor,
     this.initialMaxHeightFactor,
@@ -705,7 +706,7 @@ class AppSheetHeader extends StatelessWidget {
     this.illustrationSlot,
     this.showCloseButton = true,
     this.closeButtonKey,
-    this.closeIcon = Icons.close,
+    this.closeIcon = AppGlyph.close,
     this.leading,
     this.trailingActions = const [],
   });
@@ -845,7 +846,7 @@ Future<T?> showAppSheet<T>(
   String? illustrationSlot,
   bool showCloseButton = true,
   Key? closeButtonKey,
-  IconData closeIcon = Icons.close,
+  IconData closeIcon = AppGlyph.close,
   double? heightFactor,
   double? maxHeightFactor,
   double? initialMaxHeightFactor,

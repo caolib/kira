@@ -877,7 +877,6 @@ class _BackupPageState extends ConsumerState<BackupPage> {
             : null,
         body: _loadError != null
             ? ErrorRetryView(
-                icon: AppGlyph.cloudOff,
                 message: backupErrorMessage(_loadError!, l10n),
                 onRetry: _loadSettings,
               )

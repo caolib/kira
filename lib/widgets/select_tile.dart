@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';
@@ -102,8 +103,8 @@ final class SelectTile<T> extends StatefulWidget {
     this.backgroundColor,
     this.borderSide,
     this.leadingIcon,
-    this.arrowIcon = Icons.keyboard_arrow_down,
-    this.checkIcon = Icons.check_rounded,
+    this.arrowIcon = AppGlyph.expand,
+    this.checkIcon = AppGlyph.check,
     this.menuMaxCharacters,
     this.pillMaxWidth = 168,
     this.wrapPillLabel = false,

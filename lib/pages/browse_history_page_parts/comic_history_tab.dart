@@ -308,7 +308,6 @@ class _BrowseHistoryPageState extends State<_ComicBrowseHistoryPage>
                     SliverFillRemaining(
                       hasScrollBody: false,
                       child: ErrorRetryView(
-                        icon: AppGlyph.cloudOff,
                         message: l10n.browseHistoryLoadFailed(_loadError!),
                         onRetry: _load,
                       ),

@@ -326,11 +326,7 @@ class _WebDavPanelState extends State<WebDavPanel> {
         if (widget.error case final message?)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
-            child: ErrorRetryView(
-              icon: AppGlyph.cloudOff,
-              message: message,
-              onRetry: _refresh,
-            ),
+            child: ErrorRetryView(message: message, onRetry: _refresh),
           )
         else if (widget.listing && widget.entries.isEmpty)
           Padding(

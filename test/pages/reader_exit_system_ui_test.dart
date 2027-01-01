@@ -16,6 +16,7 @@ import 'package:kira/pages/novel_reader_page.dart';
 import 'package:kira/pages/reader_page.dart';
 import 'package:kira/repositories/novel_reader_source.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/bookmark_store.dart';
 import 'package:kira/utils/reading_history.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -208,9 +209,7 @@ void main() {
         await _settle(tester);
         final state = key.currentState!;
         final back = tester
-            .widget<IconButton>(
-              find.widgetWithIcon(IconButton, Icons.arrow_back),
-            )
+            .widget<IconButton>(find.widgetWithIcon(IconButton, AppGlyph.back))
             .onPressed!;
         calls.clear();
 
@@ -299,7 +298,7 @@ void main() {
       final catalog = tester.widget<IconButton>(
         novel
             ? find.byKey(const ValueKey('novel-reader-contents'))
-            : find.widgetWithIcon(IconButton, Icons.list),
+            : find.widgetWithIcon(IconButton, AppGlyph.listItems),
       );
       calls.clear();
       catalog.onPressed!();

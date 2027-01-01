@@ -8,7 +8,6 @@ extension _AiConfigProviderDialogs on _AiConfigPageState {
     await showAppSheet<void>(
       context,
       title: l10n.aiConfigProvidersTitle,
-      closeIcon: AppGlyph.close,
       child: SettingSearchScope(
         targetId: searchTarget,
         child: ListenableBuilder(
@@ -513,6 +512,7 @@ extension _AiConfigProviderDialogs on _AiConfigPageState {
                           for (final model in models)
                             InputChip(
                               label: Text(model),
+                              deleteIcon: const Icon(AppGlyph.close),
                               onDeleted: () => setLocal(() {
                                 models = models
                                     .where((item) => item != model)

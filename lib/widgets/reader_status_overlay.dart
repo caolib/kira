@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../models/reader_settings.dart';
 import '../models/reader_status_prefs.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/reader_chrome.dart';
@@ -255,17 +256,17 @@ class _ReaderStatusOverlayState extends State<ReaderStatusOverlay>
   IconData get _networkIcon {
     if (_connectivity.contains(ConnectivityResult.wifi) ||
         _connectivity.contains(ConnectivityResult.ethernet)) {
-      return Icons.wifi;
+      return AppGlyph.wifi;
     }
     if (_connectivity.contains(ConnectivityResult.mobile)) {
-      return Icons.signal_cellular_alt;
+      return AppGlyph.cellular;
     }
     if (_connectivity.isEmpty ||
         _connectivity.contains(ConnectivityResult.none)) {
-      return Icons.wifi_off;
+      return AppGlyph.wifiOff;
     }
     // vpn / bluetooth / other：按有网处理
-    return Icons.wifi;
+    return AppGlyph.wifi;
   }
 
   String get _timeLabel {
@@ -274,16 +275,16 @@ class _ReaderStatusOverlayState extends State<ReaderStatusOverlay>
     return '$h:$m';
   }
 
-  /// 电量段图标：随电量变化选型，充电时叠加闪电 —— 与阅读进度
+  /// 电量段图标：随电量变化选型，充电时使用闪电电池 —— 与阅读进度
   /// （同为百分比数字）的区分主要靠这个图标。
   IconData get _batteryIcon {
-    if (_charging) return Icons.bolt;
+    if (_charging) return AppGlyph.batteryCharging;
     final level = _batteryLevel ?? 0;
-    if (level >= 87) return Icons.battery_full;
-    if (level >= 50) return Icons.battery_5_bar;
-    if (level >= 30) return Icons.battery_3_bar;
-    if (level >= 15) return Icons.battery_2_bar;
-    return Icons.battery_1_bar;
+    if (level >= 87) return AppGlyph.batteryFull;
+    if (level >= 50) return AppGlyph.batteryHigh;
+    if (level >= 30) return AppGlyph.batteryHalf;
+    if (level >= 15) return AppGlyph.batteryLow;
+    return AppGlyph.batteryEmpty;
   }
 
   @override

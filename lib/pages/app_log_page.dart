@@ -13,6 +13,7 @@ import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/toast.dart';
 import '../widgets/app_back_button.dart';
+import '../widgets/app_expansion_arrow.dart';
 import '../widgets/app_loading_indicator.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/error_retry_view.dart';
@@ -204,7 +205,6 @@ class _AppLogPageState extends State<AppLogPage> {
     showAppSheet<void>(
       context,
       title: AppLocalizations.of(context)!.appLogSettingsTitle,
-      closeIcon: AppGlyph.close,
       child: SettingSearchScope(
         targetId: searchTarget,
         child: ValueListenableBuilder<int>(
@@ -258,7 +258,6 @@ class _AppLogPageState extends State<AppLogPage> {
                 // 一切正常，用户拿不到任何可提供的证据。
                 if (snapshot.hasError) {
                   return ErrorRetryView(
-                    icon: AppGlyph.cloudOff,
                     message: '${snapshot.error}',
                     onRetry: () => unawaited(_retry()),
                   );
@@ -420,8 +419,6 @@ class _LogSettingsPanelState extends State<_LogSettingsPanel> {
                     leading: const Icon(AppGlyph.settings),
                     title: Text(l10n.appLogLevel),
                     trailing: SelectTile<AppLogLevel>(
-                      arrowIcon: AppGlyph.expand,
-                      checkIcon: AppGlyph.check,
                       value: _minimumLevel,
                       foregroundColor: _levelColor(context, _minimumLevel),
                       leadingIcon: _levelGlyph(_minimumLevel),
@@ -543,8 +540,6 @@ class _LogFilterPanel extends StatelessWidget {
                 const Spacer(),
                 // 等级沿用卡片图标那套颜色，菜单项与胶囊保持一致。
                 SelectTile<AppLogLevel?>(
-                  arrowIcon: AppGlyph.expand,
-                  checkIcon: AppGlyph.check,
                   value: levelFilter,
                   foregroundColor: levelFilter == null
                       ? cs.onSurfaceVariant
@@ -694,6 +689,7 @@ class _LogEntryCardState extends State<_LogEntryCard> {
     return Card(
       color: cs.surfaceBright,
       child: ExpansionTile(
+        trailing: const AppExpansionArrow(),
         leading: Icon(
           _levelGlyph(entry.level),
           color: _levelColor(context, entry.level),

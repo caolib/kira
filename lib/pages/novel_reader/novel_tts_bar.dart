@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/novel_reader_settings.dart';
+import '../../theme/app_glyph.dart';
 import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
@@ -131,7 +132,7 @@ class NovelTtsBar extends StatelessWidget {
             child: FilledButton.tonalIcon(
               key: const ValueKey('novel-tts-return-to-reading'),
               onPressed: onReturnToReading,
-              icon: const Icon(Icons.my_location, size: AppIconSize.sm),
+              icon: const Icon(AppGlyph.locate, size: AppIconSize.sm),
               label: Text(l10n.novelTtsReturnToReading),
               style: FilledButton.styleFrom(
                 visualDensity: VisualDensity.compact,
@@ -179,7 +180,7 @@ class NovelTtsBar extends StatelessWidget {
                                       ),
                                     )
                                   : Icon(
-                                      Icons.headphones_outlined,
+                                      AppGlyph.headphones,
                                       size: AppIconSize.lg,
                                       color: isError ? cs.error : accentColor,
                                     ),
@@ -215,7 +216,7 @@ class NovelTtsBar extends StatelessWidget {
                                     style: compactButtonStyle,
                                     onPressed: controller.previousSentence,
                                     icon: const Icon(
-                                      Icons.skip_previous,
+                                      AppGlyph.skipPrevious,
                                       size: AppIconSize.lg + 2,
                                     ),
                                   ),
@@ -231,8 +232,8 @@ class NovelTtsBar extends StatelessWidget {
                                     icon: Icon(
                                       (controller.isPlaying ||
                                               controller.isLoading)
-                                          ? Icons.pause_circle_filled
-                                          : Icons.play_circle_filled,
+                                          ? AppGlyph.pauseCircleFilled
+                                          : AppGlyph.playCircleFilled,
                                       size: AppIconSize.xl + 4,
                                       color: accentColor,
                                     ),
@@ -243,7 +244,7 @@ class NovelTtsBar extends StatelessWidget {
                                     style: compactButtonStyle,
                                     onPressed: controller.nextSentence,
                                     icon: const Icon(
-                                      Icons.skip_next,
+                                      AppGlyph.skipNextRounded,
                                       size: AppIconSize.lg + 2,
                                     ),
                                   ),
@@ -286,8 +287,8 @@ class NovelTtsBar extends StatelessWidget {
                                       child: Center(
                                         child: Icon(
                                           sleepActive
-                                              ? Icons.timer
-                                              : Icons.timer_outlined,
+                                              ? AppGlyph.alarmFilled
+                                              : AppGlyph.alarm,
                                           size: AppIconSize.lg,
                                           color: sleepActive
                                               ? accentColor
@@ -307,8 +308,8 @@ class NovelTtsBar extends StatelessWidget {
                                     onPressed: onToggleHidden,
                                     icon: Icon(
                                       hidden
-                                          ? Icons.visibility_outlined
-                                          : Icons.visibility_off_outlined,
+                                          ? AppGlyph.visibility
+                                          : AppGlyph.visibilityOff,
                                       size: AppIconSize.lg,
                                       color: hidden
                                           ? accentColor
@@ -321,7 +322,7 @@ class NovelTtsBar extends StatelessWidget {
                                     style: compactButtonStyle,
                                     onPressed: onOpenSettings,
                                     icon: const Icon(
-                                      Icons.tune,
+                                      AppGlyph.settings,
                                       size: AppIconSize.lg,
                                     ),
                                   ),

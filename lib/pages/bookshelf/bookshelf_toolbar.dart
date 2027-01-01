@@ -134,7 +134,6 @@ class BookshelfToolbar extends StatelessWidget implements PreferredSizeWidget {
     showAppSheet<void>(
       context,
       title: l10n.sortMethod,
-      closeIcon: AppGlyph.close,
       illustrationSlot: novel ? 'bookshelf.novel.sort' : 'bookshelf.comic.sort',
       child: SingleChildScrollView(
         child: Column(

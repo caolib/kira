@@ -141,8 +141,6 @@ class _GeneralPageState extends State<GeneralPage> {
           leading: const Icon(AppGlyph.region),
           title: Text(l10n.languageTitle),
           trailing: SelectTile<String>(
-            arrowIcon: AppGlyph.expand,
-            checkIcon: AppGlyph.check,
             value: _user.locale,
             items: [
               SelectItem('', l10n.languageSystem),

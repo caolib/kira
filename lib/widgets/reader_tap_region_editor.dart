@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/reader_tap_layout.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';
@@ -117,12 +118,12 @@ class ReaderTapRegionEditorState extends State<ReaderTapRegionEditor> {
   }
 
   IconData _actionIcon(ReaderTapAction action) => switch (action) {
-    ReaderTapAction.none => Icons.do_not_disturb_alt_outlined,
-    ReaderTapAction.toggleToolbar => Icons.space_bar,
-    ReaderTapAction.backward => Icons.arrow_back,
-    ReaderTapAction.forward => Icons.arrow_forward,
-    ReaderTapAction.previousChapter => Icons.skip_previous_outlined,
-    ReaderTapAction.nextChapter => Icons.skip_next_outlined,
+    ReaderTapAction.none => AppGlyph.blockOutlined,
+    ReaderTapAction.toggleToolbar => AppGlyph.toolbar,
+    ReaderTapAction.backward => AppGlyph.back,
+    ReaderTapAction.forward => AppGlyph.arrowRightAltRounded,
+    ReaderTapAction.previousChapter => AppGlyph.skipPreviousOutlined,
+    ReaderTapAction.nextChapter => AppGlyph.skipNextOutlined,
   };
 
   Future<ReaderTapAction?> _pickAction({ReaderTapAction? selected}) {
@@ -140,7 +141,9 @@ class ReaderTapRegionEditorState extends State<ReaderTapRegionEditor> {
                 leading: Icon(_actionIcon(action)),
                 title: Text(_actionLabel(action)),
                 selected: action == selected,
-                trailing: action == selected ? const Icon(Icons.check) : null,
+                trailing: action == selected
+                    ? const Icon(AppGlyph.check)
+                    : null,
                 onTap: () => Navigator.pop(context, action),
               ),
             const SizedBox(height: AppSpacing.sm),
@@ -398,7 +401,7 @@ class ReaderTapRegionEditorState extends State<ReaderTapRegionEditor> {
             IconButton(
               tooltip: l10n.cancelButton,
               onPressed: _saving ? null : requestClose,
-              icon: const Icon(Icons.close),
+              icon: const Icon(AppGlyph.close),
             ),
             Expanded(
               child: SegmentedButton<bool>(
@@ -435,14 +438,14 @@ class ReaderTapRegionEditorState extends State<ReaderTapRegionEditor> {
             IconButton(
               tooltip: l10n.readerTapRestoreDefault,
               onPressed: _saving ? null : _restoreDefault,
-              icon: const Icon(Icons.restart_alt),
+              icon: const Icon(AppGlyph.reset),
             ),
             IconButton(
               tooltip: l10n.readerTapFullCanvas,
               onPressed: _saving
                   ? null
                   : () => setState(() => _toolsVisible = false),
-              icon: const Icon(Icons.fullscreen),
+              icon: const Icon(AppGlyph.maximize),
             ),
             TextButton(
               style: TextButton.styleFrom(
@@ -505,14 +508,14 @@ class ReaderTapRegionEditorState extends State<ReaderTapRegionEditor> {
                     onPressed: !_saving && _canSplit(ReaderTapAxis.horizontal)
                         ? () => _split(ReaderTapAxis.horizontal)
                         : null,
-                    icon: const Icon(Icons.horizontal_split_outlined),
+                    icon: const Icon(AppGlyph.viewAgendaOutlined),
                     label: Text(l10n.readerTapSplitHorizontal),
                   ),
                   OutlinedButton.icon(
                     onPressed: !_saving && _canSplit(ReaderTapAxis.vertical)
                         ? () => _split(ReaderTapAxis.vertical)
                         : null,
-                    icon: const Icon(Icons.vertical_split_outlined),
+                    icon: const Icon(AppGlyph.layoutColumns),
                     label: Text(l10n.readerTapSplitVertical),
                   ),
                   Tooltip(
@@ -528,7 +531,7 @@ class ReaderTapRegionEditorState extends State<ReaderTapRegionEditor> {
                       onPressed: !_saving && _deleteParentPath != null
                           ? _deleteRegion
                           : null,
-                      icon: const Icon(Icons.delete_outline),
+                      icon: const Icon(AppGlyph.delete),
                       label: Text(l10n.readerTapDeleteRegion),
                     ),
                   ),
@@ -592,10 +595,7 @@ class ReaderTapRegionEditorState extends State<ReaderTapRegionEditor> {
                         ),
                       ),
                   onPressed: () => setState(() => _toolsVisible = true),
-                  child: const Icon(
-                    Icons.fullscreen_exit,
-                    size: AppIconSize.xl,
-                  ),
+                  child: const Icon(AppGlyph.minimize, size: AppIconSize.xl),
                 ),
               ),
             ),

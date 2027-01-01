@@ -207,7 +207,6 @@ class _NoticeCenterPageState extends State<NoticeCenterPage> {
     await showAppSheet<void>(
       context,
       title: AppLocalizations.of(context)!.noticeSettingsTooltip,
-      closeIcon: AppGlyph.close,
       child: SettingSearchScope(
         targetId: searchTarget,
         child: StatefulBuilder(

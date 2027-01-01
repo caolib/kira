@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/reader/reader_image_viewer.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../test_helpers.dart';
@@ -71,7 +72,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  final saveButton = find.widgetWithIcon(IconButton, Icons.save_alt);
+  final saveButton = find.widgetWithIcon(IconButton, AppGlyph.saveImage);
 
   testWidgets(
     'iOS saving rejects repeated taps and restores the button after completion',

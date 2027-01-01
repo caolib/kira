@@ -155,7 +155,6 @@ class _StatsPageState extends ConsumerState<StatsPage> {
     var isNovel = searchTarget?.startsWith('stats.novel') == true;
     showAppSheet<void>(
       context,
-      closeIcon: AppGlyph.close,
       title: l10n.statsSettings,
       child: SettingSearchScope(
         targetId: searchTarget,
@@ -606,11 +605,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
   Widget _buildEnabledBody() {
     if (_loading && _snapshot == null) return _buildLoadingBody();
     if (_error != null && _snapshot == null) {
-      return ErrorRetryView(
-        icon: AppGlyph.cloudOff,
-        message: _error,
-        onRetry: _load,
-      );
+      return ErrorRetryView(message: _error, onRetry: _load);
     }
     final screenWidth = MediaQuery.sizeOf(context).width;
     final hp = ScreenLayout.horizontalPadding(screenWidth);

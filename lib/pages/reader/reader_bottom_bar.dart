@@ -128,7 +128,7 @@ class _ReaderBottomBar extends StatelessWidget {
                       children: [
                         IconButton(
                           icon: Icon(
-                            Icons.skip_previous,
+                            AppGlyph.skipPrevious,
                             color: hasPrev
                                 ? ReaderChrome.onSurface
                                 : ReaderChrome.onSurfaceFaint,
@@ -138,7 +138,7 @@ class _ReaderBottomBar extends StatelessWidget {
                         ),
                         IconButton(
                           icon: const Icon(
-                            Icons.list,
+                            AppGlyph.listItems,
                             color: ReaderChrome.onSurface,
                           ),
                           onPressed: onCatalog,
@@ -153,8 +153,8 @@ class _ReaderBottomBar extends StatelessWidget {
                                 : l10n.readerEnableAutoScroll,
                             icon: Icon(
                               autoScrollEnabled
-                                  ? Icons.pause_circle_filled
-                                  : Icons.play_circle_outline,
+                                  ? AppGlyph.pauseCircleFilled
+                                  : AppGlyph.playCircle,
                               color: autoScrollEnabled
                                   ? (autoScrollActive
                                         ? colorScheme.primary
@@ -175,7 +175,7 @@ class _ReaderBottomBar extends StatelessWidget {
                               style: const TextStyle(fontSize: 12),
                             ),
                             child: const Icon(
-                              Icons.forum_outlined,
+                              AppGlyph.comments,
                               color: ReaderChrome.onSurface,
                             ),
                           ),
@@ -184,7 +184,7 @@ class _ReaderBottomBar extends StatelessWidget {
                         ),
                         IconButton(
                           icon: const Icon(
-                            Icons.settings,
+                            AppGlyph.gear,
                             color: ReaderChrome.onSurface,
                           ),
                           onPressed: onSettings,
@@ -192,7 +192,7 @@ class _ReaderBottomBar extends StatelessWidget {
                         ),
                         IconButton(
                           icon: Icon(
-                            Icons.skip_next,
+                            AppGlyph.skipNextRounded,
                             color: hasNext
                                 ? ReaderChrome.onSurface
                                 : ReaderChrome.onSurfaceFaint,

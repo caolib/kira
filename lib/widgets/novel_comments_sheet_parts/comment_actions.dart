@@ -63,7 +63,6 @@ extension _NovelCommentsActionsPart on _NovelCommentsSheetState {
 
     final action = await showAppSheet<String>(
       context,
-      closeIcon: AppGlyph.close,
       title: l10n.chapterCommentsActionTitle,
       child: Builder(
         builder: (sheetContext) {

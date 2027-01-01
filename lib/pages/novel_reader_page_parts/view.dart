@@ -130,7 +130,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
                 tooltip: l10n.novelReaderBack,
                 color: ReaderChrome.onSurface,
                 onPressed: _back,
-                icon: const Icon(Icons.arrow_back),
+                icon: const Icon(AppGlyph.back),
               ),
               Expanded(
                 child: Text(
@@ -148,7 +148,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
                   tooltip: l10n.epubReturnToText,
                   color: ReaderChrome.onSurface,
                   onPressed: _returnToLinkOrigin,
-                  icon: const Icon(Icons.reply_outlined),
+                  icon: const Icon(AppGlyph.reply),
                 ),
               if (_hasCurrentVolumeIllustrations)
                 IconButton(
@@ -156,7 +156,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
                   tooltip: l10n.novelReaderIllustration,
                   color: ReaderChrome.onSurface,
                   onPressed: _loading ? null : _openIllustrations,
-                  icon: const Icon(Icons.collections_outlined),
+                  icon: const Icon(AppGlyph.collectionsOutlined),
                 ),
               IconButton(
                 key: const ValueKey('novel-reader-bookmark'),
@@ -169,7 +169,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
                     ? null
                     : _toggleBookmark,
                 icon: Icon(
-                  isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                  isBookmarked ? AppGlyph.bookmarkFilled : AppGlyph.bookmarks,
                 ),
               ),
             ],
@@ -190,7 +190,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.xxl),
           child: ErrorRetryView(
-            icon: Icons.menu_book_outlined,
+            icon: AppGlyph.novel,
             message: l10n.novelReaderEmptyVolume,
             onRetry: () => unawaited(
               _loadVolume(_volumeId, anchor: _target, refresh: true),
@@ -452,7 +452,9 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
         onPressed: original.adjacent(entry, direction) == null
             ? null
             : () => _stepOriginal(direction),
-        icon: Icon(previous != rtl ? Icons.chevron_left : Icons.chevron_right),
+        icon: Icon(
+          previous != rtl ? AppGlyph.chevronLeftRounded : AppGlyph.more,
+        ),
       );
     }
 
@@ -475,7 +477,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
                       if (_offline)
                         const Padding(
                           padding: EdgeInsets.only(right: AppSpacing.xs),
-                          child: Icon(Icons.offline_pin_outlined, size: 16),
+                          child: Icon(AppGlyph.downloadDone, size: 16),
                         ),
                       Expanded(
                         child: Text(
@@ -547,7 +549,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
                             : null,
                         // 与漫画阅读器底栏一致：颜色显式指定，禁用态仍可见。
                         icon: Icon(
-                          Icons.skip_previous,
+                          AppGlyph.skipPrevious,
                           color: _canStepVolume(-1)
                               ? ReaderChrome.onSurface
                               : ReaderChrome.onSurfaceFaint,
@@ -560,7 +562,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
                           _source is EpubNovelReaderSource && _document == null
                           ? null
                           : _showContents,
-                      icon: const Icon(Icons.format_list_bulleted),
+                      icon: const Icon(AppGlyph.listItems),
                     ),
                     IconButton(
                       key: const ValueKey('novel-reader-tts'),
@@ -573,7 +575,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
                       onPressed: _loading
                           ? null
                           : () => unawaited(_toggleTts()),
-                      icon: const Icon(Icons.headphones_outlined),
+                      icon: const Icon(AppGlyph.headphones),
                     ),
                     IconButton(
                       key: const ValueKey('novel-reader-focus-mode'),
@@ -590,13 +592,13 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
                                 focusModeEnabled: !_settings.focusModeEnabled,
                               ),
                             ),
-                      icon: const Icon(Icons.center_focus_strong),
+                      icon: const Icon(AppGlyph.focus),
                     ),
                     IconButton(
                       key: const ValueKey('novel-reader-settings'),
                       tooltip: l10n.novelReaderSettings,
                       onPressed: _loading ? null : _showSettings,
-                      icon: const Icon(Icons.settings_outlined),
+                      icon: const Icon(AppGlyph.gear),
                     ),
                     if (original != null)
                       stepButton(rtl ? -1 : 1)
@@ -608,7 +610,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
                             ? () => _stepVolume(1)
                             : null,
                         icon: Icon(
-                          Icons.skip_next,
+                          AppGlyph.skipNextRounded,
                           color: _canStepVolume(1)
                               ? ReaderChrome.onSurface
                               : ReaderChrome.onSurfaceFaint,
@@ -657,7 +659,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
         mainAxisSize: MainAxisSize.min,
         children: [
           ErrorRetryView(
-            icon: locked ? Icons.lock_outline : Icons.cloud_off_outlined,
+            icon: locked ? AppGlyph.lockOutline : AppGlyph.cloudOff,
             message: message,
             onRetry: () => unawaited(
               _loadVolume(_volumeId, anchor: _target, refresh: true),
@@ -667,7 +669,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
             TextButton.icon(
               key: const ValueKey('novel-reader-login'),
               onPressed: _login,
-              icon: const Icon(Icons.login),
+              icon: const Icon(AppGlyph.login),
               label: Text(l10n.novelReaderCopyLogin),
             ),
           if (epub)
@@ -680,7 +682,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
                   await _loadVolume(_volumeId, anchor: _target);
                 }
               },
-              icon: const Icon(Icons.library_books_outlined),
+              icon: const Icon(AppGlyph.libraryBooksOutlined),
               label: Text(l10n.epubLibraryTitle),
             )
           else if (_source.localOnly)
@@ -696,7 +698,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
                   await _loadVolume(_volumeId, anchor: _target);
                 }
               },
-              icon: const Icon(Icons.download_outlined),
+              icon: const Icon(AppGlyph.download),
               label: Text(l10n.downloadCenterTitle),
             )
           else
@@ -705,7 +707,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
               onPressed: () => unawaited(
                 _loadVolume(_volumeId, anchor: _target, cachedOnly: true),
               ),
-              icon: const Icon(Icons.offline_pin_outlined),
+              icon: const Icon(AppGlyph.downloadDone),
               label: Text(l10n.novelReaderOpenCache),
             ),
         ],

@@ -327,7 +327,6 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
             )
           else if (_error != null && _items.isEmpty)
             SliverErrorRetryView(
-              icon: AppGlyph.cloudOff,
               message: novelErrorMessage(
                 _error,
                 fallback: l10n.novelHistoryFailed,
@@ -371,7 +370,6 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
             if (_error != null)
               SliverToBoxAdapter(
                 child: ErrorRetryView(
-                  icon: AppGlyph.cloudOff,
                   message: novelErrorMessage(
                     _error,
                     fallback: l10n.novelHistoryFailed,

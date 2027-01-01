@@ -284,7 +284,7 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
     return ReaderSettingsFold(
       key: const ValueKey('reader-image-loading-settings'),
       title: l10n.readerImageLoadingSection,
-      icon: Icons.image_outlined,
+      icon: AppGlyph.image,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -368,12 +368,12 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
                   segments: [
                     ButtonSegment(
                       value: 0,
-                      icon: const Icon(Icons.view_day),
+                      icon: const Icon(AppGlyph.viewAgendaOutlined),
                       label: Text(l10n.readerScrollMode),
                     ),
                     ButtonSegment(
                       value: 1,
-                      icon: const Icon(Icons.auto_stories),
+                      icon: const Icon(AppGlyph.openBook),
                       label: Text(l10n.readerPageMode),
                     ),
                   ],
@@ -395,18 +395,18 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
                   segments: [
                     ButtonSegment(
                       value: 0,
-                      icon: const Icon(Icons.arrow_forward),
+                      icon: const Icon(AppGlyph.arrowRightAltRounded),
                       label: Text(l10n.readerLeftToRight),
                     ),
                     ButtonSegment(
                       value: 1,
-                      icon: const Icon(Icons.arrow_back),
+                      icon: const Icon(AppGlyph.back),
                       label: Text(l10n.readerRightToLeft),
                     ),
                     ButtonSegment(
                       value: 2,
                       enabled: !disableTopToBottom,
-                      icon: const Icon(Icons.arrow_downward),
+                      icon: const Icon(AppGlyph.arrowDown),
                       label: Text(l10n.readerTopToBottom),
                     ),
                   ],

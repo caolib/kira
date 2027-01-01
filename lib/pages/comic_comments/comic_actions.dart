@@ -13,7 +13,6 @@ extension _ComicActions on _ComicCommentsSheetState {
 
     final action = await showAppSheet<String>(
       context,
-      closeIcon: AppGlyph.close,
       title: l10n.chapterCommentsActionTitle,
       child: Builder(
         builder: (sheetContext) {
@@ -89,7 +88,6 @@ extension _ComicActions on _ComicCommentsSheetState {
 
     final action = await showAppSheet<String>(
       context,
-      closeIcon: AppGlyph.close,
       title: l10n.chapterCommentsActionTitle,
       child: Builder(
         builder: (sheetContext) {
@@ -232,7 +230,6 @@ extension _ComicActions on _ComicCommentsSheetState {
   Future<void> _showCommentSettings() async {
     await showAppSheet<void>(
       context,
-      closeIcon: AppGlyph.close,
       title: AppLocalizations.of(context)!.comicCommentSettingsTooltip,
       avoidKeyboard: true,
       child: ExcludeSemantics(

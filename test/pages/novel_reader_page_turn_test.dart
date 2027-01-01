@@ -4,6 +4,7 @@ import 'package:kira/models/novel.dart';
 import 'package:kira/models/novel_reader_settings.dart';
 import 'package:kira/pages/novel_reader/novel_reader_document.dart';
 import 'package:kira/pages/novel_reader/novel_reader_page_view.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/novel_reader_theme.dart';
 import 'package:kira/widgets/novel_page_curl.dart';
 
@@ -530,7 +531,7 @@ void main() {
           widget is CustomPaint && widget.painter is NovelHighlightPainter,
     );
     expect(paint, findsOneWidget);
-    expect(find.byIcon(Icons.bookmark), findsNothing);
+    expect(find.byIcon(AppGlyph.bookmarkFilled), findsNothing);
     expect(tester.widget<Text>(text).textSpan, isNull);
     expect(tester.getRect(text), rect);
     expect(harness.progress, before.progress);

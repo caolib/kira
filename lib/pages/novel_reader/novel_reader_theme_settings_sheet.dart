@@ -192,7 +192,7 @@ class _NovelThemeSettingsSheetState extends State<_NovelThemeSettingsSheet> {
                 key: const ValueKey('novel-theme-settings-back'),
                 tooltip: l10n.novelReaderBack,
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.arrow_back),
+                icon: const Icon(AppGlyph.back),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -407,7 +407,7 @@ class _NovelThemeSettingsSheetState extends State<_NovelThemeSettingsSheet> {
                     ReaderSettingsFold(
                       key: const ValueKey('novel-custom-theme-settings'),
                       title: l10n.novelReaderThemeCustom,
-                      icon: Icons.tune_outlined,
+                      icon: AppGlyph.settings,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -418,7 +418,7 @@ class _NovelThemeSettingsSheetState extends State<_NovelThemeSettingsSheet> {
                               ActionChip(
                                 key: const ValueKey('novel-theme-add'),
                                 avatar: const Icon(
-                                  Icons.add,
+                                  AppGlyph.add,
                                   size: AppIconSize.sm,
                                 ),
                                 label: Text(l10n.novelReaderThemeAdd),
@@ -566,14 +566,14 @@ class _NovelThemeSettingsSheetState extends State<_NovelThemeSettingsSheet> {
             key: ValueKey('novel-custom-theme-edit-${theme.id}'),
             tooltip: l10n.novelReaderThemeEdit,
             onPressed: () => _editCustomTheme(theme),
-            icon: const Icon(Icons.edit_outlined),
+            icon: const Icon(AppGlyph.editOutlined),
           ),
           IconButton(
             key: ValueKey('novel-custom-theme-delete-${theme.id}'),
             tooltip: l10n.deleteButton,
             color: InkTheme.maybeOf(context)?.danger,
             onPressed: () => _removeCustomTheme(theme),
-            icon: const Icon(Icons.delete_outline),
+            icon: const Icon(AppGlyph.delete),
           ),
         ],
       ),

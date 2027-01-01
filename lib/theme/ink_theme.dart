@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'app_glyph.dart';
 import 'app_typography.dart';
 
 /// 正文、图片和沉浸工具栏沿用原主题。阅读面板从边界外获取应用主题。
@@ -282,6 +283,7 @@ class InkTheme extends ThemeExtension<InkTheme> {
         highlightElevation: 0,
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
+        selectedIcon: const Icon(AppGlyph.check),
         style: outline.copyWith(
           foregroundColor: toggle(onSolid, ink),
           backgroundColor: toggle(solid, paper),

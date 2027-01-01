@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/reader_settings.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/reader_status_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -34,6 +35,21 @@ void main() {
         find.byKey(const ValueKey('reader-status-details-toggle')),
       );
       await tester.pumpAndSettle();
+      final positions = tester.widgetList<Icon>(
+        find.descendant(
+          of: find.byType(SegmentedButton<int>),
+          matching: find.byType(Icon),
+        ),
+      );
+      expect(positions.map((icon) => icon.icon), [
+        AppGlyph.arrowUpLeft,
+        AppGlyph.arrowUp,
+        AppGlyph.arrowUpRight,
+        AppGlyph.arrowDownRight,
+        AppGlyph.arrowDown,
+        AppGlyph.arrowDownLeft,
+      ]);
+      expect(find.byIcon(AppGlyph.dragHandle), findsWidgets);
       final swatch = tester
           .widgetList<Container>(find.byType(Container))
           .map((widget) => widget.decoration)

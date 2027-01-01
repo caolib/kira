@@ -282,7 +282,6 @@ class _HomePageState extends ConsumerState<HomePage>
       return Scaffold(
         floatingActionButton: _buildSourceFab(),
         body: ErrorRetryView(
-          icon: AppGlyph.cloudOff,
           message:
               _error ?? AppLocalizations.of(context)!.copyHomeEmptyResponse,
           onRetry: _load,

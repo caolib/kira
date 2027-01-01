@@ -26,7 +26,9 @@ import 'repositories/epub_incoming_documents.dart';
 import 'repositories/epub_library.dart';
 import 'repositories/novel_bookshelf_repository.dart';
 import 'routing/app_router.dart';
+import 'theme/app_glyph.dart';
 import 'theme/app_radius.dart';
+import 'theme/app_spacing.dart';
 import 'theme/app_typography.dart';
 import 'theme/ink_theme.dart';
 import 'utils/app_icon_switcher.dart';
@@ -617,11 +619,39 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
         ?..clearSnackBars()
         ..showSnackBar(
           SnackBar(
-            content: Text(l10n.sharedLinkDetected(name)),
-            showCloseIcon: true,
-            action: SnackBarAction(
-              label: l10n.sharedLinkOpen,
-              onPressed: () => _router.push('/comic/$pathWord'),
+            // 内置关闭按钮固定使用 Material 图标；保留操作、关闭顺序和常驻行为。
+            persist: true,
+            padding: const EdgeInsetsDirectional.only(
+              start: AppSpacing.lg,
+              end: AppSpacing.xs,
+            ),
+            content: Row(
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.md,
+                    ),
+                    child: Text(l10n.sharedLinkDetected(name)),
+                  ),
+                ),
+                SnackBarAction(
+                  label: l10n.sharedLinkOpen,
+                  onPressed: () => _router.push('/comic/$pathWord'),
+                ),
+                Builder(
+                  builder: (context) => IconButton(
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).closeButtonTooltip,
+                    icon: const Icon(AppGlyph.close),
+                    color: DefaultTextStyle.of(context).style.color,
+                    onPressed: () => ScaffoldMessenger.of(
+                      context,
+                    ).hideCurrentSnackBar(reason: SnackBarClosedReason.dismiss),
+                  ),
+                ),
+              ],
             ),
             duration: const Duration(seconds: 8),
           ),
@@ -728,6 +758,10 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
       iconTheme: brightness == Brightness.dark
           ? IconThemeData(color: colorScheme.onSurface)
           : null,
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (_) => const Icon(AppGlyph.back),
+        closeButtonIconBuilder: (_) => const Icon(AppGlyph.close),
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: pageColor,
         scrolledUnderElevation: 0,
@@ -738,6 +772,7 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
         style: ButtonStyle(side: controlSide),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
+        selectedIcon: const Icon(AppGlyph.check),
         style: ButtonStyle(side: controlSide),
       ),
       searchBarTheme: SearchBarThemeData(

@@ -18,7 +18,6 @@ extension _ComicMerged on _ComicCommentsSheetState {
 
     final selected = await showAppSheet<ComicComment>(
       context,
-      closeIcon: AppGlyph.close,
       title: l10n.comicCommentTitle,
       child: Builder(
         builder: (sheetContext) {

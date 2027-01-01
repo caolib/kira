@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/widgets/reader_settings_fold.dart';
 
 import '../test_helpers.dart';
@@ -14,7 +15,7 @@ Widget _subject({
         data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
         child: ReaderSettingsFold(
           title: '翻页',
-          icon: Icons.auto_stories_outlined,
+          icon: AppGlyph.openBook,
           child: _Toggle(changed),
         ),
       ),
@@ -64,7 +65,7 @@ void main() {
               ),
               const ReaderSettingsFold(
                 title: '翻页',
-                icon: Icons.auto_stories_outlined,
+                icon: AppGlyph.openBook,
                 child: Text('音量键翻页'),
               ),
             ],
@@ -80,7 +81,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.byIcon(Icons.auto_stories_outlined), findsOneWidget);
+    expect(find.byIcon(AppGlyph.openBook), findsOneWidget);
     expect(
       tester.widget<Text>(title).style,
       Theme.of(tester.element(title)).textTheme.bodyLarge,
@@ -145,7 +146,7 @@ void main() {
             ),
             child: const ReaderSettingsFold(
               title: '图片加载',
-              icon: Icons.image_outlined,
+              icon: AppGlyph.image,
               child: Text('超时时间'),
             ),
           ),

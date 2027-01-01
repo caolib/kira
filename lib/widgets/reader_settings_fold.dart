@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
 import 'collapsible_content.dart';
 import 'section_header.dart';
@@ -42,9 +43,7 @@ class _ReaderSettingsFoldState extends State<ReaderSettingsFold> {
                 titleStyle: widget.titleStyle,
                 icon: widget.icon,
                 onTap: () => setState(() => _expanded = !_expanded),
-                trailing: Icon(
-                  _expanded ? Icons.expand_less : Icons.expand_more,
-                ),
+                trailing: Icon(_expanded ? AppGlyph.collapse : AppGlyph.expand),
               ),
             ),
           ),

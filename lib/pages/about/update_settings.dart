@@ -195,8 +195,6 @@ extension _AboutPageUpdateSettings on _AboutPageState {
         ? AppStatusColors.fill(border, alpha: 0.14)
         : cs.surfaceContainerHighest;
     return SelectTile<String>(
-      arrowIcon: AppGlyph.expand,
-      checkIcon: AppGlyph.check,
       value: _user.updateChannel,
       foregroundColor: fg,
       backgroundColor: background,
@@ -316,8 +314,6 @@ extension _AboutPageUpdateSettings on _AboutPageState {
             trailing: Semantics(
               label: l10n.aboutAutoCheckUpdateTitle,
               child: SelectTile<UpdateCheckFrequency>(
-                arrowIcon: AppGlyph.expand,
-                checkIcon: AppGlyph.check,
                 value: _user.updateCheckFrequency,
                 items: [
                   SelectItem(UpdateCheckFrequency.never, l10n.updateCheckNever),

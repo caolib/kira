@@ -21,6 +21,7 @@ import '../repositories/epub_library.dart';
 import '../repositories/novel_reader_source.dart';
 import '../repositories/novel_repository.dart';
 import '../routing/app_router.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../theme/ink_theme.dart';
@@ -1426,7 +1427,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.copy_outlined),
+            const Icon(AppGlyph.copyText),
             const SizedBox(width: AppSpacing.md),
             Text(l10n.copyButton),
           ],
@@ -1440,7 +1441,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
           children: [
             // 墨线菜单用实心/空心区分书签状态，工具栏仍保留原高亮色。
             Icon(
-              bookmarked ? Icons.bookmark : Icons.bookmark_border,
+              bookmarked ? AppGlyph.bookmarkFilled : AppGlyph.bookmarks,
               color: bookmarked
                   ? InkTheme.maybeOf(panelContext)?.ink ?? Colors.amberAccent
                   : null,
@@ -1456,7 +1457,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.headphones_outlined),
+            const Icon(AppGlyph.headphones),
             const SizedBox(width: AppSpacing.md),
             Text(l10n.novelTtsReadFromHere),
           ],
@@ -1703,7 +1704,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
                               context,
                             )!.epubReturnToText,
                             onPressed: _returnToLinkOrigin,
-                            icon: const Icon(Icons.reply_outlined),
+                            icon: const Icon(AppGlyph.reply),
                           ),
                         ),
                       if (_ttsActive && !_toolbarVisible && !_ttsBarHidden)

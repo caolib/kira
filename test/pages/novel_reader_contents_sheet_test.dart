@@ -19,6 +19,7 @@ import 'package:kira/pages/reader/reader_long_press_zoom.dart';
 import 'package:kira/providers/novel_providers.dart';
 import 'package:kira/repositories/novel_reader_source.dart';
 import 'package:kira/repositories/novel_repository.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/novel_illustration_cache.dart';
 import 'package:kira/utils/novel_reading_store.dart';
@@ -369,7 +370,7 @@ void main() {
       expect((tile.title! as Text).maxLines, 1);
       expect((tile.title! as Text).style?.color, ink.onSolid);
       expect(
-        find.descendant(of: selected, matching: find.byIcon(Icons.check)),
+        find.descendant(of: selected, matching: find.byIcon(AppGlyph.check)),
         findsOneWidget,
       );
       expect(
@@ -453,7 +454,7 @@ void main() {
       greaterThan(tester.getTopLeft(find.text('卷首')).dx),
     );
     expect(
-      find.descendant(of: selected, matching: find.byIcon(Icons.check)),
+      find.descendant(of: selected, matching: find.byIcon(AppGlyph.check)),
       findsOneWidget,
     );
     await tester.tap(selected);
@@ -644,7 +645,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(ReaderImageViewer),
-        matching: find.byIcon(Icons.close),
+        matching: find.byIcon(AppGlyph.close),
       ),
     );
     await _settle(tester);

@@ -380,7 +380,6 @@ class _ChapterCommentsSheetState extends State<ChapterCommentsSheet>
                           children: [
                             const AppSheetHandle(),
                             AppSheetHeader(
-                              closeIcon: AppGlyph.close,
                               title: l10n.chapterCommentsTitle,
                               trailingActions: [
                                 if (_aiSettings.hasApiKey &&

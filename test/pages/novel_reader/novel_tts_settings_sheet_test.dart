@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/pages/novel_reader/novel_tts_settings_sheet.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/novel_tts/novel_tts_controller.dart';
 import 'package:kira/utils/novel_tts/novel_tts_settings.dart';
@@ -98,7 +99,7 @@ void main() {
         {NovelTtsVoiceRole.dialogueB},
       );
       expect(
-        find.descendant(of: roles, matching: find.byIcon(Icons.check)),
+        find.descendant(of: roles, matching: find.byIcon(AppGlyph.check)),
         findsOneWidget,
       );
       expect(tester.widget<Slider>(_key('novel-tts-rate-slider')).value, 1.5);
@@ -136,10 +137,7 @@ void main() {
         ink.onSolid,
       );
       expect(
-        find.descendant(
-          of: row,
-          matching: find.byIcon(Icons.stop_circle_outlined),
-        ),
+        find.descendant(of: row, matching: find.byIcon(AppGlyph.stopCircle)),
         findsOneWidget,
       );
       await tester.tap(row);

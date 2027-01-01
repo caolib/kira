@@ -198,11 +198,7 @@ class _CopyTopicListPageState extends ConsumerState<CopyTopicListPage> {
         if (_error != null && _topics.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
-            child: ErrorRetryView(
-              icon: AppGlyph.cloudOff,
-              message: _error,
-              onRetry: _load,
-            ),
+            child: ErrorRetryView(message: _error, onRetry: _load),
           )
         else if (_topics.isEmpty)
           SliverFillRemaining(

@@ -10,6 +10,7 @@ import 'package:gal/gal.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/user_manager.dart';
+import '../../theme/app_glyph.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/ink_theme.dart';
@@ -454,14 +455,14 @@ class _ReaderImageViewerState extends State<ReaderImageViewer> {
             ),
             const Spacer(),
             _buildIconButton(
-              icon: Icons.save_alt,
+              icon: AppGlyph.saveImage,
               tooltip: l10n.readerSaveImage,
               onPressed: _savingImage ? null : _saveImage,
             ),
             if (widget.imageBytes == null) ...[
               const SizedBox(width: AppSpacing.sm),
               _buildIconButton(
-                icon: Icons.copy_all_outlined,
+                icon: AppGlyph.copyText,
                 tooltip: widget.isDownloaded
                     ? l10n.readerCopyImagePath
                     : l10n.readerCopyImageUrl,
@@ -470,7 +471,7 @@ class _ReaderImageViewerState extends State<ReaderImageViewer> {
             ],
             const SizedBox(width: AppSpacing.sm),
             _buildIconButton(
-              icon: Icons.settings,
+              icon: AppGlyph.gear,
               tooltip: l10n.readerImageViewerSettingsTooltip,
               onPressed: _showViewerSettings,
             ),
@@ -500,24 +501,24 @@ class _ReaderImageViewerState extends State<ReaderImageViewer> {
                     runSpacing: 4,
                     children: [
                       _buildIconButton(
-                        icon: Icons.center_focus_strong,
+                        icon: AppGlyph.focus,
                         tooltip: AppLocalizations.of(context)!.resetButton,
                         onPressed: _resetView,
                       ),
                       _buildIconButton(
-                        icon: Icons.rotate_left,
+                        icon: AppGlyph.rotateLeft,
                         tooltip: AppLocalizations.of(context)!.readerRotateLeft,
                         onPressed: () => _rotate(-1),
                       ),
                       _buildIconButton(
-                        icon: Icons.rotate_right,
+                        icon: AppGlyph.rotateRight,
                         tooltip: AppLocalizations.of(
                           context,
                         )!.readerRotateRight,
                         onPressed: () => _rotate(1),
                       ),
                       _buildIconButton(
-                        icon: Icons.close,
+                        icon: AppGlyph.close,
                         tooltip: AppLocalizations.of(context)!.closeButton,
                         onPressed: () => Navigator.pop(context),
                       ),
@@ -540,7 +541,7 @@ class _ReaderImageViewerError extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Center(
       child: Icon(
-        Icons.broken_image,
+        AppGlyph.brokenCover,
         color: ReaderChrome.onSurfaceSubtle,
         size: 56,
       ),
@@ -610,7 +611,7 @@ class _ReaderImageViewerSettingsPanelState
                             segments: [
                               ButtonSegment(
                                 value: -1,
-                                icon: const Icon(Icons.rotate_left),
+                                icon: const Icon(AppGlyph.rotateLeft),
                                 label: Text(
                                   AppLocalizations.of(
                                     context,
@@ -619,7 +620,7 @@ class _ReaderImageViewerSettingsPanelState
                               ),
                               ButtonSegment(
                                 value: 1,
-                                icon: const Icon(Icons.rotate_right),
+                                icon: const Icon(AppGlyph.rotateRight),
                                 label: Text(
                                   AppLocalizations.of(
                                     context,

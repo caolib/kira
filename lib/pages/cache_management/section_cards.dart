@@ -92,6 +92,7 @@ class _FontCacheSectionCard extends StatelessWidget {
               trailing: const Icon(AppGlyph.fontDownloadOutlined),
             )
           : ExpansionTile(
+              trailing: const AppExpansionArrow(),
               shape: const Border(),
               collapsedShape: const Border(),
               leading: const Icon(AppGlyph.fontDownloadOutlined),

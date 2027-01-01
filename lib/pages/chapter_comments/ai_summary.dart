@@ -465,7 +465,6 @@ extension _ChapterAiSummary on _ChapterCommentsSheetState {
 
     await showAppSheet<void>(
       context,
-      closeIcon: AppGlyph.close,
       title: l10n.chapterCommentsSwitchModel,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: Builder(

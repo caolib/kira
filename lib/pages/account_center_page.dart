@@ -150,8 +150,6 @@ class _AccountCenterPageState extends State<AccountCenterPage> {
     return IgnorePointer(
       ignoring: _busy,
       child: SelectTile<String>(
-        arrowIcon: AppGlyph.expand,
-        checkIcon: AppGlyph.check,
         key: const ValueKey('comic-account-select'),
         value: selected,
         // 账号名可能很长，下拉最多显示 15 个字符，超出省略。
@@ -193,8 +191,6 @@ class _AccountCenterPageState extends State<AccountCenterPage> {
     return IgnorePointer(
       ignoring: _busy,
       child: SelectTile<String>(
-        arrowIcon: AppGlyph.expand,
-        checkIcon: AppGlyph.check,
         key: const ValueKey('novel-account-select'),
         value: selected == null ? 'none' : _copyKey(selected),
         // 账号名可能很长，下拉最多显示 15 个字符，超出省略。

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/main.dart';
 import 'package:kira/models/user_manager.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/app_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -177,6 +178,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        expect(find.byIcon(AppGlyph.check), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.android),

@@ -421,7 +421,11 @@ extension _ReaderImagePipeline on _ReaderPageState {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.broken_image, color: cs.onSurfaceVariant, size: 48),
+                Icon(
+                  AppGlyph.brokenCover,
+                  color: cs.onSurfaceVariant,
+                  size: 48,
+                ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   AppLocalizations.of(context)!.readerLocalImageMissing,
@@ -430,7 +434,7 @@ extension _ReaderImagePipeline on _ReaderPageState {
                 const SizedBox(height: AppSpacing.md),
                 FilledButton.tonalIcon(
                   onPressed: () => _copyImageUrl(chapter, localIndex),
-                  icon: const Icon(Icons.copy_all_outlined, size: 18),
+                  icon: const Icon(AppGlyph.copyText, size: 18),
                   label: Text(
                     AppLocalizations.of(context)!.readerCopyImagePath,
                   ),
@@ -516,7 +520,7 @@ extension _ReaderImagePipeline on _ReaderPageState {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    Icons.broken_image,
+                    AppGlyph.brokenCover,
                     color: cs.onSurfaceVariant,
                     size: 48,
                   ),
@@ -534,7 +538,7 @@ extension _ReaderImagePipeline on _ReaderPageState {
                     const SizedBox(height: AppSpacing.md),
                     FilledButton.tonalIcon(
                       onPressed: () => _retryImage(chapter, localIndex, key),
-                      icon: const Icon(Icons.refresh, size: 18),
+                      icon: const Icon(AppGlyph.refresh, size: 18),
                       label: Text(
                         AppLocalizations.of(context)!.readerReloadImage,
                       ),
@@ -542,7 +546,7 @@ extension _ReaderImagePipeline on _ReaderPageState {
                     const SizedBox(height: AppSpacing.sm),
                     FilledButton.tonalIcon(
                       onPressed: () => _copyImageUrl(chapter, localIndex),
-                      icon: const Icon(Icons.copy_all_outlined, size: 18),
+                      icon: const Icon(AppGlyph.copyText, size: 18),
                       label: Text(
                         AppLocalizations.of(context)!.readerCopyImageUrl,
                       ),

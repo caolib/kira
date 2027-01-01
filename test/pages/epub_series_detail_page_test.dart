@@ -1234,6 +1234,13 @@ void main() {
     expect(find.text('第十卷的简介。'), findsNothing);
     await tester.tap(find.byTooltip('选择简介分卷'));
     await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('epub-description-option-${first.id}')),
+        matching: find.byIcon(AppGlyph.check),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(
       find.byKey(ValueKey('epub-description-option-${second.id}')),
     );

@@ -28,6 +28,7 @@ import '../models/reader_tap_layout.dart';
 import '../models/user_manager.dart';
 import '../repositories/comic_detail_repository.dart';
 import '../routing/app_router.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';
 import '../theme/reader_chrome.dart';
@@ -672,7 +673,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Icon(
-                        Icons.cloud_off,
+                        AppGlyph.cloudOff,
                         size: 64,
                         color: ReaderChrome.onSurfaceMuted,
                       ),

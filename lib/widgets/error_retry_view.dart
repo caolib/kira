@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';
 
@@ -16,7 +17,7 @@ class ErrorRetryView extends StatelessWidget {
 
   const ErrorRetryView({
     super.key,
-    this.icon = Icons.cloud_off,
+    this.icon = AppGlyph.cloudOff,
     this.message,
     this.retryLabel,
     required this.onRetry,
@@ -61,7 +62,7 @@ class SliverErrorRetryView extends StatelessWidget {
 
   const SliverErrorRetryView({
     super.key,
-    this.icon = Icons.cloud_off,
+    this.icon = AppGlyph.cloudOff,
     this.message,
     this.retryLabel,
     required this.onRetry,

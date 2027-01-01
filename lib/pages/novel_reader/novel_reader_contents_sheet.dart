@@ -8,6 +8,7 @@ import '../../l10n/app_localizations.dart';
 import '../../models/novel.dart';
 import '../../repositories/novel_reader_source.dart';
 import '../../repositories/novel_repository.dart';
+import '../../theme/app_glyph.dart';
 import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
@@ -201,7 +202,7 @@ class _NovelReaderContentsSheetState extends State<NovelReaderContentsSheet> {
               child: SelectTile<String>(
                 key: ValueKey('novel-volume-$_selected'),
                 value: _selected,
-                leadingIcon: Icons.menu_book_outlined,
+                leadingIcon: AppGlyph.novel,
                 menuMaxCharacters: 8,
                 items: [
                   for (final choice in choices.entries)
@@ -223,7 +224,7 @@ class _NovelReaderContentsSheetState extends State<NovelReaderContentsSheet> {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
                 onPressed: _loadVolumes,
-                icon: const Icon(Icons.refresh, size: AppIconSize.md),
+                icon: const Icon(AppGlyph.refresh, size: AppIconSize.md),
                 label: Text(
                   l10n.novelReaderVolumesRetryDetail(
                     novelErrorMessage(_volumesError),
@@ -272,13 +273,13 @@ class _NovelReaderContentsSheetState extends State<NovelReaderContentsSheet> {
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: AppSpacing.md,
                             ),
-                            leading: const Icon(Icons.collections_outlined),
+                            leading: const Icon(AppGlyph.collectionsOutlined),
                             title: Text(l10n.novelReaderIllustration),
                             subtitle: locked
                                 ? Text(l10n.novelReaderLocked)
                                 : null,
                             trailing: const Icon(
-                              Icons.chevron_right,
+                              AppGlyph.more,
                               size: AppIconSize.lg,
                             ),
                             enabled: !locked,
@@ -338,7 +339,7 @@ class _NovelReaderContentsSheetState extends State<NovelReaderContentsSheet> {
                   key: const ValueKey('novel-toc-catalog'),
                   heroTag: 'novel-toc-catalog',
                   tooltip: l10n.novelReaderCatalog,
-                  icon: const Icon(Icons.library_books_outlined),
+                  icon: const Icon(AppGlyph.libraryBooksOutlined),
                   label: Text(l10n.novelReaderCatalog),
                   onPressed: () =>
                       Navigator.of(context).pop(novelReaderCatalogExit),
@@ -411,7 +412,9 @@ class NovelReaderChapterTile extends StatelessWidget {
                   fontWeight: selected ? FontWeight.w600 : null,
                 ),
         ),
-        trailing: marked ? const Icon(Icons.check, size: AppIconSize.lg) : null,
+        trailing: marked
+            ? const Icon(AppGlyph.check, size: AppIconSize.lg)
+            : null,
         onTap: onTap,
       ),
     );

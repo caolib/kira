@@ -28,13 +28,13 @@ class _ChapterDividerActions extends StatelessWidget {
       children: [
         OutlinedButton.icon(
           onPressed: onCatalog,
-          icon: const Icon(Icons.list),
+          icon: const Icon(AppGlyph.listItems),
           label: Text(l10n.chapterCommentsCatalog),
           style: _chapterActionButtonStyle,
         ),
         OutlinedButton.icon(
           onPressed: onComments,
-          icon: const Icon(Icons.forum_outlined),
+          icon: const Icon(AppGlyph.comments),
           label: Text(
             commentCount > 0 ? '$commentCount' : l10n.chapterCommentsComment,
           ),
@@ -249,13 +249,13 @@ class _ChapterEndActionsRow extends StatelessWidget {
       children: [
         OutlinedButton.icon(
           onPressed: onCatalog,
-          icon: const Icon(Icons.list),
+          icon: const Icon(AppGlyph.listItems),
           label: Text(l10n.chapterCommentsCatalog),
           style: _chapterActionButtonStyle,
         ),
         OutlinedButton.icon(
           onPressed: onComments,
-          icon: const Icon(Icons.forum_outlined),
+          icon: const Icon(AppGlyph.comments),
           label: Text(
             commentCount > 0 ? '$commentCount' : l10n.chapterCommentsComment,
           ),
@@ -264,7 +264,7 @@ class _ChapterEndActionsRow extends StatelessWidget {
         if (hasNext)
           FilledButton.icon(
             onPressed: onNextChapter,
-            icon: const Icon(Icons.skip_next),
+            icon: const Icon(AppGlyph.skipNextRounded),
             label: Text(l10n.chapterCommentsNext),
             style: _chapterPrimaryButtonStyle,
           ),

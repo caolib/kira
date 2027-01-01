@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/toast.dart';
 
@@ -22,9 +23,7 @@ void main() {
           showToast(context, '结果说明', isError: error);
           await tester.pumpAndSettle();
           final icon = tester.widget<Icon>(
-            find.byIcon(
-              error ? Icons.error_outline : Icons.check_circle_outline,
-            ),
+            find.byIcon(error ? AppGlyph.errorOutline : AppGlyph.checkCircle),
           );
           final foreground = error
               ? cs.onErrorContainer

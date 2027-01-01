@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../utils/adaptive_motion.dart';
@@ -82,7 +83,7 @@ class CollapsibleSwitchTile extends StatelessWidget {
                   context,
                   const Duration(milliseconds: 180),
                 ),
-                child: const Icon(Icons.expand_more, size: AppIconSize.xl),
+                child: const Icon(AppGlyph.expand, size: AppIconSize.xl),
               ),
             ),
           ),

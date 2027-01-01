@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/novel_reader_rich.dart';
+import '../../theme/app_glyph.dart';
 import 'novel_reader_dialogue.dart';
 import 'novel_reader_document.dart';
 
@@ -56,7 +57,7 @@ class NovelInlineImage extends StatelessWidget {
           child: Center(
             child: Tooltip(
               message: AppLocalizations.of(context)!.epubImageUnavailable,
-              child: const Icon(Icons.broken_image_outlined),
+              child: const Icon(AppGlyph.brokenCover),
             ),
           ),
         ),

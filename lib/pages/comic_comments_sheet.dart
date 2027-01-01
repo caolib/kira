@@ -142,7 +142,6 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
                       children: [
                         const AppSheetHandle(),
                         AppSheetHeader(
-                          closeIcon: AppGlyph.close,
                           title: l10n.comicCommentTitle,
                           trailingActions: [
                             IconButton(
