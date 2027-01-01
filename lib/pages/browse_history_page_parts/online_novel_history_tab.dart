@@ -222,6 +222,7 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
               child: Text(l10n.cancelButton),
             ),
             FilledButton(
+              style: InkTheme.maybeOf(ctx)?.dangerButtonStyle,
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(l10n.cacheClearButton),
             ),
@@ -359,6 +360,7 @@ class _OnlineNovelHistoryTabState extends ConsumerState<_OnlineNovelHistoryTab>
                       onPressed: _deleting ? null : _clearHistory,
                       tooltip: l10n.browseHistoryClearTitle,
                       icon: const Icon(AppGlyph.delete),
+                      color: InkTheme.maybeOf(context)?.danger,
                     ),
                   ],
                 ),

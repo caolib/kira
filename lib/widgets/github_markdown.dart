@@ -29,7 +29,9 @@ class GitHubMarkdown extends StatelessWidget {
 
     final style = styleSheet ?? githubMarkdownStyleSheet(context);
     // 顶层文本不被任何警告框包裹，高亮块回退到警告色。
-    final highlightBuilder = _HighlightBuilder(_alertMetas['WARNING']!.color);
+    final highlightBuilder = _HighlightBuilder(
+      InkTheme.maybeOf(context)?.warning ?? _alertMetas['WARNING']!.color,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -256,7 +258,15 @@ class _GitHubAlertBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final meta = _alertMetas[type] ?? _alertMetas['NOTE']!;
-    final accent = InkTheme.maybeOf(context)?.ink ?? meta.color;
+    final ink = InkTheme.maybeOf(context);
+    final accent = ink == null
+        ? meta.color
+        : switch (type) {
+            'TIP' => ink.success,
+            'WARNING' => ink.warning,
+            'CAUTION' => ink.danger,
+            _ => ink.info,
+          };
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
 
@@ -264,9 +274,11 @@ class _GitHubAlertBox extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.15),
+        color: ink == null
+            ? accent.withValues(alpha: 0.15)
+            : cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: accent, width: 2),
+        border: Border.all(color: ink?.border ?? accent, width: 2),
       ),
       // 与 GitHub 网页版一致：图标 + 标题占一行，内容在标题下整行铺开，
       // 这样圆点距左边框 ≈ 容器内边距，而不是被图标列顶到 38px 处。

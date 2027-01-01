@@ -17,7 +17,7 @@ extension _HealthLevelX on _HealthLevel {
       case _HealthLevel.bad:
         return AppStatusColors.danger(cs);
       case _HealthLevel.busy:
-        return cs.primary;
+        return AppStatusColors.infoOf(context);
       case _HealthLevel.unknown:
         return cs.onSurfaceVariant;
     }

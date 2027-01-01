@@ -119,17 +119,38 @@ void main() {
       final warning = find.widgetWithText(InkSettingsWarning, '重置应用');
       await tester.ensureVisible(warning);
       await tester.pumpAndSettle();
+      final ink = InkTheme.maybeOf(tester.element(warning))!;
+      final reset = tester.widget<ListTile>(
+        find.widgetWithText(ListTile, '重置应用'),
+      );
+      expect(reset.textColor, ink.danger);
+      expect(
+        tester.widget<Icon>(find.byIcon(AppGlyph.reset)).color,
+        ink.danger,
+      );
       await tester.tap(warning);
       await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.textContaining('且无法撤销')).style?.color,
+        ink.warning,
+      );
       final confirm = find.widgetWithText(FilledButton, '确认重置');
-      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      final button = tester.widget<FilledButton>(confirm);
+      expect(button.onPressed, isNull);
+      expect(
+        button.style?.backgroundColor?.resolve({WidgetState.disabled}),
+        isNull,
+      );
       await tester.ensureVisible(find.byType(TextField));
       await tester.enterText(find.byType(TextField), '重置');
       await tester.pumpAndSettle();
       expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
       await tester.enterText(find.byType(TextField), '重置应用');
       await tester.pumpAndSettle();
-      expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+      final enabled = tester.widget<FilledButton>(confirm);
+      expect(enabled.onPressed, isNotNull);
+      expect(enabled.style?.backgroundColor?.resolve({}), ink.danger);
+      expect(enabled.style?.foregroundColor?.resolve({}), ink.paper);
       expect(confirm.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -207,9 +228,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 重置应用入口从红色卡片按钮改为普通 ListTile，点击弹出确认对话框。
     final resetTile = find.text('重置应用').first;
     await tester.scrollUntilVisible(resetTile, 100);
+    expect(
+      tester.widget<ListTile>(find.widgetWithText(ListTile, '重置应用')).textColor,
+      isNull,
+    );
     await tester.tap(resetTile);
     await tester.pumpAndSettle();
 
@@ -225,6 +249,7 @@ void main() {
     await tester.enterText(find.byType(TextField).last, '重置应用');
     await tester.pump();
     expect(button().onPressed, isNotNull);
+    expect(button().style, isNull);
   });
 
   // 备份与同步入口已迁至「我的」页，与「AI 配置」互换位置。

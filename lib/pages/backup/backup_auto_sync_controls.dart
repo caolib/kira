@@ -7,6 +7,7 @@ import '../../theme/app_glyph.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_status_colors.dart';
 import '../../theme/app_typography.dart';
+import '../../theme/ink_theme.dart';
 import '../../utils/dialog_width.dart';
 import '../../widgets/setting_search_target.dart';
 import '../../widgets/setting_tile_group.dart';
@@ -57,9 +58,20 @@ class BackupAutoSyncControls extends StatelessWidget {
         style: tt.bodySmall?.copyWith(color: warningColor),
       );
     } else if (lastStatus case final status?) {
+      final ink = InkTheme.maybeOf(context);
+      final color = ink == null
+          ? cs.onSurfaceVariant
+          : switch (status.outcome) {
+              BackupAutoSyncOutcome.restored ||
+              BackupAutoSyncOutcome.upToDate => ink.success,
+              BackupAutoSyncOutcome.skippedEncryptedNoPassword ||
+              BackupAutoSyncOutcome.skippedEncryptedWrongPassword =>
+                ink.warning,
+              BackupAutoSyncOutcome.failed => ink.danger,
+            };
       subtitle = Text(
         formatAutoSyncStatus(status, l10n),
-        style: AppTypography.meta(tt)?.copyWith(color: cs.onSurfaceVariant),
+        style: AppTypography.meta(tt)?.copyWith(color: color),
       );
     }
 

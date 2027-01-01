@@ -83,6 +83,7 @@ class _BrowseHistoryPageState extends State<_ComicBrowseHistoryPage>
             child: Text(l10n.cancelButton),
           ),
           FilledButton(
+            style: InkTheme.maybeOf(ctx)?.dangerButtonStyle,
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(l10n.cacheClearButton),
           ),
@@ -368,6 +369,7 @@ class _BrowseHistoryPageState extends State<_ComicBrowseHistoryPage>
                             ),
                             IconButton(
                               icon: const Icon(AppGlyph.delete),
+                              color: InkTheme.maybeOf(context)?.danger,
                               tooltip: l10n.browseHistoryClearTitle,
                               onPressed: _clearHistory,
                             ),

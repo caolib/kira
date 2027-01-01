@@ -242,6 +242,7 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
                 child: Text(l10n.cancelButton),
               ),
               FilledButton(
+                style: InkTheme.maybeOf(ctx)?.dangerButtonStyle,
                 onPressed: () => Navigator.pop(ctx, true),
                 child: Text(l10n.deleteButton),
               ),

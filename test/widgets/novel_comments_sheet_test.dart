@@ -22,6 +22,7 @@ import 'package:kira/widgets/account_avatar.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/comment_skeleton.dart';
 import 'package:kira/widgets/expandable_comment_text.dart';
+import 'package:kira/widgets/ink_focus_lines.dart';
 import 'package:kira/widgets/novel_comments_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -254,6 +255,35 @@ void main() {
     await settings.initFromPrefs(await SharedPreferences.getInstance());
   });
   tearDown(teardownSecureCredentialStoreForTest);
+
+  testWidgets('漫绘小说热评的集中线与人数角标同时保留', (tester) async {
+    final h = _Harness();
+    h.api.load = (_, _) async => _page([
+      for (var i = 0; i < 10; i++)
+        NovelComment(id: '$i', userId: '$i', userName: '读者$i', comment: '很好看'),
+    ]);
+    await h.pump(
+      tester,
+      theme: InkTheme.apply(ThemeData.dark()),
+      reducedMotion: true,
+    );
+    await tester.pumpAndSettle();
+    final card = find.byKey(const ValueKey('novel-merged-comment-0'));
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.byWidgetPredicate(
+          (w) => w is CustomPaint && w.painter is InkFocusLines,
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.text('10')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('无回复同文合并，有回复的同文评论独立且可展开', (tester) async {
     final h = _Harness();

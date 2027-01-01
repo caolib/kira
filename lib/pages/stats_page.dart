@@ -124,6 +124,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
             child: Text(l10n.cancelButton),
           ),
           FilledButton.tonal(
+            style: InkTheme.maybeOf(ctx)?.dangerButtonStyle,
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(l10n.statsClearButton),
           ),
@@ -240,6 +241,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
     final l10n = AppLocalizations.of(ctx)!;
     final cs = Theme.of(ctx).colorScheme;
     final tt = Theme.of(ctx).textTheme;
+    final danger = InkTheme.maybeOf(ctx)?.danger;
     final domain = isNovel ? 'novel' : 'comic';
     return [
       SettingAnchor(
@@ -398,6 +400,8 @@ class _StatsPageState extends ConsumerState<StatsPage> {
         child: ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(AppGlyph.deleteSweepOutlined),
+          iconColor: danger,
+          textColor: danger,
           key: ValueKey('stats-$domain-clear'),
           title: Text(l10n.statsClearButton),
           onTap: () {

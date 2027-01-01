@@ -457,15 +457,27 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
     final message = formatAutoSyncEventMessage(event, l10n);
     final isError = event.kind == BackupAutoSyncEventKind.failed;
     final cs = Theme.of(messengerContext).colorScheme;
+    final ink = InkTheme.maybeOf(messengerContext);
+    final accent = ink == null
+        ? null
+        : switch (event.kind) {
+            BackupAutoSyncEventKind.restored => ink.success,
+            BackupAutoSyncEventKind.failed => ink.danger,
+            BackupAutoSyncEventKind.skippedEncryptedNoPassword ||
+            BackupAutoSyncEventKind.skippedEncryptedWrongPassword =>
+              ink.warning,
+          };
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: Text(
             message,
-            style: isError ? TextStyle(color: cs.onErrorContainer) : null,
+            style: accent != null || isError
+                ? TextStyle(color: accent ?? cs.onErrorContainer)
+                : null,
           ),
-          backgroundColor: isError ? cs.errorContainer : null,
+          backgroundColor: ink != null || isError ? cs.errorContainer : null,
           behavior: SnackBarBehavior.floating,
         ),
       );

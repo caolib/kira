@@ -66,6 +66,8 @@ extension _ChapterCommentPosting on _ChapterCommentsSheetState {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final ink = InkTheme.maybeOf(context);
+    final detailColor = ink?.ink ?? cs.onErrorContainer;
 
     return Container(
       width: double.infinity,
@@ -73,7 +75,9 @@ extension _ChapterCommentPosting on _ChapterCommentsSheetState {
       decoration: BoxDecoration(
         color: cs.errorContainer.withValues(alpha: 0.55),
         borderRadius: AppRadius.mdR,
-        border: Border.all(color: cs.error.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: ink?.border ?? cs.error.withValues(alpha: 0.35),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -94,7 +98,9 @@ extension _ChapterCommentPosting on _ChapterCommentsSheetState {
               ),
               TextButton.icon(
                 onPressed: onCopy,
-                style: TextButton.styleFrom(foregroundColor: cs.error),
+                style: TextButton.styleFrom(
+                  foregroundColor: ink?.ink ?? cs.error,
+                ),
                 icon: const Icon(AppGlyph.copyText, size: 16),
                 label: Text(l10n.chapterCommentsCopyLog),
               ),
@@ -104,7 +110,7 @@ extension _ChapterCommentPosting on _ChapterCommentsSheetState {
           Text(
             message,
             style: tt.bodySmall?.copyWith(
-              color: cs.onErrorContainer,
+              color: detailColor,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -115,7 +121,7 @@ extension _ChapterCommentPosting on _ChapterCommentsSheetState {
               child: SelectableText(
                 log,
                 style: tt.bodySmall?.copyWith(
-                  color: cs.onErrorContainer.withValues(alpha: 0.9),
+                  color: detailColor.withValues(alpha: 0.9),
                   fontFamily: 'monospace',
                   height: 1.35,
                 ),

@@ -1,8 +1,49 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/github_markdown.dart';
 
+import '../test_helpers.dart';
+
 void main() {
+  setUp(setupSecureCredentialStoreForTest);
+  tearDown(teardownSecureCredentialStoreForTest);
+
+  for (final brightness in Brightness.values) {
+    testWidgets('漫绘 $brightness 警告框局部点色，不改变卡片底色和描边', (tester) async {
+      final theme = InkTheme.apply(ThemeData(brightness: brightness));
+      final ink = theme.extension<InkTheme>()!;
+      await tester.pumpWidget(
+        wrapWithApp(
+          const GitHubMarkdown(
+            data: '> [!WARNING]\n> 注意「事项」\n\n> [!CAUTION]\n> 危险',
+          ),
+          theme: theme,
+        ),
+      );
+      expect(
+        tester.widget<Text>(find.text('Warning')).style?.color,
+        ink.warning,
+      );
+      expect(
+        tester.widget<Text>(find.text('Caution')).style?.color,
+        ink.danger,
+      );
+      expect(tester.widget<Text>(find.text('事项')).style?.color, ink.paper);
+      final box = tester.widget<Container>(
+        find
+            .ancestor(
+              of: find.text('Warning'),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      final decoration = box.decoration! as BoxDecoration;
+      expect(decoration.color, theme.colorScheme.surfaceContainerLow);
+      expect(decoration.border?.top.color, ink.border);
+    });
+  }
+
   testWidgets('renders GitHub style alert blocks inside markdown', (
     tester,
   ) async {

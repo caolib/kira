@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/models/reader_tap_layout.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/reader_tap_region_canvas.dart';
 import 'package:kira/widgets/reader_tap_region_editor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -499,6 +500,49 @@ void main() {
       );
     });
   }
+
+  testWidgets('漫绘仅为编辑器可用的删除和放弃确认着色，保留阅读主题', (tester) async {
+    final theme = InkTheme.apply(ThemeData.dark());
+    final ink = theme.extension<InkTheme>()!;
+    final layout = const ReaderTapNode.leaf().splitAt(
+      '',
+      ReaderTapAxis.vertical,
+    );
+    await tester.pumpWidget(
+      wrapWithApp(
+        ReaderTheme(
+          child: ReaderTapRegionEditor(
+            initialLayouts: ReaderTapLayouts(scroll: layout),
+            isPageMode: false,
+            direction: 0,
+            onSave: (_) async {},
+            onClose: () {},
+          ),
+        ),
+        theme: theme,
+      ),
+    );
+    final delete = find.widgetWithText(OutlinedButton, '删除');
+    expect(InkTheme.maybeOf(tester.element(delete)), isNull);
+    expect(
+      tester.widget<OutlinedButton>(delete).style?.foregroundColor?.resolve({}),
+      ink.danger,
+    );
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    final disabled = tester.widget<OutlinedButton>(delete);
+    expect(disabled.onPressed, isNull);
+    expect(
+      disabled.style?.foregroundColor?.resolve({WidgetState.disabled}),
+      isNull,
+    );
+    await tester.tap(find.byTooltip('取消'));
+    await tester.pumpAndSettle();
+    final confirm = tester.widget<TextButton>(
+      find.widgetWithText(TextButton, '确认'),
+    );
+    expect(confirm.style?.foregroundColor?.resolve({}), ink.danger);
+  });
 
   testWidgets('删除立即并入同级邻区并沿用邻区动作，可撤销且不影响另一套', (tester) async {
     final layout = const ReaderTapNode.leaf()

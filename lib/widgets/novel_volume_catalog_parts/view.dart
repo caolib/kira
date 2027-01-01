@@ -363,7 +363,8 @@ extension _NovelCatalogView on _NovelVolumeCatalogState {
                         Icon(
                           AppGlyph.checkCircle,
                           size: AppIconSize.sm,
-                          color: cs.primary,
+                          color:
+                              InkTheme.maybeOf(context)?.success ?? cs.primary,
                         ),
                       ],
                       if (!widget.selectionMode &&

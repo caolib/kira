@@ -43,6 +43,7 @@ class _FileCacheSectionCard extends StatelessWidget {
               title: Text(section.label),
               subtitle: Text(subtitle, style: tt.bodySmall),
               trailing: FilledButton.tonalIcon(
+                style: InkTheme.maybeOf(context)?.dangerButtonStyle,
                 onPressed: section.isEmpty ? null : onClear,
                 icon: const Icon(AppGlyph.cleaningServicesRounded),
                 label: Text(l10n.cacheClearButton),
@@ -113,6 +114,7 @@ class _FontCacheSectionCard extends StatelessWidget {
                     children: [
                       const Spacer(),
                       FilledButton.icon(
+                        style: InkTheme.maybeOf(context)?.dangerButtonStyle,
                         onPressed: section.isEmpty ? null : onClear,
                         icon: const Icon(AppGlyph.delete),
                         label: Text(l10n.deleteButton),

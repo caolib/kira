@@ -154,6 +154,7 @@ class _AppLogPageState extends State<AppLogPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
+            style: InkTheme.maybeOf(ctx)?.dangerButtonStyle,
             child: Text(l10n.cacheClearButton),
           ),
         ],
@@ -536,6 +537,7 @@ class _LogFilterPanel extends StatelessWidget {
                 IconButton(
                   tooltip: l10n.appLogClearLogsTooltip,
                   onPressed: clearing ? null : onClear,
+                  color: InkTheme.maybeOf(context)?.danger,
                   icon: const Icon(AppGlyph.delete),
                 ),
                 const Spacer(),
@@ -704,8 +706,9 @@ class _LogEntryCardState extends State<_LogEntryCard> {
           overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
           style: TextStyle(
             color:
-                (entry.level == AppLogLevel.warning ||
-                    entry.level == AppLogLevel.error)
+                InkTheme.maybeOf(context) == null &&
+                    (entry.level == AppLogLevel.warning ||
+                        entry.level == AppLogLevel.error)
                 ? _levelColor(context, entry.level)
                 : null,
           ),
@@ -801,9 +804,9 @@ Color _levelColor(BuildContext context, AppLogLevel level) {
   final cs = Theme.of(context).colorScheme;
   return switch (level) {
     AppLogLevel.debug => cs.onSurfaceVariant,
-    AppLogLevel.info => cs.primary,
+    AppLogLevel.info => InkTheme.maybeOf(context)?.info ?? cs.primary,
     AppLogLevel.warning =>
-      InkTheme.maybeOf(context)?.ink ?? Colors.amber.shade700,
+      InkTheme.maybeOf(context)?.warning ?? Colors.amber.shade700,
     AppLogLevel.error => cs.error,
   };
 }

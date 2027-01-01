@@ -106,6 +106,9 @@ class _NovelQueueTaskCard extends StatelessWidget {
                       visualDensity: VisualDensity.compact,
                       tooltip: canRetry ? l10n.retryButton : l10n.deleteButton,
                       onPressed: canRetry ? onRetry : onDelete,
+                      color: canRetry
+                          ? null
+                          : InkTheme.maybeOf(context)?.danger,
                       icon: Icon(canRetry ? AppGlyph.refresh : AppGlyph.delete),
                     ),
                   ],
@@ -119,7 +122,9 @@ class _NovelQueueTaskCard extends StatelessWidget {
                   task.error!,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: tt.labelSmall?.copyWith(color: cs.error),
+                  style: tt.labelSmall?.copyWith(
+                    color: InkTheme.maybeOf(context)?.ink ?? cs.error,
+                  ),
                 ),
               ],
               if (status == NovelDownloadStatus.downloading ||
@@ -164,6 +169,9 @@ class _NovelQueueTaskCard extends StatelessWidget {
     NovelDownloadStatus.needsRepair => AppStatusColors.danger(
       Theme.of(context).colorScheme,
     ),
+    NovelDownloadStatus.downloading =>
+      InkTheme.maybeOf(context)?.info ??
+          Theme.of(context).colorScheme.onSurfaceVariant,
     _ => AppStatusColors.neutral(Theme.of(context).colorScheme),
   };
 }
@@ -214,6 +222,7 @@ class _BatchSummaryBanner extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final actionColor = InkTheme.maybeOf(context)?.ink ?? cs.onErrorContainer;
     return Material(
       color: cs.errorContainer,
       child: Padding(
@@ -235,14 +244,14 @@ class _BatchSummaryBanner extends StatelessWidget {
             ),
             TextButton(
               onPressed: onRetry,
-              style: TextButton.styleFrom(foregroundColor: cs.onErrorContainer),
+              style: TextButton.styleFrom(foregroundColor: actionColor),
               child: Text(l10n.downloadBatchRetryAll),
             ),
             IconButton(
               onPressed: onDismiss,
               icon: const Icon(AppGlyph.close),
               iconSize: 18,
-              color: cs.onErrorContainer,
+              color: actionColor,
               tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
             ),
           ],
@@ -341,6 +350,7 @@ class _ComicQueueTaskCard extends StatelessWidget {
                       onPressed: onDelete,
                       visualDensity: VisualDensity.compact,
                       tooltip: l10n.deleteButton,
+                      color: InkTheme.maybeOf(context)?.danger,
                       icon: const Icon(AppGlyph.delete),
                     ),
                   ],
@@ -367,7 +377,12 @@ class _ComicQueueTaskCard extends StatelessWidget {
                           task.progress!.completed,
                           task.progress!.total,
                         ),
-                  style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                  style: tt.labelSmall?.copyWith(
+                    color: task.progress!.failed > 0
+                        ? InkTheme.maybeOf(context)?.warning ??
+                              cs.onSurfaceVariant
+                        : cs.onSurfaceVariant,
+                  ),
                 ),
               ],
             ],
@@ -407,7 +422,9 @@ class _ComicQueueTaskCard extends StatelessWidget {
               ? l10n.pausedStatus
               : l10n.waitingStatus,
           style: tt.labelSmall?.copyWith(
-            color: isDownloading ? cs.primary : cs.onSurfaceVariant,
+            color: isDownloading
+                ? AppStatusColors.infoOf(context)
+                : cs.onSurfaceVariant,
           ),
         ),
       ],

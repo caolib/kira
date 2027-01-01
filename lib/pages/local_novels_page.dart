@@ -15,6 +15,7 @@ import '../routing/app_router.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/cover_brightness_filter.dart';
 import '../utils/novel_download_manager.dart';
@@ -300,6 +301,7 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
               child: Text(l10n.cancelButton),
             ),
             FilledButton(
+              style: InkTheme.maybeOf(dialogContext)?.dangerButtonStyle,
               onPressed: () => Navigator.pop(dialogContext, true),
               child: Text(l10n.deleteButton),
             ),
@@ -568,6 +570,7 @@ class _LocalNovelDetailPageState extends ConsumerState<LocalNovelDetailPage> {
                   ? null
                   : _deleteSelected,
               icon: const Icon(AppGlyph.delete),
+              color: InkTheme.maybeOf(context)?.danger,
               tooltip: l10n.deleteButton,
             ),
             IconButton(

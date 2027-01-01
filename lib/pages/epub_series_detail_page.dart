@@ -16,6 +16,7 @@ import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/novel_bookmark_store.dart';
 import '../utils/novel_chapter_display.dart';
@@ -634,6 +635,7 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
               ),
               IconButton(
                 tooltip: l10n.deleteButton,
+                color: InkTheme.maybeOf(context)?.danger,
                 onPressed: _busy || selectedBooks.isEmpty
                     ? null
                     : () => unawaited(_deleteSelected(group)),
@@ -839,6 +841,7 @@ class _EpubBookmarkButtonState extends ConsumerState<_EpubBookmarkButton> {
                   child: Text(l10n.cancelButton),
                 ),
                 FilledButton(
+                  style: InkTheme.maybeOf(dialogContext)?.dangerButtonStyle,
                   onPressed: () => Navigator.pop(dialogContext, true),
                   child: Text(l10n.deleteButton),
                 ),

@@ -76,11 +76,9 @@ void main() {
         (cs.onPrimary, cs.primary),
         (cs.onSecondary, cs.secondary),
         (cs.onTertiary, cs.tertiary),
-        (cs.onError, cs.error),
         (cs.onPrimaryContainer, cs.primaryContainer),
         (cs.onSecondaryContainer, cs.secondaryContainer),
         (cs.onTertiaryContainer, cs.tertiaryContainer),
-        (cs.onErrorContainer, cs.errorContainer),
         (cs.onInverseSurface, cs.inverseSurface),
       ]) {
         for (final color in [fg, bg]) {
@@ -90,6 +88,36 @@ void main() {
         }
         expect(_contrast(fg, bg), greaterThanOrEqualTo(4.5));
       }
+    });
+
+    test('$brightness 状态色在纸面和灰底上都有足够对比，错误不染容器', () {
+      final theme = InkTheme.apply(_base(brightness));
+      final ink = theme.extension<InkTheme>()!;
+      final cs = theme.colorScheme;
+      expect(cs.error, ink.danger);
+      expect(cs.onError, ink.paper);
+      expect(cs.errorContainer, cs.surfaceContainerHighest);
+      expect(cs.onErrorContainer, ink.danger);
+      final colors = {ink.danger, ink.warning, ink.success, ink.info};
+      expect(colors, hasLength(4));
+      for (final color in colors) {
+        expect(color.r, isNot(color.b));
+        for (final surface in [
+          ink.paper,
+          cs.surfaceContainerLow,
+          cs.surfaceContainerHighest,
+        ]) {
+          expect(_contrast(color, surface), greaterThanOrEqualTo(4.5));
+        }
+      }
+      expect(ink.danger.r, greaterThan(ink.danger.g));
+      expect(ink.warning.g, greaterThan(ink.warning.b));
+      expect(ink.success.g, greaterThan(ink.success.r));
+      expect(ink.info.b, greaterThan(ink.info.r));
+      final style = ink.dangerButtonStyle;
+      expect(style.backgroundColor!.resolve({}), ink.danger);
+      expect(style.foregroundColor!.resolve({}), ink.paper);
+      expect(style.backgroundColor!.resolve({WidgetState.disabled}), isNull);
     });
 
     test('$brightness 控件用线框、实底和选中轮廓，保留弹层约束', () {

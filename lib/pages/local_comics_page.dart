@@ -640,6 +640,7 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
               child: Text(l10n.cancelButton),
             ),
             FilledButton(
+              style: InkTheme.maybeOf(ctx)?.dangerButtonStyle,
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(l10n.deleteButton),
             ),
@@ -978,6 +979,7 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
                   ? null
                   : _deleteSelected,
               icon: const Icon(AppGlyph.delete),
+              color: InkTheme.maybeOf(context)?.danger,
               tooltip: l10n.deleteButton,
             ),
             IconButton(

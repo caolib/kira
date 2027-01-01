@@ -10,6 +10,7 @@ import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_status_colors.dart';
 import '../../theme/app_typography.dart';
+import '../../theme/ink_theme.dart';
 import '../../widgets/error_retry_view.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/setting_search_target.dart';
@@ -262,7 +263,13 @@ class _WebDavPanelState extends State<WebDavPanel> {
             : widget.onDelete(entry),
         itemBuilder: (context) => [
           PopupMenuItem(value: 'restore', child: Text(l10n.backupRestore)),
-          PopupMenuItem(value: 'delete', child: Text(l10n.deleteButton)),
+          PopupMenuItem(
+            value: 'delete',
+            child: Text(
+              l10n.deleteButton,
+              style: TextStyle(color: InkTheme.maybeOf(context)?.danger),
+            ),
+          ),
         ],
       ),
     );

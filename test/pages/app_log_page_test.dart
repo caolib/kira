@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/pages/app_log_page.dart';
 import 'package:kira/theme/app_glyph.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/app_logger.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/select_tile.dart';
@@ -84,7 +85,9 @@ AppLogEntry _entry(AppLogLevel level, String message) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  tearDown(teardownSecureCredentialStoreForTest);
   setUp(() {
+    setupSecureCredentialStoreForTest();
     SharedPreferences.setMockInitialValues({'app_logging_enabled': true});
   });
 
@@ -93,13 +96,18 @@ void main() {
     List<AppLogEntry>? entries,
     bool unavailable = false,
     bool loggingEnabled = true,
+    ThemeData? theme,
   }) async {
     final logger = _FakeLogger(
       entries: entries ?? [_entry(AppLogLevel.error, 'boom')],
       unavailable: unavailable,
     )..loggingEnabledState = loggingEnabled;
     await tester.pumpWidget(
-      wrapWithApp(AppLogPage(logger: logger), wrapInScaffold: false),
+      wrapWithApp(
+        AppLogPage(logger: logger),
+        wrapInScaffold: false,
+        theme: theme,
+      ),
     );
     await tester.pumpAndSettle();
     return logger;
@@ -242,6 +250,33 @@ void main() {
     expect(find.byTooltip('清空日志'), findsOneWidget);
     expect(find.byTooltip('复制日志'), findsNothing);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('漫绘 $brightness 日志图标、清空入口和确认用状态色，正文与取消不染色', (tester) async {
+      final theme = InkTheme.apply(ThemeData(brightness: brightness));
+      final ink = theme.extension<InkTheme>()!;
+      await pumpPage(
+        tester,
+        theme: theme,
+        entries: [_entry(AppLogLevel.warning, '警告详情')],
+      );
+      final entry = tester.widget<ExpansionTile>(find.byType(ExpansionTile));
+      expect((entry.leading as Icon).color, ink.warning);
+      expect((entry.title as Text).style?.color, isNull);
+      final clear = find.widgetWithIcon(IconButton, AppGlyph.delete);
+      expect(tester.widget<IconButton>(clear).color, ink.danger);
+      await tester.tap(clear);
+      await tester.pumpAndSettle();
+      final confirm = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, '清空'),
+      );
+      expect(confirm.style!.backgroundColor!.resolve({}), ink.danger);
+      final cancel = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, '取消'),
+      );
+      expect(cancel.style?.foregroundColor?.resolve({}), isNot(ink.danger));
+    });
+  }
 
   testWidgets('clearing asks for confirmation and empties the list', (
     tester,

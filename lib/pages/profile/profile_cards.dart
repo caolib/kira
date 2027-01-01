@@ -319,7 +319,7 @@ extension _ProfileCards on _ProfilePageState {
                       top: -1,
                       child: _NoticeRedDot(
                         color:
-                            InkTheme.maybeOf(context)?.solid ??
+                            InkTheme.maybeOf(context)?.danger ??
                             _noticeCenterColor,
                         borderColor: cs.surfaceBright,
                       ),
@@ -346,7 +346,7 @@ extension _ProfileCards on _ProfilePageState {
                       top: -1,
                       child: _NoticeRedDot(
                         color:
-                            InkTheme.maybeOf(context)?.solid ??
+                            InkTheme.maybeOf(context)?.danger ??
                             _noticeCenterColor,
                         borderColor: cs.surfaceBright,
                       ),

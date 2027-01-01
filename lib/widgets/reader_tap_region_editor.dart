@@ -304,6 +304,9 @@ class ReaderTapRegionEditorState extends State<ReaderTapRegionEditor> {
                 child: Text(l10n.cancelButton),
               ),
               TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: InkTheme.maybeOf(dialogContext)?.danger,
+                ),
                 onPressed: () => Navigator.pop(dialogContext, true),
                 child: Text(l10n.confirmButton),
               ),
@@ -460,6 +463,7 @@ class ReaderTapRegionEditorState extends State<ReaderTapRegionEditor> {
   );
 
   Widget _tools(AppLocalizations l10n, ColorScheme cs) {
+    final ink = InkTheme.maybeOf(ReaderTheme.panelContextOf(context));
     return Material(
       color: cs.surface.withValues(alpha: 0.97),
       child: SafeArea(
@@ -516,6 +520,11 @@ class ReaderTapRegionEditorState extends State<ReaderTapRegionEditor> {
                         ? l10n.readerTapDeleteUnavailable
                         : l10n.readerTapDeleteRegion,
                     child: OutlinedButton.icon(
+                      style: ink == null
+                          ? null
+                          : OutlinedButton.styleFrom(
+                              foregroundColor: ink.danger,
+                            ),
                       onPressed: !_saving && _deleteParentPath != null
                           ? _deleteRegion
                           : null,

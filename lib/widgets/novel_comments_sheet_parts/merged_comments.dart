@@ -27,8 +27,8 @@ extension _NovelMergedComments on _NovelCommentsSheetState {
         onTap: () => _showMergedCommentUsers(entry),
         onLongPress: () =>
             _showCommentActionMenu(entry.primaryComment, entry: entry),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
+        child: CommentCardPadding(
+          hot: hot,
           child: MergedCommentContent(
             count: entry.count,
             names: entry.userNames(),

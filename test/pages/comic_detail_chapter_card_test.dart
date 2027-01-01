@@ -92,7 +92,7 @@ void main() {
         expect(tester.widget<Text>(find.text('第12话')).style?.color, color);
         expect(
           tester.widget<Icon>(downloaded).color,
-          selected ? ink.onSolid : ink.solid,
+          selected ? ink.onSolid : ink.success,
         );
         final bar = tester.widget<LinearProgressIndicator>(
           find.byType(LinearProgressIndicator),

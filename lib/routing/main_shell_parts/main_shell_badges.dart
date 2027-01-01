@@ -34,7 +34,7 @@ class _BadgeIcon extends StatelessWidget {
               width: 8,
               height: 8,
               decoration: BoxDecoration(
-                color: cs.primary,
+                color: InkTheme.maybeOf(context)?.danger ?? cs.primary,
                 shape: BoxShape.circle,
                 border: Border.all(color: cs.surface, width: 1.2),
               ),

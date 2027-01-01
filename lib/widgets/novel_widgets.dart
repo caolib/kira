@@ -311,6 +311,7 @@ class NovelProgressCard extends StatelessWidget {
                     if (onRemove != null)
                       IconButton(
                         tooltip: l10n.novelRemoveHistory,
+                        color: InkTheme.maybeOf(context)?.danger,
                         onPressed: onRemove,
                         icon: const Icon(AppGlyph.delete),
                       ),

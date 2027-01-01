@@ -32,7 +32,7 @@ import '../widgets/app_sheet.dart';
 import '../widgets/confetti_celebration.dart';
 import '../widgets/load_more_footer.dart';
 import '../widgets/merged_comment_content.dart'
-    show MergedCommentCountTag, commentCardDecoration;
+    show CommentCardPadding, MergedCommentCountTag, commentCardDecoration;
 import '../widgets/reader_settings_fold.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/shimmer_skeleton.dart';

@@ -311,6 +311,7 @@ class _UnifiedDownloadQueueViewState extends State<_UnifiedDownloadQueueView>
           ),
           IconButton(
             tooltip: l10n.downloadQueueDeleteSelected,
+            color: InkTheme.maybeOf(context)?.danger,
             onPressed: _deleting
                 ? null
                 : () => _delete(
@@ -425,6 +426,7 @@ class _UnifiedDownloadQueueViewState extends State<_UnifiedDownloadQueueView>
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext, true),
+              style: InkTheme.maybeOf(dialogContext)?.dangerButtonStyle,
               child: Text(l10n.deleteButton),
             ),
           ],

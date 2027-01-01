@@ -14,9 +14,6 @@ void main() {
     testWidgets('墨线 $brightness 双层爆炸标与反差未读标，窄列大字不截断且可穿透', (tester) async {
       final theme = InkTheme.apply(ThemeData(brightness: brightness));
       final ink = theme.extension<InkTheme>()!;
-      final dark = brightness == Brightness.dark;
-      final outline = dark ? ink.ink : ink.paper;
-      final fill = dark ? ink.paper : ink.solid;
       var taps = 0;
       for (final update in [true, false]) {
         await tester.pumpWidget(
@@ -50,7 +47,7 @@ void main() {
         final label = find.text(update ? '更新' : '未讀');
         expect(
           tester.widget<Text>(label).style!.color,
-          update ? outline : fill,
+          update ? ink.paper : ink.info,
         );
         final shape = find.descendant(
           of: badge,
@@ -70,14 +67,14 @@ void main() {
           expect(
             shape,
             paints
-              ..path(color: outline)
-              ..path(color: fill),
+              ..path(color: ink.paper)
+              ..path(color: ink.danger),
           );
         } else {
           final decoration =
               tester.widget<DecoratedBox>(shape).decoration as BoxDecoration;
-          expect(decoration.color, outline);
-          expect(decoration.border!.top.color, fill);
+          expect(decoration.color, ink.paper);
+          expect(decoration.border!.top.color, ink.info);
           expect(decoration.borderRadius, isNull);
         }
         await tester.tapAt(tester.getCenter(label));

@@ -202,6 +202,7 @@ class _LocalReadingHistoryTabState
               child: Text(l10n.cancelButton),
             ),
             FilledButton(
+              style: InkTheme.maybeOf(ctx)?.dangerButtonStyle,
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(
                 entry == null ? l10n.cacheClearButton : l10n.novelRemoveHistory,
@@ -339,6 +340,7 @@ class _LocalReadingHistoryTabState
                           IconButton(
                             tooltip: l10n.novelClearHistory,
                             icon: const Icon(AppGlyph.delete),
+                            color: InkTheme.maybeOf(context)?.danger,
                             onPressed: _deleting || _items.isEmpty
                                 ? null
                                 : () => _remove(),

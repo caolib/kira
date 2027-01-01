@@ -10,6 +10,7 @@ import '../routing/app_router.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/bookmark_store.dart';
 import '../utils/cover_brightness_filter.dart';
@@ -90,6 +91,7 @@ class _BookmarksPageState extends State<BookmarksPage>
             IconButton(
               key: const ValueKey('bookmarks_clear_current_type'),
               icon: const Icon(AppGlyph.delete),
+              color: InkTheme.maybeOf(context)?.danger,
               tooltip: l10n.bookmarksClearTitle,
               onPressed: () {
                 if (_tabIndex == 0 || !showNovel) {
@@ -447,6 +449,7 @@ class _ComicBookmarksPageState extends State<_ComicBookmarksPage>
             child: Text(l10n.cancelButton),
           ),
           FilledButton(
+            style: InkTheme.maybeOf(ctx)?.dangerButtonStyle,
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(l10n.cacheClearButton),
           ),

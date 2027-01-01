@@ -5,6 +5,7 @@ import '../../backup/backup_codec.dart';
 import '../../backup/backup_document.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/ink_theme.dart';
 import '../../utils/dialog_width.dart';
 import 'backup_labels.dart';
 
@@ -26,6 +27,8 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final document = widget.document;
+    final ink = InkTheme.maybeOf(context);
+    final warningStyle = ink == null ? null : TextStyle(color: ink.warning);
     return AlertDialog(
       title: Text(l10n.backupRestoreTitle),
       scrollable: true,
@@ -35,7 +38,7 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l10n.backupRestoreWarning),
+            Text(l10n.backupRestoreWarning, style: warningStyle),
             if (document.exportedAt case final time?) ...[
               const SizedBox(height: AppSpacing.sm),
               Text(
@@ -45,7 +48,10 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
             ],
             if (document.skippedCount > 0) ...[
               const SizedBox(height: AppSpacing.md),
-              Text(l10n.backupLegacyWarning(document.skippedCount)),
+              Text(
+                l10n.backupLegacyWarning(document.skippedCount),
+                style: warningStyle,
+              ),
             ],
             const SizedBox(height: AppSpacing.md),
             CheckboxListTile(
@@ -81,6 +87,7 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
           child: Text(l10n.cancelButton),
         ),
         FilledButton(
+          style: ink?.dangerButtonStyle,
           onPressed: _selected.isEmpty
               ? null
               : () => Navigator.pop(context, Set<BackupCategory>.of(_selected)),

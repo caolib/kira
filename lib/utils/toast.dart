@@ -131,7 +131,13 @@ class _ToastWidgetState extends State<_ToastWidget>
   Widget build(BuildContext context) {
     final cs = widget.colorScheme;
     final bg = widget.isError ? cs.errorContainer : cs.primaryContainer;
-    final fg = widget.isError ? cs.onErrorContainer : cs.onPrimaryContainer;
+    final ink = widget.ink;
+    final fg =
+        ink?.ink ??
+        (widget.isError ? cs.onErrorContainer : cs.onPrimaryContainer);
+    final iconColor = ink == null
+        ? fg
+        : (widget.isError ? ink.danger : ink.success);
     final icon = widget.isError
         ? Icons.error_outline
         : Icons.check_circle_outline;
@@ -175,7 +181,7 @@ class _ToastWidgetState extends State<_ToastWidget>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(icon, color: fg, size: 20),
+                        Icon(icon, color: iconColor, size: 20),
                         const SizedBox(width: AppSpacing.sm),
                         Flexible(
                           child: Text(

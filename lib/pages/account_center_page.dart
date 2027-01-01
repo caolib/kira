@@ -13,6 +13,7 @@ import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/network_error.dart';
 import '../utils/screen_layout.dart';
@@ -632,6 +633,7 @@ class _AccountCenterPageState extends State<AccountCenterPage> {
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(ctx, true),
+                style: InkTheme.maybeOf(ctx)?.dangerButtonStyle,
                 child: Text(l10n.confirmButton),
               ),
             ],
@@ -824,7 +826,10 @@ class _AccountTile extends StatelessWidget {
           ),
           PopupMenuItem(
             value: _AccountAction.logout,
-            child: Text(l10n.logoutTitle),
+            child: Text(
+              l10n.logoutTitle,
+              style: TextStyle(color: InkTheme.maybeOf(context)?.danger),
+            ),
           ),
         ],
       ),

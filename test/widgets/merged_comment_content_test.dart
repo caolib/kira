@@ -2,10 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/theme/app_radius.dart';
 import 'package:kira/theme/ink_theme.dart';
+import 'package:kira/widgets/ink_focus_lines.dart';
 import 'package:kira/widgets/merged_comment_content.dart';
 import 'package:kira/widgets/update_badge.dart';
 
 import '../test_helpers.dart';
+
+class _RayCanvas extends Fake implements Canvas {
+  late Path rays;
+
+  @override
+  void drawPath(Path path, Paint paint) => rays = path;
+}
 
 void main() {
   setUp(setupSecureCredentialStoreForTest);
@@ -84,6 +92,58 @@ void main() {
       expect(find.byType(CircleAvatar), findsNWidgets(5));
       expect(find.text('10'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final compact in [false, true]) {
+    testWidgets('热评集中线只占四边留白，不改布局，紧凑=$compact', (tester) async {
+      final focus = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is InkFocusLines,
+      );
+      Future<Rect> pump(ThemeData theme, bool hot) async {
+        await tester.pumpWidget(
+          wrapWithApp(
+            MediaQuery(
+              data: const MediaQueryData(
+                textScaler: TextScaler.linear(2.5),
+                disableAnimations: true,
+              ),
+              child: SizedBox(
+                width: 224,
+                child: CommentCardPadding(
+                  hot: hot,
+                  compact: compact,
+                  child: const Text('热评正文较长时也要保持四周留白'),
+                ),
+              ),
+            ),
+            theme: theme,
+          ),
+        );
+        await tester.pumpAndSettle();
+        return tester.getRect(find.byType(CommentCardPadding));
+      }
+
+      final base = ThemeData.dark();
+      final theme = InkTheme.apply(base);
+      final normal = await pump(base, true);
+      expect(focus, findsNothing);
+      expect(await pump(theme, false), normal);
+      expect(focus, findsNothing);
+      expect(await pump(theme, true), normal);
+      final painter = tester.widget<CustomPaint>(focus).painter!;
+      final canvas = _RayCanvas();
+      painter.paint(canvas, normal.size);
+      final body = tester
+          .getRect(find.text('热评正文较长时也要保持四周留白'))
+          .shift(-normal.topLeft);
+      final overlap = Path.combine(
+        PathOperation.intersect,
+        canvas.rays,
+        Path()..addRect(body),
+      );
+      expect(overlap.computeMetrics(), isEmpty);
+      expect(canvas.rays.getBounds(), Offset.zero & normal.size);
     });
   }
 

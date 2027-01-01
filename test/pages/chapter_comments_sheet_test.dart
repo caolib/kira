@@ -6,6 +6,7 @@ import 'package:kira/pages/chapter_comments/comment_toolbar.dart';
 import 'package:kira/pages/chapter_comments_sheet.dart';
 import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
+import 'package:kira/widgets/ink_focus_lines.dart';
 import 'package:kira/widgets/load_more_footer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -126,6 +127,14 @@ void main() {
       (d) =>
           d.boxShadow?.length == 1 && d.boxShadow!.single.color == ink.shadow,
     );
+    final focus = find.ancestor(
+      of: body.first,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is CustomPaint && widget.painter is InkFocusLines,
+      ),
+    );
+    expect(focus, findsOneWidget);
+    expect(focus, paints..path(color: ink.ink));
     expect(hot.border!.top.width, 2);
     expect(hot.boxShadow!.single.blurRadius, 0);
     expect(find.text('101'), findsOneWidget);

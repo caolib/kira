@@ -6,6 +6,9 @@ import 'package:kira/theme/ink_theme.dart';
 import '../test_helpers.dart';
 
 void main() {
+  setUp(setupSecureCredentialStoreForTest);
+  tearDown(teardownSecureCredentialStoreForTest);
+
   for (final brightness in Brightness.values) {
     testWidgets('$brightness 浏览页跟随墨线，阅读环境保留状态色', (tester) async {
       final base = ThemeData(brightness: brightness);
@@ -24,8 +27,9 @@ void main() {
       final page = tester.element(find.text('浏览'));
       final reader = tester.element(find.text('阅读'));
       final ink = InkTheme.maybeOf(page)!;
-      expect(AppStatusColors.successOf(page), ink.ink);
-      expect(AppStatusColors.warningOf(page), ink.ink);
+      expect(AppStatusColors.successOf(page), ink.success);
+      expect(AppStatusColors.warningOf(page), ink.warning);
+      expect(AppStatusColors.infoOf(page), ink.info);
       expect(AppStatusColors.hotOf(page), ink.ink);
       expect(
         AppStatusColors.successOf(reader),
@@ -35,6 +39,7 @@ void main() {
         AppStatusColors.warningOf(reader),
         AppStatusColors.warning(base.colorScheme),
       );
+      expect(AppStatusColors.infoOf(reader), base.colorScheme.primary);
       expect(AppStatusColors.hotOf(reader), AppStatusColors.hotAccent);
     });
   }

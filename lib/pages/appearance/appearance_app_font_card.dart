@@ -161,6 +161,7 @@ class _AppFontCardState extends State<_AppFontCard> {
             child: Text(l10n.cancelButton),
           ),
           FilledButton(
+            style: InkTheme.maybeOf(ctx)?.dangerButtonStyle,
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(l10n.confirmButton),
           ),
@@ -618,7 +619,9 @@ class _AppFontCardState extends State<_AppFontCard> {
           icon: Icon(
             AppGlyph.delete,
             size: 20,
-            color: colorScheme.onSurfaceVariant,
+            color:
+                InkTheme.maybeOf(context)?.danger ??
+                colorScheme.onSurfaceVariant,
           ),
           tooltip: font.isCustom
               ? l10n.appearanceCustomFontRemoveTitle

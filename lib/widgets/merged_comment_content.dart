@@ -9,7 +9,41 @@ import '../theme/app_spacing.dart';
 import '../theme/app_status_colors.dart';
 import '../theme/ink_theme.dart';
 import '../utils/adaptive_motion.dart';
+import 'ink_focus_lines.dart';
 import 'update_badge.dart' show InkBurstBadge;
+
+/// 在原有内边距中画集中线，不影响紧凑模式的测量，也不覆盖文字和人数角标。
+class CommentCardPadding extends StatelessWidget {
+  const CommentCardPadding({
+    super.key,
+    required this.hot,
+    required this.child,
+    this.compact = false,
+  });
+
+  final bool hot;
+  final bool compact;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Padding(
+      padding: compact
+          ? const EdgeInsets.fromLTRB(10, 8, 10, 4)
+          : const EdgeInsets.all(AppSpacing.md),
+      child: child,
+    );
+    final ink = InkTheme.maybeOf(context);
+    if (!hot || ink == null) return content;
+    return CustomPaint(
+      painter: InkFocusLines(
+        ink.ink,
+        reach: compact ? const Offset(8, 3) : const Offset(10, 9),
+      ),
+      child: content,
+    );
+  }
+}
 
 /// 章节与漫画评论共用，成员弹窗保留独立底色且不加阴影。
 BoxDecoration commentCardDecoration(

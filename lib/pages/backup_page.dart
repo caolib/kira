@@ -21,6 +21,7 @@ import '../l10n/app_localizations.dart';
 import '../providers/backup_providers.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/toast.dart';
 import '../widgets/app_back_button.dart';
@@ -533,6 +534,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
+              style: InkTheme.maybeOf(context)?.dangerButtonStyle,
               child: Text(action),
             ),
           ],

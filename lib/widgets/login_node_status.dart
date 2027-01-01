@@ -184,12 +184,11 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
           cs.surface,
         ),
         borderRadius: ink == null ? AppRadius.mdR : BorderRadius.zero,
-        // 严重级别时给整卡加一道状态色描边，卡片本身就是警示信号。
-        border: tone.alert
+        border: ink != null
+            ? Border.all(color: ink.border, width: tone.alert ? 1.5 : 1)
+            : tone.alert
             ? Border.all(color: tone.color.withValues(alpha: 0.7), width: 1.5)
-            : ink == null
-            ? null
-            : Border.all(color: ink.border),
+            : null,
         // 与登录页其余卡片（已保存账号卡）同款阴影。
         boxShadow: AppShadows.md(cs, ink: ink),
       ),

@@ -31,33 +31,33 @@ class NoticeVisualStyle {
     InkTheme? ink,
   }) {
     final dark = cs.brightness == Brightness.dark;
-    final (defaultAccent, glyph) = switch (type) {
+    final (accent, glyph) = switch (type) {
       RemoteNoticeType.tip => (
-        AppStatusColors.success(cs),
+        ink?.success ?? AppStatusColors.success(cs),
         AppGlyph.lightbulbOutline,
       ),
       RemoteNoticeType.warning => (
-        AppStatusColors.noticeWarning(cs),
+        ink?.warning ?? AppStatusColors.noticeWarning(cs),
         AppGlyph.warning,
       ),
       RemoteNoticeType.important => (
-        AppStatusColors.noticeImportant(cs),
+        ink?.info ?? AppStatusColors.noticeImportant(cs),
         AppGlyph.priorityHighRounded,
       ),
       RemoteNoticeType.caution => (
         AppStatusColors.danger(cs),
         AppGlyph.reportGmailerrorredRounded,
       ),
-      RemoteNoticeType.note => (cs.primary, AppGlyph.about),
+      RemoteNoticeType.note => (ink?.info ?? cs.primary, AppGlyph.about),
     };
-    final accent = ink?.ink ?? defaultAccent;
+    final tint = ink?.ink ?? accent;
     return NoticeVisualStyle(
       accent: accent,
       surface: Color.alphaBlend(
-        accent.withValues(alpha: dark ? 0.10 : 0.045),
+        tint.withValues(alpha: dark ? 0.10 : 0.045),
         cs.surface,
       ),
-      iconSurface: accent.withValues(alpha: dark ? 0.18 : 0.11),
+      iconSurface: tint.withValues(alpha: dark ? 0.18 : 0.11),
       titleColor: cs.onSurface,
       icon: glyph,
     );

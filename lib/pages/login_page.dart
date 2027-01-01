@@ -11,10 +11,8 @@ import '../models/copy_account_store.dart';
 import '../models/user_manager.dart';
 import '../routing/app_router.dart';
 import '../theme/app_glyph.dart';
-import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
-import '../theme/app_status_colors.dart';
 import '../utils/app_logger.dart';
 import '../utils/copy_signature.dart';
 import '../utils/network_error.dart';
@@ -23,6 +21,7 @@ import '../widgets/account_avatar.dart';
 import '../widgets/app_back_button.dart';
 import '../widgets/login_node_status.dart';
 import '../widgets/setting_tile_group.dart';
+import '../widgets/warning_banner.dart';
 import 'register_page.dart' show RegisterPrefill;
 
 /// 拷贝账号的登录通道。声明顺序即选择器里的展示顺序。
@@ -590,7 +589,7 @@ class _LoginPageState extends State<LoginPage> {
             if (_error != null) ...[
               const SizedBox(height: AppSpacing.md),
               if (_errorWarning)
-                _LoginWarningBox(message: _error!)
+                WarningBanner(message: _error!)
               else
                 Text(
                   _error!,
@@ -753,40 +752,6 @@ class _LoginPageState extends State<LoginPage> {
           contentPadding: EdgeInsets.zero,
         ),
     ];
-  }
-}
-
-/// 需要用户照做的失败提示（IP 风控封禁）用的警告框：图标 + 警告色底。
-///
-/// 与设置页的并发警告同款（`download_settings_sheet.dart`），比一行红字更
-/// 难被忽略——这条提示要求用户换网络/换节点，而不是重试一次就好。
-class _LoginWarningBox extends StatelessWidget {
-  const _LoginWarningBox({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final tt = Theme.of(context).textTheme;
-    final warning = AppStatusColors.warningOf(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: warning.withValues(alpha: 0.12),
-        borderRadius: AppRadius.mdR,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(AppGlyph.warning, size: AppIconSize.lg, color: warning),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(message, style: tt.bodySmall?.copyWith(color: warning)),
-          ),
-        ],
-      ),
-    );
   }
 }
 

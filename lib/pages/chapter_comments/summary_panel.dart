@@ -434,6 +434,7 @@ class _SummaryPanelState extends State<_SummaryPanel> {
                       IconButton(
                         visualDensity: VisualDensity.compact,
                         tooltip: l10n.chapterCommentsClearSummary,
+                        color: InkTheme.maybeOf(context)?.danger,
                         onPressed: widget.onClearSummary,
                         icon: const Icon(AppGlyph.delete, size: 18),
                       ),

@@ -22,13 +22,17 @@ class AppStatusColors {
 
   static bool _isDark(ColorScheme cs) => cs.brightness == Brightness.dark;
 
-  /// 浏览界面从当前位置取色。仅有 ColorScheme 的阅读器沿用原状态色。
-  /// 墨线下由调用方的图标、标签或描边表达不同状态。
+  /// 漫绘界面使用印刷色，阅读正文仍从原主题取色。
   static Color successOf(BuildContext context) =>
-      InkTheme.maybeOf(context)?.ink ?? success(Theme.of(context).colorScheme);
+      InkTheme.maybeOf(context)?.success ??
+      success(Theme.of(context).colorScheme);
 
   static Color warningOf(BuildContext context) =>
-      InkTheme.maybeOf(context)?.ink ?? warning(Theme.of(context).colorScheme);
+      InkTheme.maybeOf(context)?.warning ??
+      warning(Theme.of(context).colorScheme);
+
+  static Color infoOf(BuildContext context) =>
+      InkTheme.maybeOf(context)?.info ?? Theme.of(context).colorScheme.primary;
 
   static Color hotOf(BuildContext context) =>
       InkTheme.maybeOf(context)?.ink ?? hotAccent;

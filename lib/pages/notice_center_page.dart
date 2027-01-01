@@ -575,7 +575,10 @@ class _NoticeTimelineItem extends StatelessWidget {
                   Positioned(
                     top: 12,
                     right: 12,
-                    child: _UnreadDot(noticeId: notice.id, color: style.accent),
+                    child: _UnreadDot(
+                      noticeId: notice.id,
+                      color: InkTheme.maybeOf(context)?.danger ?? style.accent,
+                    ),
                   ),
               ],
             ),
@@ -627,7 +630,9 @@ class _NoticeContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final style = NoticeVisualStyle.of(context, notice.type);
+    final linkColor =
+        InkTheme.maybeOf(context)?.ink ??
+        NoticeVisualStyle.of(context, notice.type).accent;
     final active = notice.isActive(DateTime.now());
     final hasBadges = !active;
 
@@ -656,7 +661,7 @@ class _NoticeContent extends StatelessWidget {
         ],
         if (expanded) ...[
           const SizedBox(height: AppSpacing.md),
-          _NoticePlainText(data: notice.content, linkColor: style.accent),
+          _NoticePlainText(data: notice.content, linkColor: linkColor),
           if (notice.url != null) ...[
             const SizedBox(height: AppSpacing.md),
             Align(
@@ -664,8 +669,8 @@ class _NoticeContent extends StatelessWidget {
               child: TextButton.icon(
                 onPressed: () => _openUrl(notice.url!),
                 style: TextButton.styleFrom(
-                  foregroundColor: style.accent,
-                  iconColor: style.accent,
+                  foregroundColor: linkColor,
+                  iconColor: linkColor,
                 ),
                 icon: const Icon(AppGlyph.openInNew, size: 18),
                 label: Text(AppLocalizations.of(context)!.noticeOpenLink),

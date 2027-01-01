@@ -11,6 +11,7 @@ import '../repositories/epub_library.dart';
 import '../routing/app_router.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/screen_layout.dart';
 import '../utils/toast.dart';
@@ -365,6 +366,7 @@ class _EpubLibraryPageState extends ConsumerState<EpubLibraryPage> {
         ),
         IconButton(
           tooltip: l10n.deleteButton,
+          color: InkTheme.maybeOf(context)?.danger,
           onPressed: busy || state.hasError || selectedWorks.isEmpty
               ? null
               : () => unawaited(_deleteWorks(selectedWorks)),

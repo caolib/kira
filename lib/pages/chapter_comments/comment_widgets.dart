@@ -233,9 +233,6 @@ class _CommentCardState extends State<_CommentCard> {
     final showUserName = widget.showUserName;
     final showCommentTime = widget.showCommentTime;
     final relativeTime = widget.relativeTime;
-    final horizontalPadding = compact ? 10.0 : 12.0;
-    final topPadding = compact ? 8.0 : 12.0;
-    final bottomPadding = compact ? 4.0 : 12.0;
     final avatarSize = compact ? 20.0 : 28.0;
     final contentSpacing = compact ? 9.0 : 8.0;
     final userStyle = _buildCommentUserStyle(tt, cs, compact: compact);
@@ -271,64 +268,64 @@ class _CommentCardState extends State<_CommentCard> {
           fit: compact ? StackFit.expand : StackFit.loose,
           children: [
             Container(
-              padding: EdgeInsets.fromLTRB(
-                horizontalPadding,
-                topPadding,
-                horizontalPadding,
-                bottomPadding,
-              ),
               decoration: commentCardDecoration(
                 context,
                 highlightAsHot: isHotMergedComment,
               ),
-              child: entry.isMerged
-                  ? _MergedCommentContent(
-                      entry: entry,
-                      compact: compact,
-                      contentSpacing: contentSpacing,
-                      bodyStyle: bodyStyle,
-                      userStyle: userStyle,
-                      showAvatar: showAvatar,
-                      showUserName: showUserName,
-                    )
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (showMetaRow) ...[
-                          Row(
-                            children: [
-                              if (showAvatar) ...[
-                                _CommentAvatar(
-                                  imageUrl: entry.primaryComment.userAvatar,
-                                  size: avatarSize,
-                                ),
-                                SizedBox(width: compact ? 6 : 8),
-                              ],
-                              if (showUserName)
-                                Expanded(
-                                  child: Text(
-                                    entry.primaryComment.userName.trim().isEmpty
-                                        ? AppLocalizations.of(
-                                            context,
-                                          )!.commentSettingsAnonymousUser
-                                        : entry.primaryComment.userName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: userStyle,
+              child: CommentCardPadding(
+                hot: isHotMergedComment,
+                compact: compact,
+                child: entry.isMerged
+                    ? _MergedCommentContent(
+                        entry: entry,
+                        compact: compact,
+                        contentSpacing: contentSpacing,
+                        bodyStyle: bodyStyle,
+                        userStyle: userStyle,
+                        showAvatar: showAvatar,
+                        showUserName: showUserName,
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (showMetaRow) ...[
+                            Row(
+                              children: [
+                                if (showAvatar) ...[
+                                  _CommentAvatar(
+                                    imageUrl: entry.primaryComment.userAvatar,
+                                    size: avatarSize,
                                   ),
-                                ),
-                              if (showUserName && showCommentTime)
-                                SizedBox(width: compact ? 6 : 8),
-                              if (showCommentTime)
-                                Text(relativeTime, style: timeStyle),
-                            ],
-                          ),
-                          SizedBox(height: contentSpacing),
+                                  SizedBox(width: compact ? 6 : 8),
+                                ],
+                                if (showUserName)
+                                  Expanded(
+                                    child: Text(
+                                      entry.primaryComment.userName
+                                              .trim()
+                                              .isEmpty
+                                          ? AppLocalizations.of(
+                                              context,
+                                            )!.commentSettingsAnonymousUser
+                                          : entry.primaryComment.userName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: userStyle,
+                                    ),
+                                  ),
+                                if (showUserName && showCommentTime)
+                                  SizedBox(width: compact ? 6 : 8),
+                                if (showCommentTime)
+                                  Text(relativeTime, style: timeStyle),
+                              ],
+                            ),
+                            SizedBox(height: contentSpacing),
+                          ],
+                          Text(entry.content, style: bodyStyle),
                         ],
-                        Text(entry.content, style: bodyStyle),
-                      ],
-                    ),
+                      ),
+              ),
             ),
             if (_isSpoiler)
               Positioned.fill(

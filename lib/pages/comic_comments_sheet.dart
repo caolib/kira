@@ -411,73 +411,75 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
             ? Clip.antiAlias
             : Clip.none,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
           decoration: commentCardDecoration(
             context,
             highlightAsHot: isHotMerged,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (entry.isMerged)
-                _ComicMergedCommentContent(
-                  entry: entry,
-                  compact: false,
-                  contentSpacing: 8.0,
-                  bodyStyle: bodyStyle,
-                  userStyle: userStyle,
-                  showAvatar: showAvatar,
-                  showUserName: user.commentShowUserName,
-                  backgroundColor: _comicCommentCardColor(cs),
-                )
-              else ...[
-                Row(
-                  children: [
-                    if (showAvatar) ...[
-                      _ComicCommentAvatar(
-                        imageUrl: comment.userAvatar,
-                        size: 28,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                    ],
-                    Expanded(
-                      child: Text(
-                        comment.userName.trim().isEmpty
-                            ? AppLocalizations.of(
-                                context,
-                              )!.commentSettingsAnonymousUser
-                            : comment.userName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: userStyle,
-                      ),
-                    ),
-                    if (showCommentTime) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      Text(
-                        TimeFormat.relativeOf(
-                          comment.createAt,
-                          AppLocalizations.of(context)!,
+          child: CommentCardPadding(
+            hot: isHotMerged,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (entry.isMerged)
+                  _ComicMergedCommentContent(
+                    entry: entry,
+                    compact: false,
+                    contentSpacing: 8.0,
+                    bodyStyle: bodyStyle,
+                    userStyle: userStyle,
+                    showAvatar: showAvatar,
+                    showUserName: user.commentShowUserName,
+                    backgroundColor: _comicCommentCardColor(cs),
+                  )
+                else ...[
+                  Row(
+                    children: [
+                      if (showAvatar) ...[
+                        _ComicCommentAvatar(
+                          imageUrl: comment.userAvatar,
+                          size: 28,
                         ),
-                        style: timeStyle,
+                        const SizedBox(width: AppSpacing.sm),
+                      ],
+                      Expanded(
+                        child: Text(
+                          comment.userName.trim().isEmpty
+                              ? AppLocalizations.of(
+                                  context,
+                                )!.commentSettingsAnonymousUser
+                              : comment.userName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: userStyle,
+                        ),
                       ),
+                      if (showCommentTime) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        Text(
+                          TimeFormat.relativeOf(
+                            comment.createAt,
+                            AppLocalizations.of(context)!,
+                          ),
+                          style: timeStyle,
+                        ),
+                      ],
                     ],
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                _buildCommentText(
-                  comment,
-                  bodyStyle: bodyStyle,
-                  backgroundColor: _comicCommentCardColor(cs),
-                ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _buildCommentText(
+                    comment,
+                    bodyStyle: bodyStyle,
+                    backgroundColor: _comicCommentCardColor(cs),
+                  ),
+                ],
+                if (canExpandReplies) ...[
+                  const SizedBox(height: 10),
+                  _buildCommentActions(cs, tt, comment, replyState),
+                ],
+                if (canExpandReplies && replyState.expanded)
+                  _buildReplySection(cs, tt, comment, replyState),
               ],
-              if (canExpandReplies) ...[
-                const SizedBox(height: 10),
-                _buildCommentActions(cs, tt, comment, replyState),
-              ],
-              if (canExpandReplies && replyState.expanded)
-                _buildReplySection(cs, tt, comment, replyState),
-            ],
+            ),
           ),
         ),
       ),

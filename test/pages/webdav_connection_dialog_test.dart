@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/backup/webdav_config.dart';
-import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/pages/backup/webdav_connection_dialog.dart';
+import 'package:kira/theme/ink_theme.dart';
+
+import '../test_helpers.dart';
 
 typedef Choice = (WebDavConfig?, WebDavCredentials);
 
 void main() {
+  setUp(setupSecureCredentialStoreForTest);
+  tearDown(teardownSecureCredentialStoreForTest);
+
   late List<Choice?> results;
 
   Future<void> openDialog(
     WidgetTester tester, {
+    ThemeData? theme,
     WebDavConfig? config,
     WebDavCredentials credentials = const WebDavCredentials(
       username: '',
@@ -19,27 +25,24 @@ void main() {
   }) async {
     results = [];
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: TextButton(
-              onPressed: () async {
-                results.add(
-                  await showDialog<Choice>(
-                    context: context,
-                    builder: (_) => WebDavConnectionDialog(
-                      config: config,
-                      credentials: credentials,
-                    ),
+      wrapWithApp(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              results.add(
+                await showDialog<Choice>(
+                  context: context,
+                  builder: (_) => WebDavConnectionDialog(
+                    config: config,
+                    credentials: credentials,
                   ),
-                );
-              },
-              child: const Text('open'),
-            ),
+                ),
+              );
+            },
+            child: const Text('open'),
           ),
         ),
+        theme: theme,
       ),
     );
     await tester.tap(find.text('open'));
@@ -53,6 +56,37 @@ void main() {
 
   String textOf(WidgetTester tester, String label) =>
       field(tester, label).controller!.text;
+
+  testWidgets('漫绘 HTTP 风险提示用琥珀色，仅继续按钮用朱红', (tester) async {
+    final theme = InkTheme.apply(ThemeData.dark());
+    final ink = theme.extension<InkTheme>()!;
+    await openDialog(
+      tester,
+      theme: theme,
+      config: WebDavConfig(
+        serverUrl: 'http://dav.example/dav/',
+        allowHttp: true,
+      ),
+      credentials: const WebDavCredentials(username: 'user', password: 'test'),
+    );
+    final save = find.widgetWithText(FilledButton, '保存');
+    expect(tester.widget<FilledButton>(save).style, isNull);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(results, isEmpty);
+    expect(
+      tester.widget<Text>(find.textContaining('此连接无法保护')).style?.color,
+      ink.warning,
+    );
+    final accept = find.widgetWithText(FilledButton, '仍然继续');
+    expect(
+      tester.widget<FilledButton>(accept).style?.backgroundColor?.resolve({}),
+      ink.danger,
+    );
+    await tester.tap(accept);
+    await tester.pumpAndSettle();
+    expect(results.single!.$1!.server.scheme, 'http');
+  });
 
   testWidgets('重置按钮清空服务器、用户名和密码', (tester) async {
     await openDialog(

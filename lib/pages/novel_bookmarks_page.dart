@@ -15,6 +15,7 @@ import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/group_bookmarks.dart';
 import '../utils/novel_bookmark_store.dart';
@@ -236,6 +237,7 @@ class NovelBookmarksPageState extends ConsumerState<NovelBookmarksPage>
             child: Text(l10n.cancelButton),
           ),
           FilledButton(
+            style: InkTheme.maybeOf(ctx)?.dangerButtonStyle,
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(l10n.cacheClearButton),
           ),

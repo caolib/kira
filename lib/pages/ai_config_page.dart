@@ -13,6 +13,7 @@ import '../l10n/app_localizations.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 import '../utils/network_error.dart';
 import '../utils/toast.dart';
 import '../widgets/app_back_button.dart';
@@ -319,6 +320,7 @@ class _AiConfigPageState extends State<AiConfigPage> {
       child: StatefulBuilder(
         builder: (ctx, setLocal) {
           final cs = Theme.of(ctx).colorScheme;
+          final ink = InkTheme.maybeOf(ctx);
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -339,6 +341,9 @@ class _AiConfigPageState extends State<AiConfigPage> {
                       label: Text(l10n.aiConfigNewSession),
                     ),
                     TextButton.icon(
+                      style: ink == null
+                          ? null
+                          : TextButton.styleFrom(foregroundColor: ink.danger),
                       onPressed: () async {
                         setState(() {
                           _sessions.clear();
@@ -583,6 +588,7 @@ class _AiConfigPageState extends State<AiConfigPage> {
           IconButton(
             tooltip: l10n.aiConfigClearChat,
             icon: const Icon(AppGlyph.deleteSweepOutlined),
+            color: InkTheme.maybeOf(context)?.danger,
             onPressed: _clearChat,
           ),
         ],

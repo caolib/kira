@@ -4,6 +4,7 @@ import '../../backup/webdav_config.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_glyph.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/ink_theme.dart';
 import '../../utils/dialog_width.dart';
 import 'backup_labels.dart';
 
@@ -96,20 +97,27 @@ class _WebDavConnectionDialogState extends State<WebDavConnectionDialog> {
         setState(() => _confirming = true);
         final accepted = await showDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            title: Text(l10n.backupHttpWarningTitle),
-            content: Text(l10n.backupHttpWarning),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.cancelButton),
+          builder: (context) {
+            final ink = InkTheme.maybeOf(context);
+            return AlertDialog(
+              title: Text(l10n.backupHttpWarningTitle),
+              content: Text(
+                l10n.backupHttpWarning,
+                style: ink == null ? null : TextStyle(color: ink.warning),
               ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(l10n.backupAcceptRisk),
-              ),
-            ],
-          ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: Text(l10n.cancelButton),
+                ),
+                FilledButton(
+                  style: ink?.dangerButtonStyle,
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(l10n.backupAcceptRisk),
+                ),
+              ],
+            );
+          },
         );
         if (!mounted) return;
         setState(() => _confirming = false);

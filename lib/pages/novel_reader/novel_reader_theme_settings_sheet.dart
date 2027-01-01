@@ -126,6 +126,7 @@ class _NovelThemeSettingsSheetState extends State<_NovelThemeSettingsSheet> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
+            style: InkTheme.maybeOf(context)?.dangerButtonStyle,
             child: Text(l10n.deleteButton),
           ),
         ],
@@ -146,7 +147,6 @@ class _NovelThemeSettingsSheetState extends State<_NovelThemeSettingsSheet> {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final tt = theme.textTheme;
-    final cs = theme.colorScheme;
     final ink = InkTheme.maybeOf(context);
     final palette = NovelReaderPalette.resolve(
       _settings,
@@ -395,7 +395,7 @@ class _NovelThemeSettingsSheetState extends State<_NovelThemeSettingsSheet> {
                                 child: Text(
                                   l10n.novelReaderDialogueLowContrast,
                                   style: tt.bodySmall?.copyWith(
-                                    color: AppStatusColors.warning(cs),
+                                    color: AppStatusColors.warningOf(context),
                                   ),
                                 ),
                               ),
@@ -571,6 +571,7 @@ class _NovelThemeSettingsSheetState extends State<_NovelThemeSettingsSheet> {
           IconButton(
             key: ValueKey('novel-custom-theme-delete-${theme.id}'),
             tooltip: l10n.deleteButton,
+            color: InkTheme.maybeOf(context)?.danger,
             onPressed: () => _removeCustomTheme(theme),
             icon: const Icon(Icons.delete_outline),
           ),

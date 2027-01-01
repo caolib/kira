@@ -150,6 +150,7 @@ extension _CacheSectionCleanup on _CacheManagementPageState {
             child: Text(l10n.cancelButton),
           ),
           FilledButton(
+            style: InkTheme.maybeOf(ctx)?.dangerButtonStyle,
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(l10n.deleteButton),
           ),
@@ -215,6 +216,7 @@ extension _CacheSectionCleanup on _CacheManagementPageState {
             child: Text(l10n.cancelButton),
           ),
           FilledButton(
+            style: InkTheme.maybeOf(ctx)?.dangerButtonStyle,
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(l10n.cacheClearButton),
           ),
@@ -254,6 +256,7 @@ extension _CacheSectionCleanup on _CacheManagementPageState {
             child: Text(l10n.cancelButton),
           ),
           FilledButton(
+            style: InkTheme.maybeOf(ctx)?.dangerButtonStyle,
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(l10n.cacheClearButton),
           ),
@@ -293,6 +296,7 @@ extension _CacheSectionCleanup on _CacheManagementPageState {
             child: Text(l10n.cancelButton),
           ),
           FilledButton(
+            style: InkTheme.maybeOf(ctx)?.dangerButtonStyle,
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(l10n.deleteButton),
           ),
@@ -332,6 +336,7 @@ extension _CacheSectionCleanup on _CacheManagementPageState {
             child: Text(l10n.cancelButton),
           ),
           FilledButton(
+            style: InkTheme.maybeOf(ctx)?.dangerButtonStyle,
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(l10n.deleteButton),
           ),

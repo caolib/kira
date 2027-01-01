@@ -148,13 +148,27 @@ void main() {
       );
       await tester.pumpAndSettle();
       final card = find.byType(LoginNodeStatusCard);
-      expect(find.byIcon(icon), findsOneWidget);
+      final ink = InkTheme.maybeOf(tester.element(card))!;
+      final color = switch (latency) {
+        100 => ink.success,
+        1000 => ink.warning,
+        _ => ink.danger,
+      };
+      expect(tester.widget<Icon>(find.byIcon(icon)).color, color);
+      expect(
+        tester
+            .widget<Text>(find.text(latency == null ? '超时' : '$latency ms'))
+            .style
+            ?.color,
+        color,
+      );
       expect(find.byIcon(AppGlyph.refresh), findsOneWidget);
       final container = tester.widget<Container>(
         find.descendant(of: card, matching: find.byType(Container)).first,
       );
       final decoration = container.decoration! as BoxDecoration;
       expect(decoration.borderRadius, BorderRadius.zero);
+      expect(decoration.border!.top.color, ink.border);
       expect(decoration.boxShadow!.single.blurRadius, 0);
       expect(decoration.boxShadow!.single.offset, const Offset(3, 3));
     });

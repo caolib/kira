@@ -245,6 +245,7 @@ class _LocalContentListPageState extends State<LocalContentListPage> {
               child: Text(l10n.cancelButton),
             ),
             FilledButton(
+              style: InkTheme.maybeOf(ctx)?.dangerButtonStyle,
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(l10n.deleteButton),
             ),
@@ -335,6 +336,7 @@ class _LocalContentListPageState extends State<LocalContentListPage> {
           ? null
           : _deleteSelected,
       icon: const Icon(AppGlyph.delete),
+      color: InkTheme.maybeOf(context)?.danger,
       tooltip: l10n.deleteButton,
     ),
     IconButton(

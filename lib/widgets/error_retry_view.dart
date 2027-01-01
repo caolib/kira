@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_spacing.dart';
+import '../theme/ink_theme.dart';
 
 /// A centered error state with icon, message, and retry button.
 ///
@@ -33,7 +34,11 @@ class ErrorRetryView extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 64, color: cs.onSurfaceVariant),
+          Icon(
+            icon,
+            size: 64,
+            color: InkTheme.maybeOf(context)?.danger ?? cs.onSurfaceVariant,
+          ),
           const SizedBox(height: AppSpacing.lg),
           Text(resolvedMessage, style: tt.titleMedium),
           const SizedBox(height: AppSpacing.sm),

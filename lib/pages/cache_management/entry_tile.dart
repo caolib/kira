@@ -138,7 +138,11 @@ class _ErrorView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(AppGlyph.errorOutline, size: 40),
+            Icon(
+              AppGlyph.errorOutline,
+              size: 40,
+              color: InkTheme.maybeOf(context)?.danger,
+            ),
             const SizedBox(height: AppSpacing.md),
             Text(error, textAlign: TextAlign.center),
             const SizedBox(height: AppSpacing.lg),

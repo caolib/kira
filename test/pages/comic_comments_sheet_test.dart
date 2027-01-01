@@ -12,6 +12,7 @@ import 'package:kira/pages/comic_comments_sheet.dart';
 import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/app_sheet.dart';
+import 'package:kira/widgets/ink_focus_lines.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test_helpers.dart';
@@ -145,6 +146,7 @@ void main() {
     WidgetTester tester, {
     double textScale = 1,
     Size size = const Size(400, 800),
+    ThemeData? theme,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -164,6 +166,7 @@ void main() {
             ),
           ),
         ),
+        theme: theme,
       ),
     );
     await tester.pumpAndSettle();
@@ -174,6 +177,26 @@ void main() {
     await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, '回复'));
     await tester.pump();
+  }
+
+  for (final count in [9, 10]) {
+    testWidgets('漫绘漫画 $count 人合并评论：仅热评出现集中线，仍可查看成员', (tester) async {
+      api.comments = List.generate(count, (i) => _comment(i + 1));
+      await pumpSheet(
+        tester,
+        theme: InkTheme.apply(ThemeData.light()),
+        textScale: 2,
+        size: const Size(375, 800),
+      );
+      final focus = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is InkFocusLines,
+      );
+      expect(focus, count == 10 ? findsOneWidget : findsNothing);
+      await tester.tap(card(1));
+      await tester.pumpAndSettle();
+      expect(member(1), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   }
 
   testWidgets('有回复的同文主评论独立显示，同用户同文去重不吞掉回复', (tester) async {

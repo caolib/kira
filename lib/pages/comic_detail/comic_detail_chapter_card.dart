@@ -222,7 +222,7 @@ class _DownloadedBadge extends StatelessWidget {
     final ink = InkTheme.maybeOf(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: inverted ? ink?.onSolid : ink?.solid ?? Colors.green,
+        color: inverted ? ink?.onSolid : ink?.success ?? Colors.green,
         shape: BoxShape.circle,
       ),
       child: Padding(
@@ -230,7 +230,7 @@ class _DownloadedBadge extends StatelessWidget {
         child: Icon(
           AppGlyph.check,
           size: 12,
-          color: inverted ? ink?.solid : ink?.onSolid ?? Colors.white,
+          color: inverted ? ink?.success : ink?.onSolid ?? Colors.white,
         ),
       ),
     );

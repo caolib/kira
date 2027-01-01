@@ -174,10 +174,12 @@ class _GeneralPageState extends State<GeneralPage> {
         ),
       ),
     ];
+    final resetColor = _resetting ? null : ink?.danger;
     final reset = SettingAnchor(
       id: 'general.resetAppTitle',
       child: ListTile(
-        leading: const Icon(AppGlyph.reset),
+        leading: Icon(AppGlyph.reset, color: resetColor),
+        textColor: resetColor,
         title: Text(l10n.resetAppTitle),
         trailing: _resetting
             ? const SizedBox(
@@ -277,9 +279,10 @@ class _ResetAppDialogState extends State<_ResetAppDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final requiredText = l10n.resetAppTitle;
+    final ink = InkTheme.maybeOf(context);
 
     return AlertDialog(
-      scrollable: InkTheme.maybeOf(context) != null,
+      scrollable: ink != null,
       title: Text(l10n.confirmResetAppTitle),
       content: SizedBox(
         width: dialogContentWidth(context, 420),
@@ -287,7 +290,10 @@ class _ResetAppDialogState extends State<_ResetAppDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l10n.resetAppWarning),
+            Text(
+              l10n.resetAppWarning,
+              style: ink == null ? null : TextStyle(color: ink.warning),
+            ),
             const SizedBox(height: AppSpacing.md),
             Text(l10n.resetAppInstruction(requiredText)),
             const SizedBox(height: AppSpacing.lg),
@@ -309,6 +315,7 @@ class _ResetAppDialogState extends State<_ResetAppDialog> {
           child: Text(l10n.cancelButton),
         ),
         FilledButton(
+          style: ink?.dangerButtonStyle,
           onPressed: _matched(requiredText)
               ? () => Navigator.pop(context, true)
               : null,

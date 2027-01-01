@@ -182,7 +182,7 @@ void main() {
           final d = widget is Container ? widget.decoration : null;
           return d is BoxDecoration &&
               d.shape == BoxShape.circle &&
-              d.color == ink.solid;
+              d.color == ink.danger;
         }),
       );
       expect(dot, findsNothing);

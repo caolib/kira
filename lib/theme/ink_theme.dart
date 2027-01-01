@@ -61,6 +61,10 @@ class InkTheme extends ThemeExtension<InkTheme> {
     required this.onSolid,
     required this.border,
     required this.shadow,
+    required this.danger,
+    required this.warning,
+    required this.success,
+    required this.info,
   });
 
   final ThemeData original;
@@ -71,6 +75,15 @@ class InkTheme extends ThemeExtension<InkTheme> {
   final Color onSolid;
   final Color border;
   final Color shadow;
+
+  // 仅用于状态标记和危险操作，控件选中态、面板和线稿仍用灰阶。
+  final Color danger;
+  final Color warning;
+  final Color success;
+  final Color info;
+
+  ButtonStyle get dangerButtonStyle =>
+      FilledButton.styleFrom(backgroundColor: danger, foregroundColor: paper);
 
   RoundedRectangleBorder get fabShape =>
       RoundedRectangleBorder(side: BorderSide(color: border, width: 2));
@@ -97,6 +110,10 @@ class InkTheme extends ThemeExtension<InkTheme> {
       onSolid: paper,
       border: dark ? const Color(0xFF898989) : blackInk,
       shadow: dark ? const Color(0xFF525252) : blackInk,
+      danger: dark ? const Color(0xFFFF9482) : const Color(0xFFA52D20),
+      warning: dark ? const Color(0xFFF2BA60) : const Color(0xFF855000),
+      success: dark ? const Color(0xFF83D1A5) : const Color(0xFF20613F),
+      info: dark ? const Color(0xFF8ABFE8) : const Color(0xFF215886),
     )._build();
   }
 
@@ -118,10 +135,10 @@ class InkTheme extends ThemeExtension<InkTheme> {
       onTertiary: onSolid,
       tertiaryContainer: wash,
       onTertiaryContainer: ink,
-      error: ink,
+      error: danger,
       onError: paper,
       errorContainer: wash,
-      onErrorContainer: ink,
+      onErrorContainer: danger,
       surface: paper,
       onSurface: ink,
       onSurfaceVariant: secondary,
@@ -332,6 +349,10 @@ class InkTheme extends ThemeExtension<InkTheme> {
     Color? onSolid,
     Color? border,
     Color? shadow,
+    Color? danger,
+    Color? warning,
+    Color? success,
+    Color? info,
   }) => InkTheme._(
     original: original ?? this.original,
     paper: paper ?? this.paper,
@@ -341,6 +362,10 @@ class InkTheme extends ThemeExtension<InkTheme> {
     onSolid: onSolid ?? this.onSolid,
     border: border ?? this.border,
     shadow: shadow ?? this.shadow,
+    danger: danger ?? this.danger,
+    warning: warning ?? this.warning,
+    success: success ?? this.success,
+    info: info ?? this.info,
   );
 
   @override
@@ -355,6 +380,10 @@ class InkTheme extends ThemeExtension<InkTheme> {
       onSolid: Color.lerp(onSolid, other.onSolid, t)!,
       border: Color.lerp(border, other.border, t)!,
       shadow: Color.lerp(shadow, other.shadow, t)!,
+      danger: Color.lerp(danger, other.danger, t)!,
+      warning: Color.lerp(warning, other.warning, t)!,
+      success: Color.lerp(success, other.success, t)!,
+      info: Color.lerp(info, other.info, t)!,
     );
   }
 }

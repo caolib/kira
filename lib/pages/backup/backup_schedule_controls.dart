@@ -6,6 +6,7 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/app_glyph.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_status_colors.dart';
+import '../../theme/ink_theme.dart';
 import '../../widgets/setting_search_target.dart';
 import '../../widgets/setting_tile_group.dart';
 import 'backup_labels.dart';
@@ -93,9 +94,9 @@ class _BackupScheduleControlsState extends State<BackupScheduleControls> {
               leading: Icon(AppGlyph.warning, color: warningColor),
               title: Text(
                 l10n.backupScheduleUnencryptedSensitiveHint,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: warningColor),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: InkTheme.maybeOf(context)?.ink ?? warningColor,
+                ),
               ),
               trailing: const Icon(AppGlyph.more),
               enabled: widget.enabled,

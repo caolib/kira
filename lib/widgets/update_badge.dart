@@ -44,16 +44,14 @@ class _ShelfCornerBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = InkTheme.maybeOf(context);
     if (ink != null) {
-      final dark = Theme.of(context).brightness == Brightness.dark;
-      final lightColor = dark ? ink.ink : ink.paper;
-      final darkColor = dark ? ink.paper : ink.solid;
+      final accent = isUpdate ? ink.danger : ink.info;
       final text = FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
           label,
           maxLines: 1,
           style: AppTypography.meta(Theme.of(context).textTheme)?.copyWith(
-            color: isUpdate ? lightColor : darkColor,
+            color: isUpdate ? ink.paper : accent,
             height: 1,
             fontWeight: FontWeight.w900,
           ),
@@ -71,8 +69,8 @@ class _ShelfCornerBadge extends StatelessWidget {
               alignment: Alignment.topRight,
               fit: BoxFit.scaleDown,
               child: isUpdate
-                  ? _burst(text, lightColor, darkColor)
-                  : _rectangle(text, lightColor, darkColor),
+                  ? InkBurstBadge(outline: ink.paper, fill: accent, child: text)
+                  : _rectangle(text, ink.paper, accent),
             ),
           ),
         ),
@@ -103,10 +101,6 @@ class _ShelfCornerBadge extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  Widget _burst(Widget text, Color outline, Color fill) {
-    return InkBurstBadge(outline: outline, fill: fill, child: text);
   }
 
   Widget _rectangle(Widget text, Color fill, Color outline) {

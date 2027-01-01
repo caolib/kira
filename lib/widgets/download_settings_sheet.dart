@@ -4,10 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_glyph.dart';
-import '../theme/app_icon_sizes.dart';
-import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
-import '../theme/app_status_colors.dart';
 import '../utils/app_logger.dart';
 import '../utils/app_platform.dart';
 import '../utils/download_directory.dart';
@@ -18,6 +15,7 @@ import '../utils/toast.dart';
 import 'app_sheet.dart';
 import 'setting_search_target.dart';
 import 'settings_section.dart';
+import 'warning_banner.dart';
 
 /// 弹出下载设置面板（并发数量、章节评论、保存位置等），
 /// 供漫画详情页、轻小说详情页与下载中心共用。
@@ -79,33 +77,7 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // 并发警告只提示一次：两区的并发滑杆共用这条风险说明。
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: AppStatusColors.fill(AppStatusColors.warningOf(context)),
-              borderRadius: AppRadius.mdR,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  AppGlyph.warning,
-                  size: AppIconSize.lg,
-                  color: AppStatusColors.warningOf(context),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    l10n.downloadImageConcurrencyDesc,
-                    style: tt.bodySmall?.copyWith(
-                      color: AppStatusColors.warningOf(context),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          WarningBanner(message: l10n.downloadImageConcurrencyDesc),
           if (widget.downloads case final downloads?) ...[
             const SizedBox(height: AppSpacing.sm),
             SettingsSection(

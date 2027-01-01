@@ -7,6 +7,7 @@ import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_status_colors.dart';
 import '../../theme/app_typography.dart';
+import '../../theme/ink_theme.dart';
 import '../../utils/dialog_width.dart';
 import 'backup_labels.dart';
 
@@ -78,7 +79,7 @@ class BackupPreviewDialog extends StatelessWidget {
                   : l10n.backupUnencryptedFormat,
               style: tt.bodyMedium?.copyWith(
                 color: encrypted
-                    ? cs.primary
+                    ? InkTheme.maybeOf(context)?.success ?? cs.primary
                     : AppStatusColors.warningOf(context),
               ),
             ),
