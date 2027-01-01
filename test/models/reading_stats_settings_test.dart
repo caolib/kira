@@ -179,6 +179,21 @@ void main() {
     },
   );
 
+  test('漫画统计排序首次写入失败后，已排队的同值重试仍可落盘', () async {
+    const key = '${_prefix}section_order';
+    platform
+      ..failKey = key
+      ..failValue = _customOrder;
+    final first = settings.setReadingStatsSectionOrder(_customOrder);
+    final retry = settings.setReadingStatsSectionOrder(_customOrder);
+    await expectLater(first, throwsStateError);
+    await retry;
+    expect(settings.readingStatsSectionOrder, _customOrder);
+    expect(platform.values['flutter.$key'], _customOrder);
+    await reload(recreate: true);
+    expect(settings.readingStatsSectionOrder, _customOrder);
+  });
+
   test(
     'novel order sanitizes on write/load and owns an immutable copy',
     () async {
@@ -263,6 +278,13 @@ void main() {
           next: false,
           read: () => settings.novelReadingStatsShowActivityChart,
           write: () => settings.setNovelReadingStatsShowActivityChart(false),
+        ),
+        (
+          suffix: 'section_order',
+          initial: _defaultOrder,
+          next: _customOrder,
+          read: () => settings.readingStatsSectionOrder,
+          write: () => settings.setReadingStatsSectionOrder(_customOrder),
         ),
         (
           suffix: 'novel_section_order',

@@ -64,6 +64,13 @@ List<String> sanitizeReaderStatusOrder(
   List<String> input,
   List<String> segmentIds,
 ) {
+  return sanitizeReaderSectionOrder(input, segmentIds);
+}
+
+List<String> sanitizeReaderSectionOrder(
+  List<String> input,
+  List<String> segmentIds,
+) {
   final seen = <String>{};
   return [
     for (final id in input)

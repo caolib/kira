@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:flutter/material.dart';
 
@@ -9,6 +11,8 @@ import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';
+import '../utils/app_logger.dart';
+import '../utils/toast.dart';
 import 'collapsible_content.dart';
 import 'collapsible_switch_tile.dart';
 import 'settings_section.dart';
@@ -47,18 +51,33 @@ class _ReaderStatusSettingsSectionState
     widget.onChanged();
   }
 
-  /// 当前状态显示段位顺序（由持久化配置决定）。
-  List<String> get _segments => _reader.statusOverlayOrder;
+  // 仅在拖动列表里预览待保存的顺序，连续拖动时以最新预览为准。
+  List<String>? _pendingOrder;
+  List<String> get _segments => _pendingOrder ?? _reader.statusOverlayOrder;
 
-  /// 拖动调整状态显示段位的显示顺序。
-  void _onSegmentReorder(int oldIndex, int newIndex) {
-    setState(() {
-      final order = [..._reader.statusOverlayOrder];
-      final item = order.removeAt(oldIndex);
-      order.insert(newIndex, item);
-      _reader.setStatusOverlayOrder(order);
-    });
-    widget.onChanged();
+  Future<void> _onSegmentReorder(int oldIndex, int newIndex) async {
+    if (oldIndex == newIndex) return;
+    final order = [..._segments];
+    order.insert(newIndex, order.removeAt(oldIndex));
+    setState(() => _pendingOrder = order);
+    try {
+      await _reader.setStatusOverlayOrder(order);
+    } catch (error, stack) {
+      unawaited(
+        AppLogger.instance.recordWarning(
+          error,
+          stackTrace: stack,
+          source: 'reader.status.order',
+        ),
+      );
+      if (mounted) showToast(context, error.toString(), isError: true);
+      return;
+    } finally {
+      if (mounted && identical(_pendingOrder, order)) {
+        setState(() => _pendingOrder = null);
+      }
+    }
+    if (mounted) widget.onChanged();
   }
 
   Widget _buildSegmentRow(AppLocalizations l10n, String id, int index) {

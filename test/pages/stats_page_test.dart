@@ -480,6 +480,55 @@ void main() {
     },
   );
 
+  testWidgets('漫画组件下移后按新顺序切换，并保留最后一个可见组件', (tester) async {
+    await _seedBothStats();
+    await tester.pumpWidget(_buildTestApp(const StatsPage()));
+    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.byIcon(AppGlyph.settings));
+
+    final list = find.byType(ReorderableListView);
+    tester.widget<ReorderableListView>(list).onReorderItem!(0, 2);
+    await tester.pumpAndSettle();
+    expect(ReaderSettings().readingStatsSectionOrder, [
+      'tags',
+      'activity',
+      'overview',
+    ]);
+    expect(
+      ReaderSettings().novelReadingStatsSectionOrder,
+      ReaderSettings.defaultReadingStatsSectionOrder,
+    );
+
+    final toggles = find.descendant(of: list, matching: find.byType(Switch));
+    for (var i = 0; i < 3; i++) {
+      await _tapVisible(tester, toggles.at(i));
+    }
+    expect(find.text('至少保留一个组件'), findsOneWidget);
+    expect(tester.widget<Switch>(toggles.last).value, isTrue);
+    Navigator.of(tester.element(find.byType(AppSheet))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('stats-comic-overview')), findsOneWidget);
+    expect(find.byKey(const ValueKey('stats-comic-tags')), findsNothing);
+    expect(find.byKey(const ValueKey('stats-comic-activity')), findsNothing);
+  });
+
+  testWidgets('关闭统计收起设置面板，再次开启保留已有统计', (tester) async {
+    await _seedBothStats();
+    await tester.pumpWidget(_buildTestApp(const StatsPage()));
+    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.byIcon(AppGlyph.settings));
+    await _tapVisible(tester, find.text('统计功能'));
+    expect(ReaderSettings().readingStatsEnabled, isFalse);
+    expect(find.byType(AppSheet), findsNothing);
+    expect(find.byType(FloatingActionButton), findsNothing);
+
+    await _tapVisible(tester, find.text('开启'));
+    expect(ReaderSettings().readingStatsEnabled, isTrue);
+    expect(_within('comic-overview', find.text('12')), findsOneWidget);
+    await _showPageItem(tester, _domain('novel-overview'));
+    expect(_within('novel-overview', find.text('12,345')), findsOneWidget);
+  });
+
   testWidgets('novel components reorder and hide without changing manga', (
     tester,
   ) async {

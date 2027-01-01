@@ -37,7 +37,7 @@ enum ReaderDesktopImageSize {
 ///
 /// Each field change notifies only the listeners of *this* store,
 /// not the entire app — enabling fine-grained rebuilds.
-class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
+class ReaderSettings extends ReaderStatusStore {
   static ReaderSettings _instance = ReaderSettings._();
   factory ReaderSettings() => _instance;
   ReaderSettings._();
@@ -216,9 +216,6 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   List<String> _novelReadingStatsSectionOrder = List.of(
     defaultReadingStatsSectionOrder,
   );
-
-  // 串行检查写入条件与落盘，避免并发修改读取旧值。
-  Future<void>? _checkedPreferenceWrites;
 
   // ── Getters ────────────────────────────────────────────────────────
 
@@ -709,12 +706,12 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   }
 
   @override
-  Future<void> setStatusOverlayOrder(List<String> value) async {
-    final sanitized = _sanitizeStatusOverlayOrder(value);
-    if (_listEquals(_statusOverlayOrder, sanitized)) return;
-    _statusOverlayOrder = sanitized;
-    await setStringList(_keyStatusOverlayOrder, sanitized);
-  }
+  Future<void> setStatusOverlayOrder(List<String> value) =>
+      saveStatusOverlayOrder(
+        _keyStatusOverlayOrder,
+        value,
+        (order) => _statusOverlayOrder = order,
+      );
 
   @override
   Future<void> setStatusOverlayPosition(int value) async {
@@ -785,11 +782,14 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
     await setBool(_keyReadingStatsShowActivityChart, value);
   }
 
-  Future<void> setReadingStatsSectionOrder(List<String> value) async {
+  Future<void> setReadingStatsSectionOrder(List<String> value) {
     final sanitized = _sanitizeReadingStatsSectionOrder(value);
-    if (_listEquals(_readingStatsSectionOrder, sanitized)) return;
-    _readingStatsSectionOrder = sanitized;
-    await setStringList(_keyReadingStatsSectionOrder, sanitized);
+    return _writeCheckedPreference(
+      _keyReadingStatsSectionOrder,
+      sanitized,
+      shouldWrite: () => !listEquals(_readingStatsSectionOrder, sanitized),
+      onSaved: () => _readingStatsSectionOrder = sanitized,
+    );
   }
 
   /// 不允许关闭最后一类；拒绝时保持原值，由 UI 提示。
@@ -846,9 +846,30 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
     return _writeCheckedPreference(
       _keyNovelReadingStatsSectionOrder,
       sanitized,
-      shouldWrite: () =>
-          !_listEquals(_novelReadingStatsSectionOrder, sanitized),
+      shouldWrite: () => !listEquals(_novelReadingStatsSectionOrder, sanitized),
       onSaved: () => _novelReadingStatsSectionOrder = sanitized,
+    );
+  }
+}
+
+/// 漫画和小说共用排序的写入流程，各自维护独立的偏好、写入队列和通知。
+abstract class ReaderStatusStore extends PrefsStore
+    implements ReaderStatusPrefs {
+  // 串行检查写入条件与落盘，避免并发修改读取旧值。
+  Future<void>? _checkedPreferenceWrites;
+
+  @protected
+  Future<void> saveStatusOverlayOrder(
+    String key,
+    List<String> value,
+    ValueChanged<List<String>> onSaved,
+  ) {
+    final order = sanitizeReaderStatusOrder(value, statusOverlaySegmentIds);
+    return _writeCheckedPreference(
+      key,
+      order,
+      shouldWrite: () => !listEquals(statusOverlayOrder, order),
+      onSaved: () => onSaved(order),
     );
   }
 
@@ -870,18 +891,23 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
         if (!checkStoredValue || (await prefs).get(key) == value) return;
       }
       final storage = await prefs;
-      final original = storage.get(key);
+      // 冷启动后 get 可能返回 List<Object?>，按字符串列表读取才能原样回滚。
+      final original = value is List<String>
+          ? storage.getStringList(key)
+          : storage.get(key);
+      Future<bool> write(Object? data, String argument) => switch (data) {
+        null => storage.remove(key),
+        bool() => storage.setBool(key, data),
+        int() => storage.setInt(key, data),
+        double() => storage.setDouble(key, data),
+        String() => storage.setString(key, data),
+        List<String>() => storage.setStringList(key, data),
+        _ => throw ArgumentError.value(data, argument),
+      };
+
       try {
         // PrefsStore 的通用 helper 不检查 bool 结果，此处直接检查落盘成功。
-        final saved = await switch (value) {
-          null => storage.remove(key),
-          bool() => storage.setBool(key, value),
-          int() => storage.setInt(key, value),
-          double() => storage.setDouble(key, value),
-          String() => storage.setString(key, value),
-          List<String>() => storage.setStringList(key, value),
-          _ => throw ArgumentError.value(value, 'value'),
-        };
+        final saved = await write(value, 'value');
         if (!saved) throw StateError('Failed to save $key');
       } catch (error, stack) {
         unawaited(
@@ -893,15 +919,7 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
         );
         // 原生 prefs 可能在写盘失败前更新自身缓存，单靠 reload 不能回滚。
         try {
-          final restored = await switch (original) {
-            null => storage.remove(key),
-            bool() => storage.setBool(key, original),
-            int() => storage.setInt(key, original),
-            double() => storage.setDouble(key, original),
-            String() => storage.setString(key, original),
-            List<String>() => storage.setStringList(key, original),
-            _ => throw ArgumentError.value(original, 'original'),
-          };
+          final restored = await write(original, 'original');
           if (!restored) throw StateError('Failed to restore $key');
         } catch (rollbackError, rollbackStack) {
           unawaited(
@@ -941,25 +959,9 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
 List<String> _sanitizeStatusOverlayOrder(List<String> input) =>
     sanitizeReaderStatusOrder(input, ReaderSettings.defaultStatusOverlayOrder);
 
-bool _listEquals(List<String> a, List<String> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
-}
-
 /// 保留输入顺序、剔除未知 id、去重，并把缺失的段位按默认顺序补到末尾。
-List<String> _sanitizeReadingStatsSectionOrder(List<String> input) {
-  final seen = <String>{};
-  final sanitized = [
-    for (final id in input)
-      if (ReaderSettings.defaultReadingStatsSectionOrder.contains(id) &&
-          seen.add(id))
-        id,
-    ...ReaderSettings.defaultReadingStatsSectionOrder.where(
-      (id) => !seen.contains(id),
-    ),
-  ];
-  return sanitized;
-}
+List<String> _sanitizeReadingStatsSectionOrder(List<String> input) =>
+    sanitizeReaderSectionOrder(
+      input,
+      ReaderSettings.defaultReadingStatsSectionOrder,
+    );

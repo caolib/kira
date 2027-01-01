@@ -1,6 +1,6 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'prefs_store.dart';
 import 'reader_settings.dart';
 import 'reader_status_prefs.dart';
 
@@ -10,12 +10,14 @@ import 'reader_status_prefs.dart';
 /// 首次初始化（prefs 中无任何 `novel_status_overlay*` 键）时，一次性继承
 /// 漫画侧现值并固化（只读初始化仅继承到内存）——老用户升级后两侧
 /// 初始一致，之后各自独立演化。
-class NovelReaderStatusSettings extends PrefsStore
-    implements ReaderStatusPrefs {
+class NovelReaderStatusSettings extends ReaderStatusStore {
   static final NovelReaderStatusSettings _instance =
       NovelReaderStatusSettings._();
   factory NovelReaderStatusSettings() => _instance;
   NovelReaderStatusSettings._();
+
+  @visibleForTesting
+  NovelReaderStatusSettings.forTest() : this._();
 
   // ── Preference keys ────────────────────────────────────────────────
 
@@ -242,12 +244,8 @@ class NovelReaderStatusSettings extends PrefsStore
   }
 
   @override
-  Future<void> setStatusOverlayOrder(List<String> value) async {
-    final sanitized = sanitizeReaderStatusOrder(value, statusOverlaySegmentIds);
-    if (_listEquals(_order, sanitized)) return;
-    _order = sanitized;
-    await setStringList(_keyOrder, sanitized);
-  }
+  Future<void> setStatusOverlayOrder(List<String> value) =>
+      saveStatusOverlayOrder(_keyOrder, value, (order) => _order = order);
 
   @override
   Future<void> setStatusOverlayPosition(int value) async {
@@ -291,12 +289,4 @@ class NovelReaderStatusSettings extends PrefsStore
       await setInt(_keyBackground, value);
     }
   }
-}
-
-bool _listEquals(List<String> a, List<String> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }
