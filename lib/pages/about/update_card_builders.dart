@@ -17,77 +17,86 @@ extension _UpdateCardBuilders on _UpdateCardState {
     );
   }
 
-  /// Compact card showing the changelog for the *currently installed* version.
-  /// Rendered when the update check found no update but still returned release
-  /// notes. Pure entry: tapping the card (or the 更新说明 button) opens the
-  /// notes in a fullscreen dialog — notes never render inline.
-  Widget _buildCurrentVersionCard(
+  /// 当前版本直接打开说明；有可用更新时，点击标题只切换安装包区域。
+  Widget _buildUpdateHeader(
     ColorScheme cs,
     TextTheme tt,
-    AppUpdateInfo info,
-  ) {
+    AppUpdateInfo info, {
+    required String notes,
+    VoidCallback? onToggle,
+  }) {
     final l10n = AppLocalizations.of(context)!;
-    return Card(
-      color: cs.surfaceBright,
-      clipBehavior: Clip.antiAlias,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _showNotesFullscreen(cs, info.releaseNotes),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        l10n.updateCurrentVersionNotes,
-                        style: tt.labelSmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
+    void showNotes() => _showNotesFullscreen(cs, notes);
+    final version = Text(
+      info.latestVersion,
+      style: tt.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onToggle ?? showNotes,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: onToggle != null
+                    ? version
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            l10n.updateCurrentVersionNotes,
+                            style: tt.labelSmall?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          version,
+                        ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        info.latestVersion,
-                        style: tt.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => _showNotesFullscreen(cs, info.releaseNotes),
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    textStyle: tt.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  child: Text(l10n.updateViewNotes),
-                ),
-                IconButton(
-                  tooltip: l10n.updateOpenReleasePage,
-                  iconSize: 20,
+              ),
+              TextButton(
+                onPressed: showNotes,
+                style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
-                  onPressed: _isInstalling
-                      ? null
-                      : () => _openUrl(info.releasePageUrl),
-                  icon: Icon(
-                    AppGlyph.openInNew,
-                    size: 20,
-                    color: cs.onSurfaceVariant,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                  ),
+                  textStyle: tt.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-              ],
-            ),
+                child: Text(l10n.updateViewNotes),
+              ),
+              IconButton(
+                tooltip: l10n.updateOpenReleasePage,
+                iconSize: AppIconSize.lg,
+                visualDensity: VisualDensity.compact,
+                onPressed: _isInstalling
+                    ? null
+                    : () => _openUrl(info.releasePageUrl),
+                icon: Icon(
+                  AppGlyph.openInNew,
+                  size: AppIconSize.lg,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+              if (onToggle != null)
+                Icon(
+                  _cardExpanded ? AppGlyph.collapse : AppGlyph.expand,
+                  color: cs.onSurfaceVariant,
+                ),
+              const SizedBox(width: AppSpacing.sm),
+            ],
           ),
         ),
       ),

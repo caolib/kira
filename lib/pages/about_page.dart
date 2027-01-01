@@ -288,16 +288,14 @@ class _UpdateCardState extends State<_UpdateCard> {
       return const SizedBox.shrink();
     }
 
-    // Latest with current-version release notes: show a compact changelog
-    // card so the user can see what's in the version they're running.
-    if (state.status == AppUpdateStatus.latest && state.info != null) {
-      return _buildCurrentVersionCard(cs, tt, state.info!);
-    }
-
-    // Latest without info (e.g. assets empty) or other non-available states
-    // below fall through to the checking/failed/available branches.
     if (state.status == AppUpdateStatus.latest) {
-      return const SizedBox.shrink();
+      final info = state.info;
+      if (info == null) return const SizedBox.shrink();
+      return Card(
+        color: cs.surfaceBright,
+        clipBehavior: Clip.antiAlias,
+        child: _buildUpdateHeader(cs, tt, info, notes: info.releaseNotes),
+      );
     }
 
     if (state.status == AppUpdateStatus.checking) {
@@ -380,58 +378,12 @@ class _UpdateCardState extends State<_UpdateCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Tappable header: version + open release + expand/collapse.
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () => setState(() => _cardExpanded = !_cardExpanded),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        info.latestVersion,
-                        style: tt.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => _showNotesFullscreen(cs, notes),
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        textStyle: tt.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      child: Text(l10n.updateViewNotes),
-                    ),
-                    IconButton(
-                      tooltip: l10n.updateOpenReleasePage,
-                      iconSize: 20,
-                      visualDensity: VisualDensity.compact,
-                      onPressed: _isInstalling
-                          ? null
-                          : () => _openUrl(info.releasePageUrl),
-                      icon: Icon(
-                        AppGlyph.openInNew,
-                        size: 20,
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                    Icon(
-                      _cardExpanded ? AppGlyph.collapse : AppGlyph.expand,
-                      color: cs.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                  ],
-                ),
-              ),
-            ),
+          _buildUpdateHeader(
+            cs,
+            tt,
+            info,
+            notes: notes,
+            onToggle: () => setState(() => _cardExpanded = !_cardExpanded),
           ),
           AnimatedCrossFade(
             firstChild: const SizedBox(width: double.infinity),

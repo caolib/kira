@@ -11,6 +11,7 @@ void main() {
     String name, {
     required AssetPlatform platform,
     List<int>? versionParts,
+    DateTime? createdAt,
   }) {
     return ReleaseAsset(
       name: name,
@@ -18,7 +19,7 @@ void main() {
       mirrorUrl: 'https://mirror.example.com/$name',
       size: 1024,
       platform: platform,
-      createdAt: DateTime.utc(2026),
+      createdAt: createdAt ?? DateTime.utc(2026),
       versionParts: versionParts ?? const [],
     );
   }
@@ -88,6 +89,28 @@ void main() {
       expect(info, isNotNull);
       expect(info!.isCurrentVersion, isTrue);
       expect(info.noAssetForPlatform, isFalse);
+    });
+
+    test('current and missing-platform results precede skipped versions', () {
+      final assets = [asset('other.apk', platform: AssetPlatform.android)];
+      final current = check(
+        currentVersion: '1.5.0+2',
+        assets: assets,
+        skippedVersion: '1.5.0',
+      )!;
+      expect(current.isCurrentVersion, isTrue);
+      expect(current.latestVersion, '1.5.0+2');
+      expect(current.releaseNotes, base.notes);
+      expect(current.assets, isEmpty);
+      expect(current.noAssetForPlatform, isFalse);
+
+      final missing = check(
+        currentVersion: '1.4.0',
+        assets: assets,
+        skippedVersion: '1.5.0',
+      )!;
+      expect(missing.noAssetForPlatform, isTrue);
+      expect(missing.assets, same(assets));
     });
 
     test('skipped version suppresses the update', () {
@@ -181,6 +204,42 @@ void main() {
       expect(info!.isCurrentVersion, isFalse);
       expect(info.isBetaChannel, isTrue);
       expect(info.assets.first.platform, AssetPlatform.windows);
+    });
+
+    test('only an available build reorders the original list', () {
+      final other = asset('other.apk', platform: AssetPlatform.android);
+      final older = asset(
+        'old.exe',
+        platform: AssetPlatform.windows,
+        versionParts: [1, 2, 0, 400],
+      );
+      final newer = asset(
+        'new.exe',
+        platform: AssetPlatform.windows,
+        versionParts: [1, 3, 0, 370],
+      );
+      final assets = [other, older, newer];
+      final current = check(currentBuildNumber: '370', assets: assets)!;
+      expect(current.isCurrentVersion, isTrue);
+      expect(current.assets, same(assets));
+      expect(assets, [other, older, newer]);
+
+      final update = check(currentBuildNumber: '369', assets: assets)!;
+      expect(update.isCurrentVersion, isFalse);
+      expect(update.assets, same(assets));
+      expect(assets, [newer, older, other]);
+    });
+
+    test('unversioned builds remain available in descending time order', () {
+      final older = asset('a.exe', platform: AssetPlatform.windows);
+      final newer = asset(
+        'b.exe',
+        platform: AssetPlatform.windows,
+        createdAt: DateTime.utc(2026, 2),
+      );
+      final info = check(currentBuildNumber: '999', assets: [older, newer])!;
+      expect(info.isCurrentVersion, isFalse);
+      expect(info.assets, [newer, older]);
     });
 
     test('repeated checks keep an uninstalled newer build available', () {

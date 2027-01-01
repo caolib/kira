@@ -8,7 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'app_logger.dart';
-import 'app_update.dart' show ReleaseAsset;
+import 'release_asset.dart' show ReleaseAsset;
 
 /// Only this dedicated temporary subtree is managed by the updater.
 class UpdatePackageCache {

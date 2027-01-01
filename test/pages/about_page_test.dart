@@ -264,6 +264,43 @@ void main() {
       });
     }
 
+    testWidgets('当前版本标题和说明按钮都直接打开说明，已安装的 Beta 空说明不补 CI 提示', (tester) async {
+      const info = AppUpdateInfo(
+        currentVersion: '1.0.0',
+        latestVersion: 'CI',
+        releaseName: 'Beta build',
+        releaseNotes: '',
+        releasePageUrl: 'https://example.com/releases',
+        assets: [],
+        isBetaChannel: true,
+        isCurrentVersion: true,
+      );
+      AppUpdateService.state.value = const AppUpdateState.latest(info);
+      await pumpAbout(tester, width: 375);
+      await tester.pumpAndSettle();
+      expect(find.text('当前版本'), findsOneWidget);
+      expect(find.text('使用镜像'), findsNothing);
+      await tester.tap(find.byTooltip('打开发布页'));
+      await tester.pumpAndSettle();
+      expect(calls.single.arguments, containsPair('url', info.releasePageUrl));
+      expect(find.byType(Dialog), findsNothing);
+
+      final install = InAppInstaller.instance.state;
+      final previous = install.value;
+      addTearDown(() => install.value = previous);
+      install.value = const InstallState.installing('update.apk');
+      await tester.pump();
+      final link = find.widgetWithIcon(IconButton, AppGlyph.openInNew);
+      expect(tester.widget<IconButton>(link).onPressed, isNull);
+      for (final label in [info.latestVersion, '更新说明']) {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(Dialog, '暂无更新说明'), findsOneWidget);
+        await tester.tap(find.byIcon(AppGlyph.close));
+        await tester.pumpAndSettle();
+      }
+    });
+
     for (final channel in ['stable', 'beta']) {
       for (final useMirror in [false, true]) {
         testWidgets(
@@ -545,6 +582,47 @@ void main() {
     }
     expect(requests, hasLength(2));
   });
+
+  for (final (channel, notes, expected) in [
+    ('stable', '修复下载', '修复下载'),
+    ('stable', '', '暂无更新说明'),
+    ('beta', '', 'CI 自动构建版本，不保证稳定性。'),
+  ]) {
+    testWidgets('可用更新标题只折叠安装包，说明按钮单独展示 $channel：$expected', (tester) async {
+      final beta = channel == 'beta';
+      await UserManager().setUpdateChannel(channel);
+      await pumpAbout(tester, width: 375);
+      await tester.tap(find.text('检查更新'));
+      await waitForRequest(tester, 0);
+      respond(
+        0,
+        release: {
+          ..._release(beta: beta),
+          'body': notes,
+        },
+      );
+      await tester.pumpAndSettle();
+
+      final title = find.text(beta ? 'CI' : '1.1.0');
+      final download = find.text('手动下载').hitTestable();
+      expect(find.text('当前版本'), findsNothing);
+      expect(download, findsOneWidget);
+      await tester.tap(title);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      expect(download, findsNothing);
+      expect(find.text('使用镜像').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('更新说明'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(Dialog, expected), findsOneWidget);
+      await tester.tap(find.byIcon(AppGlyph.close));
+      await tester.pumpAndSettle();
+      expect(download, findsNothing);
+      await tester.tap(title);
+      await tester.pumpAndSettle();
+      expect(download, findsOneWidget);
+    });
+  }
 
   testWidgets('Beta cancel disables and persists startup checks', (
     tester,
