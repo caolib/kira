@@ -18,6 +18,7 @@ class InkHeading extends StatelessWidget {
     this.titleStyle,
     this.trailing,
     this.illustrate = true,
+    this.lowerRightTip = false,
     this.optional = false,
     this.seed,
   });
@@ -28,6 +29,7 @@ class InkHeading extends StatelessWidget {
   final TextStyle? titleStyle;
   final Widget? trailing;
   final bool illustrate;
+  final bool lowerRightTip;
   final bool optional;
   final int? seed;
 
@@ -38,6 +40,7 @@ class InkHeading extends StatelessWidget {
       title: title,
       icon: icon,
       titleStyle: titleStyle,
+      lowerRightTip: lowerRightTip,
     );
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -99,18 +102,22 @@ class InkHeading extends StatelessWidget {
 /// 同一斜切框用于分区标题和书架标签，标签采用紧凑布局。
 class InkStamp extends StatelessWidget {
   const InkStamp({super.key, required this.title, this.icon, this.titleStyle})
-    : _tab = true;
+    : _tab = true,
+      _lowerRightTip = false;
 
   const InkStamp._heading({
     required this.title,
     required this.icon,
     required this.titleStyle,
-  }) : _tab = false;
+    required bool lowerRightTip,
+  }) : _tab = false,
+       _lowerRightTip = lowerRightTip;
 
   final String title;
   final IconData? icon;
   final TextStyle? titleStyle;
   final bool _tab;
+  final bool _lowerRightTip;
 
   @override
   Widget build(BuildContext context) {
@@ -168,7 +175,12 @@ class InkStamp extends StatelessWidget {
             ? math.max(1.0, em / 12)
             : (em / (style?.fontSize ?? 16)).clamp(1.0, 1 / .6);
         return CustomPaint(
-          painter: _FocusFrame(ink.ink, side, vertical),
+          painter: _FocusFrame(
+            ink.ink,
+            side,
+            vertical,
+            lowerRightTip: _lowerRightTip,
+          ),
           child: Container(
             constraints: BoxConstraints(minHeight: compact ? 32 : 50),
             padding: EdgeInsets.symmetric(horizontal: side, vertical: vertical),
@@ -193,10 +205,16 @@ class InkStamp extends StatelessWidget {
 }
 
 class _FocusFrame extends CustomPainter {
-  const _FocusFrame(this.color, this.side, this.vertical);
+  const _FocusFrame(
+    this.color,
+    this.side,
+    this.vertical, {
+    required this.lowerRightTip,
+  });
   final Color color;
   final double side;
   final double vertical;
+  final bool lowerRightTip;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -205,11 +223,13 @@ class _FocusFrame extends CustomPainter {
     final h = size.height;
     final slant = math.min(side * .42, 12.0);
     final rise = math.min(vertical * .38, 5.0);
+    // 仅上下翻转斜框和集中线，文字仍保持原来的角度。
+    Offset corner(double x, double y) => Offset(x, lowerRightTip ? h - y : y);
     final corners = [
-      Offset(slant + 1.5, rise + 1.5),
-      Offset(w - 1.5, 1.5),
-      Offset(w - slant - 1.5, h - rise - 1.5),
-      Offset(1.5, h - 1.5),
+      corner(slant + 1.5, rise + 1.5),
+      corner(w - 1.5, 1.5),
+      corner(w - slant - 1.5, h - rise - 1.5),
+      corner(1.5, h - 1.5),
     ];
     final paint = Paint()..color = color;
     canvas.drawPath(
@@ -234,5 +254,6 @@ class _FocusFrame extends CustomPainter {
   bool shouldRepaint(_FocusFrame oldDelegate) =>
       color != oldDelegate.color ||
       side != oldDelegate.side ||
-      vertical != oldDelegate.vertical;
+      vertical != oldDelegate.vertical ||
+      lowerRightTip != oldDelegate.lowerRightTip;
 }

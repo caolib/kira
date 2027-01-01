@@ -377,23 +377,6 @@ class _AppSheetState extends State<AppSheet>
     _directDragDelta = 0;
   }
 
-  Widget _buildTopChrome(BuildContext context, {required bool hasHeader}) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (widget.showHandle) const AppSheetHandle(),
-        if (hasHeader)
-          AppSheetHeader(
-            title: widget.title,
-            illustrationSlot: widget.illustrationSlot,
-            showCloseButton: widget.showCloseButton,
-            closeButtonKey: widget.closeButtonKey,
-            closeIcon: widget.closeIcon,
-          ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -405,14 +388,26 @@ class _AppSheetState extends State<AppSheet>
     _screenHeight = screenHeight;
     _keyboardInset = keyboard;
     final fixedHeight = widget.heightFactor != null;
-    final hasHeader = widget.title != null || widget.showCloseButton;
+    final header = widget.title != null || widget.showCloseButton
+        ? AppSheetHeader(
+            title: widget.title,
+            illustrationSlot: widget.illustrationSlot,
+            followsHandle: widget.showHandle,
+            showCloseButton: widget.showCloseButton,
+            closeButtonKey: widget.closeButtonKey,
+            closeIcon: widget.closeIcon,
+          )
+        : null;
     final chromeHeight =
         (widget.showHandle ? _handleHeight : 0.0) +
-        (hasHeader ? AppSheetHeader._height(context, widget.title) : 0.0);
+        (header?._height(context) ?? 0.0);
 
     final bgColor = ink?.paper ?? AppSheet.backgroundColor(cs);
     final radius = ink == null ? AppSheet.borderRadius : BorderRadius.zero;
-    Widget topChrome = _buildTopChrome(context, hasHeader: hasHeader);
+    Widget topChrome = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [if (widget.showHandle) const AppSheetHandle(), ?header],
+    );
     if (_isDynamic) {
       topChrome = RawGestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -704,6 +699,7 @@ class AppSheetHeader extends StatelessWidget {
     super.key,
     this.title,
     this.illustrationSlot,
+    this.followsHandle = true,
     this.showCloseButton = true,
     this.closeButtonKey,
     this.closeIcon = AppGlyph.close,
@@ -713,18 +709,23 @@ class AppSheetHeader extends StatelessWidget {
 
   final String? title;
   final String? illustrationSlot;
+
+  /// 自绘弹层也在把手下方使用此标题栏，由标题栏统一留出漫绘斜框的间距。
+  final bool followsHandle;
   final bool showCloseButton;
   final Key? closeButtonKey;
   final IconData closeIcon;
   final Widget? leading;
   final List<Widget> trailingActions;
 
+  double get _inkTopGap => followsHandle ? AppSpacing.sm : 0;
+
   // 与正文的顶部占位共用，避免大字号下标题盖住第一行。
-  static double _height(BuildContext context, String? title) {
+  double _height(BuildContext context) {
     if (title == null || InkTheme.maybeOf(context) == null) return 44;
     final fontSize = Theme.of(context).textTheme.titleMedium?.fontSize ?? 16;
     final scaled = MediaQuery.textScalerOf(context).scale(fontSize);
-    return (scaled * 1.5 + AppSpacing.lg).clamp(52.0, 80.0);
+    return _inkTopGap + (scaled * 1.5 + AppSpacing.lg).clamp(52.0, 80.0);
   }
 
   @override
@@ -750,9 +751,10 @@ class AppSheetHeader extends StatelessWidget {
 
     if (title != null && InkTheme.maybeOf(context) != null) {
       return SizedBox(
-        height: _height(context, title),
+        height: _height(context),
         child: Padding(
           padding: EdgeInsetsDirectional.only(
+            top: _inkTopGap,
             start: leading == null ? AppSpacing.lg : AppSpacing.xs,
             end: trailingCount == 0 ? AppSpacing.lg : AppSpacing.xs,
           ),
@@ -763,6 +765,7 @@ class AppSheetHeader extends StatelessWidget {
                 child: InkHeading(
                   title: title!,
                   slot: illustrationSlot ?? 'app-sheet.header',
+                  lowerRightTip: followsHandle,
                   illustrate: illustrationSlot != null,
                   trailing: trailingCount == 0 ? null : actions,
                 ),

@@ -62,6 +62,38 @@ void main() {
   setUp(setupSecureCredentialStoreForTest);
   tearDown(teardownSecureCredentialStoreForTest);
 
+  testWidgets('漫绘弹层仅在把手和标题框之间加 8dp，正文紧随标题栏', (tester) async {
+    const body = ValueKey('sheet-body');
+    final theme = InkTheme.apply(ThemeData.light());
+    for (final showHandle in [false, true]) {
+      await tester.pumpWidget(
+        wrapWithApp(
+          SizedBox(
+            width: 375,
+            child: AppSheet(
+              title: '阅读设置',
+              showHandle: showHandle,
+              heightFactor: 0.7,
+              child: const SizedBox.expand(key: body),
+            ),
+          ),
+          theme: theme,
+        ),
+      );
+      final header = tester.getRect(find.byType(AppSheetHeader));
+      final stamp = tester.getRect(find.byType(InkStamp));
+      expect(header.height, showHandle ? 60 : 52);
+      expect(tester.getTopLeft(find.byKey(body)).dy, header.bottom);
+      if (showHandle) {
+        final handle = tester.getRect(find.byType(AppSheetHandle));
+        expect(stamp.top - handle.bottom, greaterThanOrEqualTo(8));
+      } else {
+        expect(find.byType(AppSheetHandle), findsNothing);
+        expect(stamp.center.dy, header.center.dy);
+      }
+    }
+  });
+
   testWidgets('墨线排序章标随拖拽保持固定，窄屏大字不遮正文及关闭按钮', (tester) async {
     await _openSheet(
       tester,
@@ -212,6 +244,7 @@ void main() {
     final closeFinder = find.byKey(const ValueKey('app-sheet-close'));
     expect(titleFinder, findsOneWidget);
     expect(closeFinder, findsOneWidget);
+    expect(tester.getSize(find.byType(AppSheetHeader)).height, 44);
     final titleBefore = tester.getRect(titleFinder);
     final closeBefore = tester.getRect(closeFinder);
     expect(titleBefore.center.dx, closeTo(sheetRect.center.dx, 1));

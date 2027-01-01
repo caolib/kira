@@ -57,6 +57,37 @@ void main() {
     });
   }
 
+  testWidgets('仅把手下的漫绘标题框向右下伸出，普通标题仍向右上伸出', (tester) async {
+    await tester.pumpWidget(
+      wrapWithApp(
+        const Column(
+          children: [
+            AppSheetHandle(),
+            AppSheetHeader(title: '评论'),
+            AppSheetHeader(title: '无把手', followsHandle: false),
+            InkHeading(title: '分区', slot: 'section', illustrate: false),
+          ],
+        ),
+        theme: InkTheme.apply(ThemeData.dark()),
+      ),
+    );
+    for (final title in ['评论', '无把手', '分区']) {
+      final stamp = find.widgetWithText(InkStamp, title);
+      final size = tester.getSize(stamp);
+      final upper = Offset(size.width - 4, 4);
+      final lower = Offset(size.width - 4, size.height - 4);
+      final down = title == '评论';
+      expect(
+        stamp,
+        paints..path(
+          includes: [down ? lower : upper],
+          excludes: [down ? upper : lower],
+        ),
+        reason: title,
+      );
+    }
+  });
+
   testWidgets('窄屏大字先隐藏手绘，操作保持可见且可点击', (tester) async {
     var taps = 0;
     await tester.pumpWidget(
