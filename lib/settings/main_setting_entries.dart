@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import '../backup/backup_category.dart';
+import '../backup/backup_category_labels.dart';
 import '../backup/backup_settings.dart';
 import '../models/network_proxy_types.dart';
 import '../models/network_settings.dart';
 import '../models/theme_settings.dart';
-import '../pages/backup/backup_labels.dart';
 import '../utils/app_platform.dart';
 import '../utils/display_mode_preference.dart';
 import 'setting_search_entry.dart';

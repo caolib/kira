@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import '../repositories/epub_grouping_store.dart';
 import '../utils/novel_bookmark_store.dart';
-import 'backup_document.dart';
 import 'backup_error.dart';
+import 'backup_preference.dart';
 
 /// Runtime loaders often replace malformed JSON records with defaults. Refuse
 /// those records before writing, rather than silently "restoring" empty data.

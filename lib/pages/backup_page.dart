@@ -35,6 +35,9 @@ import 'backup/backup_restore_dialog.dart';
 import 'backup/webdav_connection_dialog.dart';
 import 'backup/webdav_panel.dart';
 
+part 'backup/backup_page_remote.dart';
+part 'backup/backup_page_sections.dart';
+
 class BackupPage extends ConsumerStatefulWidget {
   const BackupPage({super.key});
 
@@ -78,13 +81,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   Future<void> _selectionWriteChain = Future<void>.value();
   int _selectionRevision = 0;
 
-  bool get _listing => _listingCancel != null;
-
-  void _cancelListing() {
-    _listGeneration++;
-    _listingCancel?.cancel();
-    _listingCancel = null;
-  }
+  void _setState(VoidCallback fn) => setState(fn);
 
   @override
   void initState() {
@@ -220,7 +217,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
               _searchTarget == 'backup.backupPassword')) {
         _webDav = false;
       }
-      shouldRefresh = _webDav && _webDavEnabled && _config != null && !_listing;
+      shouldRefresh = _shouldAutoRefreshRemote;
     } catch (error) {
       _loadError = error;
     } finally {
@@ -287,6 +284,25 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   void _toast(String message) {
     if (mounted) showToast(context, message);
   }
+
+  Future<void> _updateEncryption(bool value) => _perform(() async {
+    if (!value &&
+        _webDavEnabled &&
+        _schedule.enabled &&
+        !_autoAllowUnencryptedSensitive &&
+        _selected.any((c) => c.isSensitive)) {
+      if (!await _confirmAndSaveAutoSensitive()) return;
+    }
+    await _settings.saveEncryption(
+      encrypted: value,
+      remember: _remember,
+      password: _password,
+    );
+    if (mounted) setState(() => _encrypted = value);
+    if (!value && _webDavEnabled && _schedule.enabled) {
+      _scheduler.poke();
+    }
+  });
 
   Future<bool> _editPassword() async {
     final choice = await showDialog<BackupPasswordChoice>(
@@ -452,9 +468,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     );
     if (choice == null) return;
     final config = choice.$1;
+    _cancelListing();
     // 连接设置留空保存 = 清除：地址与账号密码一起删掉。
     if (config == null) {
-      _cancelListing();
       await _settings.clearConnection();
       if (!mounted) return;
       setState(() {
@@ -462,23 +478,18 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         _credentials = const WebDavCredentials(username: '', password: '');
         _autoSync = _autoSync.copyWith(enabled: false);
         _lastAutoSyncStatus = null;
-        _entries = [];
-        _listed = false;
-        _listError = null;
+        _resetRemoteList();
       });
       _toast(AppLocalizations.of(context)!.backupWebDavCleared);
       _scheduler.poke();
       return;
     }
-    _cancelListing();
     await _settings.saveConnection(config, choice.$2);
     if (!mounted) return;
     setState(() {
       _config = config;
       _credentials = choice.$2;
-      _entries = [];
-      _listed = false;
-      _listError = null;
+      _resetRemoteList();
     });
     if (_webDavEnabled) {
       unawaited(_refreshRemote());
@@ -666,127 +677,12 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     return true;
   }
 
-  /// 非阻塞拉取远端文件列表：仅在 WebDAV 列表区展示加载或错误态，不锁住整页。
-  Future<void> _refreshRemote() async {
-    final config = _config;
-    if (config == null || !_webDavEnabled) return;
-    _listingCancel?.cancel();
-    final cancel = CancelToken();
-    final generation = ++_listGeneration;
-    setState(() {
-      _listingCancel = cancel;
-      _listError = null;
-    });
-    try {
-      final entries = await _controller.list(
-        config,
-        _credentials,
-        cancel: cancel,
-      );
-      if (!mounted || generation != _listGeneration || cancel.isCancelled) {
-        return;
-      }
-      setState(() {
-        _entries = entries;
-        _listed = true;
-        _listError = null;
-      });
-    } catch (error, stack) {
-      if (cancel.isCancelled ||
-          (error is SettingsBackupException &&
-              error.code == SettingsBackupErrorCode.cancelled)) {
-        return;
-      }
-      _recordFailure(error, stack);
-      if (!mounted || generation != _listGeneration) return;
-      setState(
-        () => _listError = backupErrorMessage(
-          error,
-          AppLocalizations.of(context)!,
-        ),
-      );
-    } finally {
-      if (generation == _listGeneration) {
-        _listingCancel = null;
-        if (mounted) setState(() {});
-      }
-    }
-  }
-
-  Future<void> _deleteRemote(List<WebDavBackupEntry> entries) async {
-    if (entries.isEmpty) return;
-    final l10n = AppLocalizations.of(context)!;
-    final confirmed = await _confirm(
-      l10n.backupDeleteTitle,
-      entries.length == 1
-          ? l10n.backupDeleteWarning(entries.single.name)
-          : l10n.backupDeleteSelectedWarning(entries.length),
-      l10n.deleteButton,
-    );
-    if (!confirmed || !mounted) return;
-    _cancelListing();
-    await _controller.deleteMany(
-      _config!,
-      _credentials,
-      entries,
-      onDeleted: (entry) {
-        if (!mounted) return;
-        setState(() => _entries.removeWhere((item) => item.name == entry.name));
-      },
-    );
-    _toast(l10n.backupDeleted);
-  }
-
   @override
   Widget build(BuildContext context) {
     ref.watch(backupControllerProvider);
     final l10n = AppLocalizations.of(context)!;
-    final encryptionControls = BackupEncryptionControls(
-      enabled: !_busy,
-      encrypted: _encrypted,
-      passwordSet: _password.isNotEmpty,
-      passwordRemembered: _remember,
-      onEncryptionChanged: (value) => _perform(() async {
-        if (!value &&
-            _webDavEnabled &&
-            _schedule.enabled &&
-            !_autoAllowUnencryptedSensitive &&
-            _selected.any((c) => c.isSensitive)) {
-          if (!await _confirmAndSaveAutoSensitive()) return;
-        }
-        await _settings.saveEncryption(
-          encrypted: value,
-          remember: _remember,
-          password: _password,
-        );
-        if (mounted) setState(() => _encrypted = value);
-        if (!value && _webDavEnabled && _schedule.enabled) {
-          _scheduler.poke();
-        }
-      }),
-      onPassword: () => _perform(() async {
-        await _editPassword();
-      }),
-    );
-    final contentControls = BackupContentControls(
-      selected: _selected,
-      sizes: _sizes,
-      enabled: !_busy,
-      onSelect: (category, selected) {
-        final next = Set<BackupCategory>.of(_selected);
-        if (selected) {
-          next.add(category);
-        } else {
-          next.remove(category);
-        }
-        unawaited(_updateSelected(next));
-      },
-      onSelectAll: (value) => unawaited(
-        _updateSelected(value ? BackupCategory.values.toSet() : {}),
-      ),
-      // WebDAV 页签把加密设置并入 WebDAV 设置区；本地页签仍放在内容下方。
-      encryption: _webDav ? null : encryptionControls,
-    );
+    final encryptionControls = _buildEncryptionControls();
+    final contentControls = _buildContentControls(encryptionControls);
 
     return PopScope(
       canPop: !_working,
@@ -794,87 +690,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         appBar: AppBar(
           leading: AppBackButton.implied(context),
           title: Text(l10n.backupTitle),
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(48 + AppSpacing.md),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                0,
-                AppSpacing.lg,
-                AppSpacing.md,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<bool>(
-                      segments: [
-                        ButtonSegment(
-                          value: true,
-                          label: Text(l10n.backupWebDav),
-                          icon: const Icon(AppGlyph.cloudOutlined),
-                        ),
-                        ButtonSegment(
-                          value: false,
-                          label: Text(l10n.backupLocal),
-                          icon: const Icon(AppGlyph.folderOutlined),
-                        ),
-                      ],
-                      selected: {_webDav},
-                      onSelectionChanged: _busy
-                          ? null
-                          : (value) {
-                              setState(() => _webDav = value.single);
-                              // 切到 WebDAV 页签时自动拉取一次远端列表，不阻塞整页操作。
-                              if (_webDav &&
-                                  _webDavEnabled &&
-                                  _config != null &&
-                                  !_listing) {
-                                unawaited(_refreshRemote());
-                              }
-                            },
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          bottom: _buildDestinationTabs(l10n),
         ),
-        bottomNavigationBar: _controller.busy
-            ? SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      LinearProgressIndicator(value: _controller.progress),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              _controller.cancelling
-                                  ? l10n.backupCancelling
-                                  : backupOperationLabel(
-                                      _controller.operation,
-                                      l10n,
-                                    ),
-                            ),
-                          ),
-                          if (_controller.canCancel)
-                            TextButton(
-                              onPressed: _controller.cancelling
-                                  ? null
-                                  : _controller.cancel,
-                              child: Text(l10n.cancelButton),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            : null,
+        bottomNavigationBar: _controller.busy ? _buildProgress(l10n) : null,
         body: _loadError != null
             ? ErrorRetryView(
                 message: backupErrorMessage(_loadError!, l10n),
@@ -892,93 +710,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                           contentControls,
                           const SizedBox(height: AppSpacing.xxl),
                         ],
-                        WebDavPanel(
-                          key: ValueKey((_config?.root, _credentials.username)),
-                          config: _config,
-                          entries: _entries,
-                          retentionLimit: _retentionLimit,
-                          onRetentionChanged: (value) => _perform(() async {
-                            await _settings.saveRetentionLimit(value);
-                            if (!mounted) return;
-                            setState(() => _retentionLimit = value);
-                          }),
-                          enabled: _webDavEnabled,
-                          interactive: !_busy,
-                          canUpload: _selected.isNotEmpty,
-                          listed: _listed,
-                          listing: _listing,
-                          schedule: _schedule,
-                          autoSync: _autoSync,
-                          lastAutoSyncStatus: _lastAutoSyncStatus,
-                          autoSyncReady: _autoSyncReady,
-                          autoSyncHint: _autoSyncHint(l10n),
-                          scheduleReady: _scheduleReady,
-                          scheduleHint: _scheduleHint(l10n),
-                          onConfirmUnencryptedSensitive:
-                              _hasUnconfirmedAutoSensitive
-                              ? _confirmUnencryptedSensitiveFromBanner
-                              : null,
-                          encryptionControls: encryptionControls,
-                          error: _listError,
-                          onToggle: _toggleWebDav,
-                          onConfigure: () => _perform(_configure),
-                          onTest: () => _perform(() async {
-                            await _controller.test(_config!, _credentials);
-                            _toast(l10n.backupTestSucceeded);
-                          }),
-                          onUpload: () => _perform(() => _export(remote: true)),
-                          onRefresh: _refreshRemote,
-                          onRestore: (entry) => _perform(() async {
-                            final bytes = await _controller.download(
-                              _config!,
-                              _credentials,
-                              entry,
-                            );
-                            if (await _decodeAndRestore(bytes)) {
-                              await _settings.recordLastSyncedFileName(
-                                entry.name,
-                              );
-                            }
-                          }),
-                          onDelete: (entry) =>
-                              _perform(() => _deleteRemote([entry])),
-                          onDeleteSelected: (entries) =>
-                              _perform(() => _deleteRemote(entries)),
-                          onScheduleChanged: _updateSchedule,
-                          onAutoSyncChanged: _updateAutoSync,
-                        ),
+                        _buildWebDavPanel(l10n, encryptionControls),
                       ] else ...[
-                        SettingAnchor(
-                          id: 'backup.backupLocal',
-                          child: Wrap(
-                            spacing: AppSpacing.md,
-                            runSpacing: AppSpacing.md,
-                            children: [
-                              SettingAnchor(
-                                id: 'backup.backupSaveLocal',
-                                child: FilledButton.icon(
-                                  onPressed: _busy || _selected.isEmpty
-                                      ? null
-                                      : () => _perform(
-                                          () => _export(remote: false),
-                                        ),
-                                  icon: const Icon(AppGlyph.download),
-                                  label: Text(l10n.backupSaveLocal),
-                                ),
-                              ),
-                              SettingAnchor(
-                                id: 'backup.backupImportLocal',
-                                child: OutlinedButton.icon(
-                                  onPressed: _busy
-                                      ? null
-                                      : () => _perform(_importLocal),
-                                  icon: const Icon(AppGlyph.fileOpenOutlined),
-                                  label: Text(l10n.backupImportLocal),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        _buildLocalActions(l10n),
                         const SizedBox(height: AppSpacing.xxl),
                         contentControls,
                       ],

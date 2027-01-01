@@ -207,7 +207,7 @@ void main() {
         expect(record.context['${stage}_ms'], greaterThanOrEqualTo(0));
       }
       expect(jsonEncode(record.context), isNot(contains('local-account')));
-      expect(jsonEncode(record.context), isNot(contains('local-key')));
+      expect(jsonEncode(record.context), isNot(contains('20059')));
     },
   );
 

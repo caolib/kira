@@ -215,7 +215,7 @@ void main() {
         'version': 1,
         'preferences': {
           'banner_visible': {'type': 'bool', 'value': false},
-          'user_token': {'type': 'string', 'value': 'old-token'},
+          'user_token': {'type': 'string', 'value': '10000'},
           'backup_webdav_config_v1': {'type': 'string', 'value': '{}'},
           'zhipu_chapter_summary_a': {'type': 'string', 'value': 'summary'},
           'download_save_directory': {

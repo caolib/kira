@@ -59,13 +59,13 @@ void main() {
       final settings = BackupSettings(preferences: prefs, secrets: secrets);
       await settings.saveConnection(
         WebDavConfig(serverUrl: 'https://one.example'),
-        const WebDavCredentials(username: 'one', password: 'one-secret'),
+        const WebDavCredentials(username: 'one', password: '20072'),
       );
       prefs.failAllWrites = true;
       await expectLater(
         settings.saveConnection(
           WebDavConfig(serverUrl: 'https://two.example'),
-          const WebDavCredentials(username: 'two', password: 'two-secret'),
+          const WebDavCredentials(username: 'two', password: '20101'),
         ),
         throwsStateError,
       );

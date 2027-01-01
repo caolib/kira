@@ -25,6 +25,7 @@ class _MemoryRemote extends BackupController {
   ];
   final deleted = <String>[];
   int lists = 0;
+  CancelToken? listCancel;
   Completer<List<WebDavBackupEntry>>? pendingList;
 
   _MemoryRemote(MemoryBackupPreferences prefs)
@@ -44,6 +45,7 @@ class _MemoryRemote extends BackupController {
     CancelToken? cancel,
   }) async {
     lists++;
+    listCancel = cancel;
     if (pendingList case final completer?) return completer.future;
     return entries.toList();
   }
@@ -513,6 +515,61 @@ void main() {
     expect(find.text('未加密定时备份当前会跳过敏感项，点击确认允许'), findsNothing);
     expect((await settings.load()).autoAllowUnencryptedSensitive, isTrue);
     scheduler.suspend();
+  });
+
+  testWidgets('切回 WebDAV 不重复拉取，关停再启用后旧列表不能抢先结束新请求', (tester) async {
+    final prefs = MemoryBackupPreferences();
+    final settings = BackupSettings(preferences: prefs);
+    await settings.saveConnection(
+      WebDavConfig(serverUrl: 'https://example.invalid'),
+      const WebDavCredentials(username: '', password: ''),
+    );
+    final first = Completer<List<WebDavBackupEntry>>();
+    final remote = _MemoryRemote(prefs)..pendingList = first;
+    addTearDown(remote.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          backupSettingsProvider.overrideWithValue(settings),
+          backupControllerProvider.overrideWithValue(remote),
+        ],
+        child: wrapWithApp(const BackupPage(), wrapInScaffold: false),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    WebDavPanel panel() => tester.widget<WebDavPanel>(
+      find.byType(WebDavPanel, skipOffstage: false),
+    );
+    final firstCancel = remote.listCancel!;
+    expect(remote.lists, 1);
+    await tester.tap(find.text('本地文件'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('WebDAV'));
+    await tester.pump();
+    expect(remote.lists, 1);
+    expect(firstCancel.isCancelled, isFalse);
+
+    panel().onToggle!(false);
+    await tester.pumpAndSettle();
+    expect(firstCancel.isCancelled, isTrue);
+    final second = Completer<List<WebDavBackupEntry>>();
+    remote.pendingList = second;
+    panel().onToggle!(true);
+    await tester.pump();
+    await tester.pump();
+    expect(remote.lists, 2);
+
+    first.complete([remote.entries.first]);
+    await tester.pump();
+    expect(panel().listing, isTrue);
+    expect(panel().entries, isEmpty);
+    expect(panel().error, isNull);
+    second.complete([remote.entries.last]);
+    await tester.pumpAndSettle();
+    expect(panel().listing, isFalse);
+    expect(panel().entries.single.name, 'c.kirabak');
+    expect(remote.lists, 2);
   });
 
   testWidgets('WebDAV 拉取列表期间仅列表区加载，整页控件保持可操作', (tester) async {

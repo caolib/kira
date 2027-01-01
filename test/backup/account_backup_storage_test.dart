@@ -16,7 +16,7 @@ import 'backup_test_support.dart';
 const _originalAccount = SavedCredential(
   username: 'account-a',
   password: 'password-a',
-  token: 'token-a',
+  token: '20097',
   loginSource: 'hotmanga',
   userId: 'id-a',
   nickname: 'name-a',
@@ -25,7 +25,7 @@ const _originalAccount = SavedCredential(
 const _importedAccount = SavedCredential(
   username: 'account-b',
   password: 'password-b',
-  token: 'token-b',
+  token: '20098',
   loginSource: 'copy',
   userId: 'id-b',
   nickname: 'name-b',
@@ -86,7 +86,7 @@ void main() {
     }
     await user.init();
     await user.copyAccount.saveSession(
-      const CopyAccountSession(token: 'novel-token', userId: 'novel-id'),
+      const CopyAccountSession(token: '20068', userId: 'novel-id'),
     );
     copyRecord = await secure.readCopyAccountRecord();
   });
@@ -102,18 +102,18 @@ void main() {
   });
 
   Future<void> expectOriginal() async {
-    expect(await secure.readToken(), 'token-a');
+    expect(await secure.readToken(), '20097');
     expect(await secure.readUsername(), 'account-a');
     expect(await secure.readPassword(), 'password-a');
     expect(
       (await secure.readCredentials()).map((item) => item.toJson()).toList(),
       [_originalAccount.toJson()],
     );
-    expect(user.token, 'token-a');
+    expect(user.token, '20097');
     expect(user.userId, 'id-a');
     expect(user.nickname, 'name-a');
     expect(await secure.readCopyAccountRecord(), copyRecord);
-    expect(user.copyToken, 'novel-token');
+    expect(user.copyToken, '20068');
   }
 
   test('migration exports secure account using legacy portable keys', () async {
@@ -141,10 +141,10 @@ void main() {
         options: const SettingsBackupOptions(includeSensitive: true),
       ),
     );
-    expect(sensitive.preferences['user_token']?.value, 'token-a');
+    expect(sensitive.preferences['user_token']?.value, '20097');
     expect(sensitive.preferences['saved_password']?.value, 'password-a');
     expect(sensitive.preferences, isNot(contains('copy_account_v1')));
-    expect(jsonEncode(sensitive.toJson()), isNot(contains('novel-token')));
+    expect(jsonEncode(sensitive.toJson()), isNot(contains('20068')));
   });
 
   test(
@@ -153,11 +153,11 @@ void main() {
       await service.restore(backupDocument(_accountValues(_importedAccount)), {
         BackupCategory.account,
       });
-      expect(user.token, 'token-b');
+      expect(user.token, '20098');
       expect(user.userId, 'id-b');
       expect(user.loginSource, 'copy');
       expect(user.savedPassword, 'password-b');
-      expect(await secure.readToken(), 'token-b');
+      expect(await secure.readToken(), '20098');
       expect(await secure.readCopyAccountRecord(), copyRecord);
       final prefs = await SharedPreferences.getInstance();
       expect(
@@ -166,9 +166,9 @@ void main() {
       );
       await prefs.reload();
       await user.init();
-      expect(user.token, 'token-b');
+      expect(user.token, '20098');
       expect(user.userId, 'id-b');
-      expect(user.copyToken, 'novel-token');
+      expect(user.copyToken, '20068');
     },
   );
 
@@ -225,7 +225,7 @@ void main() {
       const account = SavedCredential(
         username: '',
         password: '',
-        token: 'token-only-backup',
+        token: '20099',
         loginSource: 'copy',
         accountId: 'local:backup-handle',
       );
@@ -254,7 +254,7 @@ void main() {
       await user.init();
       expect(user.currentCredential?.accountId, account.accountId);
       expect(user.token, account.token);
-      expect(user.copyToken, 'novel-token');
+      expect(user.copyToken, '20068');
       expect(await secure.readCopyAccountRecord(), copyRecord);
     },
   );
@@ -271,7 +271,7 @@ void main() {
     final restoreStarted = Completer<void>();
     final releaseRestore = Completer<void>();
     secure.beforeWrite = (key, value) async {
-      if (key == 'user_token' && value == 'token-b') {
+      if (key == 'user_token' && value == '20098') {
         restoreStarted.complete();
         await releaseRestore.future;
       }
@@ -297,7 +297,7 @@ void main() {
       releaseRestore.complete();
       await restoring;
     }
-    expect(user.token, 'token-b');
+    expect(user.token, '20098');
     expect(user.userId, 'id-b');
   });
 
@@ -335,7 +335,7 @@ void main() {
         legacy,
         categories: {BackupCategory.account},
       );
-      expect(await secure.readToken(), 'token-b');
+      expect(await secure.readToken(), '20098');
       expect(user.userId, 'id-b');
       expect(user.savedUsername, 'account-b');
       expect(await secure.readCopyAccountRecord(), copyRecord);
