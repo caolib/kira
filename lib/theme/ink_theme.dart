@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'app_glyph.dart';
 import 'app_typography.dart';
 
-/// 正文、图片和沉浸工具栏沿用原主题。阅读面板从边界外获取应用主题。
+/// 正文和图片沿用原主题，工具栏和阅读面板从边界外获取应用主题。
 class ReaderTheme extends StatelessWidget {
   const ReaderTheme({super.key, required this.child});
 
@@ -14,12 +14,20 @@ class ReaderTheme extends StatelessWidget {
       context.getElementForInheritedWidgetOfExactType<_ReaderBoundary>() ??
       context;
 
+  /// 仅漫绘工具栏订阅外层界面主题，默认风格继续使用各阅读组件原有的局部主题。
+  static ThemeData toolbarThemeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_ReaderBoundary>()?.inkTheme ??
+      Theme.of(context);
+
   @override
   Widget build(BuildContext context) {
-    final base = InkTheme.originalOf(context);
+    final theme = Theme.of(context);
+    final ink = theme.extension<InkTheme>();
+    final base = ink?.original ?? theme;
     final selection = base.textSelectionTheme;
     // MaterialApp 将文本选择样式放在 Navigator 上方，单独覆盖 Theme 不会恢复它。
     return _ReaderBoundary(
+      inkTheme: ink == null ? null : theme,
       child: Theme(
         data: base,
         child: DefaultSelectionStyle(
@@ -35,10 +43,13 @@ class ReaderTheme extends StatelessWidget {
 }
 
 class _ReaderBoundary extends InheritedWidget {
-  const _ReaderBoundary({required super.child});
+  const _ReaderBoundary({required this.inkTheme, required super.child});
+
+  final ThemeData? inkTheme;
 
   @override
-  bool updateShouldNotify(_ReaderBoundary oldWidget) => false;
+  bool updateShouldNotify(_ReaderBoundary oldWidget) =>
+      inkTheme != oldWidget.inkTheme;
 }
 
 // iOS 和 macOS 上的自适应开关默认会清空 Material 配色。保留平台外形和墨线颜色。

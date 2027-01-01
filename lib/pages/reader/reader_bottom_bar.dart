@@ -13,7 +13,7 @@ class _ReaderBottomBar extends StatelessWidget {
   final bool autoScrollActive;
   final bool showAutoScrollButton;
   final double slideOffset;
-  final ColorScheme colorScheme;
+  final ReaderToolbarStyle bar;
   final ValueChanged<int> onPageChanged;
   final VoidCallback onDragStart;
   final VoidCallback onDragEnd;
@@ -36,7 +36,7 @@ class _ReaderBottomBar extends StatelessWidget {
     required this.autoScrollActive,
     required this.showAutoScrollButton,
     required this.slideOffset,
-    required this.colorScheme,
+    required this.bar,
     required this.onPageChanged,
     required this.onDragStart,
     required this.onDragEnd,
@@ -51,6 +51,9 @@ class _ReaderBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final pageStyle = AppTypography.meta(
+      bar.theme.textTheme,
+    )?.copyWith(color: bar.muted);
     return Positioned(
       bottom: 0,
       left: 0,
@@ -64,42 +67,29 @@ class _ReaderBottomBar extends StatelessWidget {
           ),
           curve: adaptiveCurve(context, Curves.easeOutCubic),
           offset: Offset(0, showToolbar ? 0 : slideOffset),
-          child: Container(
-            color: ReaderChrome.surface,
+          child: ReaderToolbar(
+            style: bar,
             child: SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 24, 8, 8),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.sm,
+                  AppSpacing.xxl,
+                  AppSpacing.sm,
+                  AppSpacing.sm,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     // Page progress slider with tick marks
                     Row(
                       children: [
-                        Text(
-                          '$currentPage',
-                          style: const TextStyle(
-                            color: ReaderChrome.onSurfaceMuted,
-                            fontSize: 12,
-                          ),
-                        ),
+                        Text('$currentPage', style: pageStyle),
                         Expanded(
                           child: SliderTheme(
-                            data: SliderThemeData(
-                              trackHeight: 3,
-                              thumbShape: const RoundSliderThumbShape(
-                                enabledThumbRadius: 7,
-                              ),
+                            data: bar.slider.copyWith(
                               tickMarkShape: const RoundSliderTickMarkShape(
                                 tickMarkRadius: 2.5,
-                              ),
-                              activeTrackColor: colorScheme.primary,
-                              inactiveTrackColor: ReaderChrome.trackInactive,
-                              activeTickMarkColor: colorScheme.primary,
-                              inactiveTickMarkColor: ReaderChrome.trackInactive,
-                              thumbColor: colorScheme.primary,
-                              overlayColor: colorScheme.primary.withValues(
-                                alpha: 0.2,
                               ),
                             ),
                             child: Slider(
@@ -113,13 +103,7 @@ class _ReaderBottomBar extends StatelessWidget {
                             ),
                           ),
                         ),
-                        Text(
-                          '$totalPage',
-                          style: const TextStyle(
-                            color: ReaderChrome.onSurfaceMuted,
-                            fontSize: 12,
-                          ),
-                        ),
+                        Text('$totalPage', style: pageStyle),
                       ],
                     ),
                     // Action button row
@@ -129,18 +113,13 @@ class _ReaderBottomBar extends StatelessWidget {
                         IconButton(
                           icon: Icon(
                             AppGlyph.skipPrevious,
-                            color: hasPrev
-                                ? ReaderChrome.onSurface
-                                : ReaderChrome.onSurfaceFaint,
+                            color: hasPrev ? bar.foreground : bar.disabled,
                           ),
                           onPressed: onPrevChapter,
                           tooltip: l10n.readerPreviousChapter,
                         ),
                         IconButton(
-                          icon: const Icon(
-                            AppGlyph.listItems,
-                            color: ReaderChrome.onSurface,
-                          ),
+                          icon: Icon(AppGlyph.listItems, color: bar.foreground),
                           onPressed: onCatalog,
                           tooltip: l10n.chapterCommentsCatalog,
                         ),
@@ -151,51 +130,47 @@ class _ReaderBottomBar extends StatelessWidget {
                                       ? l10n.readerPauseAutoScroll
                                       : l10n.readerAutoScrollWillResume)
                                 : l10n.readerEnableAutoScroll,
+                            style: autoScrollActive
+                                ? bar.selectedButtonStyle
+                                : null,
                             icon: Icon(
                               autoScrollEnabled
                                   ? AppGlyph.pauseCircleFilled
                                   : AppGlyph.playCircle,
                               color: autoScrollEnabled
                                   ? (autoScrollActive
-                                        ? colorScheme.primary
-                                        : colorScheme.primary.withValues(
-                                            alpha: 0.4,
-                                          ))
-                                  : ReaderChrome.onSurface,
+                                        ? bar.ink?.onSolid ?? bar.primary
+                                        : bar.primary.withValues(alpha: 0.4))
+                                  : bar.foreground,
                             ),
                             onPressed: onToggleAutoScroll,
                           ),
                         IconButton(
                           icon: Badge(
                             isLabelVisible: commentCount > 0,
-                            backgroundColor: ReaderChrome.onSurface,
-                            textColor: ReaderChrome.surface,
+                            backgroundColor: bar.foreground,
+                            textColor: bar.surface,
                             label: Text(
                               '$commentCount',
                               style: const TextStyle(fontSize: 12),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               AppGlyph.comments,
-                              color: ReaderChrome.onSurface,
+                              color: bar.foreground,
                             ),
                           ),
                           onPressed: onComments,
                           tooltip: l10n.chapterCommentsTitle,
                         ),
                         IconButton(
-                          icon: const Icon(
-                            AppGlyph.gear,
-                            color: ReaderChrome.onSurface,
-                          ),
+                          icon: Icon(AppGlyph.gear, color: bar.foreground),
                           onPressed: onSettings,
                           tooltip: l10n.readerSettingsTitle,
                         ),
                         IconButton(
                           icon: Icon(
                             AppGlyph.skipNextRounded,
-                            color: hasNext
-                                ? ReaderChrome.onSurface
-                                : ReaderChrome.onSurfaceFaint,
+                            color: hasNext ? bar.foreground : bar.disabled,
                           ),
                           onPressed: onNextChapter,
                           tooltip: l10n.chapterCommentsNext,

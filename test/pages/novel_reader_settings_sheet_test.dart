@@ -462,7 +462,7 @@ void main() {
         );
         for (final (header, expectedIcon) in [
           (themeEntry, AppGlyph.appearance),
-          (focusHeader, AppGlyph.focus),
+          (focusHeader, AppGlyph.readingFocus),
           (screenOnHeader, AppGlyph.lightbulbOutline),
           (statusHeader, AppGlyph.dashboardOutlined),
         ]) {

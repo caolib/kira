@@ -42,6 +42,7 @@ import '../widgets/app_loading_indicator.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/error_retry_view.dart';
 import '../widgets/reader_status_overlay.dart';
+import '../widgets/reader_toolbar.dart';
 import 'novel_reader/novel_chapter_slider_track_shape.dart';
 import 'novel_reader/novel_focus_mask.dart';
 import 'novel_reader/novel_reader_contents_sheet.dart';
@@ -1638,16 +1639,17 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
         document != null &&
         document.itemCount > 0;
     // 隐藏的工具栏复用 child；位置变化只更新可见的阅读 chrome。
+    final bar = ReaderToolbarStyle.of(context);
     final header = ValueListenableBuilder<int>(
       valueListenable: _locationRevision,
-      child: _toolbarVisible ? null : _buildHeader(),
-      builder: (context, revision, child) => child ?? _buildHeader(),
+      child: _toolbarVisible ? null : _buildHeader(bar),
+      builder: (context, revision, child) => child ?? _buildHeader(bar),
     );
     final body = _buildBody();
     final toolbar = ValueListenableBuilder<int>(
       valueListenable: _locationRevision,
-      child: _toolbarVisible ? null : _buildToolbar(),
-      builder: (context, revision, child) => child ?? _buildToolbar(),
+      child: _toolbarVisible ? null : _buildToolbar(bar),
+      builder: (context, revision, child) => child ?? _buildToolbar(bar),
     );
     final bottomChrome = _ttsActive && _toolbarVisible
         ? Column(
@@ -1664,9 +1666,8 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
           unawaited(_flush());
         },
         child: AnnotatedRegion<SystemUiOverlayStyle>(
-          // 工具栏固定黑底白字，系统栏保持浅色图标。
           value: _toolbarVisible
-              ? ReaderChrome.systemUiToolbar
+              ? bar.systemUi()
               : ReaderChrome.systemUiImmersive,
           child: Scaffold(
             backgroundColor: palette.background,
@@ -1736,7 +1737,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
                 // are reachable even in a short viewport with large text.
                 : Column(
                     children: [
-                      // chrome 自带 SafeArea，黑色底板必须覆盖系统栏区域。
+                      // chrome 自带 SafeArea，底板必须覆盖系统栏区域。
                       if (_toolbarVisible) header,
                       Expanded(child: SafeArea(child: body)),
                       if (_ttsActive && !_toolbarVisible && !_ttsBarHidden)

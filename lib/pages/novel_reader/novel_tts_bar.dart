@@ -107,9 +107,12 @@ class NovelTtsBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final accentColor = ReaderChrome.accentOnSurface(cs);
+    final bar = ReaderToolbarStyle.of(context);
+    final ink = bar.ink;
+    final theme = bar.theme;
+    final cs = theme.colorScheme;
+    final tt = theme.textTheme;
+    final accentColor = ink?.solid ?? ReaderChrome.accentOnSurface(cs);
     final isError = controller.status == NovelTtsStatus.error;
     final sleepActive = controller.sleepMode != NovelTtsSleepTimerMode.off;
     final compactButtonStyle = IconButton.styleFrom(
@@ -123,7 +126,7 @@ class NovelTtsBar extends StatelessWidget {
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
 
-    return Column(
+    final content = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (!following)
@@ -136,17 +139,27 @@ class NovelTtsBar extends StatelessWidget {
               label: Text(l10n.novelTtsReturnToReading),
               style: FilledButton.styleFrom(
                 visualDensity: VisualDensity.compact,
-                shape: const StadiumBorder(),
+                shape: ink == null
+                    ? const StadiumBorder()
+                    : const RoundedRectangleBorder(),
+                side: ink == null
+                    ? null
+                    : BorderSide(color: ink.border, width: 1.5),
+                backgroundColor: ink?.paper,
+                foregroundColor: ink?.ink,
               ),
             ),
           ),
         Material(
-          color: ReaderChrome.surface,
+          color: bar.surface,
+          shape: ink == null
+              ? null
+              : Border(top: BorderSide(color: ink.border, width: 2)),
           child: SafeArea(
             top: false,
             bottom: useBottomSafeArea,
             child: IconTheme(
-              data: const IconThemeData(color: ReaderChrome.onSurface),
+              data: IconThemeData(color: bar.foreground),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -198,9 +211,7 @@ class NovelTtsBar extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: tt.bodySmall?.copyWith(
-                                    color: isError
-                                        ? cs.error
-                                        : ReaderChrome.onSurfaceMuted,
+                                    color: isError ? cs.error : bar.muted,
                                   ),
                                 ),
                               ),
@@ -256,10 +267,14 @@ class NovelTtsBar extends StatelessWidget {
                                     constraints: const BoxConstraints(
                                       minWidth: 120,
                                     ),
-                                    color: cs.surfaceContainerHigh,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
+                                    color: ink == null
+                                        ? cs.surfaceContainerHigh
+                                        : null,
+                                    shape: ink == null
+                                        ? RoundedRectangleBorder(
+                                            borderRadius: AppRadius.mdR,
+                                          )
+                                        : null,
                                     onSelected: controller.setSleepTimer,
                                     itemBuilder: (context) => [
                                       for (final mode
@@ -292,7 +307,7 @@ class NovelTtsBar extends StatelessWidget {
                                           size: AppIconSize.lg,
                                           color: sleepActive
                                               ? accentColor
-                                              : ReaderChrome.onSurface,
+                                              : bar.foreground,
                                         ),
                                       ),
                                     ),
@@ -313,7 +328,7 @@ class NovelTtsBar extends StatelessWidget {
                                       size: AppIconSize.lg,
                                       color: hidden
                                           ? accentColor
-                                          : ReaderChrome.onSurface,
+                                          : bar.foreground,
                                     ),
                                   ),
                                   IconButton(
@@ -334,7 +349,7 @@ class NovelTtsBar extends StatelessWidget {
                       },
                     ),
                   ),
-                  if (!useBottomSafeArea)
+                  if (!useBottomSafeArea && ink == null)
                     Divider(
                       height: 1,
                       thickness: 0.5,
@@ -349,6 +364,8 @@ class NovelTtsBar extends StatelessWidget {
         ),
       ],
     );
+    // 定时菜单由 PopupMenuButton 捕获当前主题，不能继承正文的纸张色。
+    return ink == null ? content : Theme(data: theme, child: content);
   }
 }
 

@@ -49,7 +49,7 @@
 
 - `lib/main.dart` 的 `_buildTheme` 保留原主题构建路径；新增 `lib/theme/ink_theme.dart`，用专用灰阶 `ColorScheme` 和 `ThemeExtension` 集中定义纸面、墨色、实底、线框和硬影。浅色用白纸近黑墨；深色用 `#171717` 底、`#D2D2D2` 主字、`#ABABAB` 次字、`#B5B5B5` 实底、`#898989` 边框、`#525252` 硬影，界面不使用刺眼纯白。按当前主题上下文识别风格，不靠颜色猜测。
 - 在主题层覆盖页面、卡片、搜索框、标签、按钮、选择控件、菜单、对话框、底部弹层和提示条。`lib/theme/app_status_colors.dart`、`app_shadows.dart` 及显式着色调用点同步适配，核对搜索、详情、个人页、设置、评论、下载、通知等界面；成功、警告、错误和选中态用图标、文字或轮廓区分，不能只靠灰度。默认模式保留现有状态色与阴影。
-- 不在根节点加灰阶滤镜。封面、横幅、头像、原图、插图和真实颜色样本保持内容原色，继续尊重 `CoverBrightnessFilter`。漫画、小说（含 EPUB）和独立看图通过 `ReaderTheme` 保留正文、图片与沉浸工具栏的原主题，保持 `ReaderChrome` 及 `NovelReaderPalette.applyTo` 的原输入。阅读设置、目录、书签菜单和朗读等弹层跟随应用界面风格。`showAppSheet` 统一从 `ReaderTheme.panelContextOf` 获取弹层上下文，直接打开的菜单和对话框使用同一入口。配色预览继续使用实际阅读色，不改变阅读参数或翻页行为。
+- 不在根节点加灰阶滤镜。封面、横幅、头像、原图、插图和真实颜色样本保持内容原色，继续尊重 `CoverBrightnessFilter`。漫画、小说（含 EPUB）和独立看图通过 `ReaderTheme` 保留正文和图片的原主题，保持 `NovelReaderPalette.applyTo` 的原输入。阅读工具栏、听书控制条和看图操作通过 `ReaderToolbarStyle` 取用界面主题，不把漫绘配色应用到画布或正文。阅读设置、目录、书签菜单和朗读等弹层跟随应用界面风格。`showAppSheet` 统一从 `ReaderTheme.panelContextOf` 获取弹层上下文，直接打开的菜单和对话框使用同一入口。配色预览继续使用实际阅读色，不改变阅读参数或翻页行为。
 
 ## 3. 按预览还原关键界面
 

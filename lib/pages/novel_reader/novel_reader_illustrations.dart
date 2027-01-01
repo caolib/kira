@@ -20,6 +20,7 @@ import '../../widgets/app_loading_indicator.dart';
 import '../../widgets/app_sheet.dart';
 import '../../widgets/error_retry_view.dart';
 import '../../widgets/pinch_zoomable.dart';
+import '../../widgets/reader_toolbar.dart';
 import '../../widgets/settings_section.dart';
 import '../reader/reader_image_viewer.dart';
 import '../reader/reader_long_press_zoom.dart';
@@ -533,6 +534,7 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final bar = ReaderToolbarStyle.of(context);
     final textTheme = theme.textTheme.apply(
       bodyColor: ReaderChrome.onSurface,
       displayColor: ReaderChrome.onSurface,
@@ -553,7 +555,7 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
         },
         child: AnnotatedRegion<SystemUiOverlayStyle>(
           value: _toolbarVisible
-              ? ReaderChrome.systemUiToolbar
+              ? bar.systemUi(hasBottomBar: false)
               : ReaderChrome.systemUiImmersive,
           child: Dialog.fullscreen(
             backgroundColor: ReaderChrome.surface,
@@ -589,8 +591,9 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
                         ),
                         curve: adaptiveCurve(context, Curves.easeOutCubic),
                         offset: Offset(0, _toolbarVisible ? 0 : -1),
-                        child: ColoredBox(
-                          color: ReaderChrome.surface,
+                        child: ReaderToolbar(
+                          style: bar,
+                          top: true,
                           child: SafeArea(
                             bottom: false,
                             child: Padding(
@@ -609,19 +612,17 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
                                     tooltip: MaterialLocalizations.of(
                                       context,
                                     ).backButtonTooltip,
-                                    color: ReaderChrome.onSurface,
+                                    color: bar.foreground,
                                     onPressed: () =>
                                         Navigator.of(context).pop(),
                                     icon: const Icon(AppGlyph.back),
                                   ),
                                   const SizedBox(width: AppSpacing.sm),
                                   Expanded(
-                                    child: Text(
+                                    child: ReaderToolbarTitle(
                                       widget.volumeName,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
                                       style: textTheme.labelMedium?.copyWith(
-                                        color: ReaderChrome.onSurfaceMuted,
+                                        color: bar.muted,
                                       ),
                                     ),
                                   ),
@@ -630,7 +631,7 @@ class _NovelReaderIllustrationsState extends State<NovelReaderIllustrations> {
                                       'novel-illustrations-settings',
                                     ),
                                     tooltip: l10n.readerSettingsTitle,
-                                    color: ReaderChrome.onSurface,
+                                    color: bar.foreground,
                                     onPressed: _showSettings,
                                     icon: const Icon(AppGlyph.gear),
                                   ),

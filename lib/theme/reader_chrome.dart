@@ -1,6 +1,65 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'ink_theme.dart';
+
+/// 只用于覆盖在阅读内容上的操作栏，画布与正文配色仍由各自的阅读主题控制。
+@immutable
+class ReaderToolbarStyle {
+  ReaderToolbarStyle.of(BuildContext context)
+    : theme = ReaderTheme.toolbarThemeOf(context);
+
+  final ThemeData theme;
+  InkTheme? get ink => theme.extension<InkTheme>();
+  Color get surface => ink?.paper ?? ReaderChrome.surface;
+  Color get foreground => ink?.ink ?? ReaderChrome.onSurface;
+  Color get muted => ink?.secondary ?? ReaderChrome.onSurfaceMuted;
+  Color get disabled =>
+      ink?.ink.withValues(alpha: 0.38) ?? ReaderChrome.onSurfaceFaint;
+  Color get bookmark => ink?.warning ?? Colors.amberAccent;
+  Color get primary => theme.colorScheme.primary;
+  Color get trackInactive => ink == null
+      ? ReaderChrome.trackInactive
+      : theme.colorScheme.outlineVariant;
+
+  // 漫绘不能只靠颜色区别开关状态，激活时使用反白方印。
+  ButtonStyle? get selectedButtonStyle {
+    final colors = ink;
+    if (colors == null) return null;
+    return IconButton.styleFrom(
+      backgroundColor: colors.solid,
+      foregroundColor: colors.onSolid,
+    );
+  }
+
+  SliderThemeData get slider => theme.sliderTheme.copyWith(
+    trackHeight: 3,
+    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+    activeTrackColor: primary,
+    inactiveTrackColor: trackInactive,
+    activeTickMarkColor: primary,
+    inactiveTickMarkColor: trackInactive,
+    thumbColor: primary,
+    overlayColor: primary.withValues(alpha: 0.2),
+  );
+
+  /// 插图只有顶栏，下方仍是黑色图片画布。
+  SystemUiOverlayStyle systemUi({bool hasBottomBar = true}) {
+    if (ink == null) return ReaderChrome.systemUiToolbar;
+    final icons = theme.brightness == Brightness.light
+        ? Brightness.dark
+        : Brightness.light;
+    return ReaderChrome.systemUiToolbar.copyWith(
+      statusBarBrightness: theme.brightness,
+      statusBarIconBrightness: icons,
+      systemNavigationBarColor: hasBottomBar ? surface : ReaderChrome.surface,
+      systemNavigationBarIconBrightness: hasBottomBar
+          ? icons
+          : Brightness.light,
+    );
+  }
+}
+
 /// Immersive reader chrome tokens.
 ///
 /// The reader intentionally stays on a near-black canvas so page art is the

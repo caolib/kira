@@ -194,6 +194,7 @@ abstract final class AppGlyph {
   static const pushPin = IconData(0xf68d, fontFamily: _family);
   static const radioChecked = IconData(0xefb1, fontFamily: _family);
   static const ranking = IconData(0xeb45, fontFamily: _family);
+  static const readingFocus = IconData(0xf1ff, fontFamily: _family);
   static const recent = IconData(0xea70, fontFamily: _family);
   static const recommended = IconData(0xf6d7, fontFamily: _family);
   static const refresh = IconData(0xeb13, fontFamily: _family);

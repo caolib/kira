@@ -328,7 +328,7 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
               children: [
                 CollapsibleSwitchTile(
                   title: l10n.novelReaderFocusMode,
-                  leading: _cardIcon(AppGlyph.focus),
+                  leading: _cardIcon(AppGlyph.readingFocus),
                   switchKey: const ValueKey('novel-focus-mode'),
                   expandKey: const ValueKey('novel-focus-details-toggle'),
                   adaptive: true,

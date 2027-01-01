@@ -37,6 +37,7 @@ import 'package:kira/utils/bookmark_store.dart';
 import 'package:kira/utils/reading_history.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/ink_heading.dart';
+import 'package:kira/widgets/reader_toolbar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test_helpers.dart';
@@ -201,6 +202,52 @@ void _expectTablerIcons(WidgetTester tester, Finder scope) {
   expect(icons.map((icon) => icon.fontFamily), everyElement('KiraTabler'));
 }
 
+void _expectInkBar(WidgetTester tester, Finder control, {required bool top}) {
+  final context = tester.element(control);
+  final ink = InkTheme.maybeOf(context)!;
+  final bar = find.ancestor(of: control, matching: find.byType(ReaderToolbar));
+  final surface = tester.widget<Material>(
+    find.descendant(
+      of: bar,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Material && widget.shape is Border,
+      ),
+    ),
+  );
+  expect(surface.color, ink.paper);
+  final border = surface.shape! as Border;
+  expect(
+    top ? border.bottom : border.top,
+    BorderSide(color: ink.border, width: 2),
+  );
+  if (top) {
+    expect(
+      find.descendant(of: bar, matching: find.byType(InkStamp)),
+      findsOneWidget,
+    );
+  } else {
+    final slider = find.descendant(of: bar, matching: find.byType(Slider));
+    final data = SliderTheme.of(tester.element(slider));
+    expect(data.activeTrackColor, ink.solid);
+    expect(
+      data.inactiveTrackColor,
+      Theme.of(context).colorScheme.outlineVariant,
+    );
+    expect(data.thumbColor, ink.solid);
+  }
+}
+
+SystemUiOverlayStyle _systemBars(WidgetTester tester, Finder control) => tester
+    .widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      find
+          .ancestor(
+            of: control,
+            matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+          )
+          .first,
+    )
+    .value;
+
 void _expectOriginal(WidgetTester tester, Finder finder) {
   final context = tester.element(finder);
   expect(InkTheme.maybeOf(context), isNull);
@@ -244,7 +291,7 @@ void main() {
     teardownSecureCredentialStoreForTest();
   });
 
-  testWidgets('漫画正文和工具栏保持原色，阅读设置和返回后的浏览页使用墨线', (tester) async {
+  testWidgets('漫画画布保持原色，工具栏、阅读设置和返回后的浏览页使用墨线', (tester) async {
     final router = await _pumpRouter(tester);
     unawaited(
       router.pushNamed<void>(
@@ -270,15 +317,20 @@ void main() {
       tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
       ReaderChrome.surface,
     );
-    _expectOriginal(tester, settings);
+    _expectInkBar(tester, settings, top: false);
     await tester.tapAt(tester.getCenter(find.byType(Scaffold)));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
+    _expectInkBar(tester, find.byIcon(AppGlyph.back), top: true);
+    expect(
+      _systemBars(tester, settings).systemNavigationBarIconBrightness,
+      Brightness.light,
+    );
     await tester.tap(settings);
     await tester.pumpAndSettle();
     _expectInkPanel(tester, find.byType(AppSheet));
     _expectInkPanel(tester, find.byKey(const ValueKey('reader-mode-card')));
-    _expectOriginal(tester, settings);
+    _expectInkBar(tester, settings, top: false);
     router.pop();
     await tester.pumpAndSettle();
     router.pop();
@@ -290,7 +342,7 @@ void main() {
   });
 
   for (final epub in [false, true]) {
-    testWidgets('${epub ? "EPUB" : "小说"}正文保留配色，目录、阅读设置和二级面板使用墨线', (
+    testWidgets('${epub ? "EPUB" : "小说"}正文保留配色，工具栏、目录、阅读设置和二级面板使用墨线', (
       tester,
     ) async {
       final router = await _pumpRouter(tester);
@@ -320,7 +372,18 @@ void main() {
       await tester.tap(viewport);
       await tester.pumpAndSettle();
       final contents = find.byKey(const ValueKey('novel-reader-contents'));
-      expect(InkTheme.maybeOf(tester.element(contents)), isNull);
+      _expectInkBar(tester, contents, top: false);
+      _expectInkBar(
+        tester,
+        find.byKey(const ValueKey('novel-reader-back')),
+        top: true,
+      );
+      final system = _systemBars(tester, contents);
+      expect(system.statusBarIconBrightness, Brightness.light);
+      expect(
+        system.systemNavigationBarColor,
+        InkTheme.maybeOf(tester.element(contents))!.paper,
+      );
       await tester.tap(contents);
       await tester.pumpAndSettle();
       _expectInkPanel(
@@ -342,9 +405,15 @@ void main() {
         );
         await pumpTransition();
         _expectOriginal(tester, find.byType(NovelReaderIllustrations));
-        await tester.tap(
-          find.byKey(const ValueKey('novel-illustrations-settings')),
+        final settings = find.byKey(
+          const ValueKey('novel-illustrations-settings'),
         );
+        _expectInkBar(tester, settings, top: true);
+        expect(
+          _systemBars(tester, settings).systemNavigationBarColor,
+          ReaderChrome.surface,
+        );
+        await tester.tap(settings);
         await pumpTransition();
         _expectInkPanel(
           tester,
@@ -380,7 +449,7 @@ void main() {
     });
   }
 
-  testWidgets('独立看图路由保留原主题，查看器设置使用墨线', (tester) async {
+  testWidgets('独立看图保留画布原主题，浮动按钮和查看器设置使用墨线', (tester) async {
     await _pumpRouter(tester);
     final context = tester.element(find.byType(DisclaimerPage));
     unawaited(
@@ -394,6 +463,16 @@ void main() {
     );
     await tester.pumpAndSettle();
     _expectOriginal(tester, find.byType(ReaderImageViewer));
+    final button = tester.widget<IconButton>(
+      find.widgetWithIcon(IconButton, AppGlyph.gear),
+    );
+    final ink = InkTheme.apply(_base).extension<InkTheme>()!;
+    expect(button.style!.backgroundColor!.resolve({}), ink.paper);
+    expect(button.style!.side!.resolve({})?.color, ink.border);
+    expect(
+      tester.widget<Icon>(find.byIcon(AppGlyph.rotateLeft)).color,
+      ink.ink,
+    );
     await tester.tap(find.byIcon(AppGlyph.gear));
     await tester.pumpAndSettle();
     _expectInkPanel(tester, find.byType(AppSheet));
@@ -401,7 +480,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('浅色墨线下段落书签菜单使用墨色，工具栏仍保留原有高亮', (tester) async {
+  testWidgets('浅色漫绘工具栏适配系统栏、专注反白与书签高亮，段落菜单保留墨色', (tester) async {
     final theme = InkTheme.apply(ThemeData.light());
     final router = await _pumpRouter(tester, theme: theme);
     unawaited(
@@ -414,11 +493,32 @@ void main() {
     await tester.tap(find.byType(NovelReaderViewport));
     await tester.pumpAndSettle();
     final button = find.byKey(const ValueKey('novel-reader-bookmark'));
+    final colors = theme.extension<InkTheme>()!;
+    _expectInkBar(tester, button, top: true);
+    final system = _systemBars(tester, button);
+    expect(system.statusBarIconBrightness, Brightness.dark);
+    expect(system.statusBarBrightness, Brightness.light);
+    expect(system.systemNavigationBarIconBrightness, Brightness.dark);
+    expect(system.systemNavigationBarColor, colors.paper);
+    final focus = find.byKey(const ValueKey('novel-reader-focus-mode'));
+    expect(
+      find.descendant(of: focus, matching: find.byIcon(AppGlyph.readingFocus)),
+      findsOneWidget,
+    );
+    await tester.tap(focus);
+    await tester.pumpAndSettle();
+    final active = tester.widget<IconButton>(focus);
+    expect(active.style!.backgroundColor!.resolve({}), colors.solid);
+    expect(active.color, colors.onSolid);
+    await tester.tap(focus);
+    await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(focus).color, colors.ink);
     await tester.tap(button);
     await tester.pumpAndSettle();
-    expect(tester.widget<IconButton>(button).color, Colors.amberAccent);
+    expect(tester.widget<IconButton>(button).color, colors.warning);
     await tester.tap(find.byType(NovelReaderViewport));
     await tester.pumpAndSettle();
+    expect(_systemBars(tester, button), ReaderChrome.systemUiImmersive);
     await tester.longPress(find.text('测试正文'), warnIfMissed: false);
     await tester.pumpAndSettle();
     final menu = find.text('书签');
@@ -442,7 +542,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(NovelReaderViewport));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('novel-reader-settings')));
+    final settings = find.byKey(const ValueKey('novel-reader-settings'));
+    expect(InkTheme.maybeOf(tester.element(settings)), isNull);
+    expect(_systemBars(tester, settings), ReaderChrome.systemUiToolbar);
+    expect(find.byType(InkStamp), findsNothing);
+    await tester.tap(settings);
     await tester.pumpAndSettle();
     _expectOriginal(tester, find.byType(NovelReaderSettingsSheet));
     _expectTablerIcons(tester, find.byType(NovelReaderSettingsSheet));

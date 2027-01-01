@@ -11,6 +11,7 @@ import 'package:gal/gal.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/user_manager.dart';
 import '../../theme/app_glyph.dart';
+import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/ink_theme.dart';
@@ -409,24 +410,30 @@ class _ReaderImageViewerState extends State<ReaderImageViewer> {
     );
   }
 
-  Widget _buildIconButton({
+  Widget _buildIconButton(
+    ReaderToolbarStyle bar, {
     required IconData icon,
     required String tooltip,
     required VoidCallback? onPressed,
   }) {
+    final ink = bar.ink;
     return IconButton(
-      icon: Icon(icon, color: ReaderChrome.onSurface, size: 20),
+      icon: Icon(icon, color: bar.foreground, size: AppIconSize.lg),
       tooltip: tooltip,
       onPressed: onPressed,
       visualDensity: VisualDensity.compact,
       style: IconButton.styleFrom(
-        backgroundColor: ReaderChrome.controlScrim,
+        backgroundColor: ink?.paper ?? ReaderChrome.controlScrim,
+        disabledBackgroundColor: ink?.paper,
+        side: ink == null ? null : BorderSide(color: ink.border, width: 1.5),
+        shape: ink == null ? null : const RoundedRectangleBorder(),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
     );
   }
 
-  Widget _buildTopBar() {
+  Widget _buildTopBar(ReaderToolbarStyle bar) {
+    final ink = bar.ink;
     final l10n = AppLocalizations.of(context)!;
     return SafeArea(
       child: Padding(
@@ -435,8 +442,11 @@ class _ReaderImageViewerState extends State<ReaderImageViewer> {
           children: [
             DecoratedBox(
               decoration: BoxDecoration(
-                color: ReaderChrome.controlScrim,
-                borderRadius: AppRadius.lgR,
+                color: ink?.paper ?? ReaderChrome.controlScrim,
+                borderRadius: ink == null ? AppRadius.lgR : null,
+                border: ink == null
+                    ? null
+                    : Border.all(color: ink.border, width: 1.5),
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -445,8 +455,8 @@ class _ReaderImageViewerState extends State<ReaderImageViewer> {
                 ),
                 child: Text(
                   '${widget.pageNumber}/${widget.pageCount}',
-                  style: const TextStyle(
-                    color: ReaderChrome.onSurface,
+                  style: bar.theme.textTheme.bodyMedium?.copyWith(
+                    color: bar.foreground,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -455,6 +465,7 @@ class _ReaderImageViewerState extends State<ReaderImageViewer> {
             ),
             const Spacer(),
             _buildIconButton(
+              bar,
               icon: AppGlyph.saveImage,
               tooltip: l10n.readerSaveImage,
               onPressed: _savingImage ? null : _saveImage,
@@ -462,6 +473,7 @@ class _ReaderImageViewerState extends State<ReaderImageViewer> {
             if (widget.imageBytes == null) ...[
               const SizedBox(width: AppSpacing.sm),
               _buildIconButton(
+                bar,
                 icon: AppGlyph.copyText,
                 tooltip: widget.isDownloaded
                     ? l10n.readerCopyImagePath
@@ -471,6 +483,7 @@ class _ReaderImageViewerState extends State<ReaderImageViewer> {
             ],
             const SizedBox(width: AppSpacing.sm),
             _buildIconButton(
+              bar,
               icon: AppGlyph.gear,
               tooltip: l10n.readerImageViewerSettingsTooltip,
               onPressed: _showViewerSettings,
@@ -483,13 +496,14 @@ class _ReaderImageViewerState extends State<ReaderImageViewer> {
 
   @override
   Widget build(BuildContext context) {
+    final bar = ReaderToolbarStyle.of(context);
     return PopScope(
       child: Scaffold(
         backgroundColor: ReaderChrome.surface,
         body: Stack(
           children: [
             Positioned.fill(child: _buildViewport()),
-            Align(alignment: Alignment.topCenter, child: _buildTopBar()),
+            Align(alignment: Alignment.topCenter, child: _buildTopBar(bar)),
             SafeArea(
               child: Align(
                 alignment: Alignment.bottomCenter,
@@ -501,16 +515,19 @@ class _ReaderImageViewerState extends State<ReaderImageViewer> {
                     runSpacing: 4,
                     children: [
                       _buildIconButton(
+                        bar,
                         icon: AppGlyph.focus,
                         tooltip: AppLocalizations.of(context)!.resetButton,
                         onPressed: _resetView,
                       ),
                       _buildIconButton(
+                        bar,
                         icon: AppGlyph.rotateLeft,
                         tooltip: AppLocalizations.of(context)!.readerRotateLeft,
                         onPressed: () => _rotate(-1),
                       ),
                       _buildIconButton(
+                        bar,
                         icon: AppGlyph.rotateRight,
                         tooltip: AppLocalizations.of(
                           context,
@@ -518,6 +535,7 @@ class _ReaderImageViewerState extends State<ReaderImageViewer> {
                         onPressed: () => _rotate(1),
                       ),
                       _buildIconButton(
+                        bar,
                         icon: AppGlyph.close,
                         tooltip: AppLocalizations.of(context)!.closeButton,
                         onPressed: () => Navigator.pop(context),

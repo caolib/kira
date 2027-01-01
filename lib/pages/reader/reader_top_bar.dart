@@ -2,6 +2,7 @@ part of '../reader_page.dart';
 
 /// Sliding top bar with back button and chapter title.
 class _ReaderTopBar extends StatelessWidget {
+  final ReaderToolbarStyle bar;
   final bool showToolbar;
   final String chapterName;
   final double slideOffset;
@@ -13,6 +14,7 @@ class _ReaderTopBar extends StatelessWidget {
   final VoidCallback? onEditTapRegions;
 
   const _ReaderTopBar({
+    required this.bar,
     required this.showToolbar,
     required this.chapterName,
     required this.slideOffset,
@@ -39,41 +41,35 @@ class _ReaderTopBar extends StatelessWidget {
           ),
           curve: adaptiveCurve(context, Curves.easeOutCubic),
           offset: Offset(0, showToolbar ? 0 : -slideOffset),
-          child: Container(
-            color: ReaderChrome.surface,
+          child: ReaderToolbar(
+            style: bar,
+            top: true,
             child: SafeArea(
               bottom: false,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                padding: const EdgeInsets.all(AppSpacing.xs),
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(
-                        AppGlyph.back,
-                        color: ReaderChrome.onSurface,
-                      ),
+                      icon: Icon(AppGlyph.back, color: bar.foreground),
                       tooltip: MaterialLocalizations.of(
                         context,
                       ).backButtonTooltip,
                       onPressed: onBack,
                     ),
                     Expanded(
-                      child: Text(
+                      child: ReaderToolbarTitle(
                         chapterName,
-                        style: const TextStyle(
-                          color: ReaderChrome.onSurface,
+                        style: bar.theme.textTheme.bodyMedium?.copyWith(
+                          color: bar.foreground,
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                         ),
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     if (onEditTapRegions != null)
                       IconButton(
-                        icon: const Icon(
-                          AppGlyph.tap,
-                          color: ReaderChrome.onSurface,
-                        ),
+                        icon: Icon(AppGlyph.tap, color: bar.foreground),
                         tooltip: AppLocalizations.of(
                           context,
                         )!.readerTapRegionsTitle,
@@ -82,18 +78,15 @@ class _ReaderTopBar extends StatelessWidget {
                     if (onRefresh != null)
                       IconButton(
                         icon: isRefreshing
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 18,
                                 height: 18,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: ReaderChrome.onSurface,
+                                  color: bar.foreground,
                                 ),
                               )
-                            : const Icon(
-                                AppGlyph.refresh,
-                                color: ReaderChrome.onSurface,
-                              ),
+                            : Icon(AppGlyph.refresh, color: bar.foreground),
                         tooltip: AppLocalizations.of(context)!.readerRefresh,
                         onPressed: isRefreshing ? null : onRefresh,
                       ),
@@ -103,9 +96,7 @@ class _ReaderTopBar extends StatelessWidget {
                           isBookmarked
                               ? AppGlyph.bookmarkFilled
                               : AppGlyph.bookmarks,
-                          color: isBookmarked
-                              ? Colors.amberAccent
-                              : ReaderChrome.onSurface,
+                          color: isBookmarked ? bar.bookmark : bar.foreground,
                         ),
                         tooltip: isBookmarked
                             ? AppLocalizations.of(context)!.bookmarkRemove

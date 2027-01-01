@@ -30,6 +30,7 @@ import '../repositories/comic_detail_repository.dart';
 import '../routing/app_router.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
 import '../theme/ink_theme.dart';
 import '../theme/reader_chrome.dart';
 import '../utils/adaptive_motion.dart';
@@ -56,6 +57,7 @@ import '../widgets/reader_settings_fold.dart';
 import '../widgets/reader_status_overlay.dart';
 import '../widgets/reader_status_settings.dart';
 import '../widgets/reader_tap_region_editor.dart';
+import '../widgets/reader_toolbar.dart';
 import '../widgets/settings_section.dart';
 import 'chapter_comment_display.dart';
 import 'chapter_comments_sheet.dart';
@@ -643,12 +645,14 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final bar = ReaderToolbarStyle.of(context);
 
     final content = AnnotatedRegion<SystemUiOverlayStyle>(
-      value: _showToolbar
+      value: !_showToolbar
+          ? ReaderChrome.systemUiImmersive
+          : _editingTapRegions
           ? ReaderChrome.systemUiToolbar
-          : ReaderChrome.systemUiImmersive,
+          : bar.systemUi(hasBottomBar: _detail != null),
       child: Scaffold(
         backgroundColor: ReaderChrome.surface,
         body: Stack(
@@ -726,6 +730,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                       ),
               ),
             _ReaderTopBar(
+              bar: bar,
               showToolbar: _showToolbar && !_editingTapRegions,
               chapterName: _detail?.name ?? widget.chapterName,
               slideOffset: _hiddenToolbarSlideOffset,
@@ -752,7 +757,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                 showAutoScrollButton:
                     !_isPageMode && _user.readerAutoScrollEnabled,
                 slideOffset: _hiddenToolbarSlideOffset,
-                colorScheme: cs,
+                bar: bar,
                 onPageChanged: (page) {
                   if (_isPageMode) {
                     if (_isDoublePageMode) {
