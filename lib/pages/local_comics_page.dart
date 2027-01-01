@@ -6,7 +6,6 @@ import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 
 import '../l10n/app_localizations.dart';
-import '../models/comic.dart' as comic_model;
 import '../models/comic.dart' hide Theme;
 import '../models/reader_settings.dart';
 import '../routing/route_contracts.dart';
@@ -20,18 +19,20 @@ import '../utils/adaptive_motion.dart';
 import '../utils/app_logger.dart';
 import '../utils/cover_brightness_filter.dart';
 import '../utils/download_manager.dart';
+import '../utils/json_helpers.dart';
 import '../utils/network_error.dart';
 import '../utils/reading_history.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
 import '../widgets/app_back_button.dart';
 import '../widgets/app_loading_indicator.dart';
+import '../widgets/book_detail_layout.dart';
 import '../widgets/chapter_list_action_style.dart';
 import '../widgets/comic_info_chips.dart';
 import '../widgets/fab_frame.dart';
 import '../widgets/local_content_list_page.dart';
-import 'comic_detail_page.dart'
-    show comicDetailUsesTwoPane, comicDetailInfoPaneWidth, chapterTileExtent;
+import 'comic_detail/metadata.dart';
+import 'comic_detail/reading_labels.dart';
 import 'local_comics/local_comic_groups.dart';
 
 part 'local_comics/local_chapter_card.dart';
@@ -579,11 +580,10 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
     _scheduleGroupHistory(selected.group);
 
     final l10n = AppLocalizations.of(context)!;
-    final bodyContent = _buildDetailLayout(
-      MediaQuery.sizeOf(context),
-      cs,
+    final bodyContent = buildLocalDetailContent(
+      context,
       infoSlivers: _buildInfoSlivers(info, cs, tt, l10n),
-      chapterSlivers: _buildChapterSlivers(
+      catalogSlivers: _buildChapterSlivers(
         ordered,
         selected.chapters,
         comic,

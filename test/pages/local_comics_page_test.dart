@@ -14,6 +14,7 @@ import 'package:kira/utils/download_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test_helpers.dart';
+import 'comic_detail/metadata_test_support.dart';
 
 class _ChapterSeed {
   const _ChapterSeed(this.uuid, this.name, this.group, this.order);
@@ -59,6 +60,7 @@ class _Harness {
           ),
         ],
       ),
+      rankingTestRoute,
       GoRoute(
         path: '/reader/:pathWord/:chapterUuid',
         name: AppRoutes.reader,
@@ -79,6 +81,7 @@ class _Harness {
     required List<_ChapterSeed> seeds,
     bool withPages = false,
     String? brief,
+    Comic? metadata,
   }) async {
     final tempDir = Directory.systemTemp.createTempSync('local_comic_test_');
     final comic = Comic(
@@ -86,6 +89,10 @@ class _Harness {
       pathWord: 'comic',
       cover: '',
       brief: brief,
+      authors: metadata?.authors ?? const [],
+      themes: metadata?.themes ?? const [],
+      status: metadata?.status,
+      region: metadata?.region,
       groups: {
         for (final entry in groups.entries)
           entry.key: ComicGroup(
@@ -399,6 +406,58 @@ void main() {
     expect(find.text('单行本第1话'), findsOneWidget);
     expect(_continueLabel(tester), contains('单行本末话'));
     expect(_continueLabel(tester), isNot(contains('默认第一话')));
+  });
+
+  testWidgets('本地详情标签保留非字符串地区、作者筛选、作品跳转、名称回退和缺失路径提示', (tester) async {
+    _setView(tester);
+    final harness = await _Harness.create(
+      tester,
+      groups: const {},
+      seeds: _chapterSeeds('default', '第', 1),
+      metadata: taggedComic('comic', region: 123),
+    );
+    await harness.pump(tester);
+    await checkComicTags(tester, harness.router);
+  });
+
+  testWidgets('本地续读和下一话仅截断显示的字符簇，空名不替换为下一话', (tester) async {
+    _setView(tester);
+    tester.view.physicalSize = const Size(700, 900);
+    const long = ' 123456789👩‍💻尾 ';
+    const short = '123456789👩‍💻...';
+    final harness = await _Harness.create(
+      tester,
+      groups: const {'default': '默认'},
+      seeds: const [
+        _ChapterSeed('a', '第一话', 'default', 1),
+        _ChapterSeed('b', long, 'default', 2),
+        _ChapterSeed('c', '', 'default', 3),
+      ],
+    );
+    Future<void> read(String id, String name) => _Harness.seedHistory(
+      group: 'default',
+      chapterUuid: id,
+      chapterName: name,
+      page: 9,
+    );
+    await read('a', ' ');
+    await harness.pump(tester);
+    expect(_continueLabel(tester), '9/10');
+    expect(
+      find.descendant(of: _nextFab, matching: find.text(short)),
+      findsOneWidget,
+    );
+    await tester.tap(_nextFab);
+    await tester.pumpAndSettle();
+    expect(harness.opened?.chapterName, long);
+    await read('b', long);
+    harness.router.pop();
+    await tester.pumpAndSettle();
+    expect(_continueLabel(tester), '$short · 9/10');
+    expect(
+      find.descendant(of: _nextFab, matching: find.text('')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('切组续读携带历史页，返回后 8/10 到 9/10 才出现本组下一话且从首页读', (tester) async {

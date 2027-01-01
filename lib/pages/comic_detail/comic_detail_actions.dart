@@ -59,49 +59,6 @@ extension _ComicDetailActions on _ComicDetailPageState {
     );
   }
 
-  void _openAuthorWorks(Author author) {
-    final authorPathWord = author.pathWord.trim();
-    if (authorPathWord.isEmpty) {
-      showToast(
-        context,
-        AppLocalizations.of(context)!.comicDetailAuthorUnavailable,
-        isError: true,
-      );
-      return;
-    }
-
-    final authorName = author.name.trim().isEmpty
-        ? authorPathWord
-        : author.name.trim();
-    context.pushNamed(
-      AppRoutes.ranking,
-      extra: RankingExtra(
-        authorPathWord: authorPathWord,
-        authorName: authorName,
-      ),
-    );
-  }
-
-  void _openThemeWorks(comic_model.Theme theme) {
-    final themePathWord = theme.pathWord.trim();
-    if (themePathWord.isEmpty) {
-      showToast(
-        context,
-        AppLocalizations.of(context)!.comicDetailThemeUnavailable,
-        isError: true,
-      );
-      return;
-    }
-
-    final themeName = theme.name.trim().isEmpty
-        ? themePathWord
-        : theme.name.trim();
-    context.pushNamed(
-      AppRoutes.ranking,
-      extra: RankingExtra(themePathWord: themePathWord, themeName: themeName),
-    );
-  }
-
   bool _isChapterDownloaded(String chapterUuid) =>
       _downloads.isDownloaded(widget.pathWord, chapterUuid);
 

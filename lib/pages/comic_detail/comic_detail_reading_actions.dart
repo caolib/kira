@@ -64,11 +64,15 @@ extension _ComicDetailReadingActionsPart on _ComicDetailPageState {
         top: false,
         child: ComicDetailReadingActions(
           key: _readingActionsKey,
-          continueLabel: _continueReadingLabel(),
+          continueLabel: comicContinueReadingLabel(
+            _lastBrowseName,
+            page: _lastBrowsePage,
+            totalPages: _lastBrowseTotalPage,
+          ),
           onContinue: _canShowLastBrowseAction ? _continueReading : null,
           nextLabel: _nextBrowseChapter == null
               ? null
-              : _truncateNextChapterName(_nextBrowseChapter!.name),
+              : _nextChapterLabel(_nextBrowseChapter!.name),
           onNext: _nextBrowseChapter == null ? null : _readNextChapter,
           onBackToTop: _showBackToTop ? _scrollToComicTop : null,
         ),

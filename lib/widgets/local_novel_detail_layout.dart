@@ -2,12 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/novel_reading_progress.dart';
-import '../pages/comic_detail_page.dart'
-    show comicDetailInfoPaneWidth, comicDetailUsesTwoPane;
 import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
+import 'book_detail_layout.dart';
 import 'comic_info_chips.dart';
 import 'fab_frame.dart';
 
@@ -96,31 +95,13 @@ class LocalNovelDetailLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    final Widget content;
-    if (comicDetailUsesTwoPane(size)) {
-      final cs = Theme.of(context).colorScheme;
-      content = Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: comicDetailInfoPaneWidth(size),
-            child: CustomScrollView(slivers: infoSlivers),
-          ),
-          VerticalDivider(
-            width: 1,
-            thickness: 1,
-            color: cs.outlineVariant.withValues(alpha: 0.6),
-          ),
-          Expanded(child: CustomScrollView(slivers: volumeSlivers)),
-        ],
-      );
-    } else {
-      content = CustomScrollView(slivers: [...infoSlivers, ...volumeSlivers]);
-    }
     return Stack(
       children: [
-        content,
+        buildLocalDetailContent(
+          context,
+          infoSlivers: infoSlivers,
+          catalogSlivers: volumeSlivers,
+        ),
         if (resumeButton case final button?)
           Positioned(
             right: AppSpacing.lg,

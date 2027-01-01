@@ -17,43 +17,9 @@ extension _ComicDetailLastBrowse on _ComicDetailPageState {
     return _chapterByUuid(_lastBrowseId) != null ? _chapterPage : null;
   }
 
-  String _continueReadingLabel() {
-    final name = _truncateContinueReadingName(_lastBrowseName ?? '');
-    if (_lastBrowseTotalPage > 1) {
-      return name.isEmpty
-          ? '$_lastBrowsePage/$_lastBrowseTotalPage'
-          : '$name · $_lastBrowsePage/$_lastBrowseTotalPage';
-    }
-    return name;
-  }
-
-  String _truncateContinueReadingName(String name) {
-    return _truncateChapterName(
-      name,
-      maxLength: _ComicDetailPageState._continueReadingNameMaxLength,
-    );
-  }
-
-  String _truncateNextChapterName(String name) {
-    if (name.isEmpty) {
-      return AppLocalizations.of(context)!.readerTapActionNextChapter;
-    }
-    return _truncateChapterName(
-      name,
-      maxLength: _ComicDetailPageState._nextChapterNameMaxLength,
-    );
-  }
-
-  String _truncateChapterName(String name, {required int maxLength}) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return '';
-
-    final chars = trimmed.characters;
-    if (chars.length <= maxLength) {
-      return trimmed;
-    }
-    return '${chars.take(maxLength).toString()}...';
-  }
+  String _nextChapterLabel(String name) => name.isEmpty
+      ? AppLocalizations.of(context)!.readerTapActionNextChapter
+      : comicChapterLabel(name);
 
   Future<void> _syncNextBrowseChapter({required bool cacheOnly}) async {
     if (!mounted) return;

@@ -69,9 +69,6 @@ class DetailTitle extends StatelessWidget {
 
 extension _ComicDetailSlivers on _ComicDetailPageState {
   Widget _buildComicInfo(ColorScheme cs, TextTheme tt, Comic comic) {
-    final authors = comic.authors
-        .where((author) => author.name.trim().isNotEmpty)
-        .toList();
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -104,42 +101,12 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
               children: [
                 DetailTitle(name: comic.name, slot: 'comic.detail.title'),
                 const SizedBox(height: AppSpacing.sm),
-                if (authors.isNotEmpty ||
-                    comic.status != null ||
-                    comic.region != null ||
-                    comic.themes.isNotEmpty)
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final author in authors)
-                        AuthorChip(
-                          author: author,
-                          onTap: () => _openAuthorWorks(author),
-                        ),
-                      if (comic.status != null)
-                        InfoChip(
-                          icon: AppGlyph.recent,
-                          label: comic.status!['display'] ?? '',
-                          color: cs.primaryContainer,
-                          textColor: cs.onPrimaryContainer,
-                        ),
-                      if (comic.region != null)
-                        InfoChip(
-                          icon: AppGlyph.region,
-                          label: comic.region!['display'] ?? '',
-                          color: cs.secondaryContainer,
-                          textColor: cs.onSecondaryContainer,
-                        ),
-                      for (final theme in comic.themes)
-                        ThemeChip(
-                          theme: theme,
-                          onTap: () => _openThemeWorks(theme),
-                          color: cs.tertiaryContainer,
-                          textColor: cs.onTertiaryContainer,
-                        ),
-                    ],
-                  ),
+                ?buildComicDetailChips(
+                  context,
+                  comic,
+                  cs,
+                  displayLabel: (data) => data['display'] ?? '',
+                ),
                 if (comic.popular > 0) ...[
                   const SizedBox(height: 10),
                   Row(

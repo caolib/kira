@@ -27,6 +27,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../test_helpers.dart';
 import '../search_page_test_support.dart' show installSearchImageCache;
+import 'metadata_test_support.dart';
 
 const _pathWord = 'test-comic';
 const _downloadedPathWord = 'downloaded-test-comic';
@@ -87,6 +88,21 @@ class _Manga extends Fake implements MangaApi {
     name: '章节 $i',
     next: i + 1 < total ? 'chapter-${i + 1}' : null,
   );
+}
+
+class _TaggedManga extends _Manga {
+  _TaggedManga({this.nextName = '第二话'}) : super(total: 2);
+
+  final String nextName;
+
+  @override
+  Future<Comic> getComicDetail(String pathWord) async =>
+      taggedComic(pathWord, region: '123');
+
+  @override
+  Chapter chapter(int i) => i == 1
+      ? Chapter(uuid: 'chapter-1', index: 1, name: nextName)
+      : super.chapter(i);
 }
 
 class _TimelineManga extends _Manga {
@@ -460,6 +476,59 @@ void main() {
         });
       }
     }
+  }
+
+  testWidgets('在线详情标签保留作者筛选、作品跳转、名称回退和缺失路径提示', (tester) async {
+    screen(tester, const Size(480, 920));
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const ComicDetailPage(pathWord: _pathWord),
+        ),
+        rankingTestRoute,
+      ],
+    );
+    addTearDown(router.dispose);
+    await openDetail(
+      tester,
+      _TaggedManga(),
+      child: Router.withConfig(config: router),
+    );
+    await checkComicTags(tester, router);
+  });
+
+  const ten = '123456789👩‍💻';
+  for (final (page, total, name, label, nextName, nextLabel) in [
+    (7, 10, ' ', '7/10', '第二话', null),
+    (8, 10, ' $ten尾 ', '$ten... · 8/10', '', '下一话'),
+    (9, 10, '', '9/10', ' ', ''),
+    (1, 1, ' $ten ', ten, ' $ten尾 ', '$ten...'),
+  ]) {
+    testWidgets('在线续读 $page/$total 按字符簇截断，满八成显示下一话且仅原始空名回退', (tester) async {
+      screen(tester, const Size(480, 920));
+      await ReadingHistory.save(
+        pathWord: _pathWord,
+        chapterUuid: 'chapter-0',
+        chapterName: name,
+        page: page,
+        totalPage: total,
+      );
+      await openDetail(tester, _TaggedManga(nextName: nextName));
+      Finder action(String key) => find.byKey(ValueKey('comic_${key}_action'));
+      expect(
+        find.descendant(of: action('continue'), matching: find.text(label)),
+        findsOneWidget,
+      );
+      if (nextLabel == null) {
+        expect(action('next'), findsNothing);
+      } else {
+        expect(
+          find.descendant(of: action('next'), matching: find.text(nextLabel)),
+          findsOneWidget,
+        );
+      }
+    });
   }
 
   testWidgets('漫画简介复用正文切换，竖屏三行与横屏默认展开策略不变', (tester) async {

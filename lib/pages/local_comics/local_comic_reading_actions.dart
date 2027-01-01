@@ -1,39 +1,12 @@
 part of '../local_comics_page.dart';
 
 extension _LocalComicReadingActions on _LocalComicDetailPageState {
-  static const _continueReadingNameMaxLength = 10;
-  static const _nextChapterNameMaxLength = 10;
-
   bool get _isLastBrowseComplete {
     if (_lastBrowseTotalPage <= 0) return false;
     final unreadThreshold = _lastBrowseTotalPage <= 1
         ? 1
         : _lastBrowseTotalPage - 1;
     return _lastBrowsePage >= unreadThreshold;
-  }
-
-  String _continueReadingLabel() {
-    final name = _truncateContinueReadingName(_lastBrowseName ?? '');
-    if (_lastBrowseTotalPage > 1) {
-      return name.isEmpty
-          ? '$_lastBrowsePage/$_lastBrowseTotalPage'
-          : '$name · $_lastBrowsePage/$_lastBrowseTotalPage';
-    }
-    return name;
-  }
-
-  String _truncateContinueReadingName(String name) =>
-      _truncateChapterName(name, maxLength: _continueReadingNameMaxLength);
-
-  String _truncateNextChapterName(String name) =>
-      _truncateChapterName(name, maxLength: _nextChapterNameMaxLength);
-
-  String _truncateChapterName(String name, {required int maxLength}) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return '';
-    final chars = trimmed.characters;
-    if (chars.length <= maxLength) return trimmed;
-    return '${chars.take(maxLength).toString()}...';
   }
 
   /// 在已下载章节中查找当前章节的下一章，未找到返回 null
@@ -81,7 +54,7 @@ extension _LocalComicReadingActions on _LocalComicDetailPageState {
                     .then((_) => _reloadHistoryAfterReading()),
                 icon: const Icon(AppGlyph.next, size: 20),
                 label: Text(
-                  _truncateNextChapterName(nextChapter.chapterName),
+                  comicChapterLabel(nextChapter.chapterName),
                   style: const TextStyle(fontSize: 13),
                 ),
               ),
@@ -106,7 +79,11 @@ extension _LocalComicReadingActions on _LocalComicDetailPageState {
                   .then((_) => _reloadHistoryAfterReading()),
               icon: const Icon(AppGlyph.play, size: 20),
               label: Text(
-                _continueReadingLabel(),
+                comicContinueReadingLabel(
+                  _lastBrowseName,
+                  page: _lastBrowsePage,
+                  totalPages: _lastBrowseTotalPage,
+                ),
                 style: const TextStyle(fontSize: 13),
               ),
             ),

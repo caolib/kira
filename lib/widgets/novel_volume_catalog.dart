@@ -9,7 +9,6 @@ import '../models/novel.dart';
 import '../models/novel_reader_rich.dart';
 import '../models/novel_reading_progress.dart';
 import '../models/reader_settings.dart';
-import '../pages/comic_detail_page.dart' show chapterTileExtent;
 import '../pages/novel_reader/novel_reader_illustrations.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
@@ -21,6 +20,7 @@ import '../utils/app_logger.dart';
 import '../utils/novel_chapter_display.dart';
 import '../utils/toast.dart';
 import 'app_loading_indicator.dart';
+import 'book_detail_layout.dart' show chapterTileExtent;
 import 'chapter_list_action_style.dart';
 import 'error_retry_view.dart';
 

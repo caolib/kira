@@ -8,7 +8,6 @@ import 'package:share_plus/share_plus.dart';
 import '../api/api_client.dart';
 import '../l10n/app_localizations.dart';
 import '../models/chapter.dart';
-import '../models/comic.dart' as comic_model;
 import '../models/comic.dart' hide Theme;
 import '../models/reader_settings.dart';
 import '../models/update_timeline.dart';
@@ -42,6 +41,7 @@ import '../widgets/app_loading_indicator.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/book_brief.dart';
 import '../widgets/book_detail_header.dart';
+import '../widgets/book_detail_layout.dart';
 import '../widgets/chapter_list_action_style.dart';
 import '../widgets/comic_card_surface.dart';
 import '../widgets/comic_hero_tags.dart';
@@ -52,7 +52,12 @@ import '../widgets/error_retry_view.dart';
 import '../widgets/ink_illustration.dart';
 import '../widgets/update_timeline_sheet.dart';
 import 'comic_comments_sheet.dart';
+import 'comic_detail/metadata.dart';
 import 'comic_detail/reading_actions.dart';
+import 'comic_detail/reading_labels.dart';
+
+export '../widgets/book_detail_layout.dart'
+    show chapterTileExtent, comicDetailInfoPaneWidth, comicDetailUsesTwoPane;
 
 part 'comic_detail/comic_detail_actions.dart';
 part 'comic_detail/comic_detail_auto_locate.dart';
@@ -110,9 +115,6 @@ class ComicDetailPage extends StatefulWidget {
 enum _RefreshStage { idle, detail, collect }
 
 class _ComicDetailPageState extends State<ComicDetailPage> {
-  static const _continueReadingNameMaxLength = 10;
-  static const _nextChapterNameMaxLength = 10;
-
   final _api = ApiClient();
   late final _repo = ComicDetailRepository(widget.pathWord);
   final _downloads = DownloadManager();
