@@ -19,14 +19,14 @@ import 'test_helpers.dart';
 
 // 全部是虚构凭据。两个历史句柄指向同一身份，资料刻意分散在不同记录中。
 const _copyA = CopyAccountSession(
-  token: 'fictional-copy-token-a',
+  token: '20035',
   accountId: 'local:a',
   userId: 'fictional-copy-user-id',
   username: 'fictional-reader',
   nickname: '历史昵称',
 );
 const _copyB = CopyAccountSession(
-  token: 'fictional-copy-token-b',
+  token: '20036',
   accountId: 'local:b',
   userId: 'fictional-copy-user-id',
   username: 'fictional-reader',
@@ -39,7 +39,7 @@ const _hot = SavedCredential(
   // 跨源同名不得被 COPY 去重吞掉。
   username: 'fictional-reader',
   password: 'fictional-hot-password',
-  token: 'fictional-hot-token',
+  token: '20038',
   loginSource: 'hotmanga',
   userId: 'fictional-hot-user-id',
   nickname: '热辣当前账号',
@@ -640,7 +640,7 @@ void main() {
     await _expectPersistedCanonical(user);
   });
 
-  for (final fallback in ['user-id', 'same-token']) {
+  for (final fallback in ['user-id', '20083']) {
     test(
       'missing login names deduplicate using $fallback without new handles',
       () async {
@@ -651,7 +651,7 @@ void main() {
         final second = _copyB.copyWith(
           username: '',
           userId: fallback == 'user-id' ? _copyA.userId : '',
-          token: fallback == 'same-token' ? first.token : _copyB.token,
+          token: fallback == '20083' ? first.token : _copyB.token,
         );
         SharedPreferences.setMockInitialValues(
           _fixture(accounts: [first, second]),
@@ -676,7 +676,7 @@ void main() {
         await user.authenticateAndLogin(
           source: 'copy',
           authenticate: () async => {
-            'token': 'fictional-other-token',
+            'token': '20041',
             'username': secondName,
             // 非空登录名优先，不能被 userId 或显示资料的碰撞绕过。
             'user_id': _copyA.userId,
@@ -822,7 +822,7 @@ void main() {
         await load(source: 'copy', duplicates: false);
         expect(await tokenLogin(_newToken), isTrue);
         const other = CopyAccountSession(
-          token: 'fictional-other-selected-token',
+          token: '20040',
           accountId: 'local:other',
           username: 'fictional-other-selected-user',
           userId: 'fictional-other-selected-id',

@@ -75,7 +75,7 @@ ResponseBody _jsonResponse(Object data, [int status = 200]) =>
     );
 
 const _oldSession = CopyAccountSession(
-  token: 'old-copy',
+  token: '20069',
   userId: 'old-copy-id',
   username: 'old-copy-user',
 );
@@ -113,7 +113,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({
       'login_source': 'hotmanga',
-      'user_token': 'hot-token',
+      'user_token': '12345',
       'user_id': 'hot-id',
       'user_username': 'same-username',
       'user_nickname': 'HOT name',
@@ -125,7 +125,7 @@ void main() {
           'username': 'same-username',
           'password': 'hot-password',
           'login_source': 'hotmanga',
-          'token': 'hot-token',
+          'token': '12345',
         },
       ]),
     });
@@ -294,7 +294,7 @@ void main() {
 
   Future<void> submitToken(
     WidgetTester tester, {
-    String token = 'candidate-copy',
+    String token = '20024',
   }) async {
     await tester.tap(find.byIcon(AppGlyph.accessKey).first);
     await tester.pumpAndSettle();
@@ -314,9 +314,9 @@ void main() {
     () async {
       await user.copyAccount.saveSession(_oldSession);
       final before = _mainSnapshot(user);
-      final result = await api.validateCopyToken('  candidate-copy  ');
-      expect(result.token, 'candidate-copy');
-      expect(user.copyToken, 'old-copy');
+      final result = await api.validateCopyToken('  20024  ');
+      expect(result.token, '20024');
+      expect(user.copyToken, '20069');
       expect(_mainSnapshot(user), before);
       // Collection validation never invents a profile lookup.
       final validation = copyAdapter.requests.single;
@@ -325,7 +325,7 @@ void main() {
       expect(request.uri.host, user.copyApiHost);
       expect(request.method, 'GET');
       expect(request.path, endsWith('/api/v3/member/collect/books'));
-      expect(request.headers['Authorization'], 'Token candidate-copy');
+      expect(request.headers['Authorization'], 'Token 20024');
       expect(request.headers['User-Agent'], 'COPY/${user.copyAppVersion}');
       expect(request.headers['source'], 'copyApp');
       expect(request.headers['platform'], '3');
@@ -366,8 +366,8 @@ void main() {
     'unknown valid token remains identity-less without guessing APIs',
     () async {
       await user.copyAccount.saveSession(_oldSession);
-      final result = await api.validateCopyToken('candidate-copy');
-      expect(result.token, 'candidate-copy');
+      final result = await api.validateCopyToken('20024');
+      expect(result.token, '20024');
       expect(result.id, isNull);
       expect(copyAdapter.requests, hasLength(1));
       expect(
@@ -399,7 +399,7 @@ void main() {
           user.copyAccount.login(() => api.validateCopyToken('bad-copy')),
           throwsA(isA<DioException>()),
         );
-        expect(user.copyToken, 'old-copy');
+        expect(user.copyToken, '20069');
         expect(_mainSnapshot(user), before);
       }
     },
@@ -412,13 +412,13 @@ void main() {
       response = (_) => _jsonResponse({
         'code': 200,
         'results': {
-          'token': 'password-copy',
+          'token': '20075',
           'username': 'same-username',
           'user_id': 'copy-id',
         },
       });
       final result = await api.copyLogin('same-username', 'copy-password');
-      expect(result['token'], 'password-copy');
+      expect(result['token'], '20075');
       expect(user.copyToken, isNull);
       expect(_mainSnapshot(user), before);
       expect(copyAdapter.requests.single.uri.path, '/api/kb/web/login');
@@ -445,12 +445,12 @@ void main() {
       await tester.tap(find.text('拷贝漫画'));
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsNWidgets(2));
-      await submitToken(tester, token: 'valid-hot-only');
+      await submitToken(tester, token: '20107');
       expect(_mainSnapshot(user), before);
-      expect(user.copyToken, 'old-copy');
+      expect(user.copyToken, '20069');
       expect(
         copyAdapter.requests.single.headers['Authorization'],
-        'Token valid-hot-only',
+        'Token 20107',
       );
       expect(find.byType(AlertDialog), findsOneWidget);
     },
@@ -471,14 +471,14 @@ void main() {
       await pumpLogin(tester, copyOnly: false);
       await tester.tap(find.text('热辣漫画'));
       await tester.pumpAndSettle();
-      await submitToken(tester, token: 'valid-hot-only');
+      await submitToken(tester, token: '20107');
       // 漫画已登录（setUp 的 hot-token）→ 保持，但热辣来源照样记进列表。
-      expect(user.token, 'hot-token');
-      expect(user.copyToken, 'old-copy');
+      expect(user.token, '12345');
+      expect(user.copyToken, '20069');
       expect(copyAdapter.requests, isEmpty);
       expect(
         user.savedCredentials.any(
-          (item) => item.source == 'hotmanga' && item.token == 'valid-hot-only',
+          (item) => item.source == 'hotmanga' && item.token == '20107',
         ),
         isTrue,
       );
@@ -504,17 +504,17 @@ void main() {
       await tester.runAsync(
         () => user.copyAccount.saveSession(
           const CopyAccountSession(
-            token: 'validated-copy',
+            token: '20108',
             userId: 'validated-id',
             username: 'validated-user',
           ),
         ),
       );
       await pumpLogin(tester, copyOnly: false);
-      await submitToken(tester, token: 'validated-copy');
+      await submitToken(tester, token: '20108');
       // 漫画已登录（setUp 的 hot-token）→ 保持不动。
-      expect(user.token, 'hot-token');
-      expect(user.copyToken, 'validated-copy');
+      expect(user.token, '12345');
+      expect(user.copyToken, '20108');
       expect(user.copyAccount.activeId, 'u:validated-id');
       expect(
         copyAdapter.requests.first.uri.path,
@@ -531,16 +531,16 @@ void main() {
       response = (_) => _jsonResponse({
         'code': 200,
         'results': {
-          'token': 'authenticated-copy',
+          'token': '20019',
           'user_id': 'copy-id',
           'username': 'copy-main',
           'nickname': 'COPY main',
         },
       });
       expect(await authenticateCopyPassword(), isTrue);
-      expect(user.copyToken, 'authenticated-copy');
+      expect(user.copyToken, '20019');
       // 漫画已登录，登录只入库不接管。
-      expect(user.token, 'hot-token');
+      expect(user.token, '12345');
       expect(copyAdapter.requests.single.uri.path, '/api/kb/web/login');
     },
   );
@@ -595,7 +595,7 @@ void main() {
     response = (_) => _jsonResponse({
       'code': 200,
       'results': {
-        'token': 'web-api-copy',
+        'token': '20109',
         'user_id': 'web-api-id',
         'username': 'auto-user',
         'nickname': 'COPY web api',
@@ -615,7 +615,7 @@ void main() {
     expect(request.method, 'POST');
     expect(request.uri.host, user.copyLoginHost);
     expect(request.uri.path, '/api/kb/web/login');
-    expect(user.copyToken, 'web-api-copy');
+    expect(user.copyToken, '20109');
     expect(find.text('test-home'), findsOneWidget);
   });
 
@@ -685,6 +685,34 @@ void main() {
     expect(find.textContaining('登录失败：'), findsOneWidget);
   });
 
+  Future<void> expectSavedAccountFill(
+    WidgetTester tester, {
+    required String username,
+    required String password,
+  }) async {
+    final account = find.byKey(ValueKey('login-saved-account-$username'));
+    final usernameField = find.byKey(const ValueKey('login-username-field'));
+    final passwordField = find.byKey(const ValueKey('login-password-field'));
+    String textOf(Finder field) =>
+        tester.widget<TextField>(field).controller!.text;
+
+    // 首个账号会自动预填，先改掉两个字段，确保是点按账号后才回填。
+    expect(account, findsOneWidget);
+    await tester.enterText(usernameField, 'draft-user');
+    await tester.enterText(passwordField, 'draft-password');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(account);
+    await tester.pumpAndSettle();
+    expect(account.hitTestable(), findsOneWidget);
+    expect(textOf(usernameField), 'draft-user');
+    expect(textOf(passwordField), 'draft-password');
+
+    await tester.tap(account);
+    await tester.pumpAndSettle();
+    expect(textOf(usernameField), username);
+    expect(textOf(passwordField), password);
+  }
+
   testWidgets(
     'username field offers saved accounts of the active login source only',
     (tester) async {
@@ -694,7 +722,7 @@ void main() {
           user: user,
           api: api,
           credentials: const CopyWebCredentials(
-            token: 'suggest-copy',
+            token: '20089',
             userId: 'copy-id',
             username: 'copy-user',
             nickname: '拷贝昵称',
@@ -704,14 +732,10 @@ void main() {
         );
         await user.saveLoginFormPasswords({
           'copy-user': 'copy-password',
-        }, anchorToken: 'suggest-copy');
+        }, anchorToken: '20089');
       });
 
       await pumpLogin(tester);
-      expect(
-        find.byKey(const ValueKey('login-saved-account-copy-user')),
-        findsOneWidget,
-      );
       expect(find.text('拷贝昵称'), findsOneWidget);
       // 热辣账号不出现在拷贝 tab 的列表里。
       expect(
@@ -719,27 +743,10 @@ void main() {
         findsNothing,
       );
 
-      await tester.tap(
-        find.byKey(const ValueKey('login-saved-account-copy-user')),
-      );
-      await tester.pump();
-      expect(
-        tester
-            .widget<TextField>(
-              find.byKey(const ValueKey('login-username-field')),
-            )
-            .controller!
-            .text,
-        'copy-user',
-      );
-      expect(
-        tester
-            .widget<TextField>(
-              find.byKey(const ValueKey('login-password-field')),
-            )
-            .controller!
-            .text,
-        'copy-password',
+      await expectSavedAccountFill(
+        tester,
+        username: 'copy-user',
+        password: 'copy-password',
       );
       // 回填后切到网页通道，点登录即可把账密带进官网登录页。
       await selectCopyChannel(tester, '网页');
@@ -753,23 +760,10 @@ void main() {
     'username field lists saved HOT accounts on the ordinary login tab',
     (tester) async {
       await pumpLogin(tester, copyOnly: false);
-      expect(
-        find.byKey(const ValueKey('login-saved-account-same-username')),
-        findsOneWidget,
-      );
-
-      await tester.tap(
-        find.byKey(const ValueKey('login-saved-account-same-username')),
-      );
-      await tester.pump();
-      expect(
-        tester
-            .widget<TextField>(
-              find.byKey(const ValueKey('login-password-field')),
-            )
-            .controller!
-            .text,
-        'hot-password',
+      await expectSavedAccountFill(
+        tester,
+        username: 'same-username',
+        password: 'hot-password',
       );
     },
   );
@@ -944,16 +938,16 @@ void main() {
       response = (_) => _jsonResponse({
         'code': 200,
         'results': {
-          'token': 'password-copy',
+          'token': '20075',
           'username': 'same-username',
           'user_id': 'copy-id',
           'nickname': 'COPY name',
         },
       });
       expect(await authenticateCopyPassword(), isTrue);
-      expect(user.copyToken, 'password-copy');
+      expect(user.copyToken, '20075');
       // 漫画已经登录（setUp 里的 hot-token），登录不抢占，只进列表。
-      expect(user.token, 'hot-token');
+      expect(user.token, '12345');
       expect(user.loginSource, 'hotmanga');
       expect(
         user.savedCredentials.where((item) => item.username == 'same-username'),
@@ -963,17 +957,17 @@ void main() {
         user.savedCredentials
             .singleWhere((item) => item.source == 'hotmanga')
             .token,
-        'hot-token',
+        '12345',
       );
       expect(copyAdapter.requests, hasLength(1));
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('user_token'), isNull);
-      expect(await secure.readToken(), 'hot-token');
+      expect(await secure.readToken(), '12345');
       expect(
         prefs.getKeys().any((key) => key.startsWith('copy_account')),
         isFalse,
       );
-      expect(await secure.readCopyAccountRecord(), contains('password-copy'));
+      expect(await secure.readCopyAccountRecord(), contains('20075'));
     },
   );
 
@@ -987,7 +981,7 @@ void main() {
         authenticateCopyPassword(),
         throwsA(isA<DioException>()),
       );
-      expect(user.copyToken, 'old-copy');
+      expect(user.copyToken, '20069');
       expect(_mainSnapshot(user), before);
     },
   );
@@ -998,7 +992,7 @@ void main() {
       await tester.runAsync(
         () => user.copyAccount.saveSession(
           const CopyAccountSession(
-            token: 'candidate-copy',
+            token: '20024',
             userId: 'candidate-id',
             username: 'candidate-user',
           ),
@@ -1006,13 +1000,13 @@ void main() {
       );
       await pumpLogin(tester);
       await submitToken(tester);
-      expect(user.copyToken, 'candidate-copy');
+      expect(user.copyToken, '20024');
       expect(user.copyAccount.activeId, 'u:candidate-id');
-      expect(user.token, 'hot-token');
+      expect(user.token, '12345');
       expect(user.loginSource, 'hotmanga');
       expect(
         copyAdapter.requests.first.headers['Authorization'],
-        'Token candidate-copy',
+        'Token 20024',
       );
       expect(find.text('test-home'), findsOneWidget);
     },
@@ -1026,7 +1020,7 @@ void main() {
       response = (_) => _jsonResponse({'code': 401}, 401);
       await pumpLogin(tester);
       await submitToken(tester);
-      expect(user.copyToken, 'old-copy');
+      expect(user.copyToken, '20069');
       expect(_mainSnapshot(user), before);
       expect(find.byType(AlertDialog), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -1043,8 +1037,8 @@ void main() {
     expect(find.byKey(const ValueKey('copy-account-card')), findsNothing);
     expect(find.byKey(const ValueKey('copy-account-login')), findsNothing);
     expect(find.byKey(const ValueKey('copy-account-logout')), findsNothing);
-    expect(find.text('old-copy'), findsNothing);
-    expect(user.copyToken, 'old-copy');
+    expect(find.text('20069'), findsNothing);
+    expect(user.copyToken, '20069');
     expect(copyAdapter.requests, isEmpty);
   });
 
@@ -1053,11 +1047,11 @@ void main() {
     () async {
       response = (_) => _jsonResponse({
         'code': 200,
-        'results': {'token': 'minimal-copy'},
+        'results': {'token': '20060'},
       });
       expect(await authenticateCopyPassword(), isTrue);
-      expect(user.copyToken, 'minimal-copy');
-      expect(user.token, 'hot-token');
+      expect(user.copyToken, '20060');
+      expect(user.token, '12345');
       expect(user.copyAccount.session?.username, 'same-username');
       expect(user.copyAccount.activeId, isNotNull);
     },
@@ -1075,7 +1069,7 @@ void main() {
           return _jsonResponse({
             'code': 200,
             'results': {
-              'token': 'new-hot',
+              'token': '20063',
               'user_id': 'new-hot-id',
               'username': 'same-username',
             },
@@ -1092,7 +1086,7 @@ void main() {
           password: 'new-hot-password',
           useKeyboard: remember,
         );
-        expect(user.token, 'new-hot');
+        expect(user.token, '20063');
         expect(user.loginSource, 'hotmanga');
         expect(user.copyToken, _oldSession.token);
         expect(user.savedPassword, remember ? 'new-hot-password' : '');
@@ -1117,7 +1111,7 @@ void main() {
         _jsonResponse({'code': 401, 'message': '账号或密码错误'}, 401);
     await pumpLogin(tester, copyOnly: false);
     await submitHotPassword(tester, password: 'wrong-password');
-    expect(user.token, 'hot-token');
+    expect(user.token, '12345');
     expect(find.text('登录失败：账号或密码错误'), findsOneWidget);
   });
 
@@ -1127,8 +1121,8 @@ void main() {
     expectedPrimaryRequests = 1;
     primaryResponse = (_) => _jsonResponse({'code': 401}, 401);
     await pumpLogin(tester, copyOnly: false);
-    await submitToken(tester, token: 'expired-token');
-    expect(user.token, 'hot-token');
+    await submitToken(tester, token: '20033');
+    expect(user.token, '12345');
     expect(find.text('请求失败（code: 401）'), findsOneWidget);
     expect(find.text('令牌无效或已过期'), findsNothing);
   });
@@ -1143,24 +1137,22 @@ void main() {
           await tester.tap(find.text('拷贝漫画'));
           await tester.pumpAndSettle();
         }
-        await submitToken(tester, token: 'unknown-valid-token');
+        await submitToken(tester, token: '20105');
         // 轻小说已选中旧账号 → 登录只入库，不接管。
-        expect(user.copyToken, 'old-copy');
-        expect(user.token, 'hot-token');
+        expect(user.copyToken, '20069');
+        expect(user.token, '12345');
         final added = user.copyAccount.accounts.firstWhere(
-          (account) => account.token == 'unknown-valid-token',
+          (account) => account.token == '20105',
         );
         expect(added.hasIdentity, isFalse);
         expect(added.id, startsWith('local:'));
         expect(find.byType(AlertDialog), findsNothing);
         expect(find.text('test-home'), findsOneWidget);
         await tester.runAsync(() => user.init());
-        expect(user.copyToken, 'old-copy');
-        expect(user.token, 'hot-token');
+        expect(user.copyToken, '20069');
+        expect(user.token, '12345');
         expect(
-          user.copyAccount.accounts.any(
-            (account) => account.token == 'unknown-valid-token',
-          ),
+          user.copyAccount.accounts.any((account) => account.token == '20105'),
           isTrue,
         );
         expect(copyAdapter.requests, hasLength(1));
@@ -1183,7 +1175,7 @@ void main() {
         user.authenticateAndLogin(
           source: 'copy',
           authenticate: () async => {
-            'token': 'failed-copy',
+            'token': '20034',
             'username': 'copy-user',
             'user_id': 'copy-id',
           },
@@ -1226,7 +1218,7 @@ void main() {
         }
         final before = _mainSnapshot(user);
         pending.complete({
-          'token': 'late-copy',
+          'token': '20053',
           'username': 'late-user',
           'user_id': 'late-id',
         });
@@ -1249,7 +1241,7 @@ void main() {
           await user.authenticateAndLogin(
             source: 'copy',
             authenticate: () async => {
-              'token': 'new-copy',
+              'token': '20062',
               'username': 'new-copy-user',
               'user_id': 'new-copy-id',
             },
@@ -1263,7 +1255,7 @@ void main() {
       // 漫画已登录（setUp 的 hot-token）→ 保持不动；轻小说未登录 → 接管。
       expect(
         observations.every(
-          (item) => item.comic == 'hot-token' && item.novel == 'new-copy',
+          (item) => item.comic == '12345' && item.novel == '20062',
         ),
         isTrue,
       );
@@ -1292,7 +1284,7 @@ void main() {
       });
     }
 
-    extract('h5-token-1', 'h5-user-id');
+    extract('20048', 'h5-user-id');
     expect(creds?.userId, 'h5-user-id');
     expect(
       await completeCopyWebLogin(user: user, api: api, credentials: creds!),
@@ -1300,7 +1292,7 @@ void main() {
     );
 
     // 第二次登录：官网轮换了 token，身份不变。
-    extract('h5-token-2', 'h5-user-id');
+    extract('20049', 'h5-user-id');
     expect(
       await completeCopyWebLogin(user: user, api: api, credentials: creds!),
       isTrue,
@@ -1312,7 +1304,7 @@ void main() {
       reason: '同一账号两次手机端登录只能有一张卡片',
     );
     expect(user.copyAccount.accounts.single.userId, 'h5-user-id');
-    expect(user.copyAccount.token, 'h5-token-2', reason: '卡片上的令牌必须跟着轮换');
+    expect(user.copyAccount.token, '20049', reason: '卡片上的令牌必须跟着轮换');
     expect(
       user.savedCredentials.where((item) => item.source == 'copy'),
       hasLength(1),
@@ -1333,7 +1325,7 @@ void main() {
       final accountId = user.copyAccount.session!.id;
       expect(user.copyAccount.session?.hasIdentity, isFalse);
       await profileStarted.future;
-      expect(user.token, 'hot-token');
+      expect(user.token, '12345');
       expect(user.copyToken, 'profile-after-login');
       expect(user.copyAccount.activeId, accountId);
 
@@ -1355,7 +1347,7 @@ void main() {
       ) {
         await Future<void>.delayed(const Duration(milliseconds: 1));
       }
-      expect(user.token, 'hot-token');
+      expect(user.token, '12345');
       expect(user.copyToken, 'profile-after-login');
       expect(user.copyAccount.activeId, accountId);
       expect(user.copyAccount.session?.userId, 'loaded-profile-id');
@@ -1373,13 +1365,13 @@ void main() {
       expect(stored.accountId, id);
       expect(stored.hasIdentity, isFalse);
       // 漫画保持 setUp 的热辣账号，令牌登录只补轻小说。
-      expect(user.token, 'hot-token');
+      expect(user.token, '12345');
       expect(user.copyToken, 'unknown-web-token');
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('user_account_id'), isNull);
       expect(prefs.getString('user_token'), isNull);
       await user.init();
-      expect(user.token, 'hot-token');
+      expect(user.token, '12345');
       expect(user.copyToken, 'unknown-web-token');
       expect(user.copyAccount.activeId, id);
       expect(
@@ -1392,17 +1384,17 @@ void main() {
   test(
     'token-only accounts deduplicate, switch and remove by exact handle',
     () async {
-      await webTokenLogin('unknown-a');
+      await webTokenLogin('20102');
       final a = user.copyAccount.session!;
-      await webTokenLogin('unknown-b');
+      await webTokenLogin('20103');
       // 登录不再接管已选中的轻小说账号，新账号只在列表里。
       final b = user.copyAccount.accounts.firstWhere(
-        (account) => account.token == 'unknown-b',
+        (account) => account.token == '20103',
       );
       expect(user.copyAccount.activeId, a.id);
       expect(await user.copyAccount.selectAccount(b.id), isTrue);
       expect(user.copyAccount.activeId, b.id);
-      await webTokenLogin('unknown-a');
+      await webTokenLogin('20102');
       expect(user.copyAccount.accounts, hasLength(2));
       expect(
         user.savedCredentials.where((item) => item.source == 'copy'),
@@ -1452,14 +1444,14 @@ void main() {
       await user.copyAccount.saveSession(_oldSession);
       final candidates = [
         parseCopyWebCookies({
-          'token': 'new-cookie-token',
+          'token': '20061',
           'user_id': _oldSession.userId,
           'username': _oldSession.username,
           'name': 'old-name',
         })!,
         parseCopyWebStorage({
           'ls': {
-            'token': 'new-storage-token',
+            'token': '20066',
             'userInfo': jsonEncode({
               'user_id': _oldSession.userId,
               'username': _oldSession.username,
@@ -1489,14 +1481,14 @@ void main() {
   test(
     'profile enrichment keeps the token-only account handle in the novel domain',
     () async {
-      await webTokenLogin('unknown-a');
+      await webTokenLogin('20102');
       final id = user.copyAccount.activeId;
       expect(
         await completeCopyWebLogin(
           user: user,
           api: api,
           credentials: const CopyWebCredentials(
-            token: 'unknown-a',
+            token: '20102',
             userId: 'learned-id',
             username: 'learned-name',
             nickname: 'learned-nickname',
@@ -1519,13 +1511,10 @@ void main() {
     'existing novel handle wins over a restored primary handle for the same token',
     () async {
       await user.copyAccount.saveSession(
-        const CopyAccountSession(
-          token: 'shared-token',
-          accountId: 'local:novel',
-        ),
+        const CopyAccountSession(token: '20086', accountId: 'local:novel'),
       );
       final prefs = await SharedPreferences.getInstance();
-      await secure.writeToken('shared-token');
+      await secure.writeToken('20086');
       await prefs.setString('login_source', 'copy');
       await prefs.setString('user_account_id', 'local:primary');
       for (final key in [
@@ -1540,14 +1529,14 @@ void main() {
         SavedCredential(
           username: '',
           password: '',
-          token: 'shared-token',
+          token: '20086',
           loginSource: 'copy',
           accountId: 'local:primary',
         ),
       ]);
       await user.init(persistMigrations: false);
       // 令牌登录同一账号：轻小说已有的句柄胜出，主凭据被并成一条。
-      expect(await webTokenLogin('shared-token'), isTrue);
+      expect(await webTokenLogin('20086'), isTrue);
       expect(user.copyAccount.activeId, 'local:novel');
       expect(user.savedCredentials, hasLength(1));
       expect(
@@ -1578,7 +1567,7 @@ void main() {
       await expectLater(
         user.authenticateAndLogin(
           source: 'hotmanga',
-          authenticate: () async => {'token': 'hot-no-identity'},
+          authenticate: () async => {'token': '20050'},
         ),
         throwsFormatException,
       );
@@ -1630,7 +1619,7 @@ void main() {
         user: user,
         api: api,
         credentials: const CopyWebCredentials(
-          token: 'web-copy-token',
+          token: '20110',
           profileBoundToToken: true,
           userId: 'web-id',
           nickname: 'web-copy',
@@ -1639,18 +1628,18 @@ void main() {
       );
       expect(saved, isTrue);
       // 漫画已登录 → 保持；轻小说已选中旧账号 → 也保持，只入库。
-      expect(user.copyToken, 'old-copy');
-      expect(user.token, 'hot-token');
+      expect(user.copyToken, '20069');
+      expect(user.token, '12345');
       expect(user.loginSource, 'hotmanga');
       expect(user.copyAccount.activeId, _oldSession.id);
       expect(user.copyAccount.accounts, hasLength(2));
       expect(
-        user.savedCredentials.any((item) => item.token == 'hot-token'),
+        user.savedCredentials.any((item) => item.token == '12345'),
         isTrue,
       );
       await user.init();
-      expect(user.token, 'hot-token');
-      expect(user.copyToken, 'old-copy');
+      expect(user.token, '12345');
+      expect(user.copyToken, '20069');
       expect(
         user.savedCredentials.any((item) => item.userId == 'web-id'),
         isTrue,
@@ -1667,7 +1656,7 @@ void main() {
         user: user,
         api: api,
         credentials: const CopyWebCredentials(
-          token: 'form-token',
+          token: '20046',
           userId: 'form-id',
           username: 'form-user',
           nickname: 'form-user',
@@ -1684,7 +1673,7 @@ void main() {
       await user.saveLoginFormPasswords({'form-user': 'form-password'});
       expect(
         user.savedCredentials
-            .firstWhere((item) => item.token == 'form-token')
+            .firstWhere((item) => item.token == '20046')
             .password,
         'form-password',
       );
@@ -1694,7 +1683,7 @@ void main() {
       await user.init();
       expect(
         user.savedCredentials
-            .firstWhere((item) => item.token == 'form-token')
+            .firstWhere((item) => item.token == '20046')
             .password,
         'form-password',
       );
@@ -1715,57 +1704,57 @@ void main() {
         user: user,
         api: api,
         credentials: const CopyWebCredentials(
-          token: 'auto-token',
+          token: '20020',
           userId: '',
           nickname: '',
           avatar: '',
         ),
       );
       final tokenOnly = user.savedCredentials.firstWhere(
-        (item) => item.token == 'auto-token',
+        (item) => item.token == '20020',
       );
       expect(tokenOnly.username, isEmpty);
 
       // token 对不上时不写入，防止把密码并到别的账号。
       await user.saveLoginFormPasswords({
         'auto-user': 'auto-password',
-      }, anchorToken: 'another-token');
+      }, anchorToken: '20017');
       expect(
         user.savedCredentials
-            .firstWhere((item) => item.token == 'auto-token')
+            .firstWhere((item) => item.token == '20020')
             .password,
         isEmpty,
       );
 
       await user.saveLoginFormPasswords({
         'auto-user': 'auto-password',
-      }, anchorToken: 'auto-token');
+      }, anchorToken: '20020');
       expect(
         user.savedCredentials
-            .firstWhere((item) => item.token == 'auto-token')
+            .firstWhere((item) => item.token == '20020')
             .password,
         'auto-password',
       );
       // 登录名一并补上，登录页才能按名字回填。
       expect(
         user.savedCredentials
-            .firstWhere((item) => item.token == 'auto-token')
+            .firstWhere((item) => item.token == '20020')
             .username,
         'auto-user',
       );
       // 已有登录名不被覆盖（密码相同则不产生变更）。
       await user.saveLoginFormPasswords({
         'other-name': 'auto-password',
-      }, anchorToken: 'auto-token');
+      }, anchorToken: '20020');
       expect(
         user.savedCredentials
-            .firstWhere((item) => item.token == 'auto-token')
+            .firstWhere((item) => item.token == '20020')
             .username,
         'auto-user',
       );
       // 现有账号（其它 token）不受锚定写入影响。
       final others = user.savedCredentials.where(
-        (item) => item.token != 'auto-token' && item.source == 'copy',
+        (item) => item.token != '20020' && item.source == 'copy',
       );
       for (final item in others) {
         expect(item.password, isNot('auto-password'));
@@ -1773,7 +1762,7 @@ void main() {
       await user.init();
       expect(
         user.savedCredentials
-            .firstWhere((item) => item.token == 'auto-token')
+            .firstWhere((item) => item.token == '20020')
             .password,
         'auto-password',
       );

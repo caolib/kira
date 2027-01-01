@@ -294,10 +294,7 @@ void main() {
         (request, body) => ResponseBody.fromString(
           jsonEncode({
             'code': 403,
-            'message': {
-              'token': 'UPSTREAM_TOKEN_SECRET',
-              'password': 'UPSTREAM_PASSWORD_SECRET',
-            },
+            'message': {'token': '20012', 'password': '20011'},
             'results': null,
           }),
           200,

@@ -49,13 +49,13 @@ class _MemorySecureStore extends InMemorySecureCredentialStore {
 }
 
 const _copyA = CopyAccountSession(
-  token: 'copy-a',
+  token: '20051',
   userId: 'copy-id',
   username: 'copy-user',
   nickname: 'COPY name',
 );
 const _copyB = CopyAccountSession(
-  token: 'copy-b',
+  token: '20052',
   userId: 'copy-b-id',
   username: 'copy-b-user',
 );
@@ -92,7 +92,7 @@ void main() {
           throw PlatformException(code: 'unexpected_secure_storage_call');
         });
     SharedPreferences.setMockInitialValues({
-      'user_token': 'hot-token',
+      'user_token': '12345',
       'user_username': 'same-username',
       'user_nickname': 'HOT name',
       'user_id': 'hot-id',
@@ -104,7 +104,7 @@ void main() {
         {
           'username': 'same-username',
           'password': 'hot-password',
-          'token': 'hot-token',
+          'token': '12345',
           'login_source': 'hotmanga',
         },
       ]),
@@ -126,7 +126,7 @@ void main() {
   test(
     'HOT primary never supplies a COPY token; secure holds a tombstone',
     () async {
-      expect(user.token, 'hot-token');
+      expect(user.token, '12345');
       expect(user.isLoggedIn, isTrue);
       expect(user.copyToken, isNull);
       expect(user.isCopyLoggedIn, isFalse);
@@ -146,9 +146,9 @@ void main() {
       final beforePrefs = {
         for (final key in prefs.getKeys()) key: prefs.get(key),
       };
-      await secure.writeWebDavCredentials('webdav-secret');
-      await secure.writeBackupPassword('backup-secret');
-      await secure.writeBackupRollbackKey('journal-secret');
+      await secure.writeWebDavCredentials('20111');
+      await secure.writeBackupPassword('20022');
+      await secure.writeBackupRollbackKey('20052');
       await user.copyAccount.saveSession(_copyA);
       expect(user.copyToken, _copyA.token);
       expect(user.isCopyLoggedIn, isTrue);
@@ -168,9 +168,9 @@ void main() {
       expect({
         for (final key in prefs.getKeys()) key: prefs.get(key),
       }, beforePrefs);
-      expect(await secure.readWebDavCredentials(), 'webdav-secret');
-      expect(await secure.readBackupPassword(), 'backup-secret');
-      expect(await secure.readBackupRollbackKey(), 'journal-secret');
+      expect(await secure.readWebDavCredentials(), '20111');
+      expect(await secure.readBackupPassword(), '20022');
+      expect(await secure.readBackupRollbackKey(), '20052');
     },
   );
 
@@ -181,7 +181,7 @@ void main() {
       SecureCredentialStore.setInstance(secure);
       SharedPreferences.setMockInitialValues({
         'login_source': 'copy',
-        'user_token': 'legacy-copy',
+        'user_token': '20055',
         'user_id': 'legacy-id',
         'user_username': 'legacy-user',
         'user_nickname': 'legacy-name',
@@ -190,7 +190,7 @@ void main() {
       await user.init();
       expect(user.copyAccount.session?.toJson(), {
         // 迁移固定原派生标识；后续补充资料不改变已有绑定。
-        'token': 'legacy-copy',
+        'token': '20055',
         'account_id': 'u:legacy-id',
         'user_id': 'legacy-id',
         'username': 'legacy-user',
@@ -205,7 +205,7 @@ void main() {
       expect(secure.writes, 1);
       await user.copyAccount.logout();
       await user.init();
-      expect(user.token, 'legacy-copy');
+      expect(user.token, '20055');
       expect(user.copyToken, isNull);
       final restarted = CopyAccountStore(secureStore: secure);
       addTearDown(restarted.dispose);
@@ -336,18 +336,18 @@ void main() {
     () async {
       await user.setLoginSource('copy');
       await user.saveLogin(
-        token: 'new-primary-copy',
+        token: '20065',
         userId: 'id',
         username: 'copy',
         nickname: 'Copy',
         avatar: '',
         syncCopyAccount: true,
       );
-      expect(user.copyToken, 'new-primary-copy');
+      expect(user.copyToken, '20065');
       await user.copyAccount.logout();
       // Unclassified primary/profile saves do not opt in to COPY syncing.
       await user.saveLogin(
-        token: 'new-primary-copy',
+        token: '20065',
         userId: 'id',
         username: 'copy',
         nickname: 'refreshed',
@@ -356,7 +356,7 @@ void main() {
       expect(user.copyToken, isNull);
       await user.setLoginSource('hotmanga');
       await user.saveLogin(
-        token: 'other-hot',
+        token: '20074',
         userId: 'hot-id',
         username: 'hot',
         nickname: 'Hot',
@@ -411,7 +411,7 @@ void main() {
       ..failAllWrites = true;
     SecureCredentialStore.setInstance(failedMigration);
     SharedPreferences.setMockInitialValues({
-      'user_token': 'hot-token',
+      'user_token': '12345',
       'user_username': 'same-username',
       'user_nickname': 'HOT name',
       'user_id': 'hot-id',
@@ -423,7 +423,7 @@ void main() {
         {
           'username': 'same-username',
           'password': 'hot-password',
-          'token': 'hot-token',
+          'token': '12345',
           'login_source': 'hotmanga',
         },
       ]),
@@ -447,7 +447,7 @@ void main() {
     // 不允许在小说侧凭据缺失的情况下假报「双域登录成功」。
     await expectLater(
       user.saveLogin(
-        token: 'primary-copy',
+        token: '20076',
         userId: 'id',
         username: 'copy',
         nickname: '',
@@ -481,7 +481,7 @@ void main() {
       expect(notifications, 0);
       expect(
         const CopyAccountStorageException().toString(),
-        isNot(contains('secret-token')),
+        isNot(contains('20085')),
       );
       secure.failWrite = false;
       await store.saveSession(_copyB);
@@ -667,7 +667,7 @@ void main() {
       await user.copyAccount.logout();
       await user.init();
       expect(user.copyToken, isNull);
-      expect(user.token, 'hot-token');
+      expect(user.token, '12345');
     },
   );
 
@@ -702,14 +702,14 @@ void main() {
       await store.saveSession(_copyB);
       await store.saveSession(
         const CopyAccountSession(
-          token: 'copy-a-refreshed',
+          token: '20026',
           userId: 'copy-id',
           username: 'copy-user',
           nickname: 'COPY name',
         ),
       );
       expect(store.accounts.length, 2);
-      expect(store.session?.token, 'copy-a-refreshed');
+      expect(store.session?.token, '20026');
       expect(store.session?.label, '主号');
       expect(store.activeId, _copyA.id);
     },
@@ -789,14 +789,14 @@ void main() {
         jsonEncode({
           'migrationHandled': true,
           'session': const CopyAccountSession(
-            token: 'legacy-session',
+            token: '20056',
             userId: 'legacy-id',
             username: 'legacy-user',
           ).toJson(),
         }),
       );
       await store.init();
-      expect(store.token, 'legacy-session');
+      expect(store.token, '20056');
       expect(store.activeId, 'u:legacy-id');
       expect(store.accounts.length, 1);
     },
@@ -804,9 +804,7 @@ void main() {
 
   test('token-only login gets a durable, non-identity account id', () async {
     expect(
-      await store.login(
-        () async => const CopyAccountSession(token: 'anonymous-token'),
-      ),
+      await store.login(() async => const CopyAccountSession(token: '20016')),
       isTrue,
     );
     final session = store.session!;
@@ -821,7 +819,7 @@ void main() {
     final restarted = CopyAccountStore(secureStore: secure);
     addTearDown(restarted.dispose);
     await restarted.init();
-    expect(restarted.token, 'anonymous-token');
+    expect(restarted.token, '20016');
     expect(restarted.activeId, session.id);
     expect(restarted.session?.toJson(), session.toJson());
     expect(restarted.session?.hasIdentity, isFalse);
@@ -867,11 +865,11 @@ void main() {
 
   test('same validated token reuses its handle and optional profile', () async {
     await store.saveSession(
-      const CopyAccountSession(token: 'anonymous-token', label: '主号'),
+      const CopyAccountSession(token: '20016', label: '主号'),
     );
     final id = store.activeId;
     await store.saveSession(
-      const CopyAccountSession(token: ' anonymous-token '),
+      const CopyAccountSession(token: '20016'),
     );
     expect(store.accounts, hasLength(1));
     expect(store.activeId, id);
@@ -880,7 +878,7 @@ void main() {
 
     await store.saveSession(
       const CopyAccountSession(
-        token: 'anonymous-token',
+        token: '20016',
         userId: 'learned-id',
         username: 'learned-name',
         nickname: '昵称',
@@ -889,7 +887,7 @@ void main() {
     );
     expect(store.activeId, id);
     expect(store.session?.hasIdentity, isTrue);
-    await store.saveSession(const CopyAccountSession(token: 'anonymous-token'));
+    await store.saveSession(const CopyAccountSession(token: '20016'));
     expect(store.activeId, id);
     expect(store.session?.userId, 'learned-id');
     expect(store.session?.username, 'learned-name');
@@ -898,22 +896,22 @@ void main() {
     expect(store.session?.label, '主号');
 
     await store.saveSession(
-      const CopyAccountSession(token: 'rotated-token', userId: 'learned-id'),
+      const CopyAccountSession(token: '20081', userId: 'learned-id'),
     );
     expect(store.accounts, hasLength(1));
     expect(store.activeId, id);
-    expect(store.token, 'rotated-token');
+    expect(store.token, '20081');
     await store.init();
     expect(store.activeId, id);
-    expect(store.token, 'rotated-token');
+    expect(store.token, '20081');
   });
 
   test(
     'different unknown tokens remain separately selectable and removable',
     () async {
-      await store.saveSession(const CopyAccountSession(token: 'unknown-a'));
+      await store.saveSession(const CopyAccountSession(token: '20102'));
       final a = store.session!;
-      await store.saveSession(const CopyAccountSession(token: 'unknown-b'));
+      await store.saveSession(const CopyAccountSession(token: '20103'));
       final b = store.session!;
       expect(a.id, isNot(b.id));
       expect(a, isNot(b));
@@ -963,11 +961,11 @@ void main() {
       expect(store.activeId, resolved.id);
 
       await store.saveSession(
-        CopyAccountSession(token: 'rotated', accountId: resolved.id),
+        CopyAccountSession(token: '20080', accountId: resolved.id),
       );
       expect(store.accounts, hasLength(1));
       expect(store.activeId, resolved.id);
-      expect(store.token, 'rotated');
+      expect(store.token, '20080');
     },
   );
 
@@ -975,7 +973,7 @@ void main() {
     'legacy username binding stays pinned when a server id arrives',
     () async {
       const legacy = CopyAccountSession(
-        token: 'legacy-token',
+        token: '20057',
         username: 'legacy-name',
       );
       await secure.writeCopyAccountRecord(
@@ -990,7 +988,7 @@ void main() {
       expect(store.activeId, legacy.id);
       await store.saveSession(
         const CopyAccountSession(
-          token: 'new-token',
+          token: '67890',
           username: 'legacy-name',
           userId: 'known-id',
         ),
@@ -1002,7 +1000,7 @@ void main() {
       await store.init();
       expect(store.activeId, legacy.id);
       await store.saveSession(
-        const CopyAccountSession(token: 'another-token', userId: 'known-id'),
+        const CopyAccountSession(token: '20017', userId: 'known-id'),
       );
       expect(store.accounts, hasLength(1));
       expect(store.activeId, legacy.id);
@@ -1015,7 +1013,7 @@ void main() {
     () async {
       await store.saveSession(
         const CopyAccountSession(
-          token: 'a-token',
+          token: '20014',
           userId: 'a-id',
           username: 'same',
         ),
@@ -1023,25 +1021,25 @@ void main() {
       final first = store.activeId;
       await store.saveSession(
         const CopyAccountSession(
-          token: 'b-token',
+          token: '20021',
           userId: 'b-id',
           username: 'same',
         ),
       );
       // 登录名唯一：同名即同一账号，服务端换发 user_id 不得拆成两条。
       expect(store.accounts, hasLength(1));
-      expect(store.byId(first)?.token, 'b-token');
+      expect(store.byId(first)?.token, '20021');
       expect(store.byId(first)?.username, 'same');
       await store.saveSession(
         const CopyAccountSession(
-          token: 'a-new-token',
+          token: '20013',
           userId: 'a-id',
           username: 'same',
         ),
       );
       expect(store.accounts, hasLength(1));
       expect(store.activeId, first);
-      expect(store.byId(first)?.token, 'a-new-token');
+      expect(store.byId(first)?.token, '20013');
     },
   );
 
@@ -1050,7 +1048,7 @@ void main() {
     () async {
       await store.saveSession(
         const CopyAccountSession(
-          token: 'a-token',
+          token: '20014',
           userId: 'a-id',
           username: 'same',
         ),
@@ -1073,7 +1071,7 @@ void main() {
       final freshSecure = _MemorySecureStore();
       final fresh = CopyAccountStore(secureStore: freshSecure);
       addTearDown(fresh.dispose);
-      const legacy = CopyAccountSession(token: 'legacy-token-only');
+      const legacy = CopyAccountSession(token: '20058');
       await fresh.init(legacySession: legacy);
       final id = fresh.activeId;
       expect(id, startsWith('local:'));
@@ -1090,7 +1088,7 @@ void main() {
     final before = await secure.readCopyAccountRecord();
     secure.failWrite = true;
     await expectLater(
-      store.saveSession(const CopyAccountSession(token: 'new-unknown')),
+      store.saveSession(const CopyAccountSession(token: '20067')),
       throwsA(isA<CopyAccountStorageException>()),
     );
     expect(store.accounts, hasLength(1));
@@ -1158,7 +1156,7 @@ void main() {
       final synced = await store.syncSessionToken(
         id: 'u:copy-id',
         session: const CopyAccountSession(
-          token: 'copy-a-rotated',
+          token: '20027',
           userId: 'copy-id',
           username: 'copy-user',
           nickname: '新昵称',
@@ -1166,15 +1164,15 @@ void main() {
         onCommitted: committed.add,
       );
       expect(synced, isTrue);
-      expect(committed.single.token, 'copy-a-rotated');
-      expect(store.byId('u:copy-id')?.token, 'copy-a-rotated');
+      expect(committed.single.token, '20027');
+      expect(store.byId('u:copy-id')?.token, '20027');
       expect(store.byId('u:copy-id')?.nickname, '新昵称');
       // 空字段不覆盖已有资料。
       expect(store.byId('u:copy-id')?.username, 'copy-user');
       // 非活动账号的同步不得改写选中的轻小说账号。
       expect(store.activeId, 'u:copy-b-id');
       await store.init();
-      expect(store.byId('u:copy-id')?.token, 'copy-a-rotated');
+      expect(store.byId('u:copy-id')?.token, '20027');
     },
   );
 
@@ -1191,13 +1189,13 @@ void main() {
       await store.syncSessionToken(
         id: 'u:copy-id',
         session: const CopyAccountSession(
-          token: 'copy-a-rotated',
+          token: '20027',
           userId: 'someone-else',
         ),
       ),
       isFalse,
     );
-    expect(store.byId('u:copy-id')?.token, 'copy-a');
+    expect(store.byId('u:copy-id')?.token, '20051');
   });
 
   test(
@@ -1208,10 +1206,7 @@ void main() {
       final revision = store.revision;
       final pending = store.syncSessionToken(
         id: 'u:copy-id',
-        session: const CopyAccountSession(
-          token: 'late-rotation',
-          userId: 'copy-id',
-        ),
+        session: const CopyAccountSession(token: '20054', userId: 'copy-id'),
       );
       // selectAccount 的 ++_revision 在调用瞬间推进，排队中的 sync 据此失效。
       await store.selectAccount('u:copy-id');

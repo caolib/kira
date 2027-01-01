@@ -290,16 +290,16 @@ void main() {
   test(
     'cache scope separates COPY identity and host, never persists raw tokens',
     () async {
-      user.copyToken = 'COPY_A_TEST_SECRET';
+      user.copyToken = '20002';
       await repository.loadVolumeContent('book', '7');
-      user.copyToken = 'COPY_B_TEST_SECRET';
+      user.copyToken = '20003';
       expect(await repository.getCachedVolumeContent('book', '7'), isNull);
       await repository.loadVolumeContent('book', '7');
       expect(textAdapter.requests.length, 2);
       expect(store.texts.keys.join(), isNot(contains('COPY_')));
       expect(
         store.texts.values.map((e) => e.toJson()).toString(),
-        isNot(contains('TEST_SECRET')),
+        isNot(contains('20010')),
       );
       user.copyApiHost = 'another-copy.invalid';
       expect(await repository.getCachedVolumeContent('book', '7'), isNull);

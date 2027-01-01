@@ -111,7 +111,7 @@ _CredentialMerge _mergeCredentials(
       accountId:
           copy?.accountId ?? existingId ?? value((item) => item.accountId),
       extraFields: Map.unmodifiable({
-        for (final item in fields.reversed) ...item._extraFields,
+        for (final item in fields.reversed) ...item.extraFields,
       }),
     );
     result.add(merged);

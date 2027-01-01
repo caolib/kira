@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../l10n/app_localizations.dart';
+import '../models/copy_login_channel.dart';
 import '../models/user_manager.dart';
-import '../pages/login_page.dart' show CopyLoginChannel;
 import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_shadows.dart';

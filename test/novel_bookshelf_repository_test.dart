@@ -60,8 +60,7 @@ void main() {
   test(
     'three comic-compatible orderings reach existing novel endpoint and persist no token',
     () async {
-      final user = NovelTestUser()
-        ..copyToken = 'SECRET_COPY_TOKEN_NOT_FOR_PREFS';
+      final user = NovelTestUser()..copyToken = '20009';
       final adapter = NovelTestAdapter(
         (options, _) => novelJsonResponse({
           'list': [],

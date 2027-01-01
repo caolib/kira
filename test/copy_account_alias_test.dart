@@ -9,19 +9,19 @@ import 'account_storage_test_support.dart';
 import 'test_helpers.dart';
 
 const _a = CopyAccountSession(
-  token: 'fictional-token-a',
+  token: '20043',
   accountId: 'local:a',
   userId: 'fictional-user',
   username: 'fictional-reader',
 );
 const _b = CopyAccountSession(
-  token: 'fictional-token-b',
+  token: '20044',
   accountId: 'local:b',
   userId: 'fictional-user',
   username: 'fictional-reader',
 );
 const _other = CopyAccountSession(
-  token: 'fictional-other-token',
+  token: '20041',
   accountId: 'local:other',
   userId: 'fictional-other-user',
   username: 'fictional-other-reader',
@@ -90,7 +90,7 @@ void main() {
     await seed([_a], activeId: _a.id!);
     expect(
       await store.saveSession(
-        const CopyAccountSession(token: 'fictional-new-token'),
+        const CopyAccountSession(token: '20039'),
         select: false,
       ),
       isTrue,
@@ -119,9 +119,9 @@ void main() {
   test('token rotation keeps previously persisted account aliases', () async {
     await seed([_a, _b]);
     final canonicalId = store.session!.id!;
-    await store.saveSession(_a.copyWith(token: 'fictional-rotated-token'));
+    await store.saveSession(_a.copyWith(token: '20042'));
     expectAliases(canonicalId);
-    expect(store.accounts.single.token, 'fictional-rotated-token');
+    expect(store.accounts.single.token, '20042');
     store.dispose();
     store = CopyAccountStore();
     await store.init();
@@ -172,7 +172,7 @@ void main() {
     SecureCredentialStore.setInstance(secure);
     await seed([_a], activeId: _a.id!);
     await store.saveSession(
-      const CopyAccountSession(token: 'fictional-new-token'),
+      const CopyAccountSession(token: '20039'),
       select: false,
     );
     final temporary = store.accounts.singleWhere((item) => !item.hasIdentity);

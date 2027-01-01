@@ -143,9 +143,9 @@ void main() {
     test('设备标识持久化，跨实例保持一致', () async {
       // 密钥缺失只影响签名头，业务头仍可单独验证。
       final user = UserManager();
-      final first = await CopyAppHeaders.build(user: user, token: 'tok');
+      final first = await CopyAppHeaders.build(user: user, token: '20095');
       expect(first['user-agent'], 'COPY/${user.copyAppVersion}');
-      expect(first['authorization'], 'Token tok');
+      expect(first['authorization'], 'Token 20095');
       expect(first['device'], hasLength(16));
       expect(first['deviceinfo'], isNotEmpty);
       expect(first['pseudoid'], hasLength(16));
@@ -177,7 +177,7 @@ void main() {
         (_) => _jsonResponse({
           'code': 200,
           'results': {
-            'token': 'app-token',
+            'token': '20018',
             'user_id': 'app-id',
             'username': 'app-user',
           },
@@ -203,7 +203,7 @@ void main() {
     test('打 App 通道登录接口，密码是 base64(密码-salt) 且 salt 本地生成', () async {
       final result = await api.loginViaApp('app-user', 'app-password');
 
-      expect(result['token'], 'app-token');
+      expect(result['token'], '20018');
       final request = adapter.requests.single;
       expect(request.method, 'POST');
       expect(request.uri.path, '/api/v3/login');

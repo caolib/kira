@@ -13,14 +13,14 @@ import 'test_helpers.dart';
 const _account = SavedCredential(
   username: 'fictional-reader',
   password: 'fictional-password',
-  token: 'fictional-token-a',
+  token: '20043',
   loginSource: 'copy',
   userId: 'fictional-user',
   nickname: '原昵称',
   avatar: 'fictional/avatar.png',
   accountId: 'local:a',
 );
-const _newToken = 'fictional-new-token';
+const _newToken = '20039';
 
 CopyAccountSession _session(SavedCredential account) => CopyAccountSession(
   token: account.token!,
@@ -52,10 +52,7 @@ void main() {
     platform = AccountPreferencesPlatform()..install();
     SecureCredentialStore.resetInstance();
     user.resumeAccountMutationsAfterRestore();
-    final duplicate = _account.copyWith(
-      accountId: 'local:b',
-      token: 'fictional-token-b',
-    );
+    final duplicate = _account.copyWith(accountId: 'local:b', token: '20044');
     final fixture = <String, Object>{
       'login_source': 'copy',
       'user_id': _account.userId!,
@@ -98,7 +95,7 @@ void main() {
       await user.authenticateAndLogin(
         source: 'hotmanga',
         authenticate: () async => {
-          'token': 'fictional-hot-token',
+          'token': '20038',
           'username': 'fictional-hot-reader',
           'user_id': 'fictional-hot-id',
         },
@@ -107,7 +104,7 @@ void main() {
     );
     expect(user.currentCredential?.toJson(), primary);
     expect(user.token, _account.token);
-    expect(user.copyToken, 'fictional-token-b');
+    expect(user.copyToken, '20044');
     expect(
       user.savedCredentials.singleWhere((item) => item.source == 'copy').token,
       _account.token,
@@ -120,7 +117,7 @@ void main() {
     'cancelled login still forwards an independent novel selection',
     () async {
       const other = CopyAccountSession(
-        token: 'fictional-other-token',
+        token: '20041',
         username: 'fictional-other-reader',
         userId: 'fictional-other-user',
         accountId: 'local:other',

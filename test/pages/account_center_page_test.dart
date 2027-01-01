@@ -77,21 +77,21 @@ class _FakeClient implements ApiClient {
 }
 
 const _copyA = CopyAccountSession(
-  token: 'copy-a-token',
+  token: '20028',
   userId: 'copy-a',
   username: 'copy-a-user',
   nickname: '拷贝甲',
   label: '旧备注不得展示',
 );
 const _copyB = CopyAccountSession(
-  token: 'copy-b-token',
+  token: '20029',
   userId: 'copy-b',
   username: 'copy-b-user',
 );
 const _second = SavedCredential(
   username: 'second-hot-user',
   password: '',
-  token: 'second-token',
+  token: '20084',
   userId: 'second-id',
   nickname: '第二个主号',
   loginSource: 'hotmanga',
@@ -116,7 +116,7 @@ void main() {
           throw PlatformException(code: 'unexpected_secure_storage_call');
         });
     SharedPreferences.setMockInitialValues({
-      'user_token': 'hot-token',
+      'user_token': '12345',
       'user_user_id': 'hot-id',
       'user_username': 'hot-user',
       'user_nickname': '热辣主号',
@@ -128,7 +128,7 @@ void main() {
         {
           'username': 'hot-user',
           'password': 'hot-pass',
-          'token': 'hot-token',
+          'token': '12345',
           'login_source': 'hotmanga',
           'user_id': 'hot-id',
           'nickname': '热辣主号',
@@ -282,7 +282,7 @@ void main() {
     expect(clipboard, _second.token);
     await action(tester, 'copy-${_copyA.id}', '复制令牌');
     expect(clipboard, _copyA.token);
-    expect(user.token, 'hot-token');
+    expect(user.token, '12345');
     expect(user.copyAccount.token, _copyB.token);
     expect(find.text(_copyA.token), findsNothing);
     expect(find.text(_second.token!), findsNothing);
@@ -305,7 +305,7 @@ void main() {
     expect(fields[0].controller?.text, 'second-hot-user');
     expect(fields[1].obscureText, isTrue);
     expect(fields[1].controller?.text, 'second-pass');
-    expect(user.token, 'hot-token');
+    expect(user.token, '12345');
   });
 
   testWidgets('COPY accounts expose the view entry with username and token', (
@@ -377,14 +377,14 @@ void main() {
     await user.copyAccount.saveSession(_copyA);
     await pump(tester);
     await action(tester, 'primary-hotmanga-second-hot-user', '刷新用户');
-    expect(api.requests.single, (token: 'second-token', source: 'hotmanga'));
+    expect(api.requests.single, (token: '20084', source: 'hotmanga'));
     expect(
       user.savedCredentials
           .firstWhere((item) => item.username == _second.username)
           .nickname,
       '更新昵称',
     );
-    expect(user.token, 'hot-token');
+    expect(user.token, '12345');
     expect(user.nickname, '热辣主号');
     expect(user.copyAccount.token, _copyA.token);
     expect(find.text('用户信息已刷新'), findsOneWidget);
@@ -405,12 +405,12 @@ void main() {
       };
       await pump(tester);
       await action(tester, 'copy-${_copyA.id}', '刷新用户');
-      expect(api.copyRequests, ['copy-a-token']);
+      expect(api.copyRequests, ['20028']);
       expect(user.copyAccount.byId(copyAId)?.nickname, '更新昵称');
       expect(user.copyAccount.byId(copyAId)?.avatar, 'updated-avatar');
       expect(user.copyAccount.activeId, activeCopyId);
       expect(user.copyAccount.token, _copyB.token);
-      expect(user.token, 'hot-token');
+      expect(user.token, '12345');
       expect(user.nickname, '热辣主号');
       expect(find.text('用户信息已刷新'), findsOneWidget);
     },
@@ -486,7 +486,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('hot-user').last);
       await tester.pumpAndSettle();
-      expect(user.token, 'hot-token');
+      expect(user.token, '12345');
       expect(tester.takeException(), isNull);
     },
   );
@@ -573,16 +573,16 @@ void main() {
     (tester) async {
       await user.authenticateAndLogin(
         source: 'copy',
-        authenticate: () async => {'token': 'unknown-a'},
+        authenticate: () async => {'token': '20102'},
       );
       final a = user.copyAccount.session!;
       await user.authenticateAndLogin(
         source: 'copy',
-        authenticate: () async => {'token': 'unknown-b'},
+        authenticate: () async => {'token': '20103'},
       );
       // 登录不接管已选中的轻小说账号：第二个账号只入库。
       final b = user.copyAccount.accounts.firstWhere(
-        (account) => account.token == 'unknown-b',
+        (account) => account.token == '20103',
       );
       expect(user.copyAccount.activeId, a.id);
       String label(CopyAccountSession account) =>
@@ -594,8 +594,8 @@ void main() {
       // 所以按出现次数断言而不是 findsOneWidget。
       expect(find.text(label(a)), findsWidgets);
       expect(find.text(label(b)), findsWidgets);
-      expect(find.text('unknown-a'), findsNothing);
-      expect(find.text('unknown-b'), findsNothing);
+      expect(find.text('20102'), findsNothing);
+      expect(find.text('20103'), findsNothing);
       // 漫画下拉把拷贝账号当主账号用，只切漫画，不动轻小说选择。
       await tester.tap(find.byKey(const ValueKey('comic-account-select')));
       await tester.pumpAndSettle();
@@ -643,7 +643,7 @@ void main() {
           );
           await user.authenticateAndLogin(
             source: 'copy',
-            authenticate: () async => {'token': 'temporary-copy-token'},
+            authenticate: () async => {'token': '20090'},
           );
         });
         final temporary = user.copyAccount.accounts.singleWhere(
@@ -676,7 +676,7 @@ void main() {
           user.savedCredentials.where((item) => item.source == 'copy'),
           isEmpty,
         );
-        expect(user.token, primaryCopy ? isNull : 'hot-token');
+        expect(user.token, primaryCopy ? isNull : '12345');
         expect(
           user.savedCredentials.any((item) => item.sameAccount(_second)),
           isTrue,
@@ -696,7 +696,7 @@ void main() {
       user.savedCredentials.any((item) => item.sameAccount(_second)),
       isFalse,
     );
-    expect(user.token, 'hot-token');
+    expect(user.token, '12345');
     expect(user.copyAccount.token, _copyA.token);
   });
 
@@ -711,7 +711,7 @@ void main() {
       user.savedCredentials.any((item) => item.sameAccount(_second)),
       isFalse,
     );
-    expect(user.token, 'hot-token');
+    expect(user.token, '12345');
   });
 
   test('late refresh cannot overwrite a newly selected primary', () async {
@@ -734,7 +734,7 @@ void main() {
     () async {
       final legacyCredentials = jsonEncode([_second.toJson()]);
       SharedPreferences.setMockInitialValues({
-        'user_token': 'legacy-token',
+        'user_token': '20057',
         'user_username': 'legacy-user',
         'saved_credentials': legacyCredentials,
         'saved_username': 'legacy-user',
@@ -743,10 +743,10 @@ void main() {
       SecureCredentialStore.setInstance(_FailingSecureStore());
       await user.init();
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('user_token'), 'legacy-token');
+      expect(prefs.getString('user_token'), '20057');
       expect(prefs.getString('saved_credentials'), legacyCredentials);
       expect(prefs.getString('saved_password'), 'legacy-password');
-      expect(user.token, 'legacy-token');
+      expect(user.token, '20057');
     },
   );
 
@@ -756,15 +756,11 @@ void main() {
       await user.logout();
       await user.removeSavedCredential('hot-user', loginSource: 'hotmanga');
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('user_token', 'stale-token');
+      await prefs.setString('user_token', '20087');
       await prefs.setString(
         'saved_credentials',
         jsonEncode([
-          {
-            'username': 'removed-user',
-            'password': '',
-            'token': 'removed-token',
-          },
+          {'username': 'removed-user', 'password': '', 'token': '20077'},
         ]),
       );
       await user.init();
@@ -782,7 +778,7 @@ void main() {
       await user.setLoginSource('copy');
       await user.saveCredentials('hot-user', 'copy-password');
       await user.saveLogin(
-        token: 'same-name-copy-token',
+        token: '20082',
         userId: 'copy-id',
         username: 'hot-user',
         nickname: 'COPY',
@@ -810,7 +806,7 @@ void main() {
         user.savedCredentials
             .singleWhere((item) => item.username == 'hot-user')
             .token,
-        'hot-token',
+        '12345',
       );
     },
   );

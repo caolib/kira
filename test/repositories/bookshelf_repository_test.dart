@@ -93,7 +93,7 @@ void main() {
     expect(UserManager().currentCredential?.username, 'B');
     expect(await repository().loadFromCache(), isNull);
     await repo.saveToCache(_data('B'));
-    await _login('A', token: 'renewed-token');
+    await _login('A', token: '20078');
     final cached = await repository().loadFromCache();
     expect(cached?.items.single.lastBrowseId, 'chapter-A');
     expect(manga.calls, 0);

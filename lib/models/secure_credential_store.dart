@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/app_logger.dart';
 import '../utils/app_storage.dart';
-import 'user_manager.dart';
+import 'saved_credential.dart';
 
 /// Stores credentials in the app's private SharedPreferences, without encryption.
 ///
@@ -301,25 +301,101 @@ class SecureCredentialStore {
   // An explicit [] prevents old remembered credentials being synthesized again.
   Future<void> writeCredentials(List<SavedCredential> credentials) =>
       _serializeWrite(() async {
-        final records = <dynamic>[
-          for (final credential in credentials) credential.toJson(),
-        ];
-        if (credentials.isNotEmpty) {
-          // Opaque records belong to newer versions, not the visible account
-          // list. Keep them during edits; an explicit clear still removes all.
-          for (final record in _decodeCredentialsRecord(
-            await readCredentialsRecord(),
-          )) {
-            if (record is! Map ||
-                !SavedCredential.fromJson(
-                  Map<String, dynamic>.from(record),
-                ).hasAccountKey) {
-              records.add(record);
-            }
-          }
-        }
-        await doWrite(_keyCredentials, jsonEncode(records));
+        await doWrite(_keyCredentials, await _encodeCredentials(credentials));
       });
+
+  Future<String> _encodeCredentials(List<SavedCredential> credentials) async {
+    final records = <dynamic>[
+      for (final credential in credentials) credential.toJson(),
+    ];
+    if (credentials.isNotEmpty) {
+      // Opaque records belong to newer versions, not the visible account
+      // list. Keep them during edits; an explicit clear still removes all.
+      for (final record in _decodeCredentialsRecord(
+        await readCredentialsRecord(),
+      )) {
+        if (record is! Map ||
+            !SavedCredential.fromJson(
+              Map<String, dynamic>.from(record),
+            ).hasAccountKey) {
+          records.add(record);
+        }
+      }
+    }
+    return jsonEncode(records);
+  }
+
+  /// Keep removal and the remembered login pair in the same write queue.
+  /// Snapshot raw slots, not the normalized list or values from legacy aliases.
+  Future<void> writeCredentialsAndSelection(
+    List<SavedCredential> credentials,
+    SavedCredential? selected,
+  ) => _serializeWrite(() async {
+    final changes = {
+      _keyCredentials: await _encodeCredentials(credentials),
+      _keyUsername: selected?.username,
+      _keyPassword: selected?.password,
+    };
+    final undo = <Future<void> Function()>[];
+    try {
+      for (final entry in changes.entries) {
+        final value = entry.value;
+        if (value == null || value.isEmpty) continue;
+        final key = entry.key;
+        final previous = await doRead(key);
+        undo.add(
+          () => previous == null ? doDelete(key) : doWrite(key, previous),
+        );
+        await doWrite(key, value);
+      }
+      // Before clearing a slot, remove its fallback so it cannot resurface.
+      if (legacyPreferencesEnabled) {
+        final prefs = await AppStorage.sharedPreferences();
+        for (final key in changes.keys) {
+          final previous = prefs.get(key);
+          if (previous != null) {
+            undo.add(
+              () => _checkedMutation(
+                prefs,
+                key,
+                () => _setPreference(prefs, key, previous),
+              ),
+            );
+          }
+          await _removePreference(prefs, key);
+        }
+      }
+      for (final entry in changes.entries) {
+        if (entry.value?.isNotEmpty == true) continue;
+        final key = entry.key;
+        final previous = await doRead(key);
+        if (previous != null) undo.add(() => doWrite(key, previous));
+        await doDelete(key);
+      }
+    } catch (error, stack) {
+      unawaited(
+        AppLogger.instance.recordWarning(
+          error,
+          stackTrace: stack,
+          source: 'credential_store.selection',
+        ),
+      );
+      for (final restore in undo.reversed) {
+        try {
+          await restore();
+        } catch (rollbackError, rollbackStack) {
+          unawaited(
+            AppLogger.instance.recordWarning(
+              rollbackError,
+              stackTrace: rollbackStack,
+              source: 'credential_store.selection.rollback',
+            ),
+          );
+        }
+      }
+      rethrow;
+    }
+  });
 
   Future<void> deleteAll() => _serializeWrite(() async {
     if (legacyPreferencesEnabled) {

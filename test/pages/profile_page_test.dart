@@ -54,7 +54,7 @@ void main() {
   }) async {
     RemoteNoticeService.unreadActiveCount.value = 0;
     SharedPreferences.setMockInitialValues({
-      'user_token': 'current-token',
+      'user_token': '20031',
       'user_user_id': '1',
       'user_username': 'alice',
       'user_nickname': nickname,
@@ -65,7 +65,7 @@ void main() {
         {
           'username': 'alice',
           'password': 'alice-pass',
-          'token': 'current-token',
+          'token': '20031',
           'user_id': '1',
           'nickname': nickname,
           'avatar': '',
@@ -73,7 +73,7 @@ void main() {
         {
           'username': 'bob',
           'password': 'bob-pass',
-          'token': 'bob-token',
+          'token': '20023',
           'user_id': '2',
           'nickname': 'Bob',
           'avatar': '',
@@ -338,7 +338,7 @@ void main() {
     await pumpProfilePage(tester);
     await UserManager().copyAccount.saveSession(
       const CopyAccountSession(
-        token: 'independent-copy-token',
+        token: '20051',
         userId: 'copy-id',
         username: 'copy-user',
         avatar: 'user/cover/copy.png',
@@ -363,12 +363,12 @@ void main() {
     await UserManager().logout();
     await UserManager().authenticateAndLogin(
       source: 'copy',
-      authenticate: () async => {'token': 'token-only-profile'},
+      authenticate: () async => {'token': '20100'},
     );
     await tester.pumpAndSettle();
     expect(find.text('已登录（未获取资料）'), findsOneWidget);
     expect(find.text('未登录'), findsNothing);
-    expect(find.text('token-only-profile'), findsNothing);
+    expect(find.text('20100'), findsNothing);
   });
 
   testWidgets('a new comic login does not replace the profile identity', (
@@ -377,7 +377,7 @@ void main() {
     await pumpProfilePage(tester);
     await UserManager().authenticateAndLogin(
       source: 'copy',
-      authenticate: () async => {'token': 'token-only-profile'},
+      authenticate: () async => {'token': '20100'},
     );
     await tester.pumpAndSettle();
     // 已有漫画账号 alice 时，登录只入库，不接管「我的」页身份。

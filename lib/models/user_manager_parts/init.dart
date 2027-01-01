@@ -1,5 +1,29 @@
 part of '../user_manager.dart';
 
+List<String> _normalizeCustomValues(
+  Iterable<String> raw, {
+  required String Function(String value) normalize,
+  required bool Function(String value) isBuiltIn,
+  bool Function(String value)? shouldSkip,
+  String? selected,
+}) {
+  final values = <String>[];
+  for (final rawValue in raw) {
+    final value = normalize(rawValue);
+    if (value.isEmpty ||
+        isBuiltIn(value) ||
+        shouldSkip?.call(value) == true ||
+        values.contains(value)) {
+      continue;
+    }
+    values.add(value);
+  }
+  if (selected != null && !isBuiltIn(selected) && !values.contains(selected)) {
+    values.add(selected);
+  }
+  return values;
+}
+
 extension UserManagerInitPart on UserManager {
   Future<void> init({bool persistMigrations = true}) async {
     final revision = ++_accountRevision;
@@ -76,23 +100,14 @@ extension UserManagerInitPart on UserManager {
       final raw =
           prefs.getStringList(UserManager._keyUpdateMirrorCustomPrefixes) ??
           const <String>[];
-      final custom = <String>[];
-      for (final value in raw) {
-        final prefix = UserManager.normalizeUpdateMirrorPrefix(value);
-        if (custom.contains(prefix) ||
-            UserManager.updateMirrorPrefixOptions.contains(prefix)) {
-          continue;
-        }
-        custom.add(prefix);
-      }
       // 旧版本把自定义镜像只写在 update_mirror_prefix 里，没有列表：并入
       // 后它才可见、可删除、可继续参与兜底，而不是一切换预设就消失。
-      if (!UserManager.updateMirrorPrefixOptions.contains(
-            _updateMirrorPrefix,
-          ) &&
-          !custom.contains(_updateMirrorPrefix)) {
-        custom.add(_updateMirrorPrefix);
-      }
+      final custom = _normalizeCustomValues(
+        raw,
+        normalize: UserManager.normalizeUpdateMirrorPrefix,
+        isBuiltIn: UserManager.updateMirrorPrefixOptions.contains,
+        selected: _updateMirrorPrefix,
+      );
       _customUpdateMirrorPrefixes = custom;
       // 规范化或并入改变了内容才回写，避免每次启动都写一次 prefs。
       var unchanged = custom.length == raw.length;
@@ -181,17 +196,12 @@ extension UserManagerInitPart on UserManager {
       final storedCustom =
           prefs.getStringList(UserManager._keyCustomCopyLoginHosts) ??
           const <String>[];
-      final custom = <String>[];
-      for (final raw in storedCustom) {
-        final host = raw.trim();
-        if (host.isEmpty ||
-            deprecatedCopyLoginHosts.contains(host) ||
-            custom.contains(host) ||
-            copyLoginHostOptions.contains(host)) {
-          continue;
-        }
-        custom.add(host);
-      }
+      final custom = _normalizeCustomValues(
+        storedCustom,
+        normalize: (value) => value.trim(),
+        isBuiltIn: copyLoginHostOptions.contains,
+        shouldSkip: deprecatedCopyLoginHosts.contains,
+      );
       _customCopyLoginHosts = custom;
       if (persistMigrations &&
           storedCustom.any(deprecatedCopyLoginHosts.contains)) {
@@ -209,23 +219,14 @@ extension UserManagerInitPart on UserManager {
       prefs.getString(UserManager._keyHotWebHost),
     );
     {
-      final custom = <String>[];
-      for (final raw
-          in prefs.getStringList(UserManager._keyCustomHotWebHosts) ??
-              const <String>[]) {
-        final host = raw.trim();
-        if (host.isEmpty ||
-            custom.contains(host) ||
-            hotWebHostOptions.contains(host)) {
-          continue;
-        }
-        custom.add(host);
-      }
+      final custom = _normalizeCustomValues(
+        prefs.getStringList(UserManager._keyCustomHotWebHosts) ??
+            const <String>[],
+        normalize: (value) => value.trim(),
+        isBuiltIn: hotWebHostOptions.contains,
+        selected: _hotWebHost,
+      );
       _customHotWebHosts = custom;
-      if (!hotWebHostOptions.contains(_hotWebHost) &&
-          !_customHotWebHosts.contains(_hotWebHost)) {
-        _customHotWebHosts = [..._customHotWebHosts, _hotWebHost];
-      }
     }
     _copyAppVersion = UserManager.normalizeCopyAppVersion(
       prefs.getString(UserManager._keyCopyAppVersion),
@@ -277,7 +278,9 @@ extension UserManagerInitPart on UserManager {
         ),
       );
     } finally {
-      _endCopyAccountSuppression();
+      // 当前 init 的 COPY 通知由末尾完整快照统一转发；过期 init 仍须
+      // 转发它期间发生的直接 COPY 变更，避免抑制标志吞掉真实事件。
+      _endCopyAccountSuppression(notifyPending: revision != _accountRevision);
     }
     if (revision != _accountRevision) return;
 

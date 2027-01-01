@@ -145,14 +145,14 @@ void main() {
     test(
       'all credential types survive recreated stores and prefs caches',
       () async {
-        await store.writeToken('token-1');
+        await store.writeToken('20096');
         await store.writeUsername('alice');
         await store.writePassword(' secret with spaces ');
         await store.writeCredentials([
           const SavedCredential(
             username: 'alice',
             password: 'pw',
-            token: 'tok',
+            token: '20095',
           ),
         ]);
         await store.writeCopyAccountRecord('{"migrationHandled":true}');
@@ -164,10 +164,10 @@ void main() {
           SharedPreferences.resetStatic();
           SecureCredentialStore.resetInstance();
           final restored = SecureCredentialStore();
-          expect(await restored.readToken(), 'token-1');
+          expect(await restored.readToken(), '20096');
           expect(await restored.readUsername(), 'alice');
           expect(await restored.readPassword(), ' secret with spaces ');
-          expect((await restored.readCredentials()).single.token, 'tok');
+          expect((await restored.readCredentials()).single.token, '20095');
           expect(
             await restored.readCopyAccountRecord(),
             '{"migrationHandled":true}',
@@ -179,7 +179,7 @@ void main() {
           expect(await restored.readBackupPassword(), ' backup password ');
           expect(await restored.readBackupRollbackKey(), 'rollback-key');
         }
-        expect(platform.value('secure_mirror_user_token'), 'token-1');
+        expect(platform.value('secure_mirror_user_token'), '20096');
         expect(platform.value('user_token'), isNull);
       },
     );
@@ -245,7 +245,7 @@ void main() {
       'legacy reads are side-effect free before account initialization',
       () async {
         platform.seed({
-          'user_token': 'legacy-token',
+          'user_token': '20057',
           'saved_username': 'legacy-user',
           'saved_password': 'legacy-password',
           'saved_credentials': '[{"username":"legacy-user","password":"pw"}]',
@@ -253,7 +253,7 @@ void main() {
         });
         final before = Map.of(platform.values);
         expect(await store.readBackupRollbackKey(), 'legacy-key');
-        expect(await store.readToken(), 'legacy-token');
+        expect(await store.readToken(), '20057');
         expect(await store.readUsername(), 'legacy-user');
         expect(await store.readPassword(), 'legacy-password');
         expect((await store.readCredentials()).single.username, 'legacy-user');
@@ -306,17 +306,17 @@ void main() {
         () async {
           platform.seed({
             markerKey: 'true',
-            'user_token': 'legacy-token',
+            'user_token': '20057',
             'saved_username': 'obsolete',
             'saved_password': 'obsolete-password',
             'saved_credentials': '[{"username":"obsolete","password":"pw"}]',
           });
-          expect(await store.readToken(), 'legacy-token');
+          expect(await store.readToken(), '20057');
           expect(await store.readUsername(), isNull);
           expect(await store.readPassword(), isNull);
           expect(await store.readCredentials(), isEmpty);
           await _migrate(store);
-          expect(await store.readToken(), 'legacy-token');
+          expect(await store.readToken(), '20057');
           expect(await store.readPassword(), isNull);
           expect(platform.value('saved_password'), isNull);
         },
@@ -331,7 +331,7 @@ void main() {
         const rawCredentials =
             ' [ {"username":"alice", "password":"pw", "futureField":42} ] ';
         final legacy = <String, Object>{
-          'user_token': 'legacy-token',
+          'user_token': '20057',
           'saved_username': 'alice',
           'saved_password': ' password ',
           'saved_credentials': rawCredentials,
@@ -362,18 +362,18 @@ void main() {
       'does not overwrite newer records when the migration marker is absent',
       () async {
         platform.seed({
-          'user_token': 'old-token',
+          'user_token': '20071',
           'saved_username': 'old-user',
           'saved_password': 'old-password',
           'saved_credentials': '[{"username":"old-user","password":"old"}]',
-          'secure_mirror_user_token': 'new-token',
+          'secure_mirror_user_token': '67890',
           'secure_mirror_saved_username': 'new-user',
           'secure_mirror_saved_password': 'new-password',
           'secure_mirror_saved_credentials':
               '[{"username":"new-user","password":"new"}]',
         });
         await _migrate(store);
-        expect(await store.readToken(), 'new-token');
+        expect(await store.readToken(), '67890');
         expect(await store.readUsername(), 'new-user');
         expect(await store.readPassword(), 'new-password');
         expect((await store.readCredentials()).single.username, 'new-user');
@@ -385,13 +385,13 @@ void main() {
       'a failed migration write preserves all legacy sources for retry',
       () async {
         platform.seed({
-          'user_token': 'legacy-token',
+          'user_token': '20057',
           'saved_username': 'alice',
           'saved_password': 'pw',
         });
         platform.failWriteKey = 'secure_mirror_saved_password';
         await expectLater(_migrate(store), throwsStateError);
-        expect(platform.value('user_token'), 'legacy-token');
+        expect(platform.value('user_token'), '20057');
         expect(platform.value('saved_username'), 'alice');
         expect(platform.value('saved_password'), 'pw');
         expect(platform.value('secure_mirror_saved_password'), isNull);
@@ -399,7 +399,7 @@ void main() {
 
         await _migrate(store);
         expect(platform.value('saved_password'), isNull);
-        expect(await store.readToken(), 'legacy-token');
+        expect(await store.readToken(), '20057');
         expect(await store.readPassword(), 'pw');
       },
     );
@@ -520,7 +520,7 @@ void main() {
       'logout stays logged out after repeated restarts with a stale alias',
       () async {
         platform.seed({'user_token': 'obsolete-token'});
-        await store.writeToken('current-token');
+        await store.writeToken('20031');
         await store.writeToken(null);
         for (var restart = 0; restart < 3; restart++) {
           SharedPreferences.resetStatic();
@@ -539,7 +539,7 @@ void main() {
           'saved_credentials': '[{"username":"old","password":"pw"}]',
           'backup_webdav_credentials_v1': 'old-dav',
           'backup_password_v1': 'old-backup',
-          'backup_rollback_key_v1': 'old-key',
+          'backup_rollback_key_v1': '20070',
         });
         await store.writeUsername('new-user');
         await store.writePassword('new-password');
@@ -548,7 +548,7 @@ void main() {
         ]);
         await store.writeWebDavCredentials('new-dav');
         await store.writeBackupPassword('new-backup');
-        await store.writeBackupRollbackKey('new-key');
+        await store.writeBackupRollbackKey('20064');
         await store.writeUsername('');
         await store.writePassword(null);
         await store.writeCredentials([]);
@@ -628,9 +628,9 @@ void main() {
       'deleteAll clears credential aliases without deleting settings or cache',
       () async {
         platform.seed({
-          'user_token': 'legacy-token',
+          'user_token': '20057',
           'saved_password': 'legacy-password',
-          'copy_account_v1': 'legacy-copy',
+          'copy_account_v1': '20055',
           'backup_rollback_key_v1': 'legacy-key',
           'theme_mode': 'dark',
           'cache_test': 'cached-data',

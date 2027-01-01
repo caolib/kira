@@ -7,7 +7,7 @@ import '../api/api_client.dart';
 import '../api/manga/manga_api.dart';
 import '../models/cached_repository.dart';
 import '../models/comic.dart' hide Theme;
-import '../models/copy_account_store.dart';
+import '../models/copy_account_session.dart';
 import '../models/user_manager.dart';
 import '../utils/app_logger.dart';
 import '../utils/json_helpers.dart';

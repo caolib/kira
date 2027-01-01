@@ -6,7 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 
 import '../../models/comic.dart';
-import '../../models/copy_account_store.dart';
+import '../../models/copy_account_session.dart';
 import '../../utils/app_dio.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/app_storage.dart';

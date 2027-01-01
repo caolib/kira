@@ -245,7 +245,7 @@ void main() {
     ]);
   });
 
-  for (final storedToken in ['current-token', '']) {
+  for (final storedToken in ['20031', '']) {
     test(
       'migration failure still honors stored token ${storedToken.isEmpty ? 'tombstone' : 'value'}',
       () async {
@@ -303,7 +303,7 @@ void main() {
         if (source == 'hotmanga') {
           await user.copyAccount.saveSession(
             const CopyAccountSession(
-              token: 'independent-copy-token',
+              token: '20051',
               userId: 'independent-copy-id',
             ),
           );
@@ -330,10 +330,10 @@ void main() {
       test(
         '$origin credentials use one selection rule, persist=$persistMigrations',
         () async {
-          final legacy = _loginPreferences(prefix: '', token: 'legacy-token');
+          final legacy = _loginPreferences(prefix: '', token: '20057');
           final current = _loginPreferences(
             prefix: SecureCredentialStore.preferencePrefix,
-            token: 'current-token',
+            token: '20031',
           );
           final initial = <String, Object>{
             'login_source': 'hotmanga',
@@ -347,9 +347,7 @@ void main() {
           final user = UserManager();
           await user.init(persistMigrations: persistMigrations);
 
-          final expectedToken = origin == 'legacy'
-              ? 'legacy-token'
-              : 'current-token';
+          final expectedToken = origin == 'legacy' ? '20057' : '20031';
           expect(user.token, expectedToken);
           expect(user.savedUsername, 'saved-$expectedToken');
           expect(user.savedPassword, 'password-$expectedToken');
@@ -405,7 +403,7 @@ void main() {
       'current empty records defeat stale aliases, persist=$persistMigrations',
       () async {
         final initial = <String, Object>{
-          ..._loginPreferences(prefix: '', token: 'stale-token'),
+          ..._loginPreferences(prefix: '', token: '20087'),
           'secure_mirror_user_token': '',
           'secure_mirror_saved_username': '',
           'secure_mirror_saved_password': '',
@@ -439,13 +437,13 @@ void main() {
     'migration marker suppresses cleared saved fields but not legacy token',
     () async {
       SharedPreferences.setMockInitialValues({
-        ..._loginPreferences(prefix: '', token: 'legacy-token'),
+        ..._loginPreferences(prefix: '', token: '20057'),
         'secure_mirror_credentials_migrated_to_secure': 'true',
       });
       SecureCredentialStore.resetInstance();
       final user = UserManager();
       await user.init(persistMigrations: false);
-      expect(user.token, 'legacy-token');
+      expect(user.token, '20057');
       expect(user.savedUsername, isNull);
       expect(user.savedPassword, isNull);
       expect(
@@ -495,7 +493,7 @@ void main() {
     'read-only initialization does not bypass an isolated memory store',
     () async {
       SharedPreferences.setMockInitialValues(
-        _loginPreferences(prefix: '', token: 'unrelated-token'),
+        _loginPreferences(prefix: '', token: '20106'),
       );
       final user = UserManager();
       await user.init(persistMigrations: false);

@@ -16,14 +16,14 @@ const _prefix = SecureCredentialStore.preferencePrefix;
 const _original = SavedCredential(
   username: 'original-user',
   password: 'original-password',
-  token: 'original-token',
+  token: '20073',
   userId: 'original-id',
   loginSource: 'hotmanga',
 );
 const _replacement = SavedCredential(
   username: 'replacement-user',
   password: 'replacement-password',
-  token: 'replacement-token',
+  token: '20079',
   userId: 'replacement-id',
   loginSource: 'hotmanga',
 );
@@ -78,13 +78,10 @@ void main() {
     await prefs.setBool('banner_visible', true);
     await user.init();
     await user.copyAccount.saveSession(
-      const CopyAccountSession(
-        token: 'independent-copy-token',
-        userId: 'copy-id',
-      ),
+      const CopyAccountSession(token: '20051', userId: 'copy-id'),
     );
     final credentials = SecureCredentialStore();
-    await credentials.writeWebDavCredentials('device-webdav-secret');
+    await credentials.writeWebDavCredentials('20032');
     await credentials.writeBackupPassword('device-backup-password');
     await credentials.writeBackupRollbackKey('device-rollback-key');
     // These aliases must not be removed by a settings/account-only restore.
@@ -109,11 +106,8 @@ void main() {
     expect(user.token, account.token);
     expect(user.userId, account.userId);
     expect(user.savedPassword, account.password);
-    expect(user.copyToken, 'independent-copy-token');
-    expect(
-      await SecureCredentialStore().readWebDavCredentials(),
-      'device-webdav-secret',
-    );
+    expect(user.copyToken, '20051');
+    expect(await SecureCredentialStore().readWebDavCredentials(), '20032');
     expect(
       await SecureCredentialStore().readBackupPassword(),
       'device-backup-password',
@@ -210,8 +204,8 @@ void main() {
       expect(sensitive, contains(_original.token));
       for (final raw in [ordinary, sensitive]) {
         expect(raw, isNot(contains(_prefix)));
-        expect(raw, isNot(contains('independent-copy-token')));
-        expect(raw, isNot(contains('device-webdav-secret')));
+        expect(raw, isNot(contains('20051')));
+        expect(raw, isNot(contains('20032')));
         expect(raw, isNot(contains('device-backup-password')));
         expect(raw, isNot(contains('device-rollback-key')));
       }

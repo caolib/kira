@@ -14,7 +14,7 @@ import '../account_storage_test_support.dart';
 const _accountA = SavedCredential(
   username: 'account-a',
   password: 'password-a',
-  token: 'token-a',
+  token: '20097',
   loginSource: 'hotmanga',
   userId: 'id-a',
   nickname: 'name-a',
@@ -23,7 +23,7 @@ const _accountA = SavedCredential(
 const _accountB = SavedCredential(
   username: 'account-b',
   password: 'password-b',
-  token: 'token-b',
+  token: '20098',
   loginSource: 'copy',
   userId: 'id-b',
   nickname: 'name-b',
@@ -57,7 +57,7 @@ void main() {
     await user.switchToCredential(_accountB);
     await user.switchToCredential(_accountA);
     await user.copyAccount.saveSession(
-      const CopyAccountSession(token: 'novel-token', userId: 'novel-id'),
+      const CopyAccountSession(token: '20068', userId: 'novel-id'),
     );
   });
 
@@ -78,16 +78,16 @@ void main() {
         await user.switchToCredential(_accountB.copyWith(password: '')),
         isTrue,
       );
-      expect(user.token, 'token-b');
+      expect(user.token, '20098');
       expect(user.userId, 'id-b');
       expect(user.savedPassword, 'password-b');
-      expect(user.savedCredentials.last.token, 'token-a');
-      expect(user.copyToken, 'novel-token');
+      expect(user.savedCredentials.last.token, '20097');
+      expect(user.copyToken, '20068');
       expect(await secure.readCopyAccountRecord(), copyRecord);
       await user.init();
-      expect(user.token, 'token-b');
+      expect(user.token, '20098');
       expect(user.userId, 'id-b');
-      expect(user.copyToken, 'novel-token');
+      expect(user.copyToken, '20068');
     },
   );
 
@@ -103,7 +103,7 @@ void main() {
         addTearDown(() => user.removeListener(changed));
         if (failure == 'secure-token') {
           secure.failKey = 'user_token';
-          secure.failValue = 'token-b';
+          secure.failValue = '20098';
         } else {
           platform.failKey = 'user_nickname';
           platform.failValue = 'name-b';
@@ -114,17 +114,17 @@ void main() {
           throwsA(isA<CopyAccountStorageException>()),
         );
         expect(notifications, 0);
-        expect(user.token, 'token-a');
+        expect(user.token, '20097');
         expect(user.userId, 'id-a');
         expect(user.savedPassword, 'password-a');
         expect(await backend.readAll(), before);
         expect(await secure.readCopyAccountRecord(), copyRecord);
         await (await SharedPreferences.getInstance()).reload();
         await user.init();
-        expect(user.token, 'token-a');
+        expect(user.token, '20097');
         expect(user.userId, 'id-a');
         expect(user.nickname, 'name-a');
-        expect(user.copyToken, 'novel-token');
+        expect(user.copyToken, '20068');
       },
     );
   }
@@ -139,7 +139,7 @@ void main() {
           await user.switchToCredential(_accountB);
           await user.switchToCredential(_accountA);
           await user.copyAccount.saveSession(
-            const CopyAccountSession(token: 'novel-token', userId: 'novel-id'),
+            const CopyAccountSession(token: '20068', userId: 'novel-id'),
           );
           // 漫画账号为空时登录才会接管主账号，也才会写主账号的令牌/资料，
           // 这正是这三个失败注入点要覆盖的提交路径。
@@ -191,7 +191,7 @@ void main() {
           );
           expect(notifications, 0);
           expect(user.token, isNull);
-          expect(user.copyToken, 'novel-token');
+          expect(user.copyToken, '20068');
           expect(platform.values, before);
           SharedPreferences.resetStatic();
           SecureCredentialStore.resetInstance();
@@ -199,7 +199,7 @@ void main() {
           expect(user.token, isNull);
           // logout 只清主账号身份，自动重登的账密槽位保持不变。
           expect(user.savedPassword, _accountA.password);
-          expect(user.copyToken, 'novel-token');
+          expect(user.copyToken, '20068');
         },
       );
     }
@@ -211,7 +211,7 @@ void main() {
       final started = Completer<void>();
       final release = Completer<void>();
       secure.beforeWrite = (key, value) async {
-        if (key == 'user_token' && value == 'token-b') {
+        if (key == 'user_token' && value == '20098') {
           started.complete();
           await release.future;
         }
@@ -225,7 +225,7 @@ void main() {
       expect(user.token, _accountA.token);
       expect(user.userId, _accountA.userId);
       expect(await secure.readToken(), _accountA.token);
-      expect(user.copyToken, 'novel-token');
+      expect(user.copyToken, '20068');
     },
   );
 
@@ -233,7 +233,7 @@ void main() {
     final started = Completer<void>();
     final release = Completer<void>();
     secure.beforeWrite = (key, value) async {
-      if (key == 'user_token' && value == 'token-b') {
+      if (key == 'user_token' && value == '20098') {
         started.complete();
         await release.future;
       }
@@ -250,7 +250,7 @@ void main() {
     release.complete();
     expect(await switching, isTrue);
     final values = await snapshot;
-    expect(values['user_token'], 'token-b');
+    expect(values['user_token'], '20098');
     expect(values['user_id'], 'id-b');
   });
 
@@ -258,7 +258,7 @@ void main() {
     final started = Completer<void>();
     final release = Completer<void>();
     secure.beforeWrite = (key, value) async {
-      if (key == 'user_token' && value == 'token-b') {
+      if (key == 'user_token' && value == '20098') {
         started.complete();
         await release.future;
       }
@@ -269,9 +269,9 @@ void main() {
     release.complete();
     expect(await older, isFalse);
     expect(await newer, isTrue);
-    expect(await secure.readToken(), 'token-a');
+    expect(await secure.readToken(), '20097');
     expect(user.userId, 'id-a');
-    expect(user.copyToken, 'novel-token');
+    expect(user.copyToken, '20068');
   });
 
   test('restore pause rejects new account writes until resumed', () async {
@@ -280,7 +280,7 @@ void main() {
       user.switchToCredential(_accountB),
       throwsA(isA<CopyAccountStorageException>()),
     );
-    expect(await secure.readToken(), 'token-a');
+    expect(await secure.readToken(), '20097');
     user.resumeAccountMutationsAfterRestore();
     expect(await user.switchToCredential(_accountB), isTrue);
   });

@@ -55,7 +55,7 @@ class _Client extends Fake implements ApiClient {
 }
 
 Future<void> _login(String id) => UserManager().saveLogin(
-  token: 'token-$id',
+  token: 'tok-$id',
   userId: id,
   username: id,
   nickname: id,
@@ -226,7 +226,7 @@ void main() {
 
   testWidgets('漫画历史清空确认期间切换账号，不发送跨账号清空请求', (tester) async {
     api.respond = (_) async =>
-        _page([UserManager().token == 'token-b' ? '乙' : '甲'], 1);
+        _page([UserManager().token == 'tok-b' ? '乙' : '甲'], 1);
     await _mount(tester);
     await tester.tap(find.byTooltip('清空浏览记录'));
     await tester.pumpAndSettle();
@@ -242,14 +242,14 @@ void main() {
     final pending = Completer<_Page>();
     api.respond = (offset) async {
       if (offset > 0) return pending.future;
-      if (UserManager().token == 'token-b') throw StateError('新账号离线');
+      if (UserManager().token == 'tok-b') throw StateError('新账号离线');
       return _page(['旧账号首屏'], 2);
     };
     await _mount(tester);
     await tester.tap(find.textContaining('1/2'));
     await tester.pump();
     await _login('b');
-    expect(UserManager().token, 'token-b');
+    expect(UserManager().token, 'tok-b');
     pending.complete(_page(['旧账号下一页'], 2));
     await tester.pumpAndSettle();
     expect(api.offsets, [0, 1, 0]);

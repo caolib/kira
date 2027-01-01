@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_client.dart';
-import '../api/api_transport.dart';
+import '../api/network_defaults.dart';
 import '../api/user/user_api.dart';
 import '../utils/app_logger.dart';
 import '../utils/app_storage.dart';
@@ -20,12 +20,14 @@ import 'network_proxy_types.dart';
 import 'network_settings.dart';
 import 'novel_reader_status_settings.dart';
 import 'reader_settings.dart';
+import 'saved_credential.dart';
 import 'secure_credential_store.dart';
 import 'theme_settings.dart';
 import 'update_check_frequency.dart';
 
 export 'network_proxy_types.dart';
 export 'network_settings.dart' show NetworkSelectionMode;
+export 'saved_credential.dart' show SavedCredential;
 export 'theme_settings.dart' show BottomNavLabelMode;
 export 'update_check_frequency.dart';
 
@@ -552,14 +554,14 @@ class UserManager extends ChangeNotifier {
   /// Releases one suppression level, forwarding a COPY change that was
   /// swallowed while a transaction held the flag. Nested transactions release
   /// their own level; only the outermost one can actually notify.
-  void _endCopyAccountSuppression() {
+  void _endCopyAccountSuppression({bool notifyPending = true}) {
     if (_suppressCopyAccountNotification > 0) {
       _suppressCopyAccountNotification--;
     }
     if (_suppressCopyAccountNotification > 0) return;
     final pending = _copyNotificationSuppressed;
     _copyNotificationSuppressed = false;
-    if (pending) notifyListeners();
+    if (pending && notifyPending) notifyListeners();
   }
 
   /// Publishes a committed transaction while suppression is active. The state

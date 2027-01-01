@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/models/user_manager.dart';
+import 'package:kira/pages/login_page.dart' show CopyLoginChannel;
 import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/app_status_colors.dart';
 import 'package:kira/theme/ink_theme.dart';
@@ -60,6 +61,47 @@ void main() {
 
     expect(find.text('拷贝链接'), findsOneWidget);
     expect(find.text('120 ms'), findsOneWidget);
+  });
+
+  testWidgets('copy app channel shows and probes the COPY API host', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final user = UserManager();
+    await user.init();
+    // Set through the real store setter so this test is isolated from the
+    // SharedPreferences singleton retained by earlier widget tests.
+    const apiHost = 'api.copy.test';
+    const loginHost = 'login.copy.test';
+    await user.setCopyApiHost(apiHost);
+    await user.setCopyLoginHost(loginHost);
+    const latencies = {apiHost: 237, loginHost: 481, 'mapi.login.test': 120};
+    final probedHosts = <String>[];
+    LoginNodeStatusCard.probeOverride = (hosts, {onHostResult}) async {
+      probedHosts.addAll(hosts);
+      final results = {for (final host in hosts) host: latencies[host]};
+      for (final entry in results.entries) {
+        onHostResult?.call(entry.key, entry.value);
+      }
+      return results;
+    };
+
+    await tester.pumpWidget(
+      wrapWithApp(
+        const LoginNodeStatusCard(
+          useCopyLogin: true,
+          copyChannel: CopyLoginChannel.app,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(probedHosts, containsAll(latencies.keys));
+    expect(find.text('拷贝 API 链接'), findsOneWidget);
+    expect(find.text('237 ms'), findsOneWidget);
+    expect(find.text('拷贝链接'), findsNothing);
+    expect(find.text('481 ms'), findsNothing);
+    expect(find.text('120 ms'), findsNothing);
   });
 
   testWidgets('shows timeout value on the host row when host is unreachable', (

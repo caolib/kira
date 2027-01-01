@@ -16,7 +16,7 @@ const _opaque = {
 const _account = SavedCredential(
   username: 'fixture-user',
   password: 'old-password',
-  token: 'old-token',
+  token: '10000',
   loginSource: 'copy',
   userId: 'reader-id',
   accountId: 'local:a',
@@ -40,10 +40,7 @@ void main() {
   }
 
   void seedDuplicates() {
-    final duplicate = _account.copyWith(
-      accountId: 'local:b',
-      token: 'second-token',
-    );
+    final duplicate = _account.copyWith(accountId: 'local:b', token: '10016');
     seed({
       'login_source': 'copy',
       'user_username': _account.username,
@@ -57,9 +54,10 @@ void main() {
         {
           ..._account.toJson(),
           'future_a': {'preserve': true},
+          'shared_future': 'from-a',
         },
         _opaque,
-        {...duplicate.toJson(), 'future_b': 'keep'},
+        {...duplicate.toJson(), 'future_b': 'keep', 'shared_future': 'from-b'},
       ]),
       'secure_mirror_copy_account_v1': jsonEncode({
         'migrationHandled': true,
@@ -102,6 +100,7 @@ void main() {
       final saved = (await SecureCredentialStore().readCredentials()).single;
       expect(saved.toJson()['future_a'], {'preserve': true});
       expect(saved.toJson()['future_b'], 'keep');
+      expect(saved.toJson()['shared_future'], 'from-a');
       expect(saved.accountId, user.copyAccount.accounts.single.id);
       expect(saved.token, user.copyToken);
       expect(saved.password, _account.password);
@@ -188,7 +187,7 @@ void main() {
           {
             'username': 'fixture-user',
             'password': 'old-password',
-            'token': 'old-token',
+            'token': '10000',
             'future_field': {'preserve': true},
           },
           _opaque,
@@ -197,7 +196,7 @@ void main() {
           'login_source': 'hotmanga',
           'user_username': 'fixture-user',
           'user_id': 'reader-id',
-          'secure_mirror_user_token': 'old-token',
+          'secure_mirror_user_token': '10000',
           'secure_mirror_saved_username': 'fixture-user',
           'secure_mirror_saved_password': 'old-password',
           _recordKey: raw,
@@ -213,7 +212,7 @@ void main() {
             authenticate: () async => {
               'username': 'fixture-user',
               'user_id': 'reader-id',
-              'token': 'new-token',
+              'token': '10014',
               'nickname': 'updated',
             },
           ),
@@ -223,7 +222,7 @@ void main() {
         expect(platform.values, before);
         await reload();
         expect(await SecureCredentialStore().readCredentialsRecord(), raw);
-        expect(user.token, 'old-token');
+        expect(user.token, '10000');
       },
     );
   }

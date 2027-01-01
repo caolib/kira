@@ -16,29 +16,29 @@ const _uid = 'fictional-shared-user-id';
 const _alice = CopyAccountSession(
   username: 'alice',
   userId: _uid,
-  token: 'fictional-token-a',
+  token: '20043',
   accountId: 'local:a',
 );
 const _bob = CopyAccountSession(
   username: 'bob',
   userId: _uid,
-  token: 'fictional-token-b',
+  token: '20044',
   accountId: 'local:b',
 );
 const _anonymous = CopyAccountSession(
   userId: _uid,
-  token: 'fictional-token-n',
+  token: '20045',
   accountId: 'local:n',
 );
 const _bridge = CopyAccountSession(
   userId: _uid,
-  token: 'fictional-token-b',
+  token: '20044',
   accountId: 'local:c',
 );
 const _hot = SavedCredential(
   username: 'fictional-hot-reader',
   password: 'fictional-hot-password',
-  token: 'fictional-hot-token',
+  token: '20038',
   loginSource: 'hotmanga',
   userId: 'fictional-hot-id',
   nickname: '虚构 HOT 账号',
@@ -365,7 +365,7 @@ void main() {
             const CopyAccountSession(
               username: 'alice',
               userId: _uid,
-              token: 'fictional-token-a',
+              token: '20043',
             ),
           ),
           isTrue,
@@ -376,7 +376,7 @@ void main() {
             const CopyAccountSession(
               username: 'bob',
               userId: _uid,
-              token: 'fictional-token-b',
+              token: '20044',
             ),
           ),
           isTrue,
@@ -464,7 +464,7 @@ void main() {
       await user.init();
       expect(user.copyAccount.accounts, isEmpty);
       final duplicate = _alice.copyWith(
-        token: 'fictional-duplicate-token',
+        token: '20037',
         accountId: 'local:duplicate',
       );
       final originals = [_alice, duplicate];
