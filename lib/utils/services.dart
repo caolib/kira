@@ -1,4 +1,4 @@
-import '../api/ai_api.dart';
+import '../api/ai_settings.dart';
 import '../api/api_client.dart';
 import '../models/comment_settings.dart';
 import '../models/network_settings.dart';

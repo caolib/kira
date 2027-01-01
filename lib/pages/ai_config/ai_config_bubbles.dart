@@ -63,12 +63,11 @@ extension _AiConfigBubbles on _AiConfigPageState {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (hasReasoning)
-                  _buildReasoningBox(
-                    reasoning,
-                    cs,
+                  buildAiReasoningBox(
+                    context,
+                    reasoning: reasoning,
                     expanded: reasoningExpanded,
-                    collapsed: shouldCollapseReasoning,
-                    onTap: shouldCollapseReasoning
+                    onToggle: shouldCollapseReasoning
                         ? () => _setState(() {
                             if (_expandedReasoningIndexes.contains(index)) {
                               _expandedReasoningIndexes.remove(index);
@@ -105,66 +104,6 @@ extension _AiConfigBubbles on _AiConfigPageState {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildReasoningBox(
-    String reasoning,
-    ColorScheme cs, {
-    required bool expanded,
-    required bool collapsed,
-    VoidCallback? onTap,
-  }) {
-    final textStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
-      color: cs.onSurfaceVariant.withValues(alpha: 0.78),
-      fontSize: 12,
-      height: 1.35,
-    );
-    return InkWell(
-      borderRadius: AppRadius.mdR,
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: cs.surfaceBright.withValues(alpha: 0.72),
-          borderRadius: AppRadius.mdR,
-          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.7)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  AppGlyph.psychologyAltOutlined,
-                  size: 14,
-                  color: cs.onSurfaceVariant.withValues(alpha: 0.78),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Text(
-                  AppLocalizations.of(context)!.chapterCommentsReasoning,
-                  style: textStyle?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                if (collapsed) ...[
-                  const SizedBox(width: AppSpacing.xs),
-                  Icon(
-                    expanded ? AppGlyph.collapse : AppGlyph.expand,
-                    size: 16,
-                    color: cs.onSurfaceVariant.withValues(alpha: 0.78),
-                  ),
-                ],
-              ],
-            ),
-            if (expanded) ...[
-              const SizedBox(height: 6),
-              Text(reasoning, style: textStyle),
-            ],
-          ],
         ),
       ),
     );

@@ -1,4 +1,4 @@
-import '../api/ai_api.dart';
+import '../api/ai_settings.dart';
 import '../l10n/app_localizations.dart';
 import '../models/reader_settings.dart';
 import '../utils/app_platform.dart';

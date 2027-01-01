@@ -16,6 +16,7 @@ import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';
 import '../utils/network_error.dart';
 import '../utils/toast.dart';
+import '../widgets/ai_reasoning_box.dart';
 import '../widgets/app_back_button.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/setting_search_target.dart';
@@ -23,6 +24,7 @@ import '../widgets/setting_search_target.dart';
 part 'ai_config/ai_config_bubbles.dart';
 part 'ai_config/ai_config_models.dart';
 part 'ai_config/ai_config_provider_dialogs.dart';
+part 'ai_config/ai_config_provider_editor.dart';
 
 class AiConfigPage extends StatefulWidget {
   const AiConfigPage({super.key});

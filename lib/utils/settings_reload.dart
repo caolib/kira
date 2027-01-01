@@ -4,7 +4,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:system_fonts/system_fonts.dart';
 
-import '../api/ai_api.dart';
+import '../api/ai_settings.dart';
 import '../backup/backup_category.dart';
 import '../backup/backup_error.dart';
 import '../models/user_manager.dart';

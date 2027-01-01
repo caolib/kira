@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../api/ai_api.dart';
+import '../api/ai_settings.dart';
 import '../l10n/app_localizations.dart';
 import '../models/user_manager.dart';
 import '../theme/app_glyph.dart';
@@ -104,6 +104,45 @@ class _CommentSettingsPanelState extends State<CommentSettingsPanel> {
     _commentInitialPages = widget.commentInitialPages;
   }
 
+  Widget _buildPresetFields(
+    AppLocalizations l10n,
+    TextEditingController nameCtrl,
+    TextEditingController promptCtrl,
+  ) {
+    return SizedBox(
+      width: 520,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: InputDecoration(
+                labelText: l10n.commentSettingsNameLabel,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            SizedBox(
+              height: 220,
+              child: TextField(
+                controller: promptCtrl,
+                minLines: 6,
+                maxLines: 8,
+                textAlignVertical: TextAlignVertical.top,
+                decoration: InputDecoration(
+                  labelText: l10n.commentSettingsPromptLabel,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _editPreset(
     BuildContext context, {
     required PromptPreset preset,
@@ -122,38 +161,7 @@ class _CommentSettingsPanelState extends State<CommentSettingsPanel> {
               : l10n.commentSettingsEditPromptTitle,
         ),
         scrollable: true,
-        content: SizedBox(
-          width: 520,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: InputDecoration(
-                    labelText: l10n.commentSettingsNameLabel,
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                SizedBox(
-                  height: 220,
-                  child: TextField(
-                    controller: promptCtrl,
-                    minLines: 6,
-                    maxLines: 8,
-                    textAlignVertical: TextAlignVertical.top,
-                    decoration: InputDecoration(
-                      labelText: l10n.commentSettingsPromptLabel,
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+        content: _buildPresetFields(l10n, nameCtrl, promptCtrl),
         actions: [
           if (!isBuiltIn)
             TextButton(
@@ -212,38 +220,7 @@ class _CommentSettingsPanelState extends State<CommentSettingsPanel> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.commentSettingsAddPromptTitle),
-        content: SizedBox(
-          width: 520,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: InputDecoration(
-                    labelText: l10n.commentSettingsNameLabel,
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                SizedBox(
-                  height: 220,
-                  child: TextField(
-                    controller: promptCtrl,
-                    minLines: 6,
-                    maxLines: 8,
-                    textAlignVertical: TextAlignVertical.top,
-                    decoration: InputDecoration(
-                      labelText: l10n.commentSettingsPromptLabel,
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+        content: _buildPresetFields(l10n, nameCtrl, promptCtrl),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),

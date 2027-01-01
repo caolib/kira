@@ -1,4 +1,4 @@
-part of '../ai_api.dart';
+part of '../ai_settings.dart';
 
 extension _AiSettingsProviders on AiSettings {
   AiProviderConfig _defaultZhipuProvider({
@@ -43,18 +43,11 @@ extension _AiSettingsProviders on AiSettings {
     SharedPreferences sp, {
     bool persistMigrations = true,
   }) async {
-    final raw = sp.getString(AiSettings._keyProviders);
-    var providers = <AiProviderConfig>[];
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        providers = (jsonDecode(raw) as List)
-            .map((e) => AiProviderConfig.fromJson(e as Map<String, dynamic>))
-            .where((p) => p.id.trim().isNotEmpty)
-            .toList();
-      } catch (_) {
-        providers = [];
-      }
-    }
+    final stored = _readAiRecords(
+      sp.get(AiSettings._keyProviders),
+      AiProviderConfig.fromJson,
+    );
+    final providers = stored.items;
 
     final legacyProvider = _defaultZhipuProvider(
       apiKey: _apiKey,
@@ -74,9 +67,10 @@ extension _AiSettingsProviders on AiSettings {
       providers[zhipuIndex] = providers[zhipuIndex].copyWith(isBuiltIn: true);
     }
     _providers = providers;
-    _activeProviderId =
-        sp.getString(AiSettings._keyActiveProvider) ??
-        AiSettings.builtInZhipuProviderId;
+    final active = sp.get(AiSettings._keyActiveProvider);
+    _activeProviderId = active is String
+        ? active
+        : AiSettings.builtInZhipuProviderId;
     if (_providers.every((p) => p.id != _activeProviderId)) {
       _activeProviderId = _providers.first.id;
     }
@@ -89,7 +83,9 @@ extension _AiSettingsProviders on AiSettings {
           _providers.first.id;
     }
     _syncActiveProviderFields();
-    if (persistMigrations) await _saveProviders(sp);
+    if (persistMigrations && !stored.damaged && active is String?) {
+      await _saveProviders(sp);
+    }
   }
 
   void _syncActiveProviderFields() {
