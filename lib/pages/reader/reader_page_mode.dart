@@ -1,6 +1,25 @@
 part of '../reader_page.dart';
 
 extension _ReaderPageMode on _ReaderPageState {
+  String? _prevUuidForPageTurn(String? prevUuid) {
+    final l10n = AppLocalizations.of(context)!;
+    if (prevUuid == null) {
+      showToast(context, l10n.readerNoPreviousChapter);
+      return null;
+    }
+    if (_loadingPrevChainChapter) {
+      showToast(context, l10n.readerLoadingPrevChapter);
+      return null;
+    }
+    return prevUuid;
+  }
+
+  bool _notifyIfLoadingNextChapter() {
+    if (!_loadingNextChainChapter) return false;
+    showToast(context, AppLocalizations.of(context)!.readerLoadingNextChapter);
+    return true;
+  }
+
   Future<void> _prevPage() async {
     final detail = _detail;
     if (detail == null) return;
@@ -20,16 +39,8 @@ extension _ReaderPageMode on _ReaderPageState {
       _saveReadingHistory();
       return turn;
     }
-    final prevUuid = detail.prev;
-    final l10n = AppLocalizations.of(context)!;
-    if (prevUuid == null) {
-      showToast(context, l10n.readerNoPreviousChapter);
-      return;
-    }
-    if (_loadingPrevChainChapter) {
-      showToast(context, l10n.readerLoadingPrevChapter);
-      return;
-    }
+    final prevUuid = _prevUuidForPageTurn(detail.prev);
+    if (prevUuid == null) return;
     final generation = _chainGeneration;
     final prepended = await _prependPrevChapterToChain();
     if (!mounted ||
@@ -107,13 +118,7 @@ extension _ReaderPageMode on _ReaderPageState {
       // 最后一话：末尾空白页统一触发返回目录。
       return _jumpPageControllerTo(_chainImageCount);
     }
-    if (_loadingNextChainChapter) {
-      showToast(
-        context,
-        AppLocalizations.of(context)!.readerLoadingNextChapter,
-      );
-      return;
-    }
+    if (_notifyIfLoadingNextChapter()) return;
     final appended = await _appendNextChapterToChain();
     if (!mounted ||
         !appended ||
@@ -200,6 +205,63 @@ extension _ReaderPageMode on _ReaderPageState {
     );
   }
 
+  /// 使用当前 PageView 构建时的分组和末尾空白页索引，不重新按最新设置推算。
+  void _onPageViewChanged(
+    int index, {
+    required int? endBlankIndex,
+    DoublePageLayout? spreadLayout,
+  }) {
+    // 末尾空白页：返回目录
+    if (index == endBlankIndex) {
+      if (!_autoAdvancingChapter) {
+        _autoAdvancingChapter = true;
+        _exitToCatalog();
+      }
+      return;
+    }
+    final pages = spreadLayout?.pagesInSpread(index);
+    final DoublePageAnchor anchor;
+    if (pages == null) {
+      final (ci, li) = _resolveChainImage(index);
+      anchor = (chapterIndex: ci, imageIndex: li);
+    } else {
+      if (pages.isEmpty) return;
+      anchor = pages.first;
+    }
+    final chapterChanged = _syncActiveChapterFromGlobal(anchor.chapterIndex);
+    _setState(() {
+      // 页码沿用「跨页首页」，书签、历史、底部进度条口径保持一致。
+      _currentPage = anchor.imageIndex + 1;
+      // 跳页（滑块等）后当前页未放大，恢复翻页手势。
+      _pageImageZoomed = false;
+      if (!_isDraggingSlider) {
+        _showToolbar = false;
+        _systemUi.setToolbarVisible(false);
+      }
+    });
+    _saveReadingHistory();
+    // 双页模式即使只有一张图，也按跨页首页前后各三张预加载。
+    _preloadChainImages(
+      anchor.chapterIndex,
+      anchor.imageIndex,
+      range: spreadLayout == null ? 2 : 3,
+    );
+    // 接近链尾且有下一话：预加载下一话到链中，翻页时即可无缝衔接。
+    final tail = pages?.last ?? anchor;
+    if (tail.chapterIndex == _chain.length - 1 &&
+        tail.imageIndex >= _chain.last.contents.length - 2 &&
+        _chain.last.next != null &&
+        !_loadingNextChainChapter) {
+      _appendNextChapterToChain();
+    }
+    if (chapterChanged) {
+      _preloadComments();
+    }
+    // 停在链首话第一页且还有上一话：预拼接上一话，让索引 0 之前有
+    // 真实页面，拖动即可回翻（否则 PageView 无前页，拖动无响应）。
+    _maybePrependPrevForPageMode();
+  }
+
   Widget _buildPageMode() {
     // 双页阅读是另一套「按跨页分页」的构建逻辑，与单页路径互不影响。
     if (_isDoublePageMode) return _buildDoublePageSpreadMode();
@@ -231,42 +293,10 @@ extension _ReaderPageMode on _ReaderPageState {
             ? const NeverScrollableScrollPhysics()
             : null,
         itemCount: itemCount,
-        onPageChanged: (index) {
-          // 末尾空白页：返回目录
-          if (hasEndBlank && index == totalChapters) {
-            if (!_autoAdvancingChapter) {
-              _autoAdvancingChapter = true;
-              _exitToCatalog();
-            }
-            return;
-          }
-          final (ci, li) = _resolveChainImage(index);
-          final chapterChanged = _syncActiveChapterFromGlobal(ci);
-          _setState(() {
-            _currentPage = li + 1;
-            // 跳页（滑块等）后当前页未放大，恢复翻页手势。
-            _pageImageZoomed = false;
-            if (!_isDraggingSlider) {
-              _showToolbar = false;
-              _systemUi.setToolbarVisible(false);
-            }
-          });
-          _saveReadingHistory();
-          _preloadChainImages(ci, li);
-          // 接近链尾且有下一话：预加载下一话到链中，翻页时即可无缝衔接
-          if (ci == _chain.length - 1 &&
-              li >= _chain.last.contents.length - 2 &&
-              _chain.last.next != null &&
-              !_loadingNextChainChapter) {
-            _appendNextChapterToChain();
-          }
-          if (chapterChanged) {
-            _preloadComments();
-          }
-          // 停在链首话第一页且还有上一话：预拼接上一话，让索引 0 之前有
-          // 真实页面，拖动即可回翻（否则 PageView 无前页，拖动无响应）。
-          _maybePrependPrevForPageMode();
-        },
+        onPageChanged: (index) => _onPageViewChanged(
+          index,
+          endBlankIndex: hasEndBlank ? totalChapters : null,
+        ),
         itemBuilder: (_, i) {
           // 末尾空白页
           if (hasEndBlank && i == totalChapters) {

@@ -6,45 +6,6 @@ final _chapterActionButtonStyle = ReaderChrome.outlinedActionStyle;
 /// Shared primary button style for "next chapter" actions.
 final _chapterPrimaryButtonStyle = ReaderChrome.filledActionStyle;
 
-/// Action buttons shown in chapter dividers: catalog and comments.
-class _ChapterDividerActions extends StatelessWidget {
-  final int commentCount;
-  final VoidCallback onCatalog;
-  final VoidCallback onComments;
-
-  const _ChapterDividerActions({
-    required this.commentCount,
-    required this.onCatalog,
-    required this.onComments,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return Wrap(
-      alignment: WrapAlignment.center,
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        OutlinedButton.icon(
-          onPressed: onCatalog,
-          icon: const Icon(AppGlyph.listItems),
-          label: Text(l10n.chapterCommentsCatalog),
-          style: _chapterActionButtonStyle,
-        ),
-        OutlinedButton.icon(
-          onPressed: onComments,
-          icon: const Icon(AppGlyph.comments),
-          label: Text(
-            commentCount > 0 ? '$commentCount' : l10n.chapterCommentsComment,
-          ),
-          style: _chapterActionButtonStyle,
-        ),
-      ],
-    );
-  }
-}
-
 /// 连续阅读中章间「目录/评论条」在竖向滚动模式下的紧凑高度。
 /// 最后一话的「加载下一话」位置同样渲染本条（仅按钮行），
 /// 追加下一话完成替换时内容不变，不会产生跳动。
@@ -68,7 +29,8 @@ class _ChapterDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final actions = _ChapterDividerActions(
+    final actions = _ChapterActions(
+      hasNext: false,
       commentCount: commentCount,
       onCatalog: onCatalog,
       onComments: onComments,
@@ -223,15 +185,15 @@ class _PrevChapterHead extends StatelessWidget {
   }
 }
 
-/// End-of-chapter action row: catalog, comments, and optional next chapter.
-class _ChapterEndActionsRow extends StatelessWidget {
+/// 章间分隔条与章末共用；仅章末按需显示「下一话」。
+class _ChapterActions extends StatelessWidget {
   final bool hasNext;
   final int commentCount;
   final VoidCallback onCatalog;
   final VoidCallback onComments;
   final VoidCallback? onNextChapter;
 
-  const _ChapterEndActionsRow({
+  const _ChapterActions({
     required this.hasNext,
     required this.commentCount,
     required this.onCatalog,
@@ -244,8 +206,8 @@ class _ChapterEndActionsRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     return Wrap(
       alignment: WrapAlignment.center,
-      spacing: 8,
-      runSpacing: 8,
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
       children: [
         OutlinedButton.icon(
           onPressed: onCatalog,
@@ -302,7 +264,7 @@ class _PageModeEndActions extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _ChapterEndActionsRow(
+                _ChapterActions(
                   hasNext: hasNext,
                   commentCount: commentCount,
                   onCatalog: onCatalog,
@@ -373,7 +335,7 @@ class _NextChapterTail extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
-          _ChapterEndActionsRow(
+          _ChapterActions(
             hasNext: hasNext,
             commentCount: commentCount,
             onCatalog: onCatalog,

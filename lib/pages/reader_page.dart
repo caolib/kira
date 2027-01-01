@@ -62,6 +62,7 @@ import '../widgets/settings_section.dart';
 import 'chapter_comment_display.dart';
 import 'chapter_comments_sheet.dart';
 import 'reader/chain_scroll_layout.dart';
+import 'reader/reader_image_preload.dart';
 import 'reader/reader_image_viewer.dart';
 import 'reader/reader_long_press_zoom.dart';
 import 'reader/reader_settings_controls.dart';

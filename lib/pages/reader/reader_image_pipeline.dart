@@ -19,45 +19,34 @@ extension _ReaderImagePipeline on _ReaderPageState {
   // ── 图片预加载 ──
 
   void _preloadImages(int centerIndex, {int range = 2}) {
-    if (_detail == null || _detail!.isDownloaded) return;
-    final count = _detail!.contents.length;
-    for (int offset = -range; offset <= range; offset++) {
-      final i = centerIndex + offset;
-      if (i < 0 || i >= count) continue;
-      precacheImage(
-        CachedNetworkImageProvider(
-          _detail!.contents[i],
-          cacheManager: _readerImageCacheManager,
-        ),
-        context,
-        onError: (_, _) {},
-      );
-    }
+    final detail = _detail;
+    if (detail == null) return;
+    _precacheImages(
+      readerImagePreloadSources(
+        [detail],
+        chapterIndex: 0,
+        localIndex: centerIndex,
+        range: range,
+      ),
+    );
   }
 
-  /// 连续阅读预加载：以 (章节索引, 章节内索引) 为中心，预加载相邻图片（跨章）。
   void _preloadChainImages(int chapterIndex, int localIndex, {int range = 2}) {
-    if (_chain.isEmpty) return;
-    final chapter = _chain[chapterIndex.clamp(0, _chain.length - 1)];
-    if (chapter.isDownloaded) return;
-    for (int offset = -range; offset <= range; offset++) {
-      var ci = chapterIndex;
-      var li = localIndex + offset;
-      // 处理跨章回溯/前进
-      while (li < 0 && ci > 0) {
-        ci--;
-        li += _chain[ci].contents.length;
-      }
-      while (li >= _chain[ci].contents.length && ci < _chain.length - 1) {
-        li -= _chain[ci].contents.length;
-        ci++;
-      }
-      if (li < 0 || li >= _chain[ci].contents.length) continue;
-      final chap = _chain[ci];
-      if (chap.isDownloaded) continue;
+    _precacheImages(
+      readerImagePreloadSources(
+        _chain,
+        chapterIndex: chapterIndex,
+        localIndex: localIndex,
+        range: range,
+      ),
+    );
+  }
+
+  void _precacheImages(Iterable<String> sources) {
+    for (final source in sources) {
       precacheImage(
         CachedNetworkImageProvider(
-          chap.contents[li],
+          source,
           cacheManager: _readerImageCacheManager,
         ),
         context,
@@ -369,6 +358,48 @@ extension _ReaderImagePipeline on _ReaderPageState {
         ? _estimatedPlaceholderWidth(imageSource)
         : null;
 
+    Widget buildImageError(String message, {bool retrying = false}) {
+      final local = chapter.isDownloaded;
+      final l10n = AppLocalizations.of(context)!;
+      return Container(
+        width: estimatedPlaceholderW,
+        height: estimatedPlaceholderH ?? 400,
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.3),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(AppGlyph.brokenCover, color: cs.onSurfaceVariant, size: 48),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                message,
+                textAlign: local ? null : TextAlign.center,
+                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+              ),
+              if (!retrying) ...[
+                const SizedBox(height: AppSpacing.md),
+                if (!local) ...[
+                  FilledButton.tonalIcon(
+                    onPressed: () => _retryImage(chapter, localIndex, key),
+                    icon: const Icon(AppGlyph.refresh, size: 18),
+                    label: Text(l10n.readerReloadImage),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+                FilledButton.tonalIcon(
+                  onPressed: () => _copyImageUrl(chapter, localIndex),
+                  icon: const Icon(AppGlyph.copyText, size: 18),
+                  label: Text(
+                    local ? l10n.readerCopyImagePath : l10n.readerCopyImageUrl,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
     Widget image;
 
     if (chapter.isDownloaded) {
@@ -413,35 +444,8 @@ extension _ReaderImagePipeline on _ReaderPageState {
           }
           return child;
         },
-        errorBuilder: (_, _, _) => Container(
-          width: estimatedPlaceholderW,
-          height: estimatedPlaceholderH ?? 400,
-          color: cs.surfaceContainerHighest.withValues(alpha: 0.3),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  AppGlyph.brokenCover,
-                  color: cs.onSurfaceVariant,
-                  size: 48,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  AppLocalizations.of(context)!.readerLocalImageMissing,
-                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                FilledButton.tonalIcon(
-                  onPressed: () => _copyImageUrl(chapter, localIndex),
-                  icon: const Icon(AppGlyph.copyText, size: 18),
-                  label: Text(
-                    AppLocalizations.of(context)!.readerCopyImagePath,
-                  ),
-                ),
-              ],
-            ),
-          ),
+        errorBuilder: (_, _, _) => buildImageError(
+          AppLocalizations.of(context)!.readerLocalImageMissing,
         ),
       );
     } else {
@@ -507,54 +511,15 @@ extension _ReaderImagePipeline on _ReaderPageState {
             _scheduleImageRetry(key);
           }
           final pageLabel = '${chapter.name} · ${localIndex + 1}';
+          final l10n = AppLocalizations.of(context)!;
           final failedLabel =
-              '${AppLocalizations.of(context)!.loadingFailed}：'
-              '${NetworkError.message(error)}\n$pageLabel';
+              '${l10n.loadingFailed}：${NetworkError.message(error)}\n$pageLabel';
 
-          return Container(
-            width: estimatedPlaceholderW,
-            height: estimatedPlaceholderH ?? 400,
-            color: cs.surfaceContainerHighest.withValues(alpha: 0.3),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    AppGlyph.brokenCover,
-                    color: cs.onSurfaceVariant,
-                    size: 48,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    canAutoRetry
-                        ? AppLocalizations.of(
-                            context,
-                          )!.readerImageRetrying(attempts + 1, retryLimit)
-                        : failedLabel,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
-                  ),
-                  if (!canAutoRetry) ...[
-                    const SizedBox(height: AppSpacing.md),
-                    FilledButton.tonalIcon(
-                      onPressed: () => _retryImage(chapter, localIndex, key),
-                      icon: const Icon(AppGlyph.refresh, size: 18),
-                      label: Text(
-                        AppLocalizations.of(context)!.readerReloadImage,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    FilledButton.tonalIcon(
-                      onPressed: () => _copyImageUrl(chapter, localIndex),
-                      icon: const Icon(AppGlyph.copyText, size: 18),
-                      label: Text(
-                        AppLocalizations.of(context)!.readerCopyImageUrl,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+          return buildImageError(
+            canAutoRetry
+                ? l10n.readerImageRetrying(attempts + 1, retryLimit)
+                : failedLabel,
+            retrying: canAutoRetry,
           );
         },
       );
