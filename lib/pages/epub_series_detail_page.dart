@@ -35,6 +35,9 @@ import 'comic_detail_page.dart' show ChapterCard, comicDetailUsesTwoPane;
 import 'epub_library/epub_book_actions.dart';
 import 'epub_library/epub_group_actions.dart';
 
+part 'epub_series_detail/epub_series_info.dart';
+part 'epub_series_detail/epub_series_toolbar.dart';
+
 enum _EpubGroupAction { rename, reorder }
 
 /// EPUB 作品详情：按卷展示，阅读和删除仍以各自的原始文件 ID 为准。
@@ -301,6 +304,17 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
     showToast(context, epubErrorMessage(error, l10n: l10n), isError: true);
   }
 
+  void _selectDescription(String id) => setState(() => _descriptionBookId = id);
+
+  void _startSelection() => setState(() => _manageVolumes = true);
+
+  void _setAllSelected(List<EpubBook> books, bool selected) {
+    setState(() {
+      _selectedBookIds.clear();
+      if (selected) _selectedBookIds.addAll(books.map((book) => book.id));
+    });
+  }
+
   void _toggleBook(String id) {
     if (_busy || _opening) return;
     setState(() {
@@ -329,169 +343,46 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final state = ref.watch(epubBookGroupsProvider);
-    if (_lookupBookId == null) return _missingBook(l10n);
-    if (state.isLoading) {
-      return Scaffold(
-        appBar: AppBar(
-          leading: AppBackButton.implied(context),
-          title: Text(l10n.epubLibraryTitle),
-        ),
-        body: const Center(child: AppLoadingIndicator()),
-      );
-    }
-    if (state.error case final error?) {
-      return Scaffold(
-        appBar: AppBar(
-          leading: AppBackButton.implied(context),
-          title: Text(l10n.epubLibraryTitle),
-        ),
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: ErrorRetryView(
-              icon: AppGlyph.errorOutline,
-              message: epubErrorMessage(error, l10n: l10n),
-              onRetry: () => ref.invalidate(epubBookGroupsProvider),
-            ),
-          ),
-        ),
-      );
-    }
-    final group = _groupFor(state.asData?.value);
-    return group == null ? _missingBook(l10n) : _detail(group, l10n);
-  }
-
-  Widget _missingBook(AppLocalizations l10n) => Scaffold(
-    appBar: AppBar(
-      leading: AppBackButton.implied(context),
-      title: Text(l10n.epubLibraryTitle),
-    ),
-    body: SafeArea(
-      child: NovelEmptyView(
-        message: l10n.epubErrorNotFound,
-        action: FilledButton.tonal(
-          onPressed: () => context.goNamed(
-            AppRoutes.bookshelf,
-            queryParameters: {'type': 'local'},
-          ),
-          child: Text(l10n.epubLibraryTitle),
-        ),
+    Widget libraryPage(Widget body) => Scaffold(
+      appBar: AppBar(
+        leading: AppBackButton.implied(context),
+        title: Text(l10n.epubLibraryTitle),
       ),
-    ),
-  );
-
-  Widget _infoSection({
-    required String title,
-    required IconData icon,
-    required Widget child,
-    Widget? trailing,
-    bool showHeader = true,
-  }) {
-    final tt = Theme.of(context).textTheme;
-    return SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.md,
-          AppSpacing.lg,
-          0,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (showHeader) ...[
-              SectionHeader(
-                title: title,
-                icon: icon,
-                titleStyle: tt.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-                trailing: trailing,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-            ],
-            child,
-          ],
-        ),
-      ),
+      body: body,
     );
-  }
 
-  Widget _descriptionSource(
-    EpubBook book,
-    List<EpubBook> descriptions,
-    EpubBookGroup group,
-    AppLocalizations l10n,
-  ) {
-    final theme = Theme.of(context);
-    final label = epubVolumeLabel(book, group, l10n);
-    final style = AppTypography.meta(
-      theme.textTheme,
-    )?.copyWith(color: theme.colorScheme.onSurfaceVariant);
-    if (descriptions.length == 1) {
-      return Flexible(
-        flex: 2,
-        child: Semantics(
-          label: l10n.epubVolumeDescription(label),
-          excludeSemantics: true,
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: style,
-          ),
-        ),
-      );
-    }
-    return Flexible(
-      flex: 2,
-      child: PopupMenuButton<String>(
-        tooltip: l10n.epubSelectDescriptionVolume,
-        initialValue: book.id,
-        position: PopupMenuPosition.under,
-        onSelected: (id) => setState(() => _descriptionBookId = id),
-        itemBuilder: (_) => [
-          for (final entry in descriptions)
-            PopupMenuItem<String>(
-              key: ValueKey('epub-description-option-${entry.id}'),
-              value: entry.id,
-              child: Semantics(
-                checked: entry.id == book.id,
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(entry.id == book.id ? AppGlyph.check : null),
-                  title: Text(
-                    epubVolumeLabel(entry, group, l10n),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
+    if (_lookupBookId != null) {
+      if (state.isLoading) {
+        return libraryPage(const Center(child: AppLoadingIndicator()));
+      }
+      if (state.error case final error?) {
+        return libraryPage(
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: ErrorRetryView(
+                icon: AppGlyph.errorOutline,
+                message: epubErrorMessage(error, l10n: l10n),
+                onRetry: () => ref.invalidate(epubBookGroupsProvider),
               ),
             ),
-        ],
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: style,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Icon(
-                  AppGlyph.expand,
-                  size: AppIconSize.sm,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ],
+          ),
+        );
+      }
+      if (_groupFor(state.asData?.value) case final group?) {
+        return _detail(group, l10n);
+      }
+    }
+    return libraryPage(
+      SafeArea(
+        child: NovelEmptyView(
+          message: l10n.epubErrorNotFound,
+          action: FilledButton.tonal(
+            onPressed: () => context.goNamed(
+              AppRoutes.bookshelf,
+              queryParameters: {'type': 'local'},
             ),
+            child: Text(l10n.epubLibraryTitle),
           ),
         ),
       ),
@@ -506,69 +397,108 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
     return percent == null ? l10n.epubRead : l10n.epubReadingProgress(percent);
   }
 
+  Widget? _resumeButton(
+    EpubBook? book,
+    NovelReadingProgress? progress,
+    AppLocalizations l10n,
+  ) {
+    if (book == null || progress == null) return null;
+    // 管理模式只隐藏按钮，仍订阅最近卷的章节索引并按段落锚点解析。
+    final detail = ref.watch(epubHistoryIndexProvider(book.id)).value;
+    final chapter = detail == null
+        ? progress.chapterName
+        : epubChapterName(
+            detail,
+            entryIndex: progress.entryIndex,
+            paragraphIndex: progress.paragraphIndex,
+          );
+    final location = novelHistoryLocation(
+      bookName: book.title,
+      volumeName: book.title,
+      chapterName: chapter,
+    );
+    if (_manageVolumes) return null;
+    return LocalNovelResumeButton(
+      heroTag: 'epub_series_continue_reading',
+      locationName: location.isEmpty ? l10n.novelContinueReading : location,
+      progress: progress,
+      onPressed: () => unawaited(_openBook(book)),
+    );
+  }
+
   Widget _detail(EpubBookGroup group, AppLocalizations l10n) {
     final books = group.books;
     final booksById = {for (final book in books) book.id: book};
     final source = ref.watch(epubReaderSourceProvider);
     final enabled = !_busy && !_opening;
-    final selectedBooks = books
-        .where((book) => _selectedBookIds.contains(book.id))
-        .toList();
-    final allSelected =
-        books.isNotEmpty && selectedBooks.length == books.length;
-    EpubBook? latest;
+    EpubBook? resumeBook;
     NovelReadingProgress? latestProgress;
     for (final book in books) {
       final progress = _progressByBook[book.id];
       if (progress != null &&
           (latestProgress == null ||
               progress.updatedAt.isAfter(latestProgress.updatedAt))) {
-        latest = book;
+        resumeBook = book;
         latestProgress = progress;
       }
     }
-    final byline = epubGroupAuthor(group);
-    final descriptions = books
-        .where((book) => book.description?.trim().isNotEmpty == true)
-        .toList();
-    final descriptionBook =
-        descriptions
-            .where((book) => book.id == _descriptionBookId)
-            .firstOrNull ??
-        descriptions.firstOrNull;
-    final publishers = books
-        .map((book) => book.publisher?.trim())
-        .nonNulls
-        .where((publisher) => publisher.isNotEmpty)
-        .toSet();
-    final resumeBook = latest;
-    var resumeLocation = l10n.novelContinueReading;
-    if (resumeBook != null && latestProgress != null) {
-      final detail = ref.watch(epubHistoryIndexProvider(resumeBook.id)).value;
-      final chapter = detail == null
-          ? latestProgress.chapterName
-          : epubChapterName(
-              detail,
-              entryIndex: latestProgress.entryIndex,
-              paragraphIndex: latestProgress.paragraphIndex,
-            );
-      final location = novelHistoryLocation(
-        bookName: resumeBook.title,
-        volumeName: resumeBook.title,
-        chapterName: chapter,
-      );
-      if (location.isNotEmpty) resumeLocation = location;
-    }
-    final theme = Theme.of(context);
-    final resume =
-        !_manageVolumes && resumeBook != null && latestProgress != null
-        ? LocalNovelResumeButton(
-            heroTag: 'epub_series_continue_reading',
-            locationName: resumeLocation,
-            progress: latestProgress,
-            onPressed: () => unawaited(_openBook(resumeBook)),
-          )
-        : null;
+    final resume = _resumeButton(resumeBook, latestProgress, l10n);
+
+    final appBar = _detailAppBar(group, l10n);
+    final infoSlivers = _infoSlivers(group, l10n);
+    final catalog = NovelVolumeCatalog(
+      key: ValueKey('epub-volume-catalog-${group.key}'),
+      groupLabel: l10n.historyModeLocal,
+      volumes: [
+        for (final book in books)
+          NovelVolumeCatalogItem(
+            id: book.id,
+            name: epubVolumeLabel(book, group, l10n),
+            subtitle: _volumeProgressLabel(book.id, l10n),
+            isRead: _progressByBook[book.id] != null,
+            isSelected: _selectedBookIds.contains(book.id),
+          ),
+      ],
+      loadDetail: (id) => source.loadVolumeDetail(id, EpubLibrary.volumeId),
+      loadImageBytes: (id, url) =>
+          source.loadImageBytes(id, EpubLibrary.volumeId, url),
+      errorMessage: (error) => epubErrorMessage(error, l10n: l10n),
+      onChapterTap: (id, target, resume) =>
+          unawaited(_openBook(booksById[id]!, target: target, resume: resume)),
+      lastReadVolumeId: resumeBook?.id,
+      lastReadProgress: latestProgress,
+      locateRevision: _progressRequest,
+      selectionMode: _manageVolumes,
+      enabled: enabled,
+      onVolumeTap: _manageVolumes ? _toggleBook : null,
+      onVolumeLongPress: _selectBook,
+      // 留出滚动空间，使末行卷卡可以滚到续读按钮上方。
+      bottomPadding: resume == null ? AppSpacing.xxl : 80,
+      gridItemBuilder: (_, item) {
+        final book = booksById[item.id]!;
+        return ChapterCard(
+          key: ValueKey(book.id),
+          name: item.name,
+          subtitle: item.subtitle,
+          isSelected: item.isSelected,
+          isLastRead: resumeBook?.id == book.id,
+          isRead: item.isRead,
+          isDownloaded: item.isDownloaded,
+          onTap: !enabled
+              ? null
+              : () {
+                  if (_manageVolumes) {
+                    _toggleBook(book.id);
+                  } else {
+                    unawaited(_openBook(book));
+                  }
+                },
+          onLongPress: !enabled || _manageVolumes
+              ? null
+              : () => _selectBook(book.id),
+        );
+      },
+    );
 
     return PopScope<Object?>(
       canPop: !_manageVolumes,
@@ -576,351 +506,18 @@ class _EpubSeriesDetailState extends ConsumerState<EpubSeriesDetailPage> {
         if (!didPop && _manageVolumes && !_busy) _clearSelection();
       },
       child: Scaffold(
-        appBar: AppBar(
-          leading: AppBackButton.implied(context),
-          title: Text(
-            _manageVolumes
-                ? l10n.selectedCount(selectedBooks.length, l10n.novelVolumeUnit)
-                : group.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          actions: [
-            if (!_manageVolumes) ...[
-              _EpubBookmarkButton(books: books, enabled: !_busy),
-              IconButton(
-                tooltip: l10n.novelManageVolumes,
-                onPressed: _busy
-                    ? null
-                    : () => setState(() => _manageVolumes = true),
-                icon: const Icon(AppGlyph.checklist),
-              ),
-              PopupMenuButton<_EpubGroupAction>(
-                icon: const Icon(AppGlyph.moreHorizRounded),
-                tooltip: l10n.moreButton,
-                enabled: !_busy,
-                onSelected: (action) => unawaited(_editGroup(group, action)),
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: _EpubGroupAction.rename,
-                    child: Text(l10n.epubRenameGroup),
-                  ),
-                  if (books.length > 1)
-                    PopupMenuItem(
-                      value: _EpubGroupAction.reorder,
-                      child: Text(l10n.epubReorderVolumes),
-                    ),
-                ],
-              ),
-            ] else ...[
-              IconButton(
-                tooltip: allSelected
-                    ? l10n.downloadQueueDeselectAll
-                    : l10n.selectAll,
-                onPressed: _busy
-                    ? null
-                    : () => setState(() {
-                        _selectedBookIds.clear();
-                        if (!allSelected) {
-                          _selectedBookIds.addAll(books.map((book) => book.id));
-                        }
-                      }),
-                icon: Icon(
-                  allSelected ? AppGlyph.deselect : AppGlyph.selectAll,
-                ),
-              ),
-              IconButton(
-                tooltip: l10n.epubDetachVolumes,
-                onPressed:
-                    _busy ||
-                        selectedBooks.isEmpty ||
-                        (books.length < 2 && !group.isManual)
-                    ? null
-                    : () => unawaited(_detachSelected(group)),
-                icon: const Icon(AppGlyph.callSplitOutlined),
-              ),
-              IconButton(
-                tooltip: l10n.deleteButton,
-                color: InkTheme.maybeOf(context)?.danger,
-                onPressed: _busy || selectedBooks.isEmpty
-                    ? null
-                    : () => unawaited(_deleteSelected(group)),
-                icon: const Icon(AppGlyph.delete),
-              ),
-              IconButton(
-                tooltip: l10n.cancelButton,
-                onPressed: _busy ? null : _clearSelection,
-                icon: const Icon(AppGlyph.close),
-              ),
-            ],
-          ],
-        ),
+        appBar: appBar,
         body: SafeArea(
           top: false,
           child: LocalNovelDetailLayout(
-            infoSlivers: [
-              SliverToBoxAdapter(
-                child: LocalNovelDetailHeader(
-                  title: group.title,
-                  authors: byline
-                      .split('、')
-                      .map((name) => name.trim())
-                      .where((name) => name.isNotEmpty)
-                      .toList(),
-                  cover: EpubCover(bookId: books.first.id),
-                  metadataTags: [
-                    for (final publisher in publishers)
-                      Semantics(
-                        label: l10n.epubPublisher(publisher),
-                        excludeSemantics: true,
-                        child: Tooltip(
-                          message: l10n.epubPublisher(publisher),
-                          excludeFromSemantics: true,
-                          child: InfoChip(
-                            icon: AppGlyph.businessOutlined,
-                            label: publisher,
-                            color: theme.colorScheme.primaryContainer,
-                            textColor: theme.colorScheme.onPrimaryContainer,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (descriptionBook != null)
-                _infoSection(
-                  title: l10n.epubDescriptionTitle,
-                  icon: AppGlyph.subject,
-                  showHeader: books.length > 1,
-                  trailing: books.length == 1
-                      ? null
-                      : _descriptionSource(
-                          descriptionBook,
-                          descriptions,
-                          group,
-                          l10n,
-                        ),
-                  child: _EpubBookBrief(
-                    key: ValueKey('epub-description-${descriptionBook.id}'),
-                    text: descriptionBook.description!.trim(),
-                    autoExpanded: comicDetailUsesTwoPane(
-                      MediaQuery.sizeOf(context),
-                    ),
-                  ),
-                ),
-              const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.sm)),
-            ],
-            volumeSlivers: [
-              NovelVolumeCatalog(
-                key: ValueKey('epub-volume-catalog-${group.key}'),
-                groupLabel: l10n.historyModeLocal,
-                volumes: [
-                  for (final book in books)
-                    NovelVolumeCatalogItem(
-                      id: book.id,
-                      name: epubVolumeLabel(book, group, l10n),
-                      subtitle: _volumeProgressLabel(book.id, l10n),
-                      isRead: _progressByBook[book.id] != null,
-                      isSelected: _selectedBookIds.contains(book.id),
-                    ),
-                ],
-                loadDetail: (id) =>
-                    source.loadVolumeDetail(id, EpubLibrary.volumeId),
-                loadImageBytes: (id, url) =>
-                    source.loadImageBytes(id, EpubLibrary.volumeId, url),
-                errorMessage: (error) => epubErrorMessage(error, l10n: l10n),
-                onChapterTap: (id, target, resume) => unawaited(
-                  _openBook(booksById[id]!, target: target, resume: resume),
-                ),
-                lastReadVolumeId: resumeBook?.id,
-                lastReadProgress: latestProgress,
-                locateRevision: _progressRequest,
-                selectionMode: _manageVolumes,
-                enabled: enabled,
-                onVolumeTap: _manageVolumes ? _toggleBook : null,
-                onVolumeLongPress: _selectBook,
-                // 留出滚动空间，使末行卷卡可以滚到续读按钮上方。
-                bottomPadding: resume == null ? AppSpacing.xxl : 80,
-                gridItemBuilder: (_, item) {
-                  final book = booksById[item.id]!;
-                  return ChapterCard(
-                    key: ValueKey(book.id),
-                    name: item.name,
-                    subtitle: item.subtitle,
-                    isSelected: item.isSelected,
-                    isLastRead: resumeBook?.id == book.id,
-                    isRead: item.isRead,
-                    isDownloaded: item.isDownloaded,
-                    onTap: !enabled
-                        ? null
-                        : () {
-                            if (_manageVolumes) {
-                              _toggleBook(book.id);
-                            } else {
-                              unawaited(_openBook(book));
-                            }
-                          },
-                    onLongPress: !enabled || _manageVolumes
-                        ? null
-                        : () => _selectBook(book.id),
-                  );
-                },
-              ),
-            ],
+            infoSlivers: infoSlivers,
+            volumeSlivers: [catalog],
             resumeButton: resume,
           ),
         ),
       ),
     );
   }
-}
-
-class _EpubBookmarkButton extends ConsumerStatefulWidget {
-  const _EpubBookmarkButton({required this.books, required this.enabled});
-
-  final List<EpubBook> books;
-  final bool enabled;
-
-  @override
-  ConsumerState<_EpubBookmarkButton> createState() =>
-      _EpubBookmarkButtonState();
-}
-
-class _EpubBookmarkButtonState extends ConsumerState<_EpubBookmarkButton> {
-  late final NovelBookmarkStore _store = ref.read(novelBookmarkStoreProvider);
-  bool _loading = true;
-  bool _updating = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _store.addListener(_onChanged);
-    unawaited(_load());
-  }
-
-  @override
-  void dispose() {
-    _store.removeListener(_onChanged);
-    super.dispose();
-  }
-
-  void _onChanged() {
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _load() async {
-    try {
-      await _store.ensureLoaded();
-    } catch (error, stack) {
-      _warn(error, stack, 'bookmark_load');
-      if (mounted) {
-        showToast(context, novelErrorMessage(error), isError: true);
-      }
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _toggle() async {
-    if (_loading || _updating || !widget.enabled) return;
-    final l10n = AppLocalizations.of(context)!;
-    final books = List<EpubBook>.of(widget.books);
-    final ids = books.map((book) => book.id).toSet();
-    setState(() => _updating = true);
-    try {
-      await _store.ensureLoaded();
-      if (!mounted) return;
-      final removing = ids.any(_store.hasGroup);
-      if (removing) {
-        final count = _store.bookmarks
-            .where((bookmark) => ids.contains(bookmark.pathWord))
-            .length;
-        if (count > 0) {
-          final confirmed = await showDialog<bool>(
-            context: context,
-            builder: (dialogContext) => AlertDialog(
-              title: Text(l10n.bookmarkRemove),
-              content: Text(l10n.bookmarkRemoveGroupContent(count)),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: Text(l10n.cancelButton),
-                ),
-                FilledButton(
-                  style: InkTheme.maybeOf(dialogContext)?.dangerButtonStyle,
-                  onPressed: () => Navigator.pop(dialogContext, true),
-                  child: Text(l10n.deleteButton),
-                ),
-              ],
-            ),
-          );
-          if (confirmed != true || !mounted) return;
-        }
-        await _store.removeGroups(ids);
-      } else {
-        final book = books.first;
-        await _store.addGroup(pathWord: book.id, name: book.title);
-      }
-      if (!mounted || ids.any(_store.hasGroup) == removing) return;
-      showToast(context, removing ? l10n.bookmarkRemoved : l10n.bookmarkAdded);
-    } catch (error, stack) {
-      _warn(error, stack, 'bookmark_update');
-      if (mounted) {
-        showToast(
-          context,
-          l10n.bookmarksUpdateFailedDetail(novelErrorMessage(error)),
-          isError: true,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _updating = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final grouped = widget.books.any((book) => _store.hasGroup(book.id));
-    return IconButton(
-      key: const ValueKey('epub_series_bookmark'),
-      tooltip: grouped ? l10n.bookmarkRemove : l10n.bookmarkAdd,
-      icon: Icon(grouped ? AppGlyph.bookmarkAdded : AppGlyph.bookmarkAdd),
-      onPressed: _loading || _updating || !widget.enabled
-          ? null
-          : () => unawaited(_toggle()),
-    );
-  }
-}
-
-class _EpubBookBrief extends StatefulWidget {
-  const _EpubBookBrief({
-    super.key,
-    required this.text,
-    required this.autoExpanded,
-  });
-
-  final String text;
-  final bool autoExpanded;
-
-  @override
-  State<_EpubBookBrief> createState() => _EpubBookBriefState();
-}
-
-class _EpubBookBriefState extends State<_EpubBookBrief> {
-  bool _expanded = false;
-
-  @override
-  void didUpdateWidget(covariant _EpubBookBrief oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.text != widget.text) _expanded = false;
-  }
-
-  @override
-  Widget build(BuildContext context) => BookBrief(
-    text: widget.text,
-    expanded: _expanded || widget.autoExpanded,
-    onToggle: () => setState(() => _expanded = !_expanded),
-  );
 }
 
 void _warn(Object error, StackTrace stack, String action) {

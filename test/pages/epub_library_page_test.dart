@@ -460,6 +460,52 @@ void main() {
     expect(find.text('2 卷'), findsNothing);
   });
 
+  for (final covered in [false, true]) {
+    testWidgets('导入中${covered ? '打开其他弹层' : '切走书库标签'}，失败只提示首个原因', (
+      tester,
+    ) async {
+      final active = ValueNotifier(true);
+      addTearDown(active.dispose);
+      picker.selected = [_PickedFile('broken.epub'), _PickedFile('other.zip')];
+      library.rejected.add('broken.epub');
+      library.importGate = Completer<void>();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [epubLibraryProvider.overrideWithValue(library)],
+          child: wrapWithApp(
+            ValueListenableBuilder(
+              valueListenable: active,
+              builder: (_, enabled, child) =>
+                  TickerMode(enabled: enabled, child: child!),
+              child: const EpubLibraryPage(),
+            ),
+            wrapInScaffold: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _chooseCopy(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(library.importedNames, ['broken.epub']);
+      if (covered) {
+        unawaited(
+          showDialog<void>(
+            context: tester.element(find.byType(EpubLibraryPage)),
+            builder: (_) => const Dialog(child: Text('其他弹层')),
+          ),
+        );
+      } else {
+        active.value = false;
+      }
+      await tester.pump();
+      library.importGate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byIcon(AppGlyph.errorOutline), findsOneWidget);
+      expect(find.text('已处理 2 个文件，2 个导入失败\nEPUB 格式无效或文件已损坏。'), findsOneWidget);
+    });
+  }
+
   testWidgets('链接模式不走复制，混合删除只给链接传原文件选项且每次重置', (tester) async {
     const link = EpubLink(EpubLinkKind.android, 'content://test/document/epub');
     library.links.files = [(name: '链接.epub', path: null, ticket: 'one')];

@@ -125,48 +125,14 @@ class _EpubLibraryPageState extends ConsumerState<EpubLibraryPage> {
       if (mounted) setState(() => _activity = null);
     }
     if (mounted && failures.isNotEmpty) {
-      await _showBatchFailures(
+      await showEpubBatchFailures(
+        context,
         AppLocalizations.of(
           context,
         )!.epubImportBatchFailure(picked.length, failures.length),
         failures,
       );
     }
-  }
-
-  Future<void> _showBatchFailures(
-    String title,
-    List<(String, String)> failures,
-  ) {
-    final l10n = AppLocalizations.of(context)!;
-    if (!TickerMode.valuesOf(context).enabled ||
-        ModalRoute.isCurrentOf(context) != true) {
-      showToast(context, '$title\n${failures.first.$2}', isError: true);
-      return Future.value();
-    }
-    return showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: Text(title),
-        content: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (name, reason) in failures)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: Text('$name\n$reason'),
-              ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(l10n.closeButton),
-          ),
-        ],
-      ),
-    );
   }
 
   Future<void> _openGroup(EpubBookGroup group) async {
@@ -269,7 +235,8 @@ class _EpubLibraryPageState extends ConsumerState<EpubLibraryPage> {
     if (!mounted) return;
     final currentL10n = AppLocalizations.of(context)!;
     if (failures.isNotEmpty) {
-      await _showBatchFailures(
+      await showEpubBatchFailures(
+        context,
         currentL10n.epubDeleteBatchFailure(books.length, failures.length),
         failures,
       );

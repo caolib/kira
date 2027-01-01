@@ -19,6 +19,7 @@ import 'package:kira/routing/app_router.dart';
 import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/novel_bookmark_store.dart';
 import 'package:kira/utils/novel_reading_store.dart';
+import 'package:kira/widgets/app_loading_indicator.dart';
 import 'package:kira/widgets/book_brief.dart';
 import 'package:kira/widgets/comic_info_chips.dart';
 import 'package:kira/widgets/epub_cover.dart';
@@ -62,6 +63,21 @@ class _Library extends EpubLibrary {
     deleted.add(id);
     deleteOriginals[id] = deleteOriginal;
     books.removeWhere((book) => book.id == id);
+  }
+}
+
+class _RetryLibrary extends _Library {
+  _RetryLibrary() : super([_first]);
+
+  final retry = Completer<void>();
+  int listCalls = 0;
+
+  @override
+  Future<List<EpubBook>> listBooks() async {
+    listCalls++;
+    if (listCalls == 1) throw const EpubException(EpubError.io);
+    await retry.future;
+    return super.listBooks();
   }
 }
 
@@ -333,6 +349,30 @@ void main() {
     await ReaderSettings().initFromPrefs(await SharedPreferences.getInstance());
   });
   tearDown(teardownSecureCredentialStoreForTest);
+
+  testWidgets('卷组加载失败保留书库标题，重试期间只显示加载状态，成功后进入详情', (tester) async {
+    final library = _RetryLibrary();
+    await _pump(tester, _router(direct: true), library, reducedMotion: true);
+    expect(library.listCalls, 1);
+    expect(find.widgetWithText(AppBar, '本地书库'), findsOneWidget);
+    expect(find.text('无法读取或写入本地书籍文件。'), findsOneWidget);
+    expect(_bookmarkButton, findsNothing);
+
+    await tester.tap(find.text('重试'));
+    await tester.pumpAndSettle();
+    expect(library.listCalls, 2);
+    expect(find.widgetWithText(AppBar, '本地书库'), findsOneWidget);
+    expect(find.byType(AppLoadingIndicator), findsOneWidget);
+    expect(find.text('重试'), findsNothing);
+    expect(find.byType(NovelVolumeCatalog), findsNothing);
+
+    library.retry.complete();
+    await tester.pumpAndSettle();
+    expect(library.listCalls, 2);
+    expect(find.widgetWithText(AppBar, _first.title), findsOneWidget);
+    expect(_bookmarkButton, findsOneWidget);
+    expect(_card(_first), findsOneWidget);
+  });
 
   testWidgets('列表卷行只展开目录，多卷可同时展开且只读取本地目录', (tester) async {
     tester.view.devicePixelRatio = 1;

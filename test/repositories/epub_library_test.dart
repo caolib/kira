@@ -592,6 +592,72 @@ void main() {
     },
   );
 
+  test('unreachable nav falls back only to distinct spine chapters', () async {
+    final book = await import(
+      _fixture(
+        opf: _opf(
+          spine: '<itemref idref="one" linear="no"/><itemref idref="one"/>',
+        ),
+        extra: {
+          'OPS/Nav/toc.xhtml': _html(
+            '''
+<nav ops:type="toc"><ol><li><a href="../Text/one.xhtml#absent">失效</a></li></ol></nav>''',
+          ),
+        },
+      ),
+    );
+    final detail = await source.loadVolumeDetail(book.id, _volume);
+    expect(detail.volume.contents.map((entry) => entry.name), [
+      '原书章名',
+      '后备章名',
+      '前章',
+    ]);
+    final row = detail.toc!.single;
+    expect(row.title, '原书章名');
+    expect(
+      (row.depth, row.target.entryIndex, row.target.paragraphIndex),
+      (0, 0, 0),
+    );
+    final layout = (await source.loadOriginalLayout(
+      book.id,
+      allowLegacy: false,
+    ))!;
+    expect(List.generate(layout.length, layout.isLinear), [true, false, false]);
+  });
+
+  test(
+    'nav-only chapters keep the first shallowest label and linked notes',
+    () async {
+      final book = await import(
+        _fixture(
+          opf: _opf(spine: '<itemref idref="two"/>'),
+          extra: {
+            'OPS/Nav/toc.xhtml': _html('''
+<nav ops:type="toc"><ol>
+<li><span>卷一</span><ol><li><a href="../Text/one.xhtml#picture">插画</a></li></ol></li>
+<li><a href="../Text/one.xhtml#first">本章</a></li>
+<li><a href="../Text/one.xhtml">同级别名</a></li>
+</ol></nav>'''),
+          },
+        ),
+      );
+      final content = (await source.loadContent(book.id, _volume))!;
+      expect(content.detail.volume.contents.map((entry) => entry.name), [
+        '前章',
+        '本章',
+        '后备章名',
+      ]);
+      expect(
+        content.detail.toc!.map(
+          (item) => (item.title, item.target.paragraphIndex),
+        ),
+        [('卷一', 3), ('插画', 3), ('本章', 1), ('同级别名', 0)],
+      );
+      final note = content.entries[1].richParagraphs[1]!.runs.last.target!;
+      expect((note.entryIndex, note.paragraphIndex), (2, 1));
+    },
+  );
+
   test(
     'EPUB 2 NCX, inert legacy doctype, metadata fallback and cover guide wrappers',
     () async {
@@ -1711,7 +1777,9 @@ h1 { background-image: url(https://example.invalid/banner); }''',
         import(
           _fixture(
             extra: {
-              'OPS/Text/one.xhtml': _html('<p>${'x' * (4 * 1024 * 1024)}</p>'),
+              'OPS/Text/one.xhtml': _html(
+                '<p>${'10164' * (4 * 1024 * 1024)}</p>',
+              ),
             },
           ),
         ),
