@@ -118,9 +118,23 @@ extension _NetworkNodesSection on _NetworkPageState {
     required ColorScheme cs,
   }) {
     final hosts = routes[routeIndex];
-    final results = _latencyResults[routeIndex] ?? const <String, int?>{};
+    final results = _latencyResults[routeIndex];
+    final untested = !_testingLatency && results == null;
     final average = _averageLatency(results);
     final isSelected = !isFixed && _user.apiRoute == routeIndex;
+    final buildNode = isFixed ? _buildNodeChip : _buildNodeInfoRow;
+    final nodes = [
+      for (final host in hosts)
+        buildNode(
+          routeIndex: routeIndex,
+          host: host,
+          latency: results?[host],
+          untested: untested,
+          l10n: l10n,
+          tt: tt,
+          cs: cs,
+        ),
+    ];
 
     return Material(
       // 描边宽度恒定：宽度随选中态变化会引起内容 1px 位移（页面抖动）。
@@ -162,33 +176,11 @@ extension _NetworkNodesSection on _NetworkPageState {
                 Wrap(
                   spacing: AppSpacing.sm,
                   runSpacing: AppSpacing.sm,
-                  children: [
-                    for (var i = 0; i < hosts.length; i++)
-                      _buildNodeChip(
-                        routeIndex: routeIndex,
-                        host: hosts[i],
-                        latency: results[hosts[i]],
-                        l10n: l10n,
-                        tt: tt,
-                        cs: cs,
-                      ),
-                  ],
+                  children: nodes,
                 )
               else
                 // 线路模式：节点延迟仅作展示，整卡点选。
-                Column(
-                  children: [
-                    for (var i = 0; i < hosts.length; i++)
-                      _buildNodeInfoRow(
-                        routeIndex: routeIndex,
-                        host: hosts[i],
-                        latency: results[hosts[i]],
-                        l10n: l10n,
-                        tt: tt,
-                        cs: cs,
-                      ),
-                  ],
-                ),
+                Column(children: nodes),
             ],
           ),
         ),
@@ -254,17 +246,17 @@ extension _NetworkNodesSection on _NetworkPageState {
     );
   }
 
-  /// 线路模式下的节点展示行：节点名 + 延迟，不响应点击。
+  /// 线路模式的节点和其他固定 host 共用展示行：节点名 + 延迟，不响应点击。
   Widget _buildNodeInfoRow({
     required int routeIndex,
     required String host,
     required int? latency,
+    required bool untested,
     required AppLocalizations l10n,
     required TextTheme tt,
     required ColorScheme cs,
   }) {
     final isPending = _isLatencyPending(routeIndex, host);
-    final untested = !_testingLatency && _latencyResults[routeIndex] == null;
     final tone = _nodeTone(isPending, latency);
     final color = untested ? cs.onSurfaceVariant : tone.color(context);
 
@@ -282,7 +274,8 @@ extension _NetworkNodesSection on _NetworkPageState {
           ),
           _buildLatencyText(
             isPending: isPending,
-            untested: untested,
+            // 其他固定 host 未测速时只使用中性色，仍显示超时而非破折号。
+            untested: routeIndex != -1 && untested,
             latency: latency,
             color: color,
             tt: tt,
@@ -298,16 +291,22 @@ extension _NetworkNodesSection on _NetworkPageState {
     required int routeIndex,
     required String host,
     required int? latency,
+    required bool untested,
     required AppLocalizations l10n,
     required TextTheme tt,
     required ColorScheme cs,
   }) {
     final isPending = _isLatencyPending(routeIndex, host);
-    final untested = !_testingLatency && _latencyResults[routeIndex] == null;
     final isSelected = _user.fixedNodeHost == host;
     final tone = _nodeTone(isPending, latency);
     final color = untested ? cs.onSurfaceVariant : tone.color(context);
-    final title = host;
+    final title = Text(
+      host,
+      style: tt.labelMedium?.copyWith(
+        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+        color: isSelected ? cs.primary : cs.onSurface,
+      ),
+    );
 
     return Material(
       color: isSelected
@@ -336,21 +335,24 @@ extension _NetworkNodesSection on _NetworkPageState {
                 Icon(AppGlyph.check, size: 14, color: cs.primary),
                 const SizedBox(width: AppSpacing.xs),
               ],
-              Text(
-                title,
-                style: tt.labelMedium?.copyWith(
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? cs.primary : cs.onSurface,
+              // 给勾选图标留出位置，主机名和延迟放不下时再换行。
+              Flexible(
+                child: Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    title,
+                    _buildLatencyText(
+                      isPending: isPending,
+                      untested: untested,
+                      latency: latency,
+                      color: color,
+                      tt: tt,
+                      l10n: l10n,
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              _buildLatencyText(
-                isPending: isPending,
-                untested: untested,
-                latency: latency,
-                color: color,
-                tt: tt,
-                l10n: l10n,
               ),
             ],
           ),
@@ -367,24 +369,20 @@ extension _NetworkNodesSection on _NetworkPageState {
     required TextTheme tt,
     required AppLocalizations l10n,
   }) {
+    final String label;
     if (untested) {
-      return Text(
-        '—',
-        style: tt.labelMedium?.copyWith(
-          color: color,
-          fontWeight: FontWeight.w700,
-        ),
-      );
-    }
-    if (isPending) {
+      label = '—';
+    } else if (isPending) {
       return SizedBox(
         width: 12,
         height: 12,
         child: CircularProgressIndicator(strokeWidth: 2, color: color),
       );
+    } else {
+      label = latency == null ? l10n.networkTimeout : '$latency ms';
     }
     return Text(
-      latency == null ? l10n.networkTimeout : '$latency ms',
+      label,
       style: tt.labelMedium?.copyWith(
         color: color,
         fontWeight: FontWeight.w700,
@@ -398,10 +396,7 @@ extension _NetworkNodesSection on _NetworkPageState {
 
   Widget _buildExtraGroup(AppLocalizations l10n, TextTheme tt, ColorScheme cs) {
     final results = _latencyResults[-1];
-    final entries = [
-      for (final host in _networkApi.getExtraApiHosts())
-        MapEntry(host, results?[host]),
-    ];
+    final hosts = _networkApi.getExtraApiHosts();
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -421,52 +416,16 @@ extension _NetworkNodesSection on _NetworkPageState {
             style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: AppSpacing.xs),
-          for (final entry in entries)
-            _buildExtraRow(
-              host: entry.key,
-              latency: entry.value,
+          for (final host in hosts)
+            _buildNodeInfoRow(
+              routeIndex: -1,
+              host: host,
+              latency: results?[host],
               untested: results == null,
               l10n: l10n,
               tt: tt,
               cs: cs,
             ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildExtraRow({
-    required String host,
-    required int? latency,
-    required bool untested,
-    required AppLocalizations l10n,
-    required TextTheme tt,
-    required ColorScheme cs,
-  }) {
-    final isPending = _isLatencyPending(-1, host);
-    final tone = _nodeTone(isPending, latency);
-    final color = untested ? cs.onSurfaceVariant : tone.color(context);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          _LatencyDot(color: color),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              host,
-              style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
-            ),
-          ),
-          _buildLatencyText(
-            isPending: isPending,
-            untested: false,
-            latency: latency,
-            color: color,
-            tt: tt,
-            l10n: l10n,
-          ),
         ],
       ),
     );

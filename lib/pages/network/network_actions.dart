@@ -123,9 +123,13 @@ extension _NetworkActions on _NetworkPageState {
     });
   }
 
-  Future<void> _addCustomLoginHost() async {
-    final value = _customLoginHostController.text.trim();
-    final ok = await _user.addCustomCopyLoginHost(value);
+  Future<void> _addCustomWebHost({
+    required TextEditingController controller,
+    required Future<bool> Function(String) add,
+    required VoidCallback onAdded,
+  }) async {
+    final value = controller.text.trim();
+    final ok = await add(value);
     if (!mounted) return;
     if (!ok) {
       _showToast(
@@ -135,49 +139,46 @@ extension _NetworkActions on _NetworkPageState {
       return;
     }
     FocusScope.of(context).unfocus();
-    _customLoginHostController.clear();
-    _setState(() => _addingLoginHost = false);
+    controller.clear();
+    onAdded();
     unawaited(_testLoginHostLatency([value]));
   }
 
-  Future<void> _addCustomHotWebHost() async {
-    final value = _customHotWebHostController.text.trim();
-    final ok = await _user.addCustomHotWebHost(value);
-    if (!mounted) return;
-    if (!ok) {
-      _showToast(
-        AppLocalizations.of(context)!.networkCopyLoginDomainDuplicate,
-        isError: true,
-      );
-      return;
-    }
-    FocusScope.of(context).unfocus();
-    _customHotWebHostController.clear();
-    _setState(() => _addingHotWebHost = false);
-    unawaited(_testLoginHostLatency([value]));
-  }
+  Future<void> _addCustomLoginHost() => _addCustomWebHost(
+    controller: _customLoginHostController,
+    add: _user.addCustomCopyLoginHost,
+    onAdded: () => _setState(() => _addingLoginHost = false),
+  );
 
-  Future<void> _removeCustomLoginHost(String host) async {
-    final wasCurrent = _user.copyLoginHost == host;
-    await _user.removeCustomCopyLoginHost(host);
+  Future<void> _addCustomHotWebHost() => _addCustomWebHost(
+    controller: _customHotWebHostController,
+    add: _user.addCustomHotWebHost,
+    onAdded: () => _setState(() => _addingHotWebHost = false),
+  );
+
+  Future<void> _removeCustomWebHost({
+    required String host,
+    required String Function() current,
+    required Future<void> Function(String) remove,
+  }) async {
+    final wasCurrent = current() == host;
+    await remove(host);
     if (!mounted) return;
-    _setState(() {
-      _loginHostLatency.remove(host);
-      _pendingLoginHosts.remove(host);
-    });
+    _clearWebHostLatency(host);
     if (wasCurrent) _resetLatencyResults();
   }
 
-  Future<void> _removeCustomHotWebHost(String host) async {
-    final wasCurrent = _user.hotWebHost == host;
-    await _user.removeCustomHotWebHost(host);
-    if (!mounted) return;
-    _setState(() {
-      _loginHostLatency.remove(host);
-      _pendingLoginHosts.remove(host);
-    });
-    if (wasCurrent) _resetLatencyResults();
-  }
+  Future<void> _removeCustomLoginHost(String host) => _removeCustomWebHost(
+    host: host,
+    current: () => _user.copyLoginHost,
+    remove: _user.removeCustomCopyLoginHost,
+  );
+
+  Future<void> _removeCustomHotWebHost(String host) => _removeCustomWebHost(
+    host: host,
+    current: () => _user.hotWebHost,
+    remove: _user.removeCustomHotWebHost,
+  );
 
   Future<String?> _showEditWebHostDialog(String host) {
     final l10n = AppLocalizations.of(context)!;
@@ -209,12 +210,16 @@ extension _NetworkActions on _NetworkPageState {
     );
   }
 
-  Future<void> _editCustomLoginHost(String host) async {
+  Future<void> _editCustomWebHost({
+    required String host,
+    required String Function() current,
+    required Future<bool> Function(String, String) update,
+  }) async {
     final result = await _showEditWebHostDialog(host);
     if (result == null || !mounted) return;
 
-    final wasCurrent = _user.copyLoginHost == host;
-    final ok = await _user.updateCustomCopyLoginHost(host, result);
+    final wasCurrent = current() == host;
+    final ok = await update(host, result);
     if (!mounted) return;
     if (!ok) {
       _showToast(
@@ -223,34 +228,28 @@ extension _NetworkActions on _NetworkPageState {
       );
       return;
     }
-    _setState(() {
-      _loginHostLatency.remove(host);
-      _pendingLoginHosts.remove(host);
-    });
+    _clearWebHostLatency(host);
     if (wasCurrent) _resetLatencyResults();
     unawaited(_testLoginHostLatency([result.trim()]));
   }
 
-  Future<void> _editCustomHotWebHost(String host) async {
-    final result = await _showEditWebHostDialog(host);
-    if (result == null || !mounted) return;
+  Future<void> _editCustomLoginHost(String host) => _editCustomWebHost(
+    host: host,
+    current: () => _user.copyLoginHost,
+    update: _user.updateCustomCopyLoginHost,
+  );
 
-    final wasCurrent = _user.hotWebHost == host;
-    final ok = await _user.updateCustomHotWebHost(host, result);
-    if (!mounted) return;
-    if (!ok) {
-      _showToast(
-        AppLocalizations.of(context)!.networkCopyLoginDomainDuplicate,
-        isError: true,
-      );
-      return;
-    }
+  Future<void> _editCustomHotWebHost(String host) => _editCustomWebHost(
+    host: host,
+    current: () => _user.hotWebHost,
+    update: _user.updateCustomHotWebHost,
+  );
+
+  void _clearWebHostLatency(String host) {
     _setState(() {
       _loginHostLatency.remove(host);
       _pendingLoginHosts.remove(host);
     });
-    if (wasCurrent) _resetLatencyResults();
-    unawaited(_testLoginHostLatency([result.trim()]));
   }
 
   /// 测试拷贝网页域名与热辣网页域名连通性（展开高级设置、新增/修改域名时触发）。
@@ -279,14 +278,16 @@ extension _NetworkActions on _NetworkPageState {
     _setState(() => _pendingLoginHosts.removeAll(targets));
   }
 
-  Future<void> _saveCopyAdvancedSettings() async {
-    final host = UserManager.normalizeCopyApiHost(_copyApiHostController.text);
-    final version = UserManager.normalizeCopyAppVersion(
-      _copyAppVersionController.text,
-    );
-    final versionCode = UserManager.normalizeCopyVersionCode(
-      _copyVersionCodeController.text,
-    );
+  Future<void> _saveCopyAdvancedSettings({bool reset = false}) async {
+    final host = reset
+        ? defaultCopyApiHost
+        : UserManager.normalizeCopyApiHost(_copyApiHostController.text);
+    final version = reset
+        ? defaultCopyAppVersion
+        : UserManager.normalizeCopyAppVersion(_copyAppVersionController.text);
+    final versionCode = reset
+        ? defaultCopyVersionCode
+        : UserManager.normalizeCopyVersionCode(_copyVersionCodeController.text);
     final hostChanged = host != _user.copyApiHost;
 
     _copyApiHostController.text = host;
@@ -298,33 +299,11 @@ extension _NetworkActions on _NetworkPageState {
     await _user.setCopyVersionCode(versionCode);
     if (!mounted) return;
 
-    if (hostChanged) {
-      _setState(() {
-        _latencyResults = {};
-        _pendingLatencyHosts = {};
-      });
-    }
-    _showToast(AppLocalizations.of(context)!.networkCopyAdvancedSaved);
-  }
-
-  Future<void> _resetCopyAdvancedSettings() async {
-    final hostChanged = _user.copyApiHost != defaultCopyApiHost;
-    _copyApiHostController.text = defaultCopyApiHost;
-    _copyAppVersionController.text = defaultCopyAppVersion;
-    _copyVersionCodeController.text = defaultCopyVersionCode;
-
-    await _user.setCopyApiHost(defaultCopyApiHost);
-    await _user.setCopyAppVersion(defaultCopyAppVersion);
-    await _user.setCopyVersionCode(defaultCopyVersionCode);
-    if (!mounted) return;
-
-    if (hostChanged) {
-      _setState(() {
-        _latencyResults = {};
-        _pendingLatencyHosts = {};
-      });
-    }
-    _showToast(AppLocalizations.of(context)!.networkCopyAdvancedReset);
+    if (hostChanged) _resetLatencyResults();
+    final l10n = AppLocalizations.of(context)!;
+    _showToast(
+      reset ? l10n.networkCopyAdvancedReset : l10n.networkCopyAdvancedSaved,
+    );
   }
 
   Future<void> _autoFillCopySettings() async {

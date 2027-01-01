@@ -574,7 +574,7 @@ extension _NetworkAdvancedSection on _NetworkPageState {
               TextButton.icon(
                 onPressed: _autoFillingCopySettings
                     ? null
-                    : _resetCopyAdvancedSettings,
+                    : () => _saveCopyAdvancedSettings(reset: true),
                 style: secondaryStyle,
                 icon: const Icon(AppGlyph.reset, size: AppIconSize.md),
                 label: Text(l10n.commentSettingsResetButton),

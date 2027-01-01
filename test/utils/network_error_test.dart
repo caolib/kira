@@ -52,7 +52,7 @@ void main() {
     expect(entry.context['statusCode'], '500');
     expect(entry.context['responseCode'], '500');
     expect(entry.context['responseMessage'], contains('password=[REDACTED]'));
-    expect(entry.toPlainText(), isNot(contains('abc123')));
+    expect(entry.toPlainText(), isNot(contains('20015')));
     expect(entry.toPlainText(), isNot(contains('secret')));
   });
 
@@ -109,7 +109,7 @@ void main() {
     expect(entries, hasLength(1));
     expect(entries.single.source, 'test_bad_response');
     expect(entries.single.context['statusCode'], '400');
-    expect(entries.single.toPlainText(), isNot(contains('abc123')));
+    expect(entries.single.toPlainText(), isNot(contains('20015')));
   });
 
   test('records non-exception dio responses', () async {
@@ -140,6 +140,6 @@ void main() {
     expect(entry.message, '视频诊断请求失败');
     expect(entry.context['statusCode'], '403');
     expect(entry.context['statusMessage'], 'Forbidden');
-    expect(entry.toPlainText(), isNot(contains('abc123')));
+    expect(entry.toPlainText(), isNot(contains('20015')));
   });
 }

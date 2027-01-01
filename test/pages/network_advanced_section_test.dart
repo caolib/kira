@@ -327,6 +327,66 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('duplicate COPY domain edit keeps the original selection', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    final user = UserManager();
+    final l10n = AppLocalizations.of(tester.element(find.byType(NetworkPage)))!;
+
+    await tap(tester, find.byTooltip('添加').first);
+    await tester.enterText(getAddField(), 'copy.custom.test');
+    await tap(tester, button('添加'));
+    await tap(tester, find.text('copy.custom.test'));
+    expect(user.copyLoginHost, 'copy.custom.test');
+
+    await tap(tester, find.byTooltip(l10n.aiConfigEdit).first);
+    await tester.pump(const Duration(milliseconds: 300));
+    final dialog = find.byType(AlertDialog);
+    await tester.enterText(
+      find.descendant(of: dialog, matching: find.byType(TextField)),
+      'copy5000.com',
+    );
+    await tap(tester, find.descendant(of: dialog, matching: button('保存')));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text(l10n.networkCopyLoginDomainDuplicate), findsOneWidget);
+    expect(user.copyLoginHost, 'copy.custom.test');
+    expect(user.customCopyLoginHosts, ['copy.custom.test']);
+    expect(find.text('copy.custom.test'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('duplicate HOT domain edit keeps the original selection', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    final user = UserManager();
+    final l10n = AppLocalizations.of(tester.element(find.byType(NetworkPage)))!;
+
+    await tap(tester, find.byTooltip('添加').last);
+    await tester.enterText(getAddField(), 'hot.custom.test');
+    await tap(tester, button('添加'));
+    await tap(tester, find.text('hot.custom.test'));
+    expect(user.hotWebHost, 'hot.custom.test');
+
+    await tap(tester, find.byTooltip(l10n.aiConfigEdit).last);
+    await tester.pump(const Duration(milliseconds: 300));
+    final dialog = find.byType(AlertDialog);
+    await tester.enterText(
+      find.descendant(of: dialog, matching: find.byType(TextField)),
+      'manga2026.online',
+    );
+    await tap(tester, find.descendant(of: dialog, matching: button('保存')));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text(l10n.networkCopyLoginDomainDuplicate), findsOneWidget);
+    expect(user.hotWebHost, 'hot.custom.test');
+    expect(user.customHotWebHosts, ['hot.custom.test']);
+    expect(find.text('hot.custom.test'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('save/reset preserve immediate domain and auto-update behavior', (
     tester,
   ) async {
@@ -347,11 +407,27 @@ void main() {
     await tester.enterText(field('versionCode'), '99');
     expect(user.copyApiHost, defaultCopyApiHost);
     expect(user.copyAppVersion, defaultCopyAppVersion);
+    final changes = <(String, String, String)>[];
+    void recordChange() => changes.add((
+      user.copyApiHost,
+      user.copyAppVersion,
+      user.copyVersionCode,
+    ));
+    user.addListener(recordChange);
+    addTearDown(() => user.removeListener(recordChange));
     await tap(tester, button('保存'));
     expect(user.copyApiHost, 'api.edited.test');
     expect(user.copyAppVersion, '5.0.0');
     expect(user.copyVersionCode, '99');
     await tap(tester, button('重置'));
+    expect(changes, [
+      ('api.edited.test', defaultCopyAppVersion, defaultCopyVersionCode),
+      ('api.edited.test', '5.0.0', defaultCopyVersionCode),
+      ('api.edited.test', '5.0.0', '99'),
+      (defaultCopyApiHost, '5.0.0', '99'),
+      (defaultCopyApiHost, defaultCopyAppVersion, '99'),
+      (defaultCopyApiHost, defaultCopyAppVersion, defaultCopyVersionCode),
+    ]);
     expect(user.copyApiHost, defaultCopyApiHost);
     expect(user.copyAppVersion, defaultCopyAppVersion);
     expect(user.copyVersionCode, defaultCopyVersionCode);

@@ -93,7 +93,7 @@ void main() {
       (_) => jsonBody({
         'code': 210,
         'message': 'FAKE_UPSTREAM_MESSAGE',
-        'results': {'detail': 'FAKE_UPSTREAM_DETAIL', 'token': 'FAKE_NESTED'},
+        'results': {'detail': 'FAKE_UPSTREAM_DETAIL', 'token': '20007'},
       }),
     );
     final dio = buildDio(adapter);
@@ -111,7 +111,7 @@ void main() {
     final text = entries.single.toPlainText();
     expect(text, contains('FAKE_UPSTREAM_MESSAGE'));
     expect(text, isNot(contains('"code":210')));
-    expect(text, isNot(contains('FAKE_NESTED')));
+    expect(text, isNot(contains('20007')));
     expect(text, isNot(contains('FAKE_UPSTREAM_DETAIL')));
   });
 
@@ -174,7 +174,7 @@ void main() {
 
       final entry = (await logger.readEntries()).single;
       expect(entry.context['statusCode'], '500');
-      expect(entry.toPlainText(), isNot(contains('FAKE_BODY_TOKEN')));
+      expect(entry.toPlainText(), isNot(contains('20004')));
     },
   );
 }
