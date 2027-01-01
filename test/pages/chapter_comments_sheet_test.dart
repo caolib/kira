@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/api/ai_api.dart';
 import 'package:kira/models/chapter_comment.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/chapter_comments/comment_toolbar.dart';
 import 'package:kira/pages/chapter_comments_sheet.dart';
 import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
+import 'package:kira/utils/chapter_summary_cache.dart';
 import 'package:kira/widgets/ink_focus_lines.dart';
 import 'package:kira/widgets/load_more_footer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -107,6 +109,53 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('漫绘剧透模糊只裁剪到目标卡片，不覆盖同排评论，确认后可查看', (tester) async {
+    await pumpCommentsSheet(
+      tester,
+      theme: InkTheme.apply(ThemeData.light()),
+      viewSize: const Size(375, 800),
+      comments: [
+        ...mergedComments('普通评论', 1, 1000),
+        ...mergedComments('剧透评论', 1, 2000),
+      ],
+    );
+    final settings = AiSettings();
+    final previous = settings.spoilerAnalysis;
+    addTearDown(() async {
+      ChapterSummaryCache.clearProgress('chapter-1');
+      await settings.setSpoilerAnalysis(previous);
+    });
+    await settings.setSpoilerAnalysis(true);
+    ChapterSummaryCache.updateProgress('chapter-1', '```json\n[2000]\n```');
+    await tester.pumpAndSettle();
+
+    final filter = find.byType(BackdropFilter);
+    expect(filter, findsOneWidget);
+    final clip = find.ancestor(
+      of: filter,
+      matching: find.byWidgetPredicate(
+        (w) => w is ClipRect && w.clipBehavior != Clip.none,
+      ),
+    );
+    expect(clip, findsWidgets);
+    final bounds = tester.getRect(clip.first);
+    expect(bounds, tester.getRect(filter));
+    expect(bounds.contains(tester.getCenter(find.text('剧透评论'))), isTrue);
+    expect(bounds.overlaps(tester.getRect(find.text('普通评论'))), isFalse);
+
+    await tester.tap(filter);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(filter, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('墨线下热评卡片保留粗边、无模糊硬影与合并数', (tester) async {
     await pumpCommentsSheet(

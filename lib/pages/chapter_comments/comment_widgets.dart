@@ -329,7 +329,10 @@ class _CommentCardState extends State<_CommentCard> {
             ),
             if (_isSpoiler)
               Positioned.fill(
-                child: _buildSpoilerMask(cs, tt, compact: compact),
+                // 漫绘卡片不裁剪外侧硬影，单独限制背景模糊，避免波及整张列表。
+                child: ClipRect(
+                  child: _buildSpoilerMask(cs, tt, compact: compact),
+                ),
               ),
           ],
         ),
