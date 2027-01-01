@@ -22,6 +22,35 @@ enum BookshelfReadState {
   unread,
 }
 
+/// 漫画和轻小说共用的筛选规则；多选取并集，不筛选时不读取作品状态。
+class BookshelfFilter<T> {
+  const BookshelfFilter({
+    required this.showUpdateOnly,
+    required this.showUnread,
+    required this.readState,
+  });
+
+  final bool showUpdateOnly;
+  final bool showUnread;
+  final BookshelfReadState Function(T) readState;
+
+  bool get isActive => showUpdateOnly || showUnread;
+
+  bool matches(T item) {
+    if (!isActive) return true;
+    final state = readState(item);
+    return (showUpdateOnly && state == BookshelfReadState.hasUpdate) ||
+        (showUnread && state == BookshelfReadState.unread);
+  }
+
+  List<T> apply(List<T> items) =>
+      isActive ? items.where(matches).toList() : items;
+
+  /// 分母沿用服务端总数，分子只统计已加载的作品。
+  BookshelfTabCount count(Iterable<T> items, {required int total}) =>
+      (total: total, filtered: isActive ? items.where(matches).length : null);
+}
+
 /// 综合最新章节/卷、云端 `last_browse` 与本机累计已读集合，计算书架阅读状态。
 BookshelfReadState resolveBookshelfReadState({
   required String? lastChapterId,

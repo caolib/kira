@@ -348,10 +348,7 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
     }
   }
 
-  BookshelfTabCount get _tabCount => (
-    total: _total,
-    filtered: _isFiltering ? _items.where(_matchesFilter).length : null,
-  );
+  BookshelfTabCount get _tabCount => _filter.count(_items, total: _total);
 
   void _notifyTotalChanged() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -366,14 +363,11 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
         localReadIds: _readChapters[item.comic.pathWord],
       );
 
-  bool get _isFiltering => _showUpdateOnly || _showUnread;
-
-  bool _matchesFilter(BookshelfItem item) {
-    if (!_isFiltering) return true;
-    final state = _readState(item);
-    return (_showUpdateOnly && state == BookshelfReadState.hasUpdate) ||
-        (_showUnread && state == BookshelfReadState.unread);
-  }
+  BookshelfFilter<BookshelfItem> get _filter => BookshelfFilter(
+    showUpdateOnly: _showUpdateOnly,
+    showUnread: _showUnread,
+    readState: _readState,
+  );
 
   List<BookshelfItem> _unique(Iterable<BookshelfItem> items) {
     final seen = <String>{};
@@ -914,11 +908,6 @@ class _BookshelfPageState extends ConsumerState<_ComicBookshelfPage>
                 SliverFillRemaining(
                   hasScrollBody: InkTheme.maybeOf(context) == null,
                   child: _buildEmptyState(context),
-                )
-              else if (_isFiltering && !_items.any(_matchesFilter))
-                SliverFillRemaining(
-                  hasScrollBody: InkTheme.maybeOf(context) == null,
-                  child: _buildNoUpdates(context),
                 )
               else
                 _buildComicGrid(context, hp),

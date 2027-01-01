@@ -91,6 +91,19 @@ void main() {
     });
   });
 
+  test('未筛选时匹配不读取状态，计数不遍历已加载作品', () {
+    final filter = BookshelfFilter<int>(
+      showUpdateOnly: false,
+      showUnread: false,
+      readState: (_) => fail('不应读取作品状态'),
+    );
+    final items = [1];
+    expect(filter.matches(1), isTrue);
+    expect(filter.apply(items), same(items));
+    final lazy = items.map<int>((_) => fail('不应遍历已加载作品'));
+    expect(filter.count(lazy, total: 42), (total: 42, filtered: null));
+  });
+
   group('formatBookshelfTabLabel', () {
     test('未加载或总数为 0 时只显示标题', () {
       expect(formatBookshelfTabLabel('漫画', null), '漫画');

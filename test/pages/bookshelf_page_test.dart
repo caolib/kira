@@ -799,14 +799,25 @@ void main() {
     await _toggleFilter(tester, '未读');
     expect(find.text('漫画 (42)'), findsOneWidget);
 
+    h.novelRepo.items = [
+      ...h.novelRepo.items,
+      const NovelShelfEntry(
+        uuid: 2,
+        book: NovelBook(pathWord: 'unread', name: '未读小说', lastChapterId: 'new'),
+      ),
+    ];
     await tester.tap(find.text('轻小说'));
     await settle(tester);
     expect(find.text('轻小说 (73)'), findsOneWidget);
     expect(find.text('漫画 (42)'), findsOneWidget);
     expect(h.novelRepo.calls, 1);
 
-    await _toggleFilter(tester, '有更新', scope: find.byType(NovelBookshelfPage));
+    final novel = find.byType(NovelBookshelfPage);
+    await _toggleFilter(tester, '有更新', scope: novel);
     expect(find.text('轻小说 (0/73)'), findsOneWidget);
+    await _toggleFilter(tester, '未读', scope: novel);
+    expect(find.text('轻小说 (1/73)'), findsOneWidget);
+    expect(find.text('未读小说'), findsOneWidget);
 
     await tester.tap(find.text('漫画 (42)'));
     await settle(tester);
@@ -934,6 +945,7 @@ void main() {
 
     // 读完最新章后，双勾下显示组合空状态文案。
     await _readChapter(tester, '新收藏', 'new');
+    expect(find.text('漫画 (0/2)'), findsOneWidget);
     expect(find.text('没有有更新或未读的漫画'), findsOneWidget);
 
     // 只保留「未读」时显示未读空状态文案。

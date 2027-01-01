@@ -150,10 +150,7 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
     }
   }
 
-  BookshelfTabCount get _tabCount => (
-    total: _total,
-    filtered: _isFiltering ? _items.where(_matchesFilter).length : null,
-  );
+  BookshelfTabCount get _tabCount => _filter.count(_items, total: _total);
 
   void _notifyTotalChanged() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -168,14 +165,11 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
         localReadIds: _readVolumes[entry.book.pathWord],
       );
 
-  bool get _isFiltering => _showUpdateOnly || _showUnread;
-
-  bool _matchesFilter(NovelShelfEntry entry) {
-    if (!_isFiltering) return true;
-    final state = _readState(entry);
-    return (_showUpdateOnly && state == BookshelfReadState.hasUpdate) ||
-        (_showUnread && state == BookshelfReadState.unread);
-  }
+  BookshelfFilter<NovelShelfEntry> get _filter => BookshelfFilter(
+    showUpdateOnly: _showUpdateOnly,
+    showUnread: _showUnread,
+    readState: _readState,
+  );
 
   Future<Map<String, Set<String>>> _readLocalVolumes(
     Iterable<NovelShelfEntry> items,
@@ -722,9 +716,14 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
   }
 
   Widget _buildShelfGrid(double hp, double cardExtent) {
-    final filtered = _isFiltering
-        ? _items.where(_matchesFilter).toList()
-        : _items;
+    final filter = _filter;
+    final filtered = filter.apply(_items);
+    if (filtered.isEmpty) {
+      return SliverFillRemaining(
+        hasScrollBody: InkTheme.maybeOf(context) == null,
+        child: _buildNoUpdates(context),
+      );
+    }
     final skeletonCount = _loadingMore ? 6 : 0;
     return SliverPadding(
       padding: EdgeInsets.symmetric(horizontal: hp),
@@ -869,11 +868,6 @@ class _NovelBookshelfPageState extends ConsumerState<NovelBookshelfPage>
                       SliverFillRemaining(
                         hasScrollBody: InkTheme.maybeOf(context) == null,
                         child: _buildEmptyState(context),
-                      )
-                    else if (_isFiltering && !_items.any(_matchesFilter))
-                      SliverFillRemaining(
-                        hasScrollBody: InkTheme.maybeOf(context) == null,
-                        child: _buildNoUpdates(context),
                       )
                     else
                       _buildShelfGrid(hp, cardExtent),

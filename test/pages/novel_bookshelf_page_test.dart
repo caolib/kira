@@ -735,7 +735,13 @@ void main() {
     await _refreshAndSettle(tester);
     await _settle(tester);
     expect(find.text('没有轻小说更新'), findsOneWidget);
-    expect(find.byIcon(AppGlyph.caughtUp), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(SliverFillRemaining, '没有轻小说更新'),
+        matching: find.byIcon(AppGlyph.caughtUp),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('刷新'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -756,6 +762,7 @@ void main() {
         ),
       ),
       _entry('已追平'),
+      _entry('连载小说', updated: true),
     ]);
     await h.pump(tester);
     await _settle(tester);
@@ -766,8 +773,13 @@ void main() {
     expect(filter.showUpdateOnly, isTrue);
     expect(filter.showUnread, isTrue);
     expect(find.text('新小说'), findsOneWidget);
+    expect(find.text('连载小说'), findsOneWidget);
     expect(find.text('已追平'), findsNothing);
     expect(find.byType(UnreadBadge), findsOneWidget);
+    expect(find.byType(UpdateBadge), findsOneWidget);
+
+    await _readVolume(tester, '连载小说', 'new');
+    expect(find.text('连载小说'), findsNothing);
     expect(find.byType(UpdateBadge), findsNothing);
 
     // 本机读过旧卷后（云端仍无记录），从「未读」转为「有更新」。

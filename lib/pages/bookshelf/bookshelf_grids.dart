@@ -80,9 +80,14 @@ extension _BookshelfGrids on _BookshelfPageState {
   }
 
   Widget _buildComicGrid(BuildContext context, double hp) {
-    final filtered = _isFiltering
-        ? _items.where(_matchesFilter).toList()
-        : _items;
+    final filter = _filter;
+    final filtered = filter.apply(_items);
+    if (filtered.isEmpty) {
+      return SliverFillRemaining(
+        hasScrollBody: InkTheme.maybeOf(context) == null,
+        child: _buildNoUpdates(context),
+      );
+    }
     final skeletonCount = _loadingMore ? 6 : 0;
     final totalCount = filtered.length + skeletonCount;
     return SliverPadding(
@@ -95,7 +100,7 @@ extension _BookshelfGrids on _BookshelfPageState {
           final item = filtered[i];
           final state = _readState(item);
           final heroTagBase = ComicHeroTags.base(
-            scope: _isFiltering ? 'bookshelf-updates' : 'bookshelf',
+            scope: filter.isActive ? 'bookshelf-updates' : 'bookshelf',
             pathWord: item.comic.pathWord,
             index: i,
           );
