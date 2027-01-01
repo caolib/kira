@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/main.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/theme/app_glyph.dart';
+import 'package:kira/utils/kira_links.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test_helpers.dart';
@@ -87,6 +88,31 @@ void main() {
     expect(snack, findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('启动跳过已分享链接，回前台按会话记录去重并识别下一条', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'auto_check_clipboard_shared_links': true,
+    });
+    await SharedLinkRecord.markHandled('mine');
+    clipboardText = KiraLinks.comicDetail('mine');
+    await launchApp(tester);
+    final snack = find.byType(SnackBar);
+    expect(snack, findsNothing);
+
+    // 另一条分享覆盖持久化记录，但剪贴板没变，本次会话仍不重复提示。
+    await SharedLinkRecord.markHandled('other');
+    await resumeApp(tester);
+    expect(snack, findsNothing);
+    expect(await SharedLinkRecord.read(), 'other');
+
+    clipboardText = KiraLinks.comicDetail('next');
+    await resumeApp(tester);
+    expect(snack, findsOneWidget);
+    expect(await SharedLinkRecord.read(), 'next');
+    expect(tester.takeException(), isNull);
+    tester.binding.platformDispatcher.clearDefaultRouteNameTestValue();
+    await tester.pumpWidget(wrapWithApp(const SizedBox.shrink()));
   });
 
   testWidgets('开启后启动读取，关闭后回前台停止读取', (tester) async {

@@ -9,7 +9,6 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:system_fonts/system_fonts.dart';
 
 import '../l10n/app_localizations.dart';
-import '../main.dart' show isDesktop;
 import '../models/app_theme_option.dart';
 import '../models/theme_settings.dart';
 import '../models/user_manager.dart';
@@ -21,6 +20,7 @@ import '../utils/app_logger.dart';
 import '../utils/app_platform.dart';
 import '../utils/display_mode_preference.dart';
 import '../utils/font_manager.dart';
+import '../utils/native_platform.dart';
 import '../utils/screen_layout.dart';
 import '../utils/toast.dart';
 import '../widgets/app_loading_indicator.dart';
@@ -38,6 +38,7 @@ part 'appearance/appearance_controls.dart';
 part 'appearance/appearance_desktop_font_card.dart';
 part 'appearance/appearance_font_picker_dialog.dart';
 part 'appearance/appearance_ink_controls.dart';
+part 'appearance/appearance_navigation.dart';
 
 class AppearancePage extends StatefulWidget {
   const AppearancePage({super.key});
@@ -57,23 +58,6 @@ class _AppearancePageState extends State<AppearancePage>
   int _refreshRateGeneration = 0;
   bool _refreshRateVisible = false;
   bool _applyingRate = false;
-
-  static const _navMeta = {
-    'comic': (AppGlyph.comic, AppGlyph.comicSelected),
-    'novel': (AppGlyph.novel, AppGlyph.novelSelected),
-    'search': (AppGlyph.search, AppGlyph.searchSelected),
-    'bookshelf': (AppGlyph.heart, AppGlyph.heartFilled),
-    'profile': (AppGlyph.profile, AppGlyph.profileSelected),
-  };
-
-  String _navLabel(String key, AppLocalizations l10n) => switch (key) {
-    'comic' => l10n.comicTabLabel,
-    'novel' => l10n.novelTitle,
-    'search' => l10n.searchTabLabel,
-    'bookshelf' => l10n.bookshelfTabLabel,
-    'profile' => l10n.profileTabLabel,
-    _ => key,
-  };
 
   @override
   void initState() {
@@ -218,16 +202,6 @@ class _AppearancePageState extends State<AppearancePage>
     }
   }
 
-  String _bottomNavLabelModeLabel(
-    BottomNavLabelMode mode,
-    AppLocalizations l10n,
-  ) => switch (mode) {
-    BottomNavLabelMode.selectedOnly =>
-      l10n.appearanceBottomNavLabelModeSelectedOnly,
-    BottomNavLabelMode.hidden => l10n.appearanceBottomNavLabelModeHidden,
-    BottomNavLabelMode.always => l10n.appearanceBottomNavLabelModeAlways,
-  };
-
   Future<void> _selectInterfaceStyle(InterfaceStyle value) async {
     try {
       await _user.theme.setInterfaceStyle(value);
@@ -250,56 +224,6 @@ class _AppearancePageState extends State<AppearancePage>
         isError: true,
       );
     }
-  }
-
-  Future<void> _selectBottomNavLabelMode(BottomNavLabelMode mode) async {
-    await _user.setBottomNavLabelMode(mode);
-    if (!mounted ||
-        mode != BottomNavLabelMode.always ||
-        !_user.theme.floatingNavEnabled ||
-        _user.bottomNavLabelMode != BottomNavLabelMode.selectedOnly) {
-      return;
-    }
-    showToast(
-      context,
-      AppLocalizations.of(context)!.appearanceFloatingNavLabelModeHint,
-      duration: const Duration(seconds: 3),
-    );
-  }
-
-  /// Give the selected capsule a bit more room so icon+label doesn't overflow
-  /// the equally-split preview slots. On narrow screens, fall back to a
-  /// scrollable min-width so labels can ellipsize instead of overflowing.
-  List<double> _navPreviewItemWidths({
-    required double availableWidth,
-    required int itemCount,
-    required int selectedIndex,
-    required BottomNavLabelMode labelMode,
-  }) {
-    if (itemCount <= 0) return const [];
-    final minWidth = switch (labelMode) {
-      BottomNavLabelMode.always => 56.0,
-      BottomNavLabelMode.selectedOnly => 48.0,
-      BottomNavLabelMode.hidden => 44.0,
-    };
-    final equal = availableWidth / itemCount;
-    if (equal < minWidth) {
-      return List<double>.filled(itemCount, minWidth);
-    }
-    if (labelMode != BottomNavLabelMode.selectedOnly ||
-        selectedIndex < 0 ||
-        selectedIndex >= itemCount ||
-        equal >= 72) {
-      return List<double>.filled(itemCount, equal);
-    }
-
-    final selectedWidth = (equal + 28).clamp(equal, availableWidth * 0.34);
-    final remaining = availableWidth - selectedWidth;
-    final otherWidth = (remaining / (itemCount - 1)).clamp(minWidth, equal);
-    return [
-      for (var i = 0; i < itemCount; i++)
-        i == selectedIndex ? selectedWidth.toDouble() : otherWidth.toDouble(),
-    ];
   }
 
   Future<void> _pickCustomThemeColor() async {
@@ -349,173 +273,11 @@ class _AppearancePageState extends State<AppearancePage>
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final coverBrightness =
-        _previewCoverBrightness ?? _user.darkModeCoverBrightness;
-    final coverBrightnessPercent = (coverBrightness * 100).round();
+  Widget _buildShadowSection(AppLocalizations l10n) {
     final cardShadowElevation =
         _previewCardShadowElevation ?? _user.theme.cardShadowElevation;
-
-    final screenWidth = MediaQuery.of(context).size.width;
-    final hp = ScreenLayout.horizontalPadding(screenWidth);
-    final isWide =
-        ScreenLayout.contentWidth(screenWidth) >= ScreenLayout.wideBreakpoint &&
-        MediaQuery.textScalerOf(context).scale(14) <= 21;
-
-    final ink = InkTheme.maybeOf(context);
-    final navTiles = <Widget>[
-      SettingAnchor(
-        id: 'appearance.appearanceBottomNavLabelMode',
-        child: SettingsChoiceTile(
-          leading: Icon(AppGlyph.textFields, color: cs.onSurfaceVariant),
-          title: Text(l10n.appearanceBottomNavLabelMode),
-          trailing: SelectTile<BottomNavLabelMode>(
-            wrapPillLabel: ink != null,
-            value: _user.bottomNavLabelMode,
-            items: [
-              for (final mode in BottomNavLabelMode.values)
-                SelectItem(mode, _bottomNavLabelModeLabel(mode, l10n)),
-            ],
-            onChanged: _selectBottomNavLabelMode,
-          ),
-        ),
-      ),
-      SettingAnchor(
-        id: 'appearance.appearanceNavSwipeTitle',
-        child: SettingsSwitchTile(
-          secondary: Icon(AppGlyph.swipeOutlined, color: cs.onSurfaceVariant),
-          title: Text(l10n.appearanceNavSwipeTitle),
-          value: _user.theme.navSwipeEnabled,
-          onChanged: (value) =>
-              unawaited(_user.theme.setNavSwipeEnabled(value)),
-        ),
-      ),
-      SettingAnchor(
-        id: 'appearance.appearanceFloatingNavTitle',
-        child: SettingsSwitchTile(
-          secondary: Icon(AppGlyph.layersOutlined, color: cs.onSurfaceVariant),
-          title: Text(l10n.appearanceFloatingNavTitle),
-          value: _user.theme.floatingNavEnabled,
-          onChanged: (value) =>
-              unawaited(_user.theme.setFloatingNavEnabled(value)),
-        ),
-      ),
-      SettingAnchor(
-        id: 'appearance.appearanceNavOrder',
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Icon(
-                      AppGlyph.sort,
-                      color: cs.onSurfaceVariant,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.lg),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(l10n.appearanceNavOrder, style: tt.titleSmall),
-                        const SizedBox(height: 2),
-                        Text(
-                          l10n.appearanceNavOrderDragHint,
-                          style: tt.bodySmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(
-                height: _user.bottomNavLabelMode == BottomNavLabelMode.always
-                    ? 80
-                    : 56,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    // 与底部导航一致：轻小说关闭时不参与排序预览。
-                    final navOrder = _user.navOrder
-                        .where((key) => key != 'novel' || _user.showNovel)
-                        .toList();
-                    final itemCount = navOrder.length;
-                    final widths = _navPreviewItemWidths(
-                      availableWidth: constraints.maxWidth,
-                      itemCount: itemCount,
-                      selectedIndex: navOrder.indexOf(_user.lastNavKey),
-                      labelMode: _user.bottomNavLabelMode,
-                    );
-
-                    return ReorderableListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      buildDefaultDragHandles: false,
-                      padding: EdgeInsets.zero,
-                      itemCount: itemCount,
-                      onReorderItem: (oldIndex, newIndex) {
-                        final order = List<String>.of(navOrder);
-                        final item = order.removeAt(oldIndex);
-                        order.insert(newIndex, item);
-                        _user.setNavOrder(order);
-                      },
-                      itemBuilder: (context, index) {
-                        final key = navOrder[index];
-                        final meta = _navMeta[key]!;
-                        // 漫绘预览允许标签按实际字宽展开，超出行宽时由列表横向滚动。
-                        return ConstrainedBox(
-                          key: ValueKey(key),
-                          constraints: BoxConstraints(
-                            minWidth: widths[index],
-                            maxWidth: ink == null
-                                ? widths[index]
-                                : double.infinity,
-                          ),
-                          child: ReorderableDragStartListener(
-                            index: index,
-                            child: _NavOrderDestination(
-                              icon: meta.$1,
-                              selectedIcon: meta.$2,
-                              label: _navLabel(key, l10n),
-                              selected: key == _user.lastNavKey,
-                              labelMode: _user.bottomNavLabelMode,
-                            ),
-                          ),
-                        );
-                      },
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-            ],
-          ),
-        ),
-      ),
-    ];
-
-    final desktopFontCard = isDesktop
-        ? SettingAnchor(
-            id: 'appearance.appearanceDesktopFont',
-            child: _DesktopFontCard(user: _user),
-          )
-        : null;
-
-    final appFontCard = _AppFontCard(user: _user);
-
     // 阴影卡片不再要标题：滑块自己写着「统一阴影大小」。
-    final shadowSection = SettingsSection(
+    return SettingsSection(
       child: Column(
         children: [
           SettingAnchor(
@@ -540,7 +302,9 @@ class _AppearancePageState extends State<AppearancePage>
         ],
       ),
     );
+  }
 
+  Widget _buildIconSection(AppLocalizations l10n, TextTheme tt, InkTheme? ink) {
     final logoChoices = Wrap(
       spacing: 16,
       runSpacing: 12,
@@ -553,7 +317,7 @@ class _AppearancePageState extends State<AppearancePage>
           ),
       ],
     );
-    final iconSection = SettingAnchor(
+    return SettingAnchor(
       id: 'appearance.appearanceAppIcon',
       child: ink == null
           ? SettingsSection(
@@ -573,61 +337,51 @@ class _AppearancePageState extends State<AppearancePage>
               ),
             ),
     );
-    final refreshRate = DisplayModePreference.isSupportedPlatform
-        ? SettingAnchor(
-            id: 'appearance.appearanceRefreshRateTitle',
-            child: SettingsChoiceTile(
-              leading: const Icon(AppGlyph.monitorHeartOutlined),
-              title: Text(l10n.appearanceRefreshRateTitle),
-              trailing: SelectTile<int>(
-                wrapPillLabel: ink != null,
-                value: _user.displayModeRefreshRate,
-                items: [
-                  SelectItem(
-                    0,
-                    l10n.appearanceAutoSystem,
-                    compactLabel: _activeRefreshRate == null
-                        ? l10n.appearanceAutoShort
-                        : l10n.appearanceAutoRefreshRate(_activeRefreshRate!),
-                  ),
-                  for (final rate in _refreshRates)
-                    SelectItem(
-                      rate,
-                      rate == _activeRefreshRate
-                          ? l10n.appearanceRefreshRateCurrent(rate)
-                          : '$rate Hz',
-                    ),
-                ],
-                onChanged: _applyingRate ? (_) {} : _selectRefreshRate,
-              ),
-            ),
-          )
-        : null;
+  }
 
-    final brightnessSlider = Slider(
-      value: coverBrightness,
-      min: UserManager.minDarkModeCoverBrightness,
-      divisions:
-          ((UserManager.maxDarkModeCoverBrightness -
-                      UserManager.minDarkModeCoverBrightness) /
-                  0.05)
-              .round(),
-      label: '$coverBrightnessPercent%',
-      semanticFormatterCallback: (value) => '${(value * 100).round()}%',
-      onChanged: (value) {
-        setState(() => _previewCoverBrightness = value);
-      },
-      onChangeEnd: (value) {
-        setState(() => _previewCoverBrightness = null);
-        unawaited(_user.setDarkModeCoverBrightness(value));
-      },
+  Widget? _buildRefreshRateTile(AppLocalizations l10n, InkTheme? ink) {
+    if (!DisplayModePreference.isSupportedPlatform) return null;
+    return SettingAnchor(
+      id: 'appearance.appearanceRefreshRateTitle',
+      child: SettingsChoiceTile(
+        leading: const Icon(AppGlyph.monitorHeartOutlined),
+        title: Text(l10n.appearanceRefreshRateTitle),
+        trailing: SelectTile<int>(
+          wrapPillLabel: ink != null,
+          value: _user.displayModeRefreshRate,
+          items: [
+            SelectItem(
+              0,
+              l10n.appearanceAutoSystem,
+              compactLabel: _activeRefreshRate == null
+                  ? l10n.appearanceAutoShort
+                  : l10n.appearanceAutoRefreshRate(_activeRefreshRate!),
+            ),
+            for (final rate in _refreshRates)
+              SelectItem(
+                rate,
+                rate == _activeRefreshRate
+                    ? l10n.appearanceRefreshRateCurrent(rate)
+                    : '$rate Hz',
+              ),
+          ],
+          onChanged: _applyingRate ? (_) {} : _selectRefreshRate,
+        ),
+      ),
     );
+  }
+
+  List<Widget> _buildThemeTiles(
+    AppLocalizations l10n,
+    ThemeData theme,
+    InkTheme? ink,
+  ) {
     final modes = [
       SelectItem(ThemeMode.system, l10n.appearanceSystemMode),
       SelectItem(ThemeMode.light, l10n.appearanceLightMode),
       SelectItem(ThemeMode.dark, l10n.appearanceDarkMode),
     ];
-    final themeTiles = [
+    return [
       SettingAnchor(
         id: 'appearance.appearanceInterfaceStyle',
         child: ink != null
@@ -670,143 +424,195 @@ class _AppearancePageState extends State<AppearancePage>
                 ),
         ),
       ),
-      SettingAnchor(
-        id: 'appearance.appearanceDarkCoverBrightness',
-        child: ink != null
-            ? _InkSlider(
-                icon: AppGlyph.brightnessLowOutlined,
-                title: l10n.appearanceDarkCoverBrightness,
-                valueText: '$coverBrightnessPercent%',
-                slider: brightnessSlider,
-              )
-            : Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          AppGlyph.brightnessLowOutlined,
-                          color: cs.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: AppSpacing.lg),
-                        Expanded(
-                          child: Text(l10n.appearanceDarkCoverBrightness),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      children: [
-                        Expanded(child: brightnessSlider),
-                        const SizedBox(width: AppSpacing.md),
-                        SizedBox(
-                          width: 52,
-                          child: Text(
-                            '$coverBrightnessPercent%',
-                            textAlign: TextAlign.end,
-                            style: tt.labelLarge?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-      ),
+      _buildCoverBrightnessTile(l10n, theme, ink),
     ];
+  }
 
-    final useDynamicColor =
-        AppPlatform.supportsDynamicColor && _user.theme.useDynamicColor;
-    final themeStyleSection = SettingAnchor(
-      id: 'appearance.appearanceThemeStyle',
-      child: SettingsSection(
-        icon: AppGlyph.appearance,
-        title: l10n.appearanceThemeStyle,
-        child: useDynamicColor
-            ? const SizedBox.shrink()
-            : Column(
+  Widget _buildCoverBrightnessTile(
+    AppLocalizations l10n,
+    ThemeData theme,
+    InkTheme? ink,
+  ) {
+    final cs = theme.colorScheme;
+    final tt = theme.textTheme;
+    String percent(double value) => '${(value * 100).round()}%';
+    final coverBrightness =
+        _previewCoverBrightness ?? _user.darkModeCoverBrightness;
+    final label = percent(coverBrightness);
+    final brightnessSlider = Slider(
+      value: coverBrightness,
+      min: UserManager.minDarkModeCoverBrightness,
+      divisions:
+          ((UserManager.maxDarkModeCoverBrightness -
+                      UserManager.minDarkModeCoverBrightness) /
+                  0.05)
+              .round(),
+      label: label,
+      semanticFormatterCallback: percent,
+      onChanged: (value) {
+        setState(() => _previewCoverBrightness = value);
+      },
+      onChangeEnd: (value) {
+        setState(() => _previewCoverBrightness = null);
+        unawaited(_user.setDarkModeCoverBrightness(value));
+      },
+    );
+    return SettingAnchor(
+      id: 'appearance.appearanceDarkCoverBrightness',
+      child: ink != null
+          ? _InkSlider(
+              icon: AppGlyph.brightnessLowOutlined,
+              title: l10n.appearanceDarkCoverBrightness,
+              valueText: label,
+              slider: brightnessSlider,
+            )
+          : Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
+                  Row(
                     children: [
-                      for (final option in appThemeVariantOptions)
-                        Tooltip(
-                          message: option.localizedDescription(l10n),
-                          child: ChoiceChip(
-                            label: Text(option.localizedLabel(l10n)),
-                            selected: _user.themeVariant == option.variant,
-                            showCheckmark: false,
-                            onSelected: (_) =>
-                                _user.setThemeVariant(option.variant),
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                          ),
-                        ),
+                      Icon(
+                        AppGlyph.brightnessLowOutlined,
+                        color: cs.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: AppSpacing.lg),
+                      Expanded(child: Text(l10n.appearanceDarkCoverBrightness)),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.lg),
-                  SettingAnchor(
-                    id: 'appearance.appearanceThemeColor',
-                    child: Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        for (final option in appThemeOptions)
-                          _ThemeColorTile(
-                            color: option.seedColor,
-                            selected: _user.themeColor == option.id,
-                            onTap: () => _user.setThemeColor(option.id),
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    children: [
+                      Expanded(child: brightnessSlider),
+                      const SizedBox(width: AppSpacing.md),
+                      SizedBox(
+                        width: 52,
+                        child: Text(
+                          label,
+                          textAlign: TextAlign.end,
+                          style: tt.labelLarge?.copyWith(
+                            color: cs.onSurfaceVariant,
                           ),
-                        _ThemeColorTile(
-                          color: _user.customThemeColor,
-                          selected: _user.themeColor == customThemeOptionId,
-                          onTap: _pickCustomThemeColor,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-      ),
+            ),
     );
+  }
 
-    final colorOptionsSection = SettingTileGroup(
-      children: [
-        if (AppPlatform.supportsDynamicColor)
+  List<Widget> _buildColorSections(AppLocalizations l10n, ColorScheme cs) {
+    final supportsDynamicColor = AppPlatform.supportsDynamicColor;
+    return [
+      SettingTileGroup(
+        children: [
+          if (supportsDynamicColor)
+            SettingAnchor(
+              id: 'appearance.appearanceDynamicColor',
+              child: SwitchListTile(
+                secondary: Icon(
+                  AppGlyph.colorizeRounded,
+                  color: cs.onSurfaceVariant,
+                ),
+                title: Text(l10n.appearanceDynamicColor),
+                value: _user.theme.useDynamicColor,
+                onChanged: (value) =>
+                    unawaited(_user.theme.setUseDynamicColor(value)),
+              ),
+            ),
           SettingAnchor(
-            id: 'appearance.appearanceDynamicColor',
+            id: 'appearance.appearanceAmoledDark',
             child: SwitchListTile(
               secondary: Icon(
-                AppGlyph.colorizeRounded,
+                AppGlyph.contrastRounded,
                 color: cs.onSurfaceVariant,
               ),
-              title: Text(l10n.appearanceDynamicColor),
-              value: _user.theme.useDynamicColor,
-              onChanged: (value) =>
-                  unawaited(_user.theme.setUseDynamicColor(value)),
+              title: Text(l10n.appearanceAmoledDark),
+              value: _user.theme.amoledDark,
+              onChanged: (value) => unawaited(_user.theme.setAmoledDark(value)),
             ),
           ),
-        SettingAnchor(
-          id: 'appearance.appearanceAmoledDark',
-          child: SwitchListTile(
-            secondary: Icon(
-              AppGlyph.contrastRounded,
-              color: cs.onSurfaceVariant,
-            ),
-            title: Text(l10n.appearanceAmoledDark),
-            value: _user.theme.amoledDark,
-            onChanged: (value) => unawaited(_user.theme.setAmoledDark(value)),
-          ),
-        ),
-      ],
-    );
+        ],
+      ),
+      if (!supportsDynamicColor || !_user.theme.useDynamicColor)
+        _buildManualThemeSection(l10n),
+    ];
+  }
 
+  Widget _buildManualThemeSection(AppLocalizations l10n) => SettingAnchor(
+    id: 'appearance.appearanceThemeStyle',
+    child: SettingsSection(
+      icon: AppGlyph.appearance,
+      title: l10n.appearanceThemeStyle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final option in appThemeVariantOptions)
+                Tooltip(
+                  message: option.localizedDescription(l10n),
+                  child: ChoiceChip(
+                    label: Text(option.localizedLabel(l10n)),
+                    selected: _user.themeVariant == option.variant,
+                    showCheckmark: false,
+                    onSelected: (_) => _user.setThemeVariant(option.variant),
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          SettingAnchor(
+            id: 'appearance.appearanceThemeColor',
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final option in appThemeOptions)
+                  _ThemeColorTile(
+                    color: option.seedColor,
+                    selected: _user.themeColor == option.id,
+                    onTap: () => _user.setThemeColor(option.id),
+                  ),
+                _ThemeColorTile(
+                  color: _user.customThemeColor,
+                  selected: _user.themeColor == customThemeOptionId,
+                  onTap: _pickCustomThemeColor,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final ink = InkTheme.maybeOf(context);
+    final screenWidth = MediaQuery.of(context).size.width;
+    final hp = ScreenLayout.horizontalPadding(screenWidth);
+    final isWide =
+        ScreenLayout.contentWidth(screenWidth) >= ScreenLayout.wideBreakpoint &&
+        MediaQuery.textScalerOf(context).scale(14) <= 21;
+
+    final themeTiles = _buildThemeTiles(l10n, theme, ink);
+    final appFontCard = _AppFontCard(user: _user);
+    final desktopFontCard = isDesktop
+        ? SettingAnchor(
+            id: 'appearance.appearanceDesktopFont',
+            child: _DesktopFontCard(user: _user),
+          )
+        : null;
     // 动效开关：与系统无障碍设置取并集，影响页面切换、封面交叉淡化与骨架。
     final motion = SettingAnchor(
       id: 'appearance.appearanceReduceMotionTitle',
@@ -820,19 +626,10 @@ class _AppearancePageState extends State<AppearancePage>
         onChanged: (value) => unawaited(_user.theme.setReduceMotion(value)),
       ),
     );
-
-    List<Widget> spaced(Iterable<Widget> cards) => [
-      for (final (i, card) in cards.indexed) ...[
-        if (i > 0) const SizedBox(height: AppSpacing.sm),
-        card,
-      ],
-    ];
-
     final appearanceCards = [
       if (ink == null) ...[
         SettingTileGroup(children: themeTiles),
-        colorOptionsSection,
-        if (!useDynamicColor) themeStyleSection,
+        ..._buildColorSections(l10n, cs),
         appFontCard,
         ?desktopFontCard,
         SettingTileGroup(children: [motion]),
@@ -850,10 +647,14 @@ class _AppearancePageState extends State<AppearancePage>
         ),
       ],
     ];
+
+    final navTiles = _buildNavTiles(l10n, theme, ink);
+    final iconSection = _buildIconSection(l10n, theme.textTheme, ink);
+    final refreshRate = _buildRefreshRateTile(l10n, ink);
     final navigationCards = [
       if (ink == null) ...[
         SettingTileGroup(children: navTiles),
-        shadowSection,
+        _buildShadowSection(l10n),
         iconSection,
         if (refreshRate != null) SettingTileGroup(children: [refreshRate]),
       ] else ...[
@@ -869,38 +670,20 @@ class _AppearancePageState extends State<AppearancePage>
         ),
       ],
     ];
-    final Widget body;
-    if (isWide) {
-      // 常用外观在左、导航和设备选项在右；大字号回到单列。
-      body = SettingsListView(
-        padding: EdgeInsets.fromLTRB(hp, AppSpacing.sm, hp, AppSpacing.sm),
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: spaced(appearanceCards),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: spaced(navigationCards),
-                ),
-              ),
-            ],
-          ),
-        ],
-      );
-    } else {
-      body = SettingsListView(
-        padding: EdgeInsets.fromLTRB(hp, AppSpacing.sm, hp, AppSpacing.sm),
-        children: spaced([...appearanceCards, ...navigationCards]),
-      );
-    }
+
+    List<Widget> spaced(Iterable<Widget> cards) => [
+      for (final (i, card) in cards.indexed) ...[
+        if (i > 0) const SizedBox(height: AppSpacing.sm),
+        card,
+      ],
+    ];
+
+    Widget column(List<Widget> cards) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: spaced(cards),
+      ),
+    );
 
     return Scaffold(
       appBar: settingsAppBar(
@@ -908,7 +691,22 @@ class _AppearancePageState extends State<AppearancePage>
         l10n.appearanceTitle,
         slot: 'appearance/0',
       ),
-      body: body,
+      body: SettingsListView(
+        padding: EdgeInsets.fromLTRB(hp, AppSpacing.sm, hp, AppSpacing.sm),
+        // 常用外观在左、导航和设备选项在右；大字号回到单列。
+        children: isWide
+            ? [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    column(appearanceCards),
+                    const SizedBox(width: AppSpacing.lg),
+                    column(navigationCards),
+                  ],
+                ),
+              ]
+            : spaced([...appearanceCards, ...navigationCards]),
+      ),
     );
   }
 }

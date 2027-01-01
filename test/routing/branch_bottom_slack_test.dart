@@ -177,7 +177,7 @@ void _profileRegression() {
       'app_logging_enabled': false,
       'nav_floating_enabled': true,
       'bottom_nav_label_mode': 'selectedOnly',
-      'user_token': 'current-token',
+      'user_token': '20031',
       'user_user_id': '1',
       'user_username': 'alice',
       'user_nickname': 'Alice',

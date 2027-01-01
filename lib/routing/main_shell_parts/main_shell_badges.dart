@@ -1,16 +1,5 @@
 part of '../main_shell.dart';
 
-class _NavItem {
-  final IconData icon;
-  final IconData selectedIcon;
-  final String labelKey;
-  const _NavItem({
-    required this.icon,
-    required this.selectedIcon,
-    required this.labelKey,
-  });
-}
-
 class _BadgeIcon extends StatelessWidget {
   const _BadgeIcon({required this.showBadge, required this.child});
 

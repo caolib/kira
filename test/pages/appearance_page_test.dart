@@ -225,6 +225,29 @@ void main() {
     directory.deleteSync(recursive: true);
   });
 
+  testWidgets(
+    'desktop font visibility follows the native host, not target override',
+    (tester) async {
+      await tester.pumpWidget(
+        wrapWithApp(const AppearancePage(), wrapInScaffold: false),
+      );
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => FontManager().listDownloadedFonts());
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(AppearancePage)),
+      )!;
+      final nativeDesktop =
+          Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+      expect(
+        find.text(l10n.appearanceDesktopFont),
+        nativeDesktop ? findsOneWidget : findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.android}),
+  );
+
   for (final size in [const Size(420, 900), const Size(1024, 850)]) {
     for (final dynamicColor in [false, true]) {
       testWidgets('界面风格保留原配色和其他外观设置 $size dynamic=$dynamicColor', (
@@ -944,6 +967,45 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+
+  testWidgets('搜索定位导航排序，隐藏轻小说后按可见顺序重排并保存', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(420, 900);
+    addTearDown(tester.view.reset);
+    final user = UserManager();
+    await user.theme.setShowNovel(false);
+    const id = 'appearance.appearanceNavOrder';
+    await tester.pumpWidget(
+      wrapWithApp(
+        const SettingSearchScope(targetId: id, child: AppearancePage()),
+        wrapInScaffold: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => FontManager().listDownloadedFonts());
+    final preview = find.descendant(
+      of: find.byKey(const ValueKey('setting-highlight-$id')),
+      matching: find.byType(ReorderableListView),
+    );
+    expect(preview.hitTestable(), findsOneWidget);
+    final list = tester.widget<ReorderableListView>(preview);
+    expect(list.scrollDirection, Axis.horizontal);
+    expect(list.itemCount, 4);
+    expect(find.byKey(const ValueKey('novel')), findsNothing);
+    expect(user.navOrder, ThemeSettings.defaultNavOrder);
+
+    list.onReorderItem!(0, 2);
+    await tester.pumpAndSettle();
+    // 预览只传可见项，store 在漫画后补回隐藏的轻小说。
+    const order = ['search', 'bookshelf', 'comic', 'novel', 'profile'];
+    expect(user.navOrder, order);
+    expect(
+      (await SharedPreferences.getInstance()).getStringList('nav_order'),
+      order,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('非悬浮底栏允许始终显示文字且不提示降级', (tester) async {
     final user = UserManager();

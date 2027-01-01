@@ -472,6 +472,60 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('标题栏拒绝横向起手的拖动，下一次纵拖仍可展开并点击关闭', (tester) async {
+    await _openSheet(
+      tester,
+      title: '面板标题',
+      child: const SingleChildScrollView(
+        child: SizedBox(width: double.infinity, height: 1800),
+      ),
+    );
+    final sheet = find.byType(AppSheet);
+    final title = find.text('面板标题');
+    final gesture = await tester.startGesture(tester.getCenter(title));
+    await gesture.moveBy(const Offset(60, -30));
+    await gesture.moveBy(const Offset(0, -80));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.getSize(sheet).height, closeTo(560, 0.01));
+
+    await tester.drag(title, const Offset(0, -80));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(sheet).height, closeTo(720, 0.01));
+    await tester.tap(find.byTooltip('关闭'));
+    await tester.pumpAndSettle();
+    expect(sheet, findsNothing);
+  });
+
+  testWidgets('避让键盘时标题栏不偏移，减少动画下拖动标题栏立即展开和收起', (tester) async {
+    await _openSheet(
+      tester,
+      title: '面板标题',
+      avoidKeyboard: true,
+      reducedMotion: true,
+      child: const SingleChildScrollView(
+        child: SizedBox(width: double.infinity, height: 1800),
+      ),
+    );
+    final header = find.byType(AppSheetHeader);
+    final body = find.byType(SingleChildScrollView);
+    final initial = tester.getRect(header);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(header), initial);
+    expect(tester.getRect(body).bottom, closeTo(560, 0.01));
+
+    await tester.drag(header, const Offset(0, -80));
+    await tester.pump();
+    expect(tester.getRect(header).top, closeTo(initial.top - 160, 0.01));
+    expect(tester.getRect(body).bottom, closeTo(560, 0.01));
+
+    await tester.drag(header, const Offset(0, 80));
+    await tester.pump();
+    expect(tester.getRect(header), initial);
+    expect(tester.getRect(body).bottom, closeTo(560, 0.01));
+  });
+
   testWidgets('既有固定高度参数仍然扩展到指定比例', (tester) async {
     await _openSheet(
       tester,

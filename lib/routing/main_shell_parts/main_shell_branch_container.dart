@@ -216,11 +216,7 @@ class _AnimatedBranchContainerState extends State<_AnimatedBranchContainer>
   }
 
   double _visiblePos(int branchIndex) {
-    final navKey = _navKeyToBranchIndex.entries
-        .where((entry) => entry.value == branchIndex)
-        .map((entry) => entry.key)
-        .firstOrNull;
-    final visibleIndex = navKey == null ? -1 : _orderedKeys.indexOf(navKey);
+    final visibleIndex = _visibleIndexOfBranch(_orderedKeys, branchIndex);
     return visibleIndex < 0 ? branchIndex.toDouble() : visibleIndex.toDouble();
   }
 
@@ -443,12 +439,8 @@ class _AnimatedBranchContainerState extends State<_AnimatedBranchContainer>
   }
 
   /// 分支是否出现在可见导航序里（被设置隐藏的分支用户到不了，不用预热）。
-  bool _isBranchReachable(int branchIndex) {
-    for (final entry in _navKeyToBranchIndex.entries) {
-      if (entry.value == branchIndex) return _orderedKeys.contains(entry.key);
-    }
-    return false;
-  }
+  bool _isBranchReachable(int branchIndex) =>
+      _visibleIndexOfBranch(_orderedKeys, branchIndex) >= 0;
 
   @override
   Widget build(BuildContext context) {

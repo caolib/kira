@@ -494,6 +494,56 @@ void main() {
     }
   }
 
+  testWidgets('隐藏上次的小说分支后，窄屏胶囊按自定义可见序选中、滑切和记忆', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(264, 800);
+    addTearDown(tester.view.reset);
+    final user = UserManager();
+    await user.setNavOrder(const [
+      'profile',
+      'novel',
+      'comic',
+      'search',
+      'bookshelf',
+    ]);
+    await user.setLastNavKey('novel');
+    await user.theme.setShowNovel(false);
+    await user.theme.setFloatingNavEnabled(false);
+    final router = await _pumpShell(tester, textScale: 2, reducedMotion: true);
+    await _pumpThroughWarmUp(tester);
+
+    GNav bar() => tester.widget<GNav>(find.byType(GNav));
+    expect(find.text('page-comic'), findsOneWidget);
+    expect(bar().selectedIndex, 1);
+    expect(bar().tabs, hasLength(4));
+    expect(bar().iconSize, 26);
+    expect(bar().gap, 3);
+    expect(
+      bar().padding,
+      const EdgeInsets.symmetric(horizontal: 6, vertical: 7.5),
+    );
+    expect(user.lastNavKey, 'novel');
+
+    await tester.drag(find.text('page-comic'), const Offset(-160, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('page-search'), findsOneWidget);
+    expect(bar().selectedIndex, 2);
+    expect(user.lastNavKey, 'search');
+
+    await tester.tap(find.byType(GButton).last);
+    await tester.pumpAndSettle();
+    expect(find.text('page-bookshelf'), findsOneWidget);
+    expect(bar().selectedIndex, 3);
+    expect(user.lastNavKey, 'bookshelf');
+
+    // 外部路由仍可到达隐藏分支；此时只回退选中首项，不改写上次点击的目标。
+    router.go('/novels');
+    await tester.pumpAndSettle();
+    expect(find.text('page-novel'), findsOneWidget);
+    expect(bar().selectedIndex, 0);
+    expect(user.lastNavKey, 'bookshelf');
+  });
+
   testWidgets('原地切换墨线和默认配色，保留分支、计数与导航状态', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 800);

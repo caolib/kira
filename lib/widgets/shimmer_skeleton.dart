@@ -77,6 +77,19 @@ class ShimmerBox extends StatelessWidget {
   }
 }
 
+const _coverAndTitle = <Widget>[
+  Expanded(
+    child: Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox.expand(),
+    ),
+  ),
+  SizedBox(height: 6),
+  ShimmerBox(height: 12),
+  SizedBox(height: AppSpacing.xs),
+];
+
 /// Pre-built grid skeleton for comic cover cards.
 ///
 /// Shows [count] placeholder cards in a [SliverGrid] layout matching
@@ -110,19 +123,7 @@ class ComicCoverSkeletonGrid extends StatelessWidget {
         (context, index) => const ShimmerShell(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Card(
-                  margin: EdgeInsets.zero,
-                  clipBehavior: Clip.antiAlias,
-                  child: SizedBox.expand(),
-                ),
-              ),
-              SizedBox(height: 6),
-              ShimmerBox(height: 12),
-              SizedBox(height: AppSpacing.xs),
-              ShimmerBox(width: 60, height: 10),
-            ],
+            children: [..._coverAndTitle, ShimmerBox(width: 60, height: 10)],
           ),
         ),
         childCount: count,
@@ -154,16 +155,7 @@ class ComicRowSkeletonList extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Card(
-                        margin: EdgeInsets.zero,
-                        clipBehavior: Clip.antiAlias,
-                        child: SizedBox.expand(),
-                      ),
-                    ),
-                    SizedBox(height: 6),
-                    ShimmerBox(height: 12),
-                    SizedBox(height: AppSpacing.xs),
+                    ..._coverAndTitle,
                     ShimmerBox(width: 50, height: 10),
                   ],
                 ),
