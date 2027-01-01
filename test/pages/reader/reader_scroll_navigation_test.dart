@@ -234,7 +234,7 @@ void main() {
     teardownSecureCredentialStoreForTest();
   });
 
-  testWidgets('待加载的漫画页和全屏看图使用 64dp 动画，减少动画时可静止', (tester) async {
+  testWidgets('待加载的漫画页和全屏看图放大动画，减少动画时可静止', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
@@ -258,7 +258,7 @@ void main() {
     ApiClient.setTestInstance(_ReaderApi(_ReaderMangaApi({'last': chapter})));
     await _openReader(tester, pageMode: true);
     final loading = find.byType(AppLoadingIndicator);
-    expect(tester.getSize(loading), const Size.square(64));
+    expect(tester.getSize(loading), const Size.square(128));
     final network = tester.widget<CachedNetworkImage>(
       find.byType(CachedNetworkImage),
     );
@@ -271,7 +271,7 @@ void main() {
     unawaited(Navigator.of(tester.element(loading)).push(viewer.asRoute()));
     await tester.pumpAndSettle();
     expect(find.byType(ReaderImageViewer), findsOneWidget);
-    expect(tester.getSize(loading), const Size.square(64));
+    expect(tester.getSize(loading), const Size.square(128));
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 

@@ -164,7 +164,7 @@ class _PackageLicenseBodyState extends State<_PackageLicenseBody> {
         }
         final notices = snapshot.data;
         if (notices == null) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: AppLoadingIndicator());
         }
         return SelectionArea(
           child: Column(

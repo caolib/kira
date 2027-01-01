@@ -77,12 +77,7 @@ extension _NovelCatalogView on _NovelVolumeCatalogState {
                   const SizedBox.square(
                     key: ValueKey('novel-catalog-refreshing'),
                     dimension: 38,
-                    child: Center(
-                      child: SizedBox.square(
-                        dimension: 22,
-                        child: AppLoadingIndicator(),
-                      ),
-                    ),
+                    child: AppLoadingIndicator(),
                   ),
                 const SizedBox(width: AppSpacing.sm),
                 _action(

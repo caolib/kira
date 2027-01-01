@@ -179,7 +179,7 @@ void main() {
     );
     expect(
       tester.getSize(find.byType(AppLoadingIndicator)),
-      const Size.square(64),
+      const Size.square(128),
     );
     expect(
       tester.getSize(find.byKey(const ValueKey('novel-illustration-0'))).height,

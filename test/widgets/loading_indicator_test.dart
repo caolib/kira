@@ -12,9 +12,7 @@ void main() {
   tearDown(teardownSecureCredentialStoreForTest);
 
   for (final theme in [ThemeData.light(), InkTheme.apply(ThemeData.dark())]) {
-    testWidgets('${theme.brightness} 图片占位放大到 64dp，黑色画布始终使用浅色墨线', (
-      tester,
-    ) async {
+    testWidgets('${theme.brightness} 无界列内使用紧凑尺寸，黑色画布始终使用浅色墨线', (tester) async {
       await tester.pumpWidget(
         wrapWithApp(
           const Column(
@@ -32,7 +30,7 @@ void main() {
       );
       final indicators = find.byType(AppLoadingIndicator);
       expect(tester.getSize(indicators.at(0)), const Size.square(64));
-      expect(tester.getSize(indicators.at(1)), const Size.square(48));
+      expect(tester.getSize(indicators.at(1)), const Size.square(64));
       expect(tester.getSize(indicators.at(2)), const Size.square(36));
       final image = tester.widget<CustomPaint>(
         find.descendant(

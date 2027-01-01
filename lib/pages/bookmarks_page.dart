@@ -19,6 +19,7 @@ import '../utils/reading_history.dart';
 import '../utils/screen_layout.dart';
 import '../utils/time_format.dart';
 import '../widgets/app_back_button.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/bookmark_group_header.dart';
 import '../widgets/cover_image.dart';
 import 'novel_bookmarks_page.dart';
@@ -566,7 +567,7 @@ class _ComicBookmarksPageState extends State<_ComicBookmarksPage>
     );
 
     return _loading
-        ? const Center(child: CircularProgressIndicator())
+        ? const Center(child: AppLoadingIndicator())
         : RefreshIndicator(
             onRefresh: _refresh,
             child: groups.isEmpty

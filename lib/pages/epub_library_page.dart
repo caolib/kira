@@ -16,6 +16,7 @@ import '../utils/app_logger.dart';
 import '../utils/screen_layout.dart';
 import '../utils/toast.dart';
 import '../widgets/app_back_button.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/branch_bottom_slack.dart';
 import '../widgets/epub_cover.dart';
 import '../widgets/epub_import_fab.dart';
@@ -425,7 +426,7 @@ class _EpubLibraryPageState extends ConsumerState<EpubLibraryPage> {
           ),
         ),
       if (state.isLoading && groups.isEmpty && progressLabel == null)
-        statusSliver(const Center(child: CircularProgressIndicator()))
+        statusSliver(const Center(child: AppLoadingIndicator()))
       else if (state.error case final error?)
         statusSliver(
           Padding(

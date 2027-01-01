@@ -301,12 +301,7 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
                       padding: EdgeInsets.only(left: 8),
                       child: SizedBox.square(
                         dimension: 38,
-                        child: Center(
-                          child: SizedBox.square(
-                            dimension: 22,
-                            child: AppLoadingIndicator(),
-                          ),
-                        ),
+                        child: AppLoadingIndicator(),
                       ),
                     )
                   : const SizedBox.shrink(

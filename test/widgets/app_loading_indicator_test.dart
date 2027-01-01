@@ -66,13 +66,46 @@ void main() {
         ),
       );
       expect(_painting, findsNWidgets(2));
-      expect(tester.getSize(_painting.first), const Size.square(48));
+      expect(tester.getSize(_painting.first), const Size.square(64));
       final current = _painter(tester);
       initial ??= current.scene;
       expect(current.scene, initial);
       expect(current.ink, theme.colorScheme.onSurface);
       expect(current.paper, theme.colorScheme.surface);
       expect(_painter(tester, 1).scene, isNot(initial));
+    }
+  });
+
+  testWidgets('按可用短边缩放，横竖屏一致，紧凑区域不溢出，宽屏有上限', (tester) async {
+    InkLoadingPainter? initial;
+    for (final (area, page, image) in const [
+      (Size(375, 560), 93.75, 112.5),
+      (Size(560, 375), 93.75, 112.5),
+      (Size(800, 600), 112.0, 128.0),
+      (Size(400, 120), 48.0, 64.0),
+      (Size(160, 32), 32.0, 32.0),
+    ]) {
+      await tester.pumpWidget(
+        wrapWithApp(
+          Center(
+            child: SizedBox.fromSize(
+              size: area,
+              child: const Stack(
+                children: [
+                  Center(child: AppLoadingIndicator()),
+                  Center(child: AppLoadingIndicator.image()),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.getSize(_painting.first), Size.square(page));
+      expect(tester.getSize(_painting.last), Size.square(image));
+      initial ??= _painter(tester);
+      expect(_painter(tester).scene, initial.scene);
+      expect(_painter(tester).progress, same(initial.progress));
+      expect(tester.takeException(), isNull);
     }
   });
 
@@ -100,7 +133,7 @@ void main() {
     );
     expect(_painting, findsNWidgets(3));
     expect(tester.getSize(_painting.at(0)), const Size.square(36));
-    expect(tester.getSize(_painting.at(1)), const Size.square(28));
+    expect(tester.getSize(_painting.at(1)), const Size.square(48));
     expect(tester.getSize(_painting.at(2)), const Size.square(22));
     expect(find.bySemanticsLabel('載入中'), findsNWidgets(3));
     expect(find.text('載入中'), findsNothing);
@@ -195,7 +228,7 @@ void main() {
 
   for (final scene in InkLoadingScene.values) {
     test('$scene 的静止帧在各尺寸明暗可辨，播放时画面变化', () async {
-      for (final side in [22, 28, 48, 64, 112]) {
+      for (final side in [22, 38, 48, 64, 112, 128]) {
         final day = await _render(scene, light, side, scene.stillFrame);
         final night = await _render(scene, dark, side, scene.stillFrame);
         final moving = await _render(scene, light, side, .08);

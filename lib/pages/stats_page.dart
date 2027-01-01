@@ -14,6 +14,7 @@ import '../utils/reading_stats.dart';
 import '../utils/screen_layout.dart';
 import '../utils/toast.dart';
 import '../widgets/app_back_button.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/bar_chart_grid.dart';
 import '../widgets/error_retry_view.dart';
@@ -582,7 +583,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
             ),
             const SizedBox(height: AppSpacing.xl),
             if (_initializing)
-              const CircularProgressIndicator()
+              const AppLoadingIndicator()
             else
               SettingAnchor(
                 id:

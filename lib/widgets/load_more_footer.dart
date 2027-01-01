@@ -40,7 +40,7 @@ class LoadMoreFooter extends StatelessWidget {
           Center(
             child: loading
                 ? const SizedBox.square(
-                    dimension: 28,
+                    dimension: kMinInteractiveDimension,
                     child: AppLoadingIndicator(),
                   )
                 : OutlinedButton.icon(

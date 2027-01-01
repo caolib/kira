@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_spacing.dart';
+import 'app_loading_indicator.dart';
 
 /// 启动失败时的最后兜底界面。
 ///
@@ -68,7 +69,7 @@ class _StartupFailureAppState extends State<StartupFailureApp> {
                   SelectableText(_summary, style: textTheme.bodySmall),
                   const SizedBox(height: AppSpacing.xl),
                   if (_busy)
-                    const Center(child: CircularProgressIndicator())
+                    const Center(child: AppLoadingIndicator())
                   else
                     FilledButton(
                       onPressed: _retry,

@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kira/pages/license_page.dart';
 import 'package:kira/providers/license_providers.dart';
 import 'package:kira/routing/app_router.dart';
+import 'package:kira/widgets/app_loading_indicator.dart';
 import 'package:kira/widgets/collapsible_content.dart';
 import 'package:kira/widgets/error_retry_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -403,7 +404,7 @@ void main() {
     await tester.tap(find.text('Kira'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(AppLoadingIndicator), findsOneWidget);
     controller.add(
       const LicenseEntryWithLineBreaks(['loaded'], 'Loaded license'),
     );
@@ -411,7 +412,7 @@ void main() {
     await tester.pumpAndSettle();
     await closed;
     expect(find.text('loaded'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(AppLoadingIndicator), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

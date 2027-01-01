@@ -18,6 +18,7 @@ import 'package:kira/repositories/epub_library.dart';
 import 'package:kira/routing/app_router.dart';
 import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
+import 'package:kira/widgets/app_loading_indicator.dart';
 import 'package:kira/widgets/epub_import_fab.dart';
 import 'package:kira/widgets/novel_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -233,6 +234,25 @@ void main() {
   tearDown(() {
     FilePickerPlatform.instance = previousPicker;
     teardownSecureCredentialStoreForTest();
+  });
+
+  testWidgets('书库首次加载在剩余空间居中放大，完成后移除动画', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [epubLibraryProvider.overrideWithValue(library)],
+        child: wrapWithApp(const EpubLibraryPage(), wrapInScaffold: false),
+      ),
+    );
+    final loading = find.byType(AppLoadingIndicator);
+    expect(tester.getSize(loading), const Size.square(112));
+    expect(
+      tester.getCenter(loading),
+      tester.getCenter(find.byType(CustomScrollView)),
+    );
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.pumpAndSettle();
+    expect(loading, findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('墨线导入按钮使用纸面底色，文字和进度圈均为墨色', (tester) async {

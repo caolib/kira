@@ -25,7 +25,7 @@ class PackageLicensePage extends ConsumerWidget {
           builder: (context, constraints) {
             final horizontalPadding = _licenseHorizontalPadding(constraints);
             return packages.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: AppLoadingIndicator()),
               error: (error, _) => Padding(
                 padding: EdgeInsets.symmetric(
                   horizontal: horizontalPadding,

@@ -1,8 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/widgets/app_loading_indicator.dart';
 import 'package:kira/widgets/startup_failure_app.dart';
 
+import '../test_helpers.dart';
+
 void main() {
+  setUp(setupSecureCredentialStoreForTest);
+  tearDown(teardownSecureCredentialStoreForTest);
+
   testWidgets('shows the failure summary and a retry button', (tester) async {
     await tester.pumpWidget(
       StartupFailureApp(
@@ -23,25 +31,28 @@ void main() {
   testWidgets('retry runs the callback and keeps the page when it fails', (
     tester,
   ) async {
-    var attempts = 0;
+    final retry = Completer<void>();
     await tester.pumpWidget(
-      StartupFailureApp(
-        error: Exception('boom'),
-        onRetry: () async {
-          attempts++;
-          throw Exception('still failing');
-        },
+      wrapWithApp(
+        StartupFailureApp(
+          error: Exception('boom'),
+          onRetry: () => retry.future,
+        ),
+        wrapInScaffold: false,
       ),
     );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('重试'));
-    await tester.pumpAndSettle();
-
-    expect(attempts, 1);
-    // 重试失败时仍停留在失败页，用户可以继续重试。
-    expect(find.text('重试'), findsOneWidget);
+    await tester.pump();
+    expect(find.byType(AppLoadingIndicator), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('重试'), findsNothing);
+
+    retry.completeError(Exception('still failing'));
+    await tester.pumpAndSettle();
+    expect(find.text('重试'), findsOneWidget);
+    expect(find.byType(AppLoadingIndicator), findsNothing);
   });
 
   testWidgets('summary is truncated to a single readable line', (tester) async {

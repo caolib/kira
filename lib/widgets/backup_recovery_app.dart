@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_spacing.dart';
+import 'app_loading_indicator.dart';
 
 /// Startup remains here if the journal cannot be restored. No preference
 /// singleton or background writer starts against a half-restored database.
@@ -46,7 +47,7 @@ class _BackupRecoveryAppState extends State<BackupRecoveryApp> {
                   Text(l10n.backupRecoveryRequired),
                   const SizedBox(height: AppSpacing.lg),
                   if (_busy)
-                    const CircularProgressIndicator()
+                    const AppLoadingIndicator()
                   else
                     FilledButton(
                       onPressed: _retry,

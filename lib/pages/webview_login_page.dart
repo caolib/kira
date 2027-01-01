@@ -19,6 +19,7 @@ import '../utils/app_logger.dart';
 import '../utils/copy_web_login.dart';
 import '../utils/network_error.dart';
 import '../widgets/app_back_button.dart';
+import '../widgets/app_loading_indicator.dart';
 
 /// 官网登录凭据抓取脚本。
 ///
@@ -769,7 +770,7 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
                   future: _cleared,
                   builder: (context, snapshot) {
                     if (snapshot.connectionState != ConnectionState.done) {
-                      return const Center(child: CircularProgressIndicator());
+                      return const Center(child: AppLoadingIndicator());
                     }
                     return _buildWebView();
                   },
@@ -789,7 +790,7 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const CircularProgressIndicator(),
+                          const AppLoadingIndicator(),
                           const SizedBox(height: AppSpacing.lg),
                           Text(l10n.profileWebLoginCompleting),
                         ],

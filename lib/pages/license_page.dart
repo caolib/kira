@@ -19,6 +19,7 @@ import '../utils/font_licenses.dart';
 import '../utils/project_license.dart';
 import '../utils/screen_layout.dart';
 import '../widgets/app_back_button.dart';
+import '../widgets/app_loading_indicator.dart';
 import '../widgets/collapsible_content.dart';
 import '../widgets/error_retry_view.dart';
 import '../widgets/section_header.dart';
@@ -155,7 +156,7 @@ class _ProjectLicensePageState extends ConsumerState<ProjectLicensePage> {
     if (list == null) {
       return const Padding(
         padding: EdgeInsets.all(AppSpacing.xxl),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: AppLoadingIndicator()),
       );
     }
     if (list.isEmpty) {

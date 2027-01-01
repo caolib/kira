@@ -69,30 +69,61 @@ class _AppLoadingIndicatorState extends State<AppLoadingIndicator>
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Semantics(
-      label: AppLocalizations.of(context)!.loadingInProgress,
-      child: ConstrainedBox(
-        constraints: widget._image
-            ? const BoxConstraints.tightFor(
-                width: AppIconSize.display,
-                height: AppIconSize.display,
-              )
-            : ProgressIndicatorTheme.of(context).constraints ??
-                  const BoxConstraints.tightFor(width: 48, height: 48),
-        child: AspectRatio(
-          aspectRatio: 1,
-          child: RepaintBoundary(
-            child: CustomPaint(
-              painter: InkLoadingPainter(
-                _scene,
-                _controller,
-                ink: widget.color ?? colors.onSurface,
-                paper: widget.backgroundColor ?? colors.surface,
-              ),
-            ),
-          ),
+    final themeConstraints = widget._image
+        ? null
+        : ProgressIndicatorTheme.of(context).constraints;
+    final painting = RepaintBoundary(
+      child: CustomPaint(
+        painter: InkLoadingPainter(
+          _scene,
+          _controller,
+          ink: widget.color ?? colors.onSurface,
+          paper: widget.backgroundColor ?? colors.surface,
         ),
       ),
     );
+    return Semantics(
+      label: AppLocalizations.of(context)!.loadingInProgress,
+      child: themeConstraints != null
+          ? ConstrainedBox(
+              constraints: themeConstraints,
+              child: AspectRatio(aspectRatio: 1, child: painting),
+            )
+          : Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: CustomSingleChildLayout(
+                delegate: _LoadingLayout(widget._image),
+                child: painting,
+              ),
+            ),
+    );
   }
+}
+
+/// 根据占位区域而非屏幕取短边。用布局代理支持 SliverFillRemaining 的固有尺寸测量。
+class _LoadingLayout extends SingleChildLayoutDelegate {
+  const _LoadingLayout(this.image);
+
+  final bool image;
+
+  @override
+  Size getSize(BoxConstraints constraints) {
+    final available = constraints.biggest;
+    final shortSide = available.shortestSide;
+    // 列表和 Column 的主轴无界，不能把整行宽度当作可用留白。
+    final side = !available.isFinite
+        ? AppIconSize.display
+        : image
+        ? (shortSide * .30).clamp(AppIconSize.display, 128.0)
+        : (shortSide * .25).clamp(AppIconSize.empty, 112.0);
+    return Size.square(min(shortSide, side));
+  }
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      BoxConstraints.tight(getSize(constraints));
+
+  @override
+  bool shouldRelayout(_LoadingLayout oldDelegate) => image != oldDelegate.image;
 }
