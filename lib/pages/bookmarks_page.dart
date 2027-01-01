@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../l10n/app_localizations.dart';
 import '../models/user_manager.dart';
 import '../repositories/comic_detail_repository.dart';
-import '../routing/app_router.dart';
+import '../routing/route_contracts.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';

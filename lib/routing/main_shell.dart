@@ -22,8 +22,8 @@ import '../utils/settings_rebuild_guard.dart';
 import '../utils/toast.dart';
 import '../widgets/nav_bar_inset.dart';
 import '../widgets/startup_notice_dialog.dart';
-import 'app_router.dart';
 import 'branch_activation.dart';
+import 'route_contracts.dart';
 
 part 'main_shell_parts/main_shell_badges.dart';
 part 'main_shell_parts/main_shell_bottom_inset.dart';

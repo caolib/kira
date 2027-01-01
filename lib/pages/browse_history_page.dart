@@ -19,7 +19,7 @@ import '../providers/novel_providers.dart';
 import '../providers/settings_providers.dart';
 import '../repositories/comic_detail_repository.dart';
 import '../repositories/epub_library.dart';
-import '../routing/app_router.dart';
+import '../routing/route_contracts.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';

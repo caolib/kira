@@ -9,7 +9,7 @@ import '../l10n/app_localizations.dart';
 import '../models/comic.dart' as comic_model;
 import '../models/comic.dart' hide Theme;
 import '../models/reader_settings.dart';
-import '../routing/app_router.dart';
+import '../routing/route_contracts.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';

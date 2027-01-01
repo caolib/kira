@@ -9,7 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../l10n/app_localizations.dart';
 import '../models/package_license.dart';
 import '../providers/license_providers.dart';
-import '../routing/app_router.dart';
+import '../routing/route_contracts.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';

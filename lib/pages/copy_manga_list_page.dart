@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../api/api_client.dart';
 import '../l10n/app_localizations.dart';
 import '../models/comic.dart' hide Theme;
-import '../routing/app_router.dart';
+import '../routing/route_contracts.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
 import '../utils/cover_brightness_filter.dart';

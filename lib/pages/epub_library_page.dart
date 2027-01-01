@@ -8,7 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../models/novel.dart';
 import '../providers/epub_providers.dart';
 import '../repositories/epub_library.dart';
-import '../routing/app_router.dart';
+import '../routing/route_contracts.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';

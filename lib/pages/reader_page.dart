@@ -27,7 +27,7 @@ import '../models/reader_settings.dart';
 import '../models/reader_tap_layout.dart';
 import '../models/user_manager.dart';
 import '../repositories/comic_detail_repository.dart';
-import '../routing/app_router.dart';
+import '../routing/route_contracts.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';

@@ -9,7 +9,7 @@ import '../l10n/app_localizations.dart';
 import '../models/api_ordering.dart';
 import '../models/novel.dart';
 import '../providers/novel_providers.dart';
-import '../routing/app_router.dart';
+import '../routing/route_contracts.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
 import '../utils/screen_layout.dart';

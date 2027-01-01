@@ -11,7 +11,7 @@ import '../models/novel_reading_progress.dart';
 import '../providers/epub_providers.dart';
 import '../providers/novel_providers.dart';
 import '../repositories/epub_library.dart';
-import '../routing/app_router.dart';
+import '../routing/route_contracts.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_spacing.dart';

@@ -311,6 +311,11 @@ void main() {
     }
     expect(settings, findsOneWidget);
     await tester.pumpAndSettle();
+    final reader = tester.widget<ReaderPage>(find.byType(ReaderPage));
+    expect(reader.chapterName, '第一话');
+    expect(reader.group, 'default');
+    expect(reader.initialPage, 1);
+    expect(reader.noCatalogBelow, isFalse);
     _expectOriginal(tester, find.byType(ReaderPage));
     _expectTablerIcons(tester, find.byType(ReaderPage));
     expect(
@@ -448,6 +453,28 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+
+  testWidgets('书签直入小说保留段落对齐、高亮和退出目标，不改用续读', (tester) async {
+    final router = await _pumpRouter(tester);
+    unawaited(
+      router.pushNamed<void>(
+        AppRoutes.novelReader,
+        pathParameters: {'pathWord': 'novel', 'volumeId': _volume.id},
+        extra: const NovelReaderExtra(
+          initialParagraphAlignment: 0.5,
+          highlightParagraph: true,
+          noDetailBelow: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final reader = tester.widget<NovelReaderPage>(find.byType(NovelReaderPage));
+    expect(reader.initialParagraphAlignment, 0.5);
+    expect(reader.highlightOnEntry, isTrue);
+    expect(reader.noDetailBelow, isTrue);
+    expect(reader.resume, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('独立看图保留画布原主题，浮动按钮和查看器设置使用墨线', (tester) async {
     await _pumpRouter(tester);

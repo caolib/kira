@@ -8,7 +8,7 @@ import '../api/api_client.dart';
 import '../l10n/app_localizations.dart';
 import '../models/copy_account_store.dart';
 import '../models/user_manager.dart';
-import '../routing/app_router.dart';
+import '../routing/route_contracts.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';

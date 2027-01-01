@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../api/api_client.dart';
 import '../l10n/app_localizations.dart';
 import '../models/comic.dart' hide Theme;
-import '../routing/app_router.dart';
+import '../routing/route_contracts.dart';
 import '../utils/app_logger.dart';
 import '../utils/network_error.dart';
 import '../utils/screen_layout.dart';

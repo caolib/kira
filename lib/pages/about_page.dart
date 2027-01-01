@@ -10,7 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api/hitokoto_api.dart';
 import '../l10n/app_localizations.dart';
 import '../models/user_manager.dart';
-import '../routing/app_router.dart';
+import '../routing/route_contracts.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';

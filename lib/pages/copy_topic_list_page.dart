@@ -8,7 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../models/comic.dart' hide Theme;
 import '../providers/repository_providers.dart';
 import '../repositories/copy_topic_repository.dart';
-import '../routing/app_router.dart';
+import '../routing/route_contracts.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
 import '../utils/app_logger.dart';

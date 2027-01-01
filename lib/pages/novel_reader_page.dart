@@ -20,7 +20,7 @@ import '../providers/novel_providers.dart';
 import '../repositories/epub_library.dart';
 import '../repositories/novel_reader_source.dart';
 import '../repositories/novel_repository.dart';
-import '../routing/app_router.dart';
+import '../routing/route_contracts.dart';
 import '../theme/app_glyph.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
