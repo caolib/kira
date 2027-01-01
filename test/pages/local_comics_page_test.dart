@@ -36,17 +36,34 @@ class _Harness {
   final DownloadManager downloads;
   final Directory tempDir;
   ReaderExtra? opened;
+  String? openedChapterUuid;
   late final GoRouter router = GoRouter(
+    initialLocation: '/shelf/detail',
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, _) =>
-            LocalComicDetailPage(pathWord: 'comic', downloads: downloads),
+        builder: (_, _) => const Scaffold(body: Text('首页')),
+        routes: [
+          GoRoute(
+            path: 'shelf',
+            builder: (_, _) => const Scaffold(body: Text('书架')),
+            routes: [
+              GoRoute(
+                path: 'detail',
+                builder: (_, _) => LocalComicDetailPage(
+                  pathWord: 'comic',
+                  downloads: downloads,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
       GoRoute(
         path: '/reader/:pathWord/:chapterUuid',
         name: AppRoutes.reader,
         builder: (_, state) {
+          openedChapterUuid = state.pathParameters['chapterUuid'];
           opened = state.extra is ReaderExtra
               ? state.extra as ReaderExtra
               : null;
@@ -61,12 +78,14 @@ class _Harness {
     required Map<String, String> groups,
     required List<_ChapterSeed> seeds,
     bool withPages = false,
+    String? brief,
   }) async {
     final tempDir = Directory.systemTemp.createTempSync('local_comic_test_');
     final comic = Comic(
       name: '本地漫画',
       pathWord: 'comic',
       cover: '',
+      brief: brief,
       groups: {
         for (final entry in groups.entries)
           entry.key: ComicGroup(
@@ -152,6 +171,8 @@ class _Harness {
     required String group,
     required String chapterUuid,
     required String chapterName,
+    int page = 3,
+    int totalPage = 10,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final key = group == 'default'
@@ -164,8 +185,8 @@ class _Harness {
         'comicName': '本地漫画',
         'chapterUuid': chapterUuid,
         'chapterName': chapterName,
-        'page': 3,
-        'totalPage': 10,
+        'page': page,
+        'totalPage': totalPage,
         'updatedAt': '2026-01-01T00:00:00.000',
         'readChapterUuids': [chapterUuid],
       }),
@@ -197,11 +218,12 @@ void _setView(WidgetTester tester) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
-Finder get _continueFab => find.byWidgetPredicate(
-  (widget) =>
-      widget is FloatingActionButton &&
-      widget.heroTag == 'local_continue_reading',
+Finder _fab(String tag) => find.byWidgetPredicate(
+  (widget) => widget is FloatingActionButton && widget.heroTag == tag,
 );
+
+Finder get _continueFab => _fab('local_continue_reading');
+Finder get _nextFab => _fab('local_next_chapter');
 
 String _continueLabel(WidgetTester tester) {
   final label = tester.widget<Text>(
@@ -273,6 +295,75 @@ void main() {
     );
   });
 
+  testWidgets('默认组置顶，登记组按定义顺序、其余按章数倒序，所选组消失后回退并重读历史', (tester) async {
+    _setView(tester);
+    final harness = await _Harness.create(
+      tester,
+      groups: const {'vol2': '乙卷', 'vol1': '甲卷', 'default': '默认'},
+      seeds: [
+        ..._chapterSeeds('a', '短篇', 1),
+        ..._chapterSeeds('vol1', '甲', 2),
+        ..._chapterSeeds('vol2', '乙', 1),
+        ..._chapterSeeds('z', '长篇', 3),
+        ..._chapterSeeds('default', '第', 1),
+      ],
+    );
+    await _Harness.seedHistory(
+      group: 'default',
+      chapterUuid: 'default-1',
+      chapterName: '默认进度',
+    );
+    await harness.pump(tester);
+
+    SegmentedButton<String> groups() => tester.widget<SegmentedButton<String>>(
+      find.byKey(const ValueKey('local-comic-group')),
+    );
+    expect(groups().segments.map((segment) => segment.value), [
+      'default',
+      'vol2',
+      'vol1',
+      'z',
+      'a',
+    ]);
+    expect(groups().selected, {'default'});
+    await tester.tap(find.text('乙卷(1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('乙1话'), findsOneWidget);
+    expect(_continueFab, findsNothing);
+
+    await tester.runAsync(
+      () => harness.downloads.deleteChapters('comic', ['vol2-1']),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('乙卷(1)'), findsNothing);
+    expect(groups().selected, {'default'});
+    expect(find.text('第1话'), findsOneWidget);
+    expect(_continueLabel(tester), '默认进度 · 3/10');
+  });
+
+  testWidgets('删除最后一组时多次下载通知只从详情返回书架一次', (tester) async {
+    _setView(tester);
+    final harness = await _Harness.create(
+      tester,
+      groups: const {'extra': '番外'},
+      seeds: _chapterSeeds('extra', '番外第', 1),
+      withPages: true,
+    );
+    await harness.pump(tester);
+    expect(find.text('番外第1话'), findsOneWidget);
+
+    // 同一批删除在单章清理和批次收尾时都会通知，此时详情还没有卸载。
+    await tester.runAsync(
+      () => harness.downloads.deleteChapters('comic', ['extra-1']),
+    );
+    await tester.pumpAndSettle();
+    expect(harness.downloads.localComicCount, 0);
+    expect(find.byType(LocalComicDetailPage), findsNothing);
+    expect(find.text('书架'), findsOneWidget);
+    expect(harness.router.canPop(), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('多分组切换按真实组读取续读记录', (tester) async {
     _setView(tester);
     final harness = await _Harness.create(
@@ -308,6 +399,69 @@ void main() {
     expect(find.text('单行本第1话'), findsOneWidget);
     expect(_continueLabel(tester), contains('单行本末话'));
     expect(_continueLabel(tester), isNot(contains('默认第一话')));
+  });
+
+  testWidgets('切组续读携带历史页，返回后 8/10 到 9/10 才出现本组下一话且从首页读', (tester) async {
+    _setView(tester);
+    tester.view.physicalSize = const Size(560, 800);
+    final harness = await _Harness.create(
+      tester,
+      groups: const {'default': '默认', 'vol1': '单行本'},
+      seeds: [
+        ..._chapterSeeds('default', '第', 2),
+        ..._chapterSeeds('vol1', '卷', 2),
+      ],
+    );
+    await _Harness.seedHistory(
+      group: 'default',
+      chapterUuid: 'default-1',
+      chapterName: '单页章',
+      page: 1,
+      totalPage: 1,
+    );
+    Future<void> saveVolumePage(int page) => _Harness.seedHistory(
+      group: 'vol1',
+      chapterUuid: 'vol1-1',
+      chapterName: '卷一',
+      page: page,
+    );
+    await saveVolumePage(8);
+    await harness.pump(tester);
+    expect(_continueLabel(tester), '单页章');
+    expect(_nextFab, findsOneWidget);
+
+    await tester.tap(find.text('单行本(2)'));
+    await tester.pumpAndSettle();
+    expect(_continueLabel(tester), '卷一 · 8/10');
+    expect(_nextFab, findsNothing);
+    await tester.tap(_continueFab);
+    await tester.pumpAndSettle();
+    expect(harness.openedChapterUuid, 'vol1-1');
+    expect(harness.opened?.group, 'vol1');
+    expect(harness.opened?.chapterName, '卷一');
+    expect(harness.opened?.initialPage, 8);
+
+    await saveVolumePage(9);
+    harness.router.pop();
+    await tester.pumpAndSettle();
+    expect(_continueLabel(tester), '卷一 · 9/10');
+    await tester.tap(_nextFab);
+    await tester.pumpAndSettle();
+    expect(harness.openedChapterUuid, 'vol1-2');
+    expect(harness.opened?.group, 'vol1');
+    expect(harness.opened?.chapterName, '卷2话');
+    expect(harness.opened?.initialPage, 1);
+
+    await _Harness.seedHistory(
+      group: 'vol1',
+      chapterUuid: 'vol1-2',
+      chapterName: '末话',
+      page: 10,
+    );
+    harness.router.pop();
+    await tester.pumpAndSettle();
+    expect(_continueLabel(tester), '末话 · 10/10');
+    expect(_nextFab, findsNothing);
   });
 
   testWidgets('全选并确认删除仅移除当前组，重载后番外三章仍可离线读取', (tester) async {
@@ -483,6 +637,41 @@ void main() {
     expect(harness.opened, isNotNull);
     expect(harness.opened!.group, 'vol1');
     expect(harness.opened!.chapterName, '单行本第1话');
+  });
+
+  testWidgets('窄屏共用滚动并折叠简介，横屏自动展开且左右栏独立滚动', (tester) async {
+    _setView(tester);
+    const brief = '第一行\n第二行\n第三行\n第四行';
+    final harness = await _Harness.create(
+      tester,
+      groups: const {'default': '默认'},
+      seeds: _chapterSeeds('default', '第', 60),
+      brief: brief,
+    );
+    await harness.pump(tester);
+    final description = find.text(brief);
+    final chapters = find.text('本地(60)');
+    expect(tester.widget<Text>(description).maxLines, 3);
+    expect(find.byType(CustomScrollView), findsOneWidget);
+    expect(
+      tester.getBottomLeft(description).dy,
+      lessThan(tester.getTopLeft(chapters).dy),
+    );
+
+    tester.view.physicalSize = const Size(960, 540);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(description).maxLines, isNull);
+    expect(find.byType(CustomScrollView), findsNWidgets(2));
+    expect(
+      tester.getTopRight(description).dx,
+      lessThan(tester.getTopLeft(chapters).dx),
+    );
+    final before = tester.getRect(description);
+    await tester.drag(find.text('第60话'), const Offset(0, -250));
+    await tester.pumpAndSettle();
+    expect(find.text('第60话').hitTestable(), findsNothing);
+    expect(tester.getRect(description), before);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('单组胶囊填满左侧宽度，窄屏大字体不溢出', (tester) async {

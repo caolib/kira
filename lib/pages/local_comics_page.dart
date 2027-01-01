@@ -32,6 +32,12 @@ import '../widgets/fab_frame.dart';
 import '../widgets/local_content_list_page.dart';
 import 'comic_detail_page.dart'
     show comicDetailUsesTwoPane, comicDetailInfoPaneWidth, chapterTileExtent;
+import 'local_comics/local_comic_groups.dart';
+
+part 'local_comics/local_chapter_card.dart';
+part 'local_comics/local_comic_chapters.dart';
+part 'local_comics/local_comic_layout.dart';
+part 'local_comics/local_comic_reading_actions.dart';
 
 class LocalComicsPage extends StatefulWidget {
   final bool embedded;
@@ -104,8 +110,6 @@ class LocalComicDetailPage extends StatefulWidget {
 }
 
 class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
-  static const _continueReadingNameMaxLength = 10;
-  static const _nextChapterNameMaxLength = 10;
   static const _locateBottomPadding = 80.0;
 
   late final _downloads = widget.downloads ?? DownloadManager();
@@ -369,258 +373,49 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
     });
   }
 
-  bool get _isLastBrowseComplete {
-    if (_lastBrowseTotalPage <= 0) return false;
-    final unreadThreshold = _lastBrowseTotalPage <= 1
-        ? 1
-        : _lastBrowseTotalPage - 1;
-    return _lastBrowsePage >= unreadThreshold;
-  }
+  void _toggleBrief() => setState(() => _briefExpanded = !_briefExpanded);
 
-  String _continueReadingLabel() {
-    final name = _truncateContinueReadingName(_lastBrowseName ?? '');
-    if (_lastBrowseTotalPage > 1) {
-      return name.isEmpty
-          ? '$_lastBrowsePage/$_lastBrowseTotalPage'
-          : '$name · $_lastBrowsePage/$_lastBrowseTotalPage';
-    }
-    return name;
-  }
+  void _toggleSort() => setState(() => _reversed = !_reversed);
 
-  String _truncateContinueReadingName(String name) =>
-      _truncateChapterName(name, maxLength: _continueReadingNameMaxLength);
-
-  String _truncateNextChapterName(String name) =>
-      _truncateChapterName(name, maxLength: _nextChapterNameMaxLength);
-
-  String _truncateChapterName(String name, {required int maxLength}) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return '';
-    final chars = trimmed.characters;
-    if (chars.length <= maxLength) return trimmed;
-    return '${chars.take(maxLength).toString()}...';
-  }
-
-  /// 在已下载章节中查找当前章节的下一章，未找到返回 null
-  DownloadedChapterSummary? _findNextDownloadedChapter(
-    List<DownloadedChapterSummary> chapters,
-  ) {
-    if (_lastBrowseId == null) return null;
-    final index = chapters.indexWhere(
-      (item) => item.chapterUuid == _lastBrowseId,
-    );
-    if (index < 0 || index + 1 >= chapters.length) return null;
-    return chapters[index + 1];
-  }
-
-  /// 将 group key 映射为显示名（默认分组显示「本地」，其余优先取漫画分组表）。
-  String _groupDisplayName(Comic comic, String group) {
-    if (group == ReadingHistory.defaultGroup) {
-      return AppLocalizations.of(context)!.historyModeLocal;
-    }
-    final named = comic.groups?[group]?.name;
-    if (named != null && named.trim().isNotEmpty) return named;
-    return group;
-  }
-
-  void _openAuthorWorks(comic_model.Author author) {
-    final authorPathWord = author.pathWord.trim();
-    if (authorPathWord.isEmpty) {
-      showToast(
-        context,
-        AppLocalizations.of(context)!.comicDetailAuthorUnavailable,
-        isError: true,
-      );
-      return;
-    }
-
-    final authorName = author.name.trim().isEmpty
-        ? authorPathWord
-        : author.name.trim();
-    context.pushNamed(
-      AppRoutes.ranking,
-      extra: RankingExtra(
-        authorPathWord: authorPathWord,
-        authorName: authorName,
-      ),
-    );
-  }
-
-  void _openThemeWorks(comic_model.Theme theme) {
-    final themePathWord = theme.pathWord.trim();
-    if (themePathWord.isEmpty) {
-      showToast(
-        context,
-        AppLocalizations.of(context)!.comicDetailThemeUnavailable,
-        isError: true,
-      );
-      return;
-    }
-
-    final themeName = theme.name.trim().isEmpty
-        ? themePathWord
-        : theme.name.trim();
-    context.pushNamed(
-      AppRoutes.ranking,
-      extra: RankingExtra(themePathWord: themePathWord, themeName: themeName),
-    );
-  }
-
-  Widget _buildGroupSegments(
+  void _onChapterTap(
     Comic comic,
-    List<({String group, List<DownloadedChapterSummary> chapters})> grouped,
-    ColorScheme cs, {
-    bool expanded = false,
+    DownloadedChapterSummary chapter, {
+    required bool selected,
   }) {
-    return SegmentedButton<String>(
-      key: const ValueKey('local-comic-group'),
-      showSelectedIcon: false,
-      expandedInsets: expanded ? EdgeInsets.zero : null,
-      segments: grouped
-          .map(
-            (e) => ButtonSegment(
-              value: e.group,
-              label: Text(
-                '${_groupDisplayName(comic, e.group)}(${e.chapters.length})',
-                style: const TextStyle(fontSize: 13),
-              ),
-            ),
-          )
-          .toList(),
-      selected: {_selectedGroup!},
-      onSelectionChanged: (v) => _selectGroup(v.first),
-      style: ButtonStyle(
-        visualDensity: VisualDensity.compact,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        side: WidgetStatePropertyAll(
-          BorderSide(color: controlOutlineColor(cs)),
-        ),
-      ),
-    );
+    if (_selectionMode) {
+      setState(() {
+        if (selected) {
+          _selectedChapterIds.remove(chapter.chapterUuid);
+        } else {
+          _selectedChapterIds.add(chapter.chapterUuid);
+        }
+        if (_selectedChapterIds.isEmpty) {
+          _selectionMode = false;
+        }
+      });
+      return;
+    }
+    context
+        .pushNamed(
+          AppRoutes.reader,
+          pathParameters: {
+            'pathWord': widget.pathWord,
+            'chapterUuid': chapter.chapterUuid,
+          },
+          extra: ReaderExtra(
+            comicName: comic.name,
+            group: _selectedGroup,
+            chapterName: chapter.chapterName,
+          ),
+        )
+        .then((_) => _reloadHistoryAfterReading());
   }
 
-  Widget _buildChapterListActions(ColorScheme cs) => Padding(
-    padding: const EdgeInsets.only(left: AppSpacing.sm),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [_buildSortButton(cs), _buildAutoLocateButton(cs)],
-    ),
-  );
-
-  Widget _buildSortButton(ColorScheme cs) {
-    final l10n = AppLocalizations.of(context)!;
-    return FilledButton.tonal(
-      key: const ValueKey('local-comic-sort'),
-      onPressed: () => setState(() => _reversed = !_reversed),
-      style: chapterListActionStyle(cs),
-      child: Tooltip(
-        message: _reversed ? l10n.sortReverse : l10n.sortNormal,
-        child: Icon(
-          _reversed ? AppGlyph.descending : AppGlyph.ascending,
-          size: AppIconSize.lg,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAutoLocateButton(ColorScheme cs) => ListenableBuilder(
-    listenable: _readerSettings,
-    builder: (context, _) {
-      final l10n = AppLocalizations.of(context)!;
-      final enabled = _readerSettings.autoLocateLastReadChapter;
-      return Tooltip(
-        message: enabled
-            ? l10n.comicDetailDisableAutoLocate
-            : l10n.comicDetailEnableAutoLocate,
-        child: Semantics(
-          toggled: enabled,
-          child: FilledButton.tonal(
-            key: const ValueKey('local-comic-locate'),
-            onPressed: _savingAutoLocate ? null : _toggleAutoLocate,
-            style: chapterListActionStyle(cs, active: enabled),
-            child: Icon(
-              enabled ? AppGlyph.locate : AppGlyph.locateOff,
-              size: AppIconSize.lg,
-            ),
-          ),
-        ),
-      );
-    },
-  );
-
-  /// 渲染当前选中分组的章节网格。
-  Widget _buildSelectedGroupChapterSliver(
-    List<DownloadedChapterSummary> groupChapters,
-    Comic comic,
-    ColorScheme cs,
-    TextTheme tt,
-  ) {
-    final displayChapters = _reversed
-        ? groupChapters.reversed.toList()
-        : groupChapters;
-    return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-      sliver: SliverGrid(
-        key: _chapterGridKey,
-        delegate: SliverChildBuilderDelegate((_, index) {
-          final chapter = displayChapters[index];
-          final selected = _selectedChapterIds.contains(chapter.chapterUuid);
-          final isLastRead = _lastBrowseId == chapter.chapterUuid;
-          final isRead = _readChapterUuids.contains(chapter.chapterUuid);
-          return _LocalChapterCard(
-            summary: chapter,
-            selected: selected,
-            isLastRead: isLastRead,
-            isLocateHighlighted:
-                isLastRead && _locateHighlightedId == chapter.chapterUuid,
-            isRead: isRead,
-            selectionMode: _selectionMode,
-            onRetry: () => _retryChapter(chapter.chapterUuid),
-            onTap: () {
-              if (_selectionMode) {
-                setState(() {
-                  if (selected) {
-                    _selectedChapterIds.remove(chapter.chapterUuid);
-                  } else {
-                    _selectedChapterIds.add(chapter.chapterUuid);
-                  }
-                  if (_selectedChapterIds.isEmpty) {
-                    _selectionMode = false;
-                  }
-                });
-                return;
-              }
-              context
-                  .pushNamed(
-                    AppRoutes.reader,
-                    pathParameters: {
-                      'pathWord': widget.pathWord,
-                      'chapterUuid': chapter.chapterUuid,
-                    },
-                    extra: ReaderExtra(
-                      comicName: comic.name,
-                      group: _selectedGroup,
-                      chapterName: chapter.chapterName,
-                    ),
-                  )
-                  .then((_) => _reloadHistoryAfterReading());
-            },
-            onLongPress: () => setState(() {
-              _selectionMode = true;
-              _selectedChapterIds.add(chapter.chapterUuid);
-            }),
-          );
-        }, childCount: displayChapters.length),
-        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 120,
-          mainAxisExtent: chapterTileExtent(
-            MediaQuery.textScalerOf(context).scale(1),
-          ),
-          mainAxisSpacing: 6,
-          crossAxisSpacing: 6,
-        ),
-      ),
-    );
+  void _onChapterLongPress(String chapterUuid) {
+    setState(() {
+      _selectionMode = true;
+      _selectedChapterIds.add(chapterUuid);
+    });
   }
 
   Future<void> _deleteSelected() async {
@@ -682,44 +477,7 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
     if (queued) showToast(context, l10n.retryButton);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final info = _downloads.getLocalComicInfo(widget.pathWord);
-    final grouped = _downloads.downloadedChaptersGrouped(widget.pathWord);
-
-    if (info == null || grouped.isEmpty) {
-      return const Scaffold(body: Center(child: AppLoadingIndicator()));
-    }
-
-    final comic = info.comic;
-
-    // 分组排序：默认分组固定置顶，其余按漫画分组表定义顺序，
-    // 未登记在 groups 中的分组追加到末尾（按章节数倒序次要排序）。
-    final groupOrder = comic.groups?.keys.toList(growable: false) ?? const [];
-    int groupRank(String g) {
-      if (g == ReadingHistory.defaultGroup) return -1;
-      final idx = groupOrder.indexOf(g);
-      return idx == -1 ? groupOrder.length : idx;
-    }
-
-    grouped.sort((a, b) {
-      final ra = groupRank(a.group);
-      final rb = groupRank(b.group);
-      if (ra != rb) return ra.compareTo(rb);
-      return b.chapters.length.compareTo(a.chapters.length);
-    });
-
-    // 初始化/校正当前选中分组：保持上次选择，否则回退到第一个分组。
-    final (group: selectedGroup, chapters: selectedGroupChapters) = grouped
-        .firstWhere(
-          (entry) => entry.group == _selectedGroup,
-          orElse: () => grouped.first,
-        );
-    _selectedGroup = selectedGroup;
-    final nextChapter = _findNextDownloadedChapter(selectedGroupChapters);
-
+  void _scheduleGroupHistory(String selectedGroup) {
     // 首次进入或删除导致分组变化时，按当前分组重新读取阅读记录。
     if (_historyGroup != selectedGroup) {
       _historyGroup = selectedGroup;
@@ -737,511 +495,110 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
         );
       });
     }
+  }
 
-    final l10n = AppLocalizations.of(context)!;
-    // 宽屏（横屏/宽窗口）与漫画详情页同款双栏：左侧封面信息 + 简介，
-    // 右侧章节标题/分组/网格，避免宽屏下内容被整行拉满。
-    final size = MediaQuery.sizeOf(context);
-    final isWide = comicDetailUsesTwoPane(size);
-    final authors = comic.authors
-        .where((author) => author.name.trim().isNotEmpty)
-        .toList();
-
-    final infoSlivers = <Widget>[
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          // 信息卡与漫画详情页同款：作者/状态/地区/主题 chips、热度、更新时间；
-          // 以下载的 comic.json 实际包含的字段为准，缺失的行不显示。
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: AppRadius.mdR,
-                child: SizedBox(
-                  width: 120,
-                  height: 160,
-                  child:
-                      info.coverPath != null &&
-                          File(info.coverPath!).existsSync()
-                      ? CoverBrightnessFilter(
-                          child: Image.file(
-                            File(info.coverPath!),
-                            fit: BoxFit.cover,
-                          ),
-                        )
-                      : Container(
-                          color: cs.surfaceContainerHighest,
-                          child: Icon(
-                            AppGlyph.brokenCover,
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (authors.isNotEmpty ||
-                        comic.status != null ||
-                        comic.region != null ||
-                        comic.themes.isNotEmpty)
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final author in authors)
-                            AuthorChip(
-                              author: author,
-                              onTap: () => _openAuthorWorks(author),
-                            ),
-                          if (comic.status != null)
-                            InfoChip(
-                              icon: AppGlyph.recent,
-                              label: comic.status!['display']?.toString() ?? '',
-                              color: cs.primaryContainer,
-                              textColor: cs.onPrimaryContainer,
-                            ),
-                          if (comic.region != null)
-                            InfoChip(
-                              icon: AppGlyph.region,
-                              label: comic.region!['display']?.toString() ?? '',
-                              color: cs.secondaryContainer,
-                              textColor: cs.onSecondaryContainer,
-                            ),
-                          for (final theme in comic.themes)
-                            ThemeChip(
-                              theme: theme,
-                              onTap: () => _openThemeWorks(theme),
-                              color: cs.tertiaryContainer,
-                              textColor: cs.onTertiaryContainer,
-                            ),
-                        ],
-                      ),
-                    if (comic.popular > 0) ...[
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Icon(AppGlyph.heat, size: 14, color: cs.primary),
-                          const SizedBox(width: AppSpacing.xs),
-                          Text(
-                            formatPopularCount(context, comic.popular),
-                            style: tt.labelSmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                    if (comic.datetimeUpdated != null &&
-                        comic.datetimeUpdated!.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      Row(
-                        children: [
-                          Icon(
-                            AppGlyph.updated,
-                            size: 14,
-                            color: cs.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          Text(
-                            TimeFormat.relativeOf(comic.datetimeUpdated!, l10n),
-                            style: tt.labelSmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+  AppBar _buildAppBar(
+    Comic comic,
+    List<DownloadedChapterSummary> selectedGroupChapters,
+    AppLocalizations l10n,
+  ) {
+    return AppBar(
+      leading: AppBackButton.implied(context),
+      title: Text(
+        _selectionMode
+            ? l10n.selectedCount(_selectedChapterIds.length, l10n.chapterUnit)
+            : comic.name,
       ),
-      if (comic.brief != null && comic.brief!.isNotEmpty)
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            // 与漫画详情页一致：竖屏默认折叠 3 行，点击展开/收起；
-            // 宽屏左栏空间充裕，默认展开。
-            child: Builder(
-              builder: (context) {
-                final expanded =
-                    _briefExpanded ||
-                    comicDetailUsesTwoPane(MediaQuery.sizeOf(context));
-                return GestureDetector(
-                  onTap: () => setState(() => _briefExpanded = !_briefExpanded),
-                  child: Text(
-                    comic.brief!,
-                    maxLines: expanded ? null : 3,
-                    overflow: expanded ? null : TextOverflow.ellipsis,
-                    style: tt.bodySmall?.copyWith(
-                      color: cs.onSurfaceVariant,
-                      height: 1.5,
-                    ),
-                  ),
-                );
-              },
+      actions: [
+        if (!_selectionMode)
+          IconButton(
+            onPressed: () => context.pushNamed(
+              AppRoutes.comicDetail,
+              pathParameters: {'pathWord': widget.pathWord},
+              extra: ComicDetailExtra(initialComic: comic),
             ),
+            icon: const Icon(AppGlyph.region),
+            tooltip: l10n.viewOnlineDetail,
           ),
-        ),
-    ];
-
-    final chapterSlivers = <Widget>[
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: grouped.length == 1
-                    ? _buildGroupSegments(comic, grouped, cs, expanded: true)
-                    : SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: _buildGroupSegments(comic, grouped, cs),
-                      ),
-              ),
-              _buildChapterListActions(cs),
-            ],
+        if (!_selectionMode)
+          IconButton(
+            onPressed: () => setState(() => _selectionMode = true),
+            icon: const Icon(AppGlyph.checklist),
+            tooltip: l10n.manageChapters,
           ),
-        ),
-      ),
-      _buildSelectedGroupChapterSliver(selectedGroupChapters, comic, cs, tt),
-    ];
-
-    final Widget bodyContent;
-    if (isWide) {
-      final leftWidth = comicDetailInfoPaneWidth(size);
-      bodyContent = Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: leftWidth,
-            child: CustomScrollView(slivers: infoSlivers),
+        if (_selectionMode) ...[
+          IconButton(
+            onPressed: () => setState(() {
+              _selectedChapterIds
+                ..clear()
+                ..addAll(selectedGroupChapters.map((item) => item.chapterUuid));
+            }),
+            icon: const Icon(AppGlyph.selectAll),
+            tooltip: l10n.selectAll,
           ),
-          VerticalDivider(
-            width: 1,
-            thickness: 1,
-            color: cs.outlineVariant.withValues(alpha: 0.6),
+          IconButton(
+            onPressed: _deleting || _selectedChapterIds.isEmpty
+                ? null
+                : _deleteSelected,
+            icon: const Icon(AppGlyph.delete),
+            color: InkTheme.maybeOf(context)?.danger,
+            tooltip: l10n.deleteButton,
           ),
-          Expanded(child: CustomScrollView(slivers: chapterSlivers)),
+          IconButton(
+            onPressed: () => setState(() {
+              _selectionMode = false;
+              _selectedChapterIds.clear();
+            }),
+            icon: const Icon(AppGlyph.close),
+            tooltip: l10n.cancelButton,
+          ),
         ],
-      );
-    } else {
-      bodyContent = CustomScrollView(
-        slivers: [...infoSlivers, ...chapterSlivers],
-      );
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final info = _downloads.getLocalComicInfo(widget.pathWord);
+    final grouped = _downloads.downloadedChaptersGrouped(widget.pathWord);
+
+    if (info == null || grouped.isEmpty) {
+      return const Scaffold(body: Center(child: AppLoadingIndicator()));
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: AppBackButton.implied(context),
-        title: Text(
-          _selectionMode
-              ? l10n.selectedCount(_selectedChapterIds.length, l10n.chapterUnit)
-              : comic.name,
-        ),
-        actions: [
-          if (!_selectionMode)
-            IconButton(
-              onPressed: () => context.pushNamed(
-                AppRoutes.comicDetail,
-                pathParameters: {'pathWord': widget.pathWord},
-                extra: ComicDetailExtra(initialComic: comic),
-              ),
-              icon: const Icon(AppGlyph.region),
-              tooltip: l10n.viewOnlineDetail,
-            ),
-          if (!_selectionMode)
-            IconButton(
-              onPressed: () => setState(() => _selectionMode = true),
-              icon: const Icon(AppGlyph.checklist),
-              tooltip: l10n.manageChapters,
-            ),
-          if (_selectionMode) ...[
-            IconButton(
-              onPressed: () => setState(() {
-                _selectedChapterIds
-                  ..clear()
-                  ..addAll(
-                    selectedGroupChapters.map((item) => item.chapterUuid),
-                  );
-              }),
-              icon: const Icon(AppGlyph.selectAll),
-              tooltip: l10n.selectAll,
-            ),
-            IconButton(
-              onPressed: _deleting || _selectedChapterIds.isEmpty
-                  ? null
-                  : _deleteSelected,
-              icon: const Icon(AppGlyph.delete),
-              color: InkTheme.maybeOf(context)?.danger,
-              tooltip: l10n.deleteButton,
-            ),
-            IconButton(
-              onPressed: () => setState(() {
-                _selectionMode = false;
-                _selectedChapterIds.clear();
-              }),
-              icon: const Icon(AppGlyph.close),
-              tooltip: l10n.cancelButton,
-            ),
-          ],
-        ],
+    final comic = info.comic;
+    final (:ordered, :selected) = resolveLocalComicGroups(
+      grouped,
+      registeredGroups: comic.groups?.keys ?? const [],
+      selectedGroup: _selectedGroup,
+    );
+    _selectedGroup = selected.group;
+    final nextChapter = _findNextDownloadedChapter(selected.chapters);
+    _scheduleGroupHistory(selected.group);
+
+    final l10n = AppLocalizations.of(context)!;
+    final bodyContent = _buildDetailLayout(
+      MediaQuery.sizeOf(context),
+      cs,
+      infoSlivers: _buildInfoSlivers(info, cs, tt, l10n),
+      chapterSlivers: _buildChapterSlivers(
+        ordered,
+        selected.chapters,
+        comic,
+        cs,
       ),
+    );
+    return Scaffold(
+      appBar: _buildAppBar(comic, selected.chapters, l10n),
       body: Stack(
         children: [
           bodyContent,
           if (_lastBrowseId != null)
-            Positioned(
-              right: 16,
-              bottom: 16,
-              child: Wrap(
-                spacing: 12,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                alignment: WrapAlignment.end,
-                children: [
-                  if (nextChapter != null && _isLastBrowseComplete)
-                    FabFrame(
-                      child: FloatingActionButton.extended(
-                        heroTag: 'local_next_chapter',
-                        onPressed: () => context
-                            .pushNamed(
-                              AppRoutes.reader,
-                              pathParameters: {
-                                'pathWord': widget.pathWord,
-                                'chapterUuid': nextChapter.chapterUuid,
-                              },
-                              extra: ReaderExtra(
-                                comicName: comic.name,
-                                group: selectedGroup,
-                                chapterName: nextChapter.chapterName,
-                              ),
-                            )
-                            .then((_) => _reloadHistoryAfterReading()),
-                        icon: const Icon(AppGlyph.next, size: 20),
-                        label: Text(
-                          _truncateNextChapterName(nextChapter.chapterName),
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                      ),
-                    ),
-                  FabFrame(
-                    child: FloatingActionButton.extended(
-                      heroTag: 'local_continue_reading',
-                      onPressed: () => context
-                          .pushNamed(
-                            AppRoutes.reader,
-                            pathParameters: {
-                              'pathWord': widget.pathWord,
-                              'chapterUuid': _lastBrowseId!,
-                            },
-                            extra: ReaderExtra(
-                              comicName: comic.name,
-                              group: selectedGroup,
-                              chapterName: _lastBrowseName ?? '',
-                              initialPage: _lastBrowsePage,
-                            ),
-                          )
-                          .then((_) => _reloadHistoryAfterReading()),
-                      icon: const Icon(AppGlyph.play, size: 20),
-                      label: Text(
-                        _continueReadingLabel(),
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _buildReadingActions(comic, selected.group, nextChapter),
         ],
       ),
-    );
-  }
-}
-
-class _LocalChapterCard extends StatelessWidget {
-  final DownloadedChapterSummary summary;
-  final bool selected;
-  final bool isLastRead;
-  final bool isLocateHighlighted;
-  final bool isRead;
-  final bool selectionMode;
-  final VoidCallback onTap;
-  final VoidCallback onLongPress;
-  final VoidCallback? onRetry;
-
-  const _LocalChapterCard({
-    required this.summary,
-    required this.selected,
-    required this.isLastRead,
-    this.isLocateHighlighted = false,
-    required this.isRead,
-    required this.selectionMode,
-    required this.onTap,
-    required this.onLongPress,
-    this.onRetry,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final brightness = Theme.of(context).brightness;
-    final ink = InkTheme.maybeOf(context);
-    final radius = ink == null ? AppRadius.mdR : BorderRadius.zero;
-    final background = selected
-        ? cs.secondaryContainer
-        : isLastRead
-        ? cs.primaryContainer
-        : isRead
-        ? Color.alphaBlend(
-            cs.primary.withValues(
-              alpha: brightness == Brightness.dark ? 0.16 : 0.08,
-            ),
-            cs.surfaceContainerLow,
-          )
-        : cs.surfaceContainerLow;
-    final foreground = selected
-        ? cs.onSecondaryContainer
-        : isLastRead
-        ? cs.onPrimaryContainer
-        : isRead
-        ? cs.onSurface.withValues(
-            alpha: brightness == Brightness.dark ? 0.70 : 0.62,
-          )
-        : cs.onSurface;
-    final subtitleColor = selected
-        ? foreground.withValues(alpha: 0.8)
-        : isRead && !isLastRead
-        ? cs.onSurfaceVariant.withValues(
-            alpha: brightness == Brightness.dark ? 0.72 : 0.62,
-          )
-        : cs.onSurfaceVariant;
-
-    final isPartial = summary.isPartial;
-    final statusText = '${summary.pageCount}P';
-    final partialText = isPartial
-        ? l10n.downloadChapterPartialFailed(summary.failedIndices.length)
-        : null;
-    final subtitle = partialText != null
-        ? '$statusText · $partialText'
-        : statusText;
-    final partialColor = cs.error;
-
-    return Stack(
-      children: [
-        AnimatedContainer(
-          duration: adaptiveDuration(
-            context,
-            const Duration(milliseconds: 160),
-          ),
-          foregroundDecoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(
-              color: cs.primary.withValues(alpha: isLocateHighlighted ? 1 : 0),
-              width: 2,
-            ),
-          ),
-          decoration: BoxDecoration(
-            color: background,
-            borderRadius: radius,
-            border: Border.all(
-              color: selected
-                  ? cs.primary
-                  : ink?.border ??
-                        cs.outlineVariant.withValues(
-                          alpha: brightness == Brightness.dark ? 0.22 : 0.45,
-                        ),
-              width: selected
-                  ? (ink == null ? 1.4 : 2)
-                  : (ink == null ? 0.6 : 1),
-            ),
-            boxShadow: AppShadows.chapter(context),
-          ),
-          child: Material(
-            color: Colors.transparent,
-            borderRadius: radius,
-            child: InkWell(
-              borderRadius: radius,
-              onTap: onTap,
-              onLongPress: onLongPress,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 6,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        summary.chapterName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: tt.bodySmall?.copyWith(
-                          color: foreground,
-                          fontWeight: isLastRead || selected
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: tt.labelSmall?.copyWith(
-                          color: isPartial ? partialColor : subtitleColor,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        if (selectionMode)
-          Positioned(
-            top: 6,
-            right: 6,
-            child: Icon(
-              (selected ? AppGlyph.checkCircleFilled : AppGlyph.circle),
-              size: 18,
-              color: selected ? cs.primary : cs.onSurfaceVariant,
-            ),
-          ),
-        if (isPartial && !selectionMode && onRetry != null)
-          Positioned(
-            top: 4,
-            left: 4,
-            child: InkWell(
-              onTap: onRetry,
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: cs.errorContainer,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  AppGlyph.refresh,
-                  size: 14,
-                  color: cs.onErrorContainer,
-                ),
-              ),
-            ),
-          ),
-      ],
     );
   }
 }
