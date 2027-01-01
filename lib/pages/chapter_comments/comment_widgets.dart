@@ -107,17 +107,70 @@ class _CommentCard extends StatefulWidget {
   State<_CommentCard> createState() => _CommentCardState();
 }
 
+// 合并评论中任一成员命中就遮住整条评论。
+bool _containsSpoiler(ChapterCommentDisplayEntry entry, Set<int> ids) =>
+    entry.comments.any((comment) => ids.contains(comment.id));
+
+/// 勾选只对本次弹窗有效，确认后由卡片决定是否保存。
+class _SpoilerWarningDialog {
+  bool noRemind = false;
+
+  Future<bool?> show(BuildContext context) {
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          final l10n = AppLocalizations.of(context)!;
+          return AlertDialog(
+            title: Text(l10n.spoilerWarningTitle),
+            content: Text(l10n.spoilerWarningContent),
+            actions: [
+              SizedBox(
+                height: 32,
+                child: GestureDetector(
+                  onTap: () => setLocal(() => noRemind = !noRemind),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox.square(
+                        dimension: 18,
+                        child: Checkbox(
+                          value: noRemind,
+                          onChanged: (v) =>
+                              setLocal(() => noRemind = v ?? false),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text(
+                        l10n.chapterCommentsNoRemindAgain,
+                        style: Theme.of(ctx).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(l10n.cancelButton),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(l10n.openButton),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
 class _CommentCardState extends State<_CommentCard> {
   bool _revealed = false;
 
-  bool get _isSpoiler {
-    // Merged comments are spoilers if any contained comment id matches.
-    if (_revealed) return false;
-    for (final c in widget.entry.comments) {
-      if (widget.spoilerIds.contains(c.id)) return true;
-    }
-    return false;
-  }
+  bool get _isSpoiler =>
+      !_revealed && _containsSpoiler(widget.entry, widget.spoilerIds);
 
   Future<void> _handleSpoilerReveal() async {
     final settings = AiSettings();
@@ -126,55 +179,10 @@ class _CommentCardState extends State<_CommentCard> {
       return;
     }
 
-    var noRemind = false;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: Text(AppLocalizations.of(context)!.spoilerWarningTitle),
-          content: Text(AppLocalizations.of(context)!.spoilerWarningContent),
-          actions: [
-            SizedBox(
-              height: 32,
-              child: GestureDetector(
-                onTap: () => setLocal(() => noRemind = !noRemind),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: Checkbox(
-                        value: noRemind,
-                        onChanged: (v) => setLocal(() => noRemind = v ?? false),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      AppLocalizations.of(
-                        context,
-                      )!.chapterCommentsNoRemindAgain,
-                      style: Theme.of(ctx).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(AppLocalizations.of(context)!.cancelButton),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(AppLocalizations.of(context)!.openButton),
-            ),
-          ],
-        ),
-      ),
-    );
+    final warning = _SpoilerWarningDialog();
+    final ok = await warning.show(context);
     if (ok != true || !mounted) return;
-    if (noRemind) {
+    if (warning.noRemind) {
       await settings.setSpoilerWarn(false);
       if (!mounted) return;
     }
@@ -368,13 +376,8 @@ class _MergedCommentContent extends StatefulWidget {
 class _MergedCommentContentState extends State<_MergedCommentContent> {
   bool _revealed = false;
 
-  bool get _isSpoiler {
-    if (_revealed) return false;
-    for (final c in widget.entry.comments) {
-      if (widget.spoilerIds.contains(c.id)) return true;
-    }
-    return false;
-  }
+  bool get _isSpoiler =>
+      !_revealed && _containsSpoiler(widget.entry, widget.spoilerIds);
 
   Widget _buildSpoilerOverlay(ColorScheme cs, TextTheme tt) {
     return Positioned.fill(
@@ -385,58 +388,10 @@ class _MergedCommentContentState extends State<_MergedCommentContent> {
             setState(() => _revealed = true);
             return;
           }
-          var noRemind = false;
-          final ok = await showDialog<bool>(
-            context: context,
-            builder: (ctx) => StatefulBuilder(
-              builder: (ctx, setLocal) => AlertDialog(
-                title: Text(AppLocalizations.of(context)!.spoilerWarningTitle),
-                content: Text(
-                  AppLocalizations.of(context)!.spoilerWarningContent,
-                ),
-                actions: [
-                  SizedBox(
-                    height: 32,
-                    child: GestureDetector(
-                      onTap: () => setLocal(() => noRemind = !noRemind),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: Checkbox(
-                              value: noRemind,
-                              onChanged: (v) =>
-                                  setLocal(() => noRemind = v ?? false),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          Text(
-                            AppLocalizations.of(
-                              context,
-                            )!.chapterCommentsNoRemindAgain,
-                            style: Theme.of(ctx).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx, false),
-                    child: Text(AppLocalizations.of(context)!.cancelButton),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: Text(AppLocalizations.of(context)!.openButton),
-                  ),
-                ],
-              ),
-            ),
-          );
+          final warning = _SpoilerWarningDialog();
+          final ok = await warning.show(context);
           if (ok == true) {
-            if (noRemind) await settings.setSpoilerWarn(false);
+            if (warning.noRemind) await settings.setSpoilerWarn(false);
             setState(() => _revealed = true);
           }
         },

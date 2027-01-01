@@ -30,6 +30,7 @@ import 'app_loading_indicator.dart';
 import 'app_sheet.dart';
 import 'comment_action_menu.dart';
 import 'comment_block_dialog.dart';
+import 'comment_post_checks.dart' show checkPlusOneLength;
 import 'comment_replies.dart';
 import 'comment_settings_panel.dart';
 import 'comment_skeleton.dart';

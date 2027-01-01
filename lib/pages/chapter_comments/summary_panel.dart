@@ -46,7 +46,6 @@ class _SummaryPanelState extends State<_SummaryPanel> {
   bool _summaryExpanded = false;
   bool _summaryExpansionTouched = false;
   bool _summaryReasoningExpanded = false;
-  bool _summaryReasoningExpansionTouched = false;
 
   bool get _summarizing => widget.summarizingListenable.value;
   String get _aiSummary => widget.aiSummaryListenable.value;
@@ -83,10 +82,7 @@ class _SummaryPanelState extends State<_SummaryPanel> {
     if (!_summarizing && !_summaryExpansionTouched) {
       _applySummaryDefaultExpansion();
     }
-    if (_summarizing) {
-      _summaryReasoningExpanded = false;
-      _summaryReasoningExpansionTouched = false;
-    }
+    if (_summarizing) _summaryReasoningExpanded = false;
   }
 
   void _applySummaryDefaultExpansion() {
@@ -103,121 +99,24 @@ class _SummaryPanelState extends State<_SummaryPanel> {
   }
 
   void _toggleSummaryReasoningExpanded() {
-    setState(() {
-      _summaryReasoningExpansionTouched = true;
-      _summaryReasoningExpanded = !_summaryReasoningExpanded;
-    });
+    setState(() => _summaryReasoningExpanded = !_summaryReasoningExpanded);
   }
 
-  Widget _buildSummaryReasoningBox(
-    BuildContext context,
-    ColorScheme cs,
-    TextTheme tt, {
-    required String reasoning,
-    required bool expanded,
-    required bool toggleable,
-  }) {
-    final l10n = AppLocalizations.of(context)!;
-    final textStyle = tt.bodySmall?.copyWith(
-      color: cs.onSurfaceVariant.withValues(alpha: 0.78),
-      fontSize: 12,
-      height: 1.35,
-    );
-    return InkWell(
-      borderRadius: AppRadius.mdR,
-      onTap: toggleable ? _toggleSummaryReasoningExpanded : null,
-      child: Container(
-        width: double.infinity,
-        margin: const EdgeInsets.fromLTRB(4, 2, 8, 0),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerLowest.withValues(alpha: 0.75),
-          borderRadius: AppRadius.mdR,
-          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.7)),
+  Widget _buildSummaryMarkdown(BuildContext context, String text) {
+    final theme = Theme.of(context);
+    final tt = theme.textTheme;
+    return MarkdownBody(
+      data: text,
+      styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
+        p: tt.bodyMedium?.copyWith(height: 1.5),
+        h1: tt.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+        h2: tt.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+        h3: tt.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+        strong: tt.bodyMedium?.copyWith(
+          fontWeight: FontWeight.bold,
+          color: theme.colorScheme.primary,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  AppGlyph.psychologyAltOutlined,
-                  size: 14,
-                  color: cs.onSurfaceVariant.withValues(alpha: 0.78),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Text(
-                  l10n.chapterCommentsReasoning,
-                  style: textStyle?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                if (toggleable) ...[
-                  const SizedBox(width: AppSpacing.xs),
-                  Icon(
-                    expanded ? AppGlyph.collapse : AppGlyph.expand,
-                    size: 16,
-                    color: cs.onSurfaceVariant.withValues(alpha: 0.78),
-                  ),
-                ],
-              ],
-            ),
-            if (expanded) ...[
-              const SizedBox(height: 6),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 200),
-                child: SingleChildScrollView(
-                  controller: widget.reasoningScrollController,
-                  child: Text(reasoning, style: textStyle),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStreamingReasoningPlaceholder(
-    BuildContext context,
-    ColorScheme cs,
-    TextTheme tt,
-  ) {
-    final l10n = AppLocalizations.of(context)!;
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(4, 2, 8, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLowest.withValues(alpha: 0.75),
-        borderRadius: AppRadius.mdR,
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.7)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                AppGlyph.psychologyAltOutlined,
-                size: 14,
-                color: cs.onSurfaceVariant.withValues(alpha: 0.78),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                l10n.chapterCommentsReasoning,
-                style: tt.bodySmall?.copyWith(
-                  color: cs.onSurfaceVariant.withValues(alpha: 0.78),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  height: 1.35,
-                ),
-              ),
-            ],
-          ),
-        ],
+        listBullet: tt.bodyMedium,
       ),
     );
   }
@@ -251,25 +150,7 @@ class _SummaryPanelState extends State<_SummaryPanel> {
                   l10n.chapterCommentsGenerating,
                   style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                 )
-              : MarkdownBody(
-                  data: summaryText,
-                  styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
-                      .copyWith(
-                        p: tt.bodyMedium?.copyWith(height: 1.5),
-                        h1: tt.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                        h2: tt.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                        h3: tt.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
-                        strong: tt.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: cs.primary,
-                        ),
-                        listBullet: tt.bodyMedium,
-                      ),
-                ),
+              : _buildSummaryMarkdown(context, summaryText),
         ),
       ),
     );
@@ -292,11 +173,6 @@ class _SummaryPanelState extends State<_SummaryPanel> {
         final reasoning = _aiSummaryReasoning.trim();
         final hasReasoning = reasoning.isNotEmpty;
         final showStreamingSummaryBox = _summarizing;
-        final reasoningExpanded =
-            hasReasoning &&
-            (_summaryReasoningExpansionTouched
-                ? _summaryReasoningExpanded
-                : false);
         final statusColor = widget.summaryStatusColor(
           hasContent: hasContent,
           hasReasoning: hasReasoning,
@@ -346,16 +222,13 @@ class _SummaryPanelState extends State<_SummaryPanel> {
               ),
               if (_summaryExpanded) ...[
                 if (_summarizing || hasReasoning) ...[
-                  hasReasoning
-                      ? _buildSummaryReasoningBox(
-                          context,
-                          cs,
-                          tt,
-                          reasoning: reasoning,
-                          expanded: reasoningExpanded,
-                          toggleable: true,
-                        )
-                      : _buildStreamingReasoningPlaceholder(context, cs, tt),
+                  buildAiReasoningBox(
+                    context,
+                    reasoning: reasoning,
+                    expanded: _summaryReasoningExpanded,
+                    onToggle: _toggleSummaryReasoningExpanded,
+                    summaryScrollController: widget.reasoningScrollController,
+                  ),
                   const SizedBox(height: AppSpacing.sm),
                 ],
                 if (_summaryError != null)
@@ -371,28 +244,9 @@ class _SummaryPanelState extends State<_SummaryPanel> {
                 else if (hasContent)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(4, 2, 8, 2),
-                    child: MarkdownBody(
-                      data: widget.stripSpoilersMarker(_aiSummary),
-                      styleSheet:
-                          MarkdownStyleSheet.fromTheme(
-                            Theme.of(context),
-                          ).copyWith(
-                            p: tt.bodyMedium?.copyWith(height: 1.5),
-                            h1: tt.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                            h2: tt.titleSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                            h3: tt.bodyLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                            strong: tt.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: cs.primary,
-                            ),
-                            listBullet: tt.bodyMedium,
-                          ),
+                    child: _buildSummaryMarkdown(
+                      context,
+                      widget.stripSpoilersMarker(_aiSummary),
                     ),
                   )
                 else if (_summarizing)

@@ -70,15 +70,7 @@ extension _NovelCommentsActionsPart on _NovelCommentsSheetState {
       await _login();
       return;
     }
-    final length = CommentText.lengthOf(content);
-    if (length < CommentText.minLength || length > CommentText.maxLength) {
-      showToast(
-        context,
-        l10n.chapterCommentsPlusOneLengthInvalid,
-        isError: true,
-      );
-      return;
-    }
+    if (!checkPlusOneLength(context, l10n, content)) return;
     try {
       await ref
           .read(novelApiProvider)

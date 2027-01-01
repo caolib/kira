@@ -233,7 +233,7 @@ void main() {
 
   testWidgets('AI 主开关与依赖项同卡，普通开关即时保存并保持条件显示', (tester) async {
     final settings = AiSettings();
-    await settings.setApiKey('test-only-key');
+    await settings.setApiKey('20091');
     await settings.setSummaryEnabled(true);
     await settings.setAutoSummary(true);
     await settings.setSpoilerAnalysis(true);
@@ -310,7 +310,7 @@ void main() {
 
   testWidgets('AI 卡片默认收起，折叠不写偏好、不清空未提交输入或 AI 配置', (tester) async {
     final settings = AiSettings();
-    await settings.setApiKey('test-only-key');
+    await settings.setApiKey('20091');
     await settings.setSummaryEnabled(true);
     await settings.setAutoSummary(true);
     await settings.setSpoilerAnalysis(true);
@@ -364,7 +364,7 @@ void main() {
 
   testWidgets('减少动画时 AI 分组一帧展开或收起，不改变主开关', (tester) async {
     final settings = AiSettings();
-    await settings.setApiKey('test-only-key');
+    await settings.setApiKey('20091');
     await settings.setSummaryEnabled(true);
     await _pumpPanel(tester, reducedMotion: true);
     final content = find.byType(CollapsibleContent);
@@ -395,7 +395,7 @@ void main() {
 
   testWidgets('章节设置入口关闭重开后 AI 卡片仍默认收起，但保留启用状态', (tester) async {
     final settings = AiSettings();
-    await settings.setApiKey('test-only-key');
+    await settings.setApiKey('20091');
     await settings.setSummaryEnabled(true);
     await tester.pumpWidget(
       wrapWithApp(
@@ -426,7 +426,7 @@ void main() {
 
   for (final filtering in [false, true]) {
     testWidgets('非章节隐藏布局、加载和 AI，屏蔽可见性遵循 $filtering', (tester) async {
-      await AiSettings().setApiKey('test-only-key');
+      await AiSettings().setApiKey('20091');
       await AiSettings().setSummaryEnabled(true);
       await _pumpPanel(
         tester,
@@ -481,7 +481,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       // 展开全部现有 AI 条件，避免只检查默认折叠态。
-      await AiSettings().setApiKey('test-only-key');
+      await AiSettings().setApiKey('20091');
       await AiSettings().setSummaryEnabled(true);
       await AiSettings().setAutoSummary(true);
       await AiSettings().setSpoilerAnalysis(true);

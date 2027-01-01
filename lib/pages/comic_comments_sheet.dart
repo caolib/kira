@@ -2,14 +2,12 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
 import '../l10n/app_localizations.dart';
 import '../models/comic_comment.dart';
 import '../models/user_manager.dart';
 import '../theme/app_glyph.dart';
-import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_status_colors.dart';
 import '../theme/ink_theme.dart';
@@ -21,6 +19,8 @@ import '../widgets/app_loading_indicator.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/comment_action_menu.dart';
 import '../widgets/comment_block_dialog.dart';
+import '../widgets/comment_post_checks.dart';
+import '../widgets/comment_post_dialog.dart';
 import '../widgets/comment_replies.dart';
 import '../widgets/comment_settings_panel.dart';
 import '../widgets/comment_skeleton.dart';
@@ -29,7 +29,7 @@ import '../widgets/expandable_comment_text.dart';
 import '../widgets/fab_frame.dart';
 import '../widgets/load_more_footer.dart';
 import '../widgets/merged_comment_content.dart';
-import '../widgets/text_controller_scope.dart';
+import '../widgets/merged_comment_members.dart';
 import 'chapter_comments/comment_paging.dart';
 import 'chapter_comments/comment_scroll_behavior.dart';
 import 'comic_comment_display.dart';
@@ -489,13 +489,5 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
         ),
       ),
     );
-  }
-
-  static const _commentRowSpacing = 8.0;
-
-  /// 解析评论时间字符串，失败返回 null。
-  static DateTime? _parseCommentTime(String dateStr) {
-    if (dateStr.isEmpty) return null;
-    return DateTime.tryParse(dateStr.replaceFirst(' ', 'T'));
   }
 }

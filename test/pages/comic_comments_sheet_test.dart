@@ -30,9 +30,10 @@ ComicComment _comment(
   int? parentId,
   String? parentUserId,
   String? parentUserName,
+  String createAt = '2026-05-03 12:00:00',
 }) => ComicComment(
   id: id,
-  createAt: '2026-05-03 12:00:00',
+  createAt: createAt,
   userId: userId ?? 'reader-$id',
   userName: userName ?? '读者$id',
   userAvatar: '',
@@ -142,7 +143,7 @@ void main() {
   Finder member(int id) => find.byKey(ValueKey('comic-merged-member-$id'));
 
   Future<void> login() => UserManager().saveLogin(
-    token: 'widget-test-token',
+    token: '10019',
     userId: 'widget-test-user',
     username: 'widget-test-user',
     nickname: '当前用户',
@@ -227,6 +228,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('漫画合并成员时间范围沿用主题字重，倒序展示不改变原评论顺序', (tester) async {
+    api.comments = [
+      _comment(1, createAt: '2001-01-01 00:00:00'),
+      _comment(2, createAt: '时间缺失'),
+      _comment(3, createAt: '2099-01-01 00:00:00'),
+    ];
+    await pumpSheet(
+      tester,
+      size: const Size(600, 800),
+      theme: ThemeData(
+        textTheme: const TextTheme(
+          labelSmall: TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+    final l10n = AppLocalizations.of(tester.element(card(1)))!;
+    await tester.tap(card(1));
+    await tester.pumpAndSettle();
+    final range = find.text('时间缺失 ~ ${l10n.relativeTimeJustNow}');
+    expect(tester.widget<Text>(range).style?.fontWeight, FontWeight.w700);
+    double left(int id) => tester.getRect(member(id)).left;
+    expect(left(3), lessThan(left(1)));
+    expect(left(1), lessThan(left(2)));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(card(1), findsOneWidget);
+    expect(member(3), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(api.posts, isEmpty);
+  });
+
   testWidgets('合并成员点按关闭列表并回复原评论，成功后立即独立且展开回复', (tester) async {
     await login();
     api.comments = [
@@ -250,6 +282,18 @@ void main() {
     expect(member(2), findsNothing);
     expect(find.byType(AppSheet), findsNothing);
     expect(find.text('回复 读者乙'), findsOneWidget);
+    final preview = tester.widget<Text>(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('相同评论'),
+      ),
+    );
+    expect(preview.maxLines, 3);
+    expect(preview.overflow, TextOverflow.ellipsis);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).decoration?.hintText,
+      '回复 读者乙…',
+    );
 
     final pending = Completer<_CommentPage>();
     api.pendingReplies = pending;
@@ -519,6 +563,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('展开 2 条回复'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('漫画游客回复和 +1 都先提示登录，登录后 +1 才校验长度', (tester) async {
+    api.comments = [_comment(1, content: '太短')];
+    await pumpSheet(tester);
+    final l10n = AppLocalizations.of(tester.element(card(1)))!;
+    Future<void> expectError(String message) async {
+      await tester.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      expect(api.posts, isEmpty);
+      expect(api.getRequests, hasLength(1));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(card(1));
+    await expectError(l10n.chapterCommentsLoginRequiredToPost);
+    for (final loggedIn in [false, true]) {
+      if (loggedIn) await login();
+      await tester.longPress(card(1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('+1'));
+      await expectError(
+        loggedIn
+            ? l10n.chapterCommentsPlusOneLengthInvalid
+            : l10n.chapterCommentsLoginRequiredToPost,
+      );
+    }
   });
 
   testWidgets('主评论刷新返回旧计数时，已知回复不重新并入同文评论', (tester) async {

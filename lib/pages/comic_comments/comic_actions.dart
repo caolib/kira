@@ -62,24 +62,8 @@ extension _ComicActions on _ComicCommentsSheetState {
 
   Future<void> _plusOneComment(String content) async {
     final l10n = AppLocalizations.of(context)!;
-    if (!_user.isLoggedIn) {
-      showToast(
-        context,
-        l10n.chapterCommentsLoginRequiredToPost,
-        isError: true,
-      );
-      return;
-    }
-
-    final length = CommentText.lengthOf(content);
-    if (length < CommentText.minLength || length > CommentText.maxLength) {
-      showToast(
-        context,
-        l10n.chapterCommentsPlusOneLengthInvalid,
-        isError: true,
-      );
-      return;
-    }
+    if (!checkCommentLogin(context, l10n, _user.isLoggedIn)) return;
+    if (!checkPlusOneLength(context, l10n, content)) return;
 
     try {
       await _api.manga.postComicComment(widget.comicId, content);
@@ -94,14 +78,7 @@ extension _ComicActions on _ComicCommentsSheetState {
 
   Future<void> _showPostCommentDialog({ComicComment? replyTo}) async {
     final l10n = AppLocalizations.of(context)!;
-    if (!_user.isLoggedIn) {
-      showToast(
-        context,
-        l10n.chapterCommentsLoginRequiredToPost,
-        isError: true,
-      );
-      return;
-    }
+    if (!checkCommentLogin(context, l10n, _user.isLoggedIn)) return;
 
     var submitting = false;
     String? errorText;
@@ -121,8 +98,7 @@ extension _ComicActions on _ComicCommentsSheetState {
       TextEditingController controller,
     ) async {
       final content = controller.text.trim();
-      final length = CommentText.lengthOf(content);
-      if (length < CommentText.minLength || length > CommentText.maxLength) {
+      if (!CommentText.isValid(content)) {
         setLocal(() => errorText = l10n.chapterCommentsLengthRange);
         return;
       }
@@ -185,96 +161,17 @@ extension _ComicActions on _ComicCommentsSheetState {
       }
     }
 
-    // 控制器交给 TextControllerScope 托管：弹窗退出动画期间子树仍会重建，
-    // 提前 dispose 会命中 “used after being disposed” 断言。
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return TextControllerScope(
-          builder: (dialogContext, controller) {
-            return StatefulBuilder(
-              builder: (dialogContext, setLocal) {
-                final length = CommentText.lengthOf(controller.text);
-                final canSubmit =
-                    !submitting &&
-                    length >= CommentText.minLength &&
-                    length <= CommentText.maxLength;
-                return AlertDialog(
-                  title: Text(title),
-                  content: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (isReply) ...[
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.surfaceContainerLow,
-                              borderRadius: AppRadius.mdR,
-                            ),
-                            child: Text(
-                              replyTo.comment,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                        ],
-                        TextField(
-                          controller: controller,
-                          autofocus: true,
-                          enabled: !submitting,
-                          minLines: 3,
-                          maxLines: 6,
-                          maxLength: CommentText.maxLength,
-                          inputFormatters: [
-                            LengthLimitingTextInputFormatter(200),
-                          ],
-                          textInputAction: TextInputAction.newline,
-                          decoration: InputDecoration(
-                            hintText: hintText,
-                            helperText: l10n.chapterCommentsLengthHelper,
-                            errorText: errorText,
-                            border: const OutlineInputBorder(),
-                          ),
-                          onChanged: (_) => setLocal(() => errorText = null),
-                        ),
-                      ],
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: submitting
-                          ? null
-                          : () => Navigator.of(dialogContext).pop(),
-                      child: Text(l10n.cancelButton),
-                    ),
-                    FilledButton(
-                      onPressed: canSubmit
-                          ? () => submit(dialogContext, setLocal, controller)
-                          : null,
-                      child: submitting
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(
-                              isReply
-                                  ? l10n.comicCommentReplyButton
-                                  : l10n.chapterCommentsPublish,
-                            ),
-                    ),
-                  ],
-                );
-              },
-            );
-          },
-        );
-      },
+    await showCommentPostDialog(
+      context,
+      title: title,
+      hintText: hintText,
+      submitLabel: isReply
+          ? l10n.comicCommentReplyButton
+          : l10n.chapterCommentsPublish,
+      replyPreview: replyTo?.comment,
+      readState: () => (submitting: submitting, errorText: errorText),
+      clearError: () => errorText = null,
+      onSubmit: submit,
     );
   }
 }

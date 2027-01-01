@@ -6,83 +6,17 @@ extension _ComicMerged on _ComicCommentsSheetState {
     ComicCommentDisplayEntry entry,
   ) async {
     final l10n = AppLocalizations.of(context)!;
-    final comments = [...entry.comments]
-      ..sort((a, b) {
-        final ta = _ComicCommentsSheetState._parseCommentTime(a.createAt);
-        final tb = _ComicCommentsSheetState._parseCommentTime(b.createAt);
-        if (ta == null && tb == null) return 0;
-        if (ta == null) return 1;
-        if (tb == null) return -1;
-        return tb.compareTo(ta);
-      });
-
     final selected = await showAppSheet<ComicComment>(
       context,
       title: l10n.comicCommentTitle,
-      child: Builder(
-        builder: (sheetContext) {
-          final cs = Theme.of(sheetContext).colorScheme;
-          final tt = Theme.of(sheetContext).textTheme;
-          final earliest = comments.isEmpty
-              ? null
-              : TimeFormat.relativeOf(comments.last.createAt, l10n);
-          final latest = comments.isEmpty
-              ? null
-              : TimeFormat.relativeOf(comments.first.createAt, l10n);
-          final timeStyle = tt.labelSmall?.copyWith(
-            color: cs.onSurfaceVariant.withValues(alpha: 0.72),
-          );
-          return ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: MediaQuery.sizeOf(sheetContext).height / 3 - 40,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (earliest != null && latest != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                    child: Text(
-                      '$earliest ~ $latest',
-                      textAlign: TextAlign.center,
-                      style: timeStyle,
-                    ),
-                  ),
-                Flexible(
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    shrinkWrap: true,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            return Wrap(
-                              spacing:
-                                  _ComicCommentsSheetState._commentRowSpacing,
-                              runSpacing:
-                                  _ComicCommentsSheetState._commentRowSpacing,
-                              children: [
-                                for (final c in comments)
-                                  _buildMergedUserCard(
-                                    context,
-                                    c,
-                                    l10n,
-                                    constraints.maxWidth,
-                                  ),
-                              ],
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
+      child: buildMergedCommentMembers(
+        entry.comments,
+        l10n: l10n,
+        timeOf: (comment) => comment.createAt,
+        timeStyle: (tt, cs) => tt.labelSmall?.copyWith(
+          color: cs.onSurfaceVariant.withValues(alpha: 0.72),
+        ),
+        buildCard: _buildMergedUserCard,
       ),
     );
     if (!mounted || selected == null) return;
@@ -98,13 +32,6 @@ extension _ComicMerged on _ComicCommentsSheetState {
   ) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final name = comment.userName.trim();
-    final displayName = name.isEmpty ? l10n.commentSettingsAnonymousUser : name;
-    final userStyle = buildCommentUserStyle(
-      tt,
-      cs,
-      compact: true,
-    )?.copyWith(color: cs.onSurface);
     final timeStyle = tt.labelSmall?.copyWith(color: cs.onSurfaceVariant);
     final borderRadius = BorderRadius.circular(_mergedCardCornerRadius);
     const avatarGap = 6.0;
@@ -143,24 +70,12 @@ extension _ComicMerged on _ComicCommentsSheetState {
                         const SizedBox(width: avatarGap),
                       ],
                       Flexible(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              displayName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: userStyle,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              TimeFormat.relativeOf(comment.createAt, l10n),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: timeStyle,
-                            ),
-                          ],
+                        child: buildMergedMemberLabel(
+                          context,
+                          l10n,
+                          userName: comment.userName,
+                          createAt: comment.createAt,
+                          timeStyle: timeStyle,
                         ),
                       ),
                     ],

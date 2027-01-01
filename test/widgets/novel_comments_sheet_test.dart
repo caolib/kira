@@ -330,7 +330,7 @@ void main() {
       tester,
     ) async {
       final h = _Harness();
-      h.user.switchAccount('copy-a');
+      h.user.switchAccount('10056');
       final loading = Completer<NovelPage<NovelComment>>();
       const roots = [
         NovelComment(id: 'a', userId: 'a', userName: '甲', comment: '很好看'),
@@ -480,7 +480,7 @@ void main() {
     const longBody = '第一行\n第二行\n第三行\n第四行\n第五行';
     const longReply = '回复第一行\n回复第二行\n回复第三行\n回复第四行';
     final h = _Harness();
-    h.user.switchAccount('copy-a');
+    h.user.switchAccount('10056');
     h.api.load = (replyId, _) async => replyId == null
         ? _page([
             const NovelComment(
@@ -674,7 +674,7 @@ void main() {
 
   testWidgets('其他评论区修改共享显示设置，立即更新且不重新加载', (tester) async {
     final h = _Harness();
-    h.user.switchAccount('copy-a');
+    h.user.switchAccount('10056');
     await h.pump(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(AppGlyph.commentOutlined));
@@ -768,7 +768,7 @@ void main() {
 
   testWidgets('禁评只禁用发表入口，历史评论与回复仍可浏览', (tester) async {
     final h = _Harness();
-    h.user.switchAccount('copy-a');
+    h.user.switchAccount('10056');
     h.api.load = (replyId, _) async => replyId == null
         ? _page([_comment])
         : _page([const NovelComment(id: 'reply', comment: '历史回复')]);
@@ -834,7 +834,7 @@ void main() {
 
   testWidgets('回复加载失败可重试，发送沿用字符串父ID而非漫画接口', (tester) async {
     final h = _Harness();
-    h.user.switchAccount('copy-a');
+    h.user.switchAccount('10056');
     var attempts = 0;
     h.api.load = (replyId, _) async {
       expect(replyId, _parentId);
@@ -853,9 +853,9 @@ void main() {
 
   testWidgets('退出账户后加载游客评论，丢弃迟到的旧列表', (tester) async {
     final h = _Harness();
-    h.user.switchAccount('copy-a');
+    h.user.switchAccount('10056');
     final old = Completer<NovelPage<NovelComment>>();
-    h.api.load = (_, _) => h.user.copyToken == 'copy-a'
+    h.api.load = (_, _) => h.user.copyToken == '10056'
         ? old.future
         : Future.value(
             _page([const NovelComment(id: 'public', comment: '游客列表')]),
@@ -872,7 +872,7 @@ void main() {
   for (final fail in [false, true]) {
     testWidgets('账户切换后旧发送${fail ? '失败' : '成功'}不刷新、不提示', (tester) async {
       final h = _Harness();
-      h.user.switchAccount('copy-a');
+      h.user.switchAccount('10056');
       final old = Completer<void>();
       h.api.post = (_, _) => old.future;
       await h.pump(tester);
@@ -887,7 +887,7 @@ void main() {
         warnIfMissed: false,
       );
       await tester.pump();
-      h.user.switchAccount('copy-b');
+      h.user.switchAccount('10060');
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       await tester.tap(find.byIcon(AppGlyph.commentOutlined));
@@ -920,7 +920,7 @@ void main() {
 
   testWidgets('发送失败可重试且不重复提交', (tester) async {
     final h = _Harness();
-    h.user.switchAccount('copy-a');
+    h.user.switchAccount('10056');
     final sending = Completer<void>();
     h.api.post = (_, _) => sending.future;
     await h.pump(tester);
@@ -964,7 +964,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final h = _Harness();
-      h.user.switchAccount('copy-a');
+      h.user.switchAccount('10056');
       await h.settings.setFontScale(1.5);
       h.api.load = (_, _) async => _page([
         NovelComment(
@@ -990,7 +990,7 @@ void main() {
 
   testWidgets('inline 展开回复：分页加载、时间正序、回复目标与再回复', (tester) async {
     final h = _Harness();
-    h.user.switchAccount('copy-a');
+    h.user.switchAccount('10056');
     h.api.load = (replyId, offset) async {
       if (replyId == null) return _page([_comment]);
       // 首次展开拉 3 条（limit=3），再点「加载更多」补第 4 条。
@@ -1071,7 +1071,7 @@ void main() {
 
   testWidgets('点击评论或回复打开发表对话框，回复带 reply_id', (tester) async {
     final h = _Harness();
-    h.user.switchAccount('copy-a');
+    h.user.switchAccount('10056');
     h.api.load = (replyId, _) async => replyId == null
         ? _page([_comment])
         : _page([
@@ -1127,7 +1127,7 @@ void main() {
       tester,
     ) async {
       final h = _Harness();
-      h.user.switchAccount('copy-a');
+      h.user.switchAccount('10056');
       const root = NovelComment(
         id: _parentId,
         comment: '尚无回复的评论',
@@ -1185,11 +1185,11 @@ void main() {
   for (final fail in [false, true]) {
     testWidgets('切账号后迟到的回复${fail ? '失败' : '成功'}不污染同ID新回复区', (tester) async {
       final h = _Harness();
-      h.user.switchAccount('copy-a');
+      h.user.switchAccount('10056');
       final old = Completer<NovelPage<NovelComment>>();
       h.api.load = (replyId, _) {
         if (replyId == null) return Future.value(_page([_comment]));
-        return h.user.copyToken == 'copy-a'
+        return h.user.copyToken == '10056'
             ? old.future
             : Future.value(
                 _page([const NovelComment(id: 'b', comment: '乙的回复')]),
@@ -1199,7 +1199,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('展开 2 条回复'));
       await tester.pump();
-      h.user.switchAccount('copy-b');
+      h.user.switchAccount('10060');
       await tester.pumpAndSettle();
       await tester.tap(find.text('展开 2 条回复'));
       await tester.pumpAndSettle();
@@ -1468,7 +1468,7 @@ void main() {
 
   testWidgets('长按评论弹出操作菜单：复制、+1 发同内容顶层评论', (tester) async {
     final h = _Harness();
-    h.user.switchAccount('copy-a');
+    h.user.switchAccount('10056');
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -1517,6 +1517,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(h.loginCopyOnly, 'true');
     expect(h.api.posts, isEmpty);
+  });
+
+  testWidgets('超长小说评论 +1 先跳 COPY 登录，返回不重发，再次点击才提示超长', (tester) async {
+    final h = _Harness();
+    h.user.hotLoggedIn = true;
+    h.api.load = (_, _) async =>
+        _page([NovelComment(id: 'long', userName: '读者', comment: '字' * 201)]);
+    await h.pump(tester);
+    await tester.pumpAndSettle();
+    Future<void> plusOne() async {
+      await tester.longPress(find.text('读者'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('+1'));
+      await tester.pumpAndSettle();
+    }
+
+    await plusOne();
+    expect(h.loginCopyOnly, 'true');
+    h.user.switchAccount('10056');
+    h.router.pop();
+    await tester.pumpAndSettle();
+    final invalid = find.text('评论字数需在 3-200 之间，无法 +1');
+    expect(invalid, findsNothing);
+    expect(h.api.posts, isEmpty);
+    final requests = h.api.requests.length;
+    await plusOne();
+    expect(invalid, findsOneWidget);
+    expect(h.api.posts, isEmpty);
+    expect(h.api.requests, hasLength(requests));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('匿名评论使用无名屏蔽提示，勾选后点遮罩不写入', (tester) async {

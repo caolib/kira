@@ -27,16 +27,19 @@ import '../utils/log_sanitizer.dart';
 import '../utils/network_error.dart';
 import '../utils/time_format.dart';
 import '../utils/toast.dart';
+import '../widgets/ai_reasoning_box.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/comment_block_dialog.dart';
+import '../widgets/comment_post_checks.dart';
+import '../widgets/comment_post_dialog.dart';
 import '../widgets/comment_settings_panel.dart';
 import '../widgets/comment_text_style.dart';
 import '../widgets/confetti_celebration.dart';
 import '../widgets/load_more_footer.dart';
 import '../widgets/merged_comment_content.dart'
     show CommentCardPadding, MergedCommentCountTag, commentCardDecoration;
+import '../widgets/merged_comment_members.dart';
 import '../widgets/shimmer_skeleton.dart';
-import '../widgets/text_controller_scope.dart';
 import 'chapter_comment_display.dart';
 import 'chapter_comments/comment_paging.dart';
 import 'chapter_comments/comment_scroll_behavior.dart';
@@ -340,12 +343,6 @@ class _ChapterCommentsSheetState extends State<ChapterCommentsSheet>
   );
   static final _arrayRegex = RegExp(r'\[\s*([\d,\s]*)\s*\]');
   static final _spoilerLegacyRegex = RegExp(r'<!--\s*SPOILERS\s*:([^>]*)-->');
-
-  /// 解析评论时间字符串，失败返回 null（与 TimeFormat.relativeOf 一致地处理空格分隔）。
-  static DateTime? _parseCommentTime(String dateStr) {
-    if (dateStr.isEmpty) return null;
-    return DateTime.tryParse(dateStr.replaceFirst(' ', 'T'));
-  }
 
   @override
   Widget build(BuildContext context) {

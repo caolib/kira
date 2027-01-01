@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/api/ai_api.dart';
 import 'package:kira/api/api_client.dart';
@@ -96,7 +97,7 @@ void main() {
       'comment_show_avatar': false,
       'comment_show_user_name': false,
       'comment_show_time': false,
-      'zhipu_api_key': 'test-api-key',
+      'zhipu_api_key': '10194',
       'zhipu_base_url': 'https://summary.invalid/v1',
       'zhipu_summary_enabled': true,
       'zhipu_summary_collapsed': true,
@@ -391,12 +392,68 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('总结思考占位不可点，展开后跟随流式滚动，完成前后沿用相同 Markdown 样式', (tester) async {
+    ChapterSummaryCache.startProgress(autoChapterUuid);
+    await pumpAutoSummarySheet(tester);
+    await tester.tap(find.byTooltip('展开'));
+    await tester.pumpAndSettle();
+    final title = find.text('思考过程');
+    expect(title, findsOneWidget);
+    expect(
+      find.ancestor(of: title, matching: find.byType(InkWell)),
+      findsNothing,
+    );
+
+    final reasoning = List.filled(24, '逐条整理评论').join('\n');
+    ChapterSummaryCache.updateProgress(
+      autoChapterUuid,
+      '',
+      reasoningContent: ' $reasoning ',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(reasoning), findsNothing);
+    await tester.tap(title);
+    await tester.pumpAndSettle();
+    final scroll = find.ancestor(
+      of: find.text(reasoning),
+      matching: find.byType(SingleChildScrollView),
+    );
+    expect(tester.getSize(scroll).height, 200);
+    final controller = tester.widget<SingleChildScrollView>(scroll).controller!;
+
+    const summary = '# 观点\n\n**一致好评**';
+    const raw = '$summary\n```json\n[42]\n```';
+    ChapterSummaryCache.updateProgress(autoChapterUuid, raw);
+    await tester.pumpAndSettle();
+    expect(controller.offset, greaterThan(0));
+    expect(controller.offset, controller.position.maxScrollExtent);
+    final markdown = find.byType(MarkdownBody);
+    final streaming = tester.widget<MarkdownBody>(markdown);
+    expect(streaming.data, summary);
+    expect(streaming.styleSheet?.p?.height, 1.5);
+    expect(find.byTooltip('停止'), findsOneWidget);
+
+    await ChapterSummaryCache.set(autoChapterUuid, raw);
+    await tester.pumpAndSettle();
+    final complete = tester.widget<MarkdownBody>(markdown);
+    expect(complete.data, summary);
+    expect(complete.styleSheet?.p, streaming.styleSheet?.p);
+    expect(complete.styleSheet?.h1, streaming.styleSheet?.h1);
+    expect(complete.styleSheet?.strong, streaming.styleSheet?.strong);
+    expect(find.byTooltip('清除总结'), findsOneWidget);
+    expect(find.text(reasoning), findsOneWidget);
+    await tester.tap(title);
+    await tester.pumpAndSettle();
+    expect(find.text(reasoning), findsNothing);
+    expect(aiNetwork.requests, isEmpty);
+  });
+
   testWidgets(
     'AI summary stays collapsed while generating until user expands',
     (tester) async {
       const chapterUuid = 'chapter-ai-generating';
       SharedPreferences.setMockInitialValues({
-        'zhipu_api_key': 'test-api-key',
+        'zhipu_api_key': '10194',
         'zhipu_summary_enabled': true,
         'zhipu_summary_collapsed': true,
       });

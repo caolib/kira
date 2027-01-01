@@ -135,14 +135,7 @@ extension _ChapterCommentPosting on _ChapterCommentsSheetState {
 
   Future<void> _showPostCommentDialog() async {
     final l10n = AppLocalizations.of(context)!;
-    if (!_user.isLoggedIn) {
-      showToast(
-        context,
-        l10n.chapterCommentsLoginRequiredToPost,
-        isError: true,
-      );
-      return;
-    }
+    if (!checkCommentLogin(context, l10n, _user.isLoggedIn)) return;
 
     var submitting = false;
     String? errorText;
@@ -154,8 +147,7 @@ extension _ChapterCommentPosting on _ChapterCommentsSheetState {
       TextEditingController controller,
     ) async {
       final content = controller.text.trim();
-      final length = CommentText.lengthOf(content);
-      if (length < CommentText.minLength || length > CommentText.maxLength) {
+      if (!CommentText.isValid(content)) {
         setLocal(() {
           errorText = l10n.chapterCommentsLengthRange;
           errorLog = 'ValidationError: ${l10n.chapterCommentsLengthRange}';
@@ -187,89 +179,29 @@ extension _ChapterCommentPosting on _ChapterCommentsSheetState {
       }
     }
 
-    // 控制器交给 TextControllerScope 托管：弹窗退出动画期间子树仍会重建，
-    // 提前 dispose 会命中 “used after being disposed” 断言。
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return TextControllerScope(
-          builder: (dialogContext, controller) {
-            return StatefulBuilder(
-              builder: (dialogContext, setLocal) {
-                final length = CommentText.lengthOf(controller.text);
-                final canSubmit =
-                    !submitting &&
-                    length >= CommentText.minLength &&
-                    length <= CommentText.maxLength;
-                return AlertDialog(
-                  title: Text(l10n.chapterCommentsPostTitle),
-                  content: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        TextField(
-                          controller: controller,
-                          autofocus: true,
-                          enabled: !submitting,
-                          minLines: 3,
-                          maxLines: 6,
-                          maxLength: CommentText.maxLength,
-                          inputFormatters: [
-                            LengthLimitingTextInputFormatter(200),
-                          ],
-                          textInputAction: TextInputAction.newline,
-                          decoration: InputDecoration(
-                            hintText: l10n.chapterCommentsPostHint,
-                            helperText: l10n.chapterCommentsLengthHelper,
-                            errorText: errorText,
-                            border: const OutlineInputBorder(),
-                          ),
-                          onChanged: (_) => setLocal(() {
-                            errorText = null;
-                            errorLog = null;
-                          }),
-                        ),
-                        if (errorText != null && errorLog != null) ...[
-                          const SizedBox(height: AppSpacing.md),
-                          _buildPostCommentErrorPanel(
-                            dialogContext,
-                            message: errorText!,
-                            log: errorLog!,
-                            onCopy: () async {
-                              await Clipboard.setData(
-                                ClipboardData(text: errorLog!),
-                              );
-                              if (!mounted) return;
-                              showToast(context, l10n.chapterCommentsLogCopied);
-                            },
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: submitting
-                          ? null
-                          : () => Navigator.of(dialogContext).pop(),
-                      child: Text(l10n.cancelButton),
-                    ),
-                    FilledButton(
-                      onPressed: canSubmit
-                          ? () => submit(dialogContext, setLocal, controller)
-                          : null,
-                      child: submitting
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(l10n.chapterCommentsPublish),
-                    ),
-                  ],
-                );
-              },
-            );
+    await showCommentPostDialog(
+      context,
+      title: l10n.chapterCommentsPostTitle,
+      hintText: l10n.chapterCommentsPostHint,
+      submitLabel: l10n.chapterCommentsPublish,
+      readState: () => (submitting: submitting, errorText: errorText),
+      clearError: () {
+        errorText = null;
+        errorLog = null;
+      },
+      onSubmit: submit,
+      errorPanelBuilder: (dialogContext) {
+        final message = errorText;
+        final log = errorLog;
+        if (message == null || log == null) return null;
+        return _buildPostCommentErrorPanel(
+          dialogContext,
+          message: message,
+          log: log,
+          onCopy: () async {
+            await Clipboard.setData(ClipboardData(text: errorLog!));
+            if (!mounted) return;
+            showToast(context, l10n.chapterCommentsLogCopied);
           },
         );
       },
