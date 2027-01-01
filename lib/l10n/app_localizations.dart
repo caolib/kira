@@ -1414,8 +1414,20 @@ abstract class AppLocalizations {
   /// No description provided for @appearanceLogoChanged.
   ///
   /// In zh, this message translates to:
-  /// **'桌面图标已更换，可能需要重启应用后生效'**
+  /// **'图标已更换，桌面可能稍后刷新'**
   String get appearanceLogoChanged;
+
+  /// No description provided for @appearanceLogoFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法更换图标：{reason}'**
+  String appearanceLogoFailed(String reason);
+
+  /// No description provided for @appearanceLogoSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法更换图标：写入本地设置失败'**
+  String get appearanceLogoSaveFailed;
 
   /// No description provided for @appearanceColorPickerHeading.
   ///

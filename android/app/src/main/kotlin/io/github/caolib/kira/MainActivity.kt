@@ -67,6 +67,7 @@ class MainActivity : FlutterActivity() {
         private val LAUNCHER_ALIASES = listOf(
             ".LauncherDefault",
             ".LauncherAlt1",
+            ".LauncherInk",
         )
     }
 
@@ -191,8 +192,11 @@ class MainActivity : FlutterActivity() {
                 }
                 "getAppIconIndex" -> {
                     val index = getCurrentIconIndex()
+                    // 升级前已经选过备用入口的设备也要同步下次冷启动的主题。
+                    syncSplashTheme(index)
                     result.success(index)
                 }
+                "usesSystemSplash" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
                 else -> result.notImplemented()
             }
         }
@@ -308,40 +312,49 @@ class MainActivity : FlutterActivity() {
             windowManager.defaultDisplay
         }
 
-    private fun setAppIcon(index: Int) {
-        val pm = packageManager
-        val packageName = packageName
-        val clamped = index.coerceIn(0, LAUNCHER_ALIASES.size - 1)
-        for ((i, alias) in LAUNCHER_ALIASES.withIndex()) {
-            val fullName = "$packageName$alias"
-            val newState = if (i == clamped)
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            else
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-            pm.setComponentEnabledSetting(
-                ComponentName(packageName, fullName),
-                newState,
-                PackageManager.DONT_KILL_APP,
-            )
-        }
-    }
+    private fun launcher(index: Int) =
+        ComponentName(packageName, packageName + LAUNCHER_ALIASES[index])
 
-    private fun getCurrentIconIndex(): Int {
+    private fun setAppIcon(index: Int) {
+        require(index in LAUNCHER_ALIASES.indices)
         val pm = packageManager
-        val packageName = packageName
-        for ((i, alias) in LAUNCHER_ALIASES.withIndex()) {
-            val fullName = "$packageName$alias"
-            val state = pm.getComponentEnabledSetting(
-                ComponentName(packageName, fullName)
-            )
-            if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                || state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
-            ) {
-                return i
+        val enable = PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        val disable = PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        val flags = PackageManager.DONT_KILL_APP
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.setComponentEnabledSettings(LAUNCHER_ALIASES.indices.map { i ->
+                PackageManager.ComponentEnabledSetting(
+                    launcher(i), if (i == index) enable else disable, flags,
+                )
+            })
+        } else {
+            // 旧系统没有批量接口，先启用目标入口，避免短暂丢失全部启动入口。
+            pm.setComponentEnabledSetting(launcher(index), enable, flags)
+            for (i in LAUNCHER_ALIASES.indices) {
+                if (i != index) pm.setComponentEnabledSetting(launcher(i), disable, flags)
             }
         }
-        return 0
+        syncSplashTheme(index)
     }
+
+    private fun syncSplashTheme(index: Int) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        // activity-alias 不能覆写 MainActivity 的主题。系统按应用保存此设置，
+        // 下次从深链、文件管理器或桌面冷启动时均生效。
+        splashScreen.setSplashScreenTheme(when (index) {
+            1 -> R.style.LaunchTheme_Alt1
+            2 -> R.style.LaunchTheme_Ink
+            else -> android.content.res.Resources.ID_NULL
+        })
+    }
+
+    private fun getCurrentIconIndex(): Int = LAUNCHER_ALIASES.indices.firstOrNull { i ->
+        when (packageManager.getComponentEnabledSetting(launcher(i))) {
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> i == 0
+            else -> false
+        }
+    } ?: 0
 
     private fun fetchHlsWithRetry(
         url: String,

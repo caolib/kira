@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/models/theme_settings.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/utils/app_icon_switcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -40,6 +41,7 @@ void main() {
         case 'setAppIcon':
           if (failWrite) throw PlatformException(code: 'write_icon_failed');
           await pendingWrite?.future;
+          platformIndex = call.arguments['index'];
           return null;
         default:
           throw MissingPluginException(call.method);
@@ -76,9 +78,9 @@ void main() {
       expect(snapshots, [(0, 0, UserManager.appLogoPaths[0])]);
       snapshots.clear();
       await user.theme.setLogoIndex(10);
-      expect(user.logoIndex, 1);
-      expect(prefs.getInt('logo_index'), 1);
-      expect(snapshots, [(1, 1, UserManager.appLogoPaths[1])]);
+      expect(user.logoIndex, 2);
+      expect(prefs.getInt('logo_index'), 2);
+      expect(snapshots, [(2, 2, UserManager.appLogoPaths[2])]);
       snapshots.clear();
       await user.setLogoIndex(10);
       expect(snapshots, isEmpty);
@@ -88,8 +90,8 @@ void main() {
       for (var boot = 0; boot < 3; boot++) {
         user.theme.resetPrefsCache();
         await user.init(persistMigrations: false);
-        expect(user.logoIndex, 1);
-        expect(user.theme.logoIndex, 1);
+        expect(user.logoIndex, 2);
+        expect(user.theme.logoIndex, 2);
       }
       expect(calls, isEmpty);
     },
@@ -166,6 +168,70 @@ void main() {
     );
   }
 
+  test('默认切入漫绘只通知一次，冷启动后恢复切换前的实际桌面图标', () async {
+    AppIconSwitcher.debugSupportedPlatformOverride = true;
+    platformIndex = 1;
+    SharedPreferences.setMockInitialValues({
+      'logo_index': 0,
+      'app_logging_enabled': false,
+    });
+    await user.init();
+    calls.clear();
+    final snapshots = <(InterfaceStyle, int)>[];
+    void listener() =>
+        snapshots.add((user.theme.interfaceStyle, user.logoIndex));
+    user.addListener(listener);
+    addTearDown(() => user.removeListener(listener));
+    await user.theme.setInterfaceStyle(InterfaceStyle.ink);
+    expect(snapshots, [(InterfaceStyle.ink, 2)]);
+    expect(calls.single.arguments, {'index': 2});
+    expect(platformIndex, 2);
+    expect((await SharedPreferences.getInstance()).getInt('logo_index'), 1);
+    calls.clear();
+    await user.init();
+    expect(user.logoIndex, 2);
+    expect(calls.single.method, 'getAppIconIndex');
+    await user.theme.setInterfaceStyle(InterfaceStyle.standard);
+    expect(user.logoIndex, 1);
+    expect(platformIndex, 1);
+  });
+
+  test('旧版漫绘用户首次启动自动换猫，默认风格手选猫后不重复调用平台', () async {
+    AppIconSwitcher.debugSupportedPlatformOverride = true;
+    platformIndex = 1;
+    SharedPreferences.setMockInitialValues({
+      'interface_style': 'ink',
+      'app_logging_enabled': false,
+    });
+    await user.init();
+    expect(user.logoIndex, 2);
+    expect(platformIndex, 2);
+    await user.theme.setInterfaceStyle(InterfaceStyle.standard);
+    expect(platformIndex, 1);
+    await user.setLogoIndex(2);
+    calls.clear();
+    await user.theme.setInterfaceStyle(InterfaceStyle.ink);
+    await user.theme.setInterfaceStyle(InterfaceStyle.standard);
+    expect(user.logoIndex, 2);
+    expect(calls, isEmpty);
+  });
+
+  test('手选与风格切换按顺序执行，漫绘内手选不覆盖默认选择', () async {
+    AppIconSwitcher.debugSupportedPlatformOverride = true;
+    await user.init();
+    calls.clear();
+    await Future.wait([
+      user.setLogoIndex(1),
+      user.theme.setInterfaceStyle(InterfaceStyle.ink),
+      user.setLogoIndex(0),
+      user.theme.setInterfaceStyle(InterfaceStyle.standard),
+      user.theme.setInterfaceStyle(InterfaceStyle.ink),
+    ]);
+    expect(calls.map((c) => c.arguments['index']), [1, 2, 0, 1, 2]);
+    expect(platformIndex, 2);
+    expect(user.logoIndex, 2);
+  });
+
   for (final index in [-5, 5]) {
     test('platform logo index $index is clamped without saving it', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -176,7 +242,7 @@ void main() {
       });
       platformIndex = index;
       await user.init(persistMigrations: false);
-      final expected = index < 0 ? 0 : 1;
+      final expected = index < 0 ? 0 : ThemeSettings.inkLogoIndex;
       expect(user.logoIndex, expected);
       expect(user.theme.logoIndex, expected);
       final prefs = await SharedPreferences.getInstance();
@@ -225,6 +291,11 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getInt('logo_index'), 1);
       expect(calls.single.method, 'setAppIcon');
+      expect(user.theme.logoSwitchError, isA<PlatformException>());
+      failWrite = false;
+      await user.setLogoIndex(1);
+      expect(platformIndex, 1);
+      expect(user.theme.logoSwitchError, isNull);
     },
   );
 

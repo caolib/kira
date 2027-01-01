@@ -79,8 +79,8 @@ def fixture_entries(version="1.7.7+656"):
     short, build = version.split("+")
     short = short.split("-")[0]
     icons = {"CFBundlePrimaryIcon": {"CFBundleIconName": "AppIcon", "CFBundleIconFiles": ["AppIcon60x60"]},
-             "CFBundleAlternateIcons": {"AppIcon-1": {"CFBundleIconName": "AppIcon-1",
-                                                     "CFBundleIconFiles": ["AppIcon-160x60"]}}}
+             "CFBundleAlternateIcons": {name: {"CFBundleIconName": name, "CFBundleIconFiles": [name + "60x60"]}
+                                        for name in ("AppIcon-1", "AppIcon-2")}}
     info = {"CFBundleIdentifier": "io.github.caolib.kira", "CFBundleShortVersionString": short,
             "CFBundleVersion": build, "CFBundlePackageType": "APPL", "CFBundleExecutable": "Runner",
             "CFBundleSupportedPlatforms": ["iPhoneOS"], "MinimumOSVersion": "14.0",
@@ -94,6 +94,7 @@ def fixture_entries(version="1.7.7+656"):
                "Assets.car": (regular, b"compiled asset catalog"),
                "AppIcon60x60@2x.png": (regular, b"primary png"),
                "AppIcon-160x60@2x.png": (regular, b"alternate png"),
+               "AppIcon-260x60@2x.png": (regular, b"ink png"),
                "PrivacyInfo.xcprivacy": (regular, plistlib.dumps({"NSPrivacyTracking": False,
                                                                 "NSPrivacyAccessedAPITypes": []})),
                "Base.lproj/Main.storyboardc": (directory, b""),

@@ -29,6 +29,7 @@ import 'routing/app_router.dart';
 import 'theme/app_radius.dart';
 import 'theme/app_typography.dart';
 import 'theme/ink_theme.dart';
+import 'utils/app_icon_switcher.dart';
 import 'utils/app_logger.dart';
 import 'utils/app_platform.dart';
 import 'utils/app_storage.dart';
@@ -187,9 +188,33 @@ void _installProcessErrorHandlers() {
   };
 }
 
+// Android 12+ 由系统绘制；其他平台只利用已有的初始化时间，不额外延长启动。
+class StartupLogo extends StatelessWidget {
+  const StartupLogo({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+    return ColoredBox(
+      color: dark ? Colors.black : Colors.white,
+      child: Center(
+        child: Image.asset(
+          UserManager().appLogoPath,
+          width: 96,
+          height: 96,
+          excludeFromSemantics: true,
+        ),
+      ),
+    );
+  }
+}
+
 Future<void> _bootstrap() async {
   await AppLogger.instance.init();
   await _startupStep('user_manager', () => UserManager().init());
+  await _startupStep('startup_logo', () async {
+    if (await AppIconSwitcher.needsStartupLogo()) runApp(const StartupLogo());
+  });
   await _startupStep('network_proxy', NetworkProxy.init);
   // 恢复漫画与轻小说持久化下载队列并自动续传。
   final comicDownloads = DownloadManager();

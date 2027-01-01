@@ -1,7 +1,7 @@
 name: kira
 description: "A comic reader app."
 publish_to: "none"
-version: 1.7.12+780
+version: 1.7.12+781
 environment:
   sdk: ^3.11.0
 
@@ -87,6 +87,7 @@ flutter:
   assets:
     - assets/ic_launcher.png
     - assets/ic_launcher_1.png
+    - assets/ic_launcher_ink.png
     - assets/github.svg
     - assets/qq.svg
     - assets/ink/

@@ -5,6 +5,13 @@
         <item name="android:windowSplashScreenBackground">@color/splash_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_splash_logo</item>
     </style>
+    <!-- 系统按名称持久化启动主题，浅色和深色都继承当前的 LaunchTheme。 -->
+    <style name="LaunchTheme.Alt1">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_alt1</item>
+    </style>
+    <style name="LaunchTheme.Ink">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_ink</item>
+    </style>
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@color/splash_background</item>
     </style>

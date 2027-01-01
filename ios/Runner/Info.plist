@@ -70,6 +70,11 @@
 				<key>CFBundleIconName</key>
 				<string>AppIcon-1</string>
 			</dict>
+			<key>AppIcon-2</key>
+			<dict>
+				<key>CFBundleIconName</key>
+				<string>AppIcon-2</string>
+			</dict>
 		</dict>
 	</dict>
 	<key>CFBundleIcons~ipad</key>
@@ -85,6 +90,11 @@
 			<dict>
 				<key>CFBundleIconName</key>
 				<string>AppIcon-1</string>
+			</dict>
+			<key>AppIcon-2</key>
+			<dict>
+				<key>CFBundleIconName</key>
+				<string>AppIcon-2</string>
 			</dict>
 		</dict>
 	</dict>

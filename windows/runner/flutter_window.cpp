@@ -1,8 +1,12 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
+#include <array>
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "resource.h"
 #include "window_state.h"
 
 #ifndef WM_DPICHANGED_BEFOREPARENT
@@ -32,6 +36,34 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   windows_install_channel_ = CreateWindowsInstallChannel(
       flutter_controller_->engine()->messenger(), GetHandle());
+  app_icon_channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "io.github.caolib.kira/app_icon",
+      &flutter::StandardMethodCodec::GetInstance());
+  app_icon_channel_->SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() != "setAppIcon") {
+      result->NotImplemented();
+      return;
+    }
+    constexpr std::array ids = {IDI_APP_ICON, IDI_APP_ICON_1, IDI_APP_ICON_INK};
+    const auto* args = std::get_if<flutter::EncodableMap>(call.arguments());
+    const flutter::EncodableValue key("index");
+    const auto* index = args && args->count(key)
+                            ? std::get_if<int32_t>(&args->at(key))
+                            : nullptr;
+    if (!index || *index < 0 || static_cast<size_t>(*index) >= ids.size()) {
+      result->Error("invalid_icon_index", "应用图标索引无效。");
+      return;
+    }
+    // Shared resources live with the executable. Do not rewrite installed shortcuts.
+    const auto icon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(ids[*index]));
+    if (!icon) {
+      result->Error("icon_error", "无法加载窗口图标：" + std::to_string(GetLastError()));
+      return;
+    }
+    SendMessageW(GetHandle(), WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(icon));
+    SendMessageW(GetHandle(), WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(icon));
+    result->Success();
+  });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -65,6 +97,7 @@ void FlutterWindow::SyncInitialDpi() {
 }
 
 void FlutterWindow::OnDestroy() {
+  app_icon_channel_.reset();
   windows_install_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;

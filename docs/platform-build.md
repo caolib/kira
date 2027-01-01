@@ -42,9 +42,11 @@ Do not add media/video dependencies for Windows debugging: the player stack is g
 
 After `flutter clean`, `flutter run -d <android>` fails with `package identifier or launch activity not found`. **Run `flutter build apk --debug` once first**, then `flutter run` works again.
 
-Why: the launcher entry lives in `<activity-alias>` (`LauncherDefault` / `LauncherAlt1`, required by the switchable-logo feature) and `MainActivity` itself carries no LAUNCHER intent-filter. When a built APK exists Flutter reads it via `aapt dump badging`, which resolves aliases correctly; with no APK it falls back to parsing the source manifest, and `flutter_tools/lib/src/android/application_package.dart` only iterates `<activity>` — it does not recognise `<activity-alias>`.
+Why: the launcher entry lives in `<activity-alias>` (`LauncherDefault` / `LauncherAlt1` / `LauncherInk`, required by the switchable-logo feature) and `MainActivity` itself carries no LAUNCHER intent-filter. When a built APK exists Flutter reads it via `aapt dump badging`, which resolves aliases correctly; with no APK it falls back to parsing the source manifest, and `flutter_tools/lib/src/android/application_package.dart` only iterates `<activity>` — it does not recognise `<activity-alias>`.
 
 Do **not** "fix" this by giving `MainActivity` a LAUNCHER intent-filter: that adds a second launcher icon and breaks logo switching. Disabling `MainActivity` is also wrong — an alias whose `targetActivity` is disabled stops working.
+
+`MainActivity.setAppIcon` 只切换桌面入口，不主动结束进程。Android 12+ 用 `MainActivity.syncSplashTheme` 设置下次系统启动屏，不能在 `activity-alias` 上单独指定主题。旧 Android、iOS 和 Windows 在偏好加载后用 `lib/main.dart` 的 `StartupLogo` 显示当前图标，不为此延时；iOS 的系统 LaunchScreen 仍为静态背景。Windows 只更新运行中的窗口图标，不改写安装包和快捷方式。验收时分别检查三款图标的冷启动、深浅色与漫绘切回默认后的恢复。
 
 ## iOS
 

@@ -185,11 +185,35 @@ class _AppearancePageState extends State<AppearancePage>
     if (mounted) setState(() {});
   }
 
+  void _showLogoError(Object error) {
+    final l10n = AppLocalizations.of(context)!;
+    final reason = switch (error) {
+      InterfaceStyleWriteError() => '',
+      PlatformException(:final message, :final code) => message ?? code,
+      _ => error.toString(),
+    };
+    showToast(
+      context,
+      reason.trim().isEmpty
+          ? l10n.appearanceLogoSaveFailed
+          : l10n.appearanceLogoFailed(reason),
+      isError: true,
+    );
+  }
+
   Future<void> _switchLogo(int index) async {
-    if (_user.logoIndex == index) return;
-    await _user.setLogoIndex(index);
+    if (_user.logoIndex == index && _user.theme.logoSwitchError == null) return;
+    try {
+      await _user.setLogoIndex(index);
+    } catch (error) {
+      // 原始异常与堆栈由 ThemeSettings 记录。
+      if (mounted) _showLogoError(error);
+      return;
+    }
     if (!mounted) return;
-    if (Platform.isAndroid || Platform.isIOS) {
+    if (_user.theme.logoSwitchError case final error?) {
+      _showLogoError(error);
+    } else if (Platform.isAndroid || Platform.isIOS) {
       showToast(context, AppLocalizations.of(context)!.appearanceLogoChanged);
     }
   }
@@ -207,6 +231,8 @@ class _AppearancePageState extends State<AppearancePage>
   Future<void> _selectInterfaceStyle(InterfaceStyle value) async {
     try {
       await _user.theme.setInterfaceStyle(value);
+      if (!mounted) return;
+      if (_user.theme.logoSwitchError case final error?) _showLogoError(error);
     } catch (error) {
       // ThemeSettings 已记录原始异常和堆栈，保留当前选中项。
       if (!mounted) return;

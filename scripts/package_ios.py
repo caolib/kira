@@ -452,10 +452,13 @@ def validate_bundle(bundle, version):
                 f"Missing primary icon declaration: {key}")
         alternatives = icons.get("CFBundleAlternateIcons")
         require(isinstance(alternatives, dict), f"Missing alternate icon declaration: {key}")
-        alternate = alternatives.get("AppIcon-1")
-        require(isinstance(alternate, dict) and alternate.get("CFBundleIconName") == "AppIcon-1",
-                f"Missing alternate icon declaration: {key}")
-        for icon in (primary, alternate):
+        compiled_icons = [primary]
+        for icon_name in ("AppIcon-1", "AppIcon-2"):
+            alternate = alternatives.get(icon_name)
+            require(isinstance(alternate, dict) and alternate.get("CFBundleIconName") == icon_name,
+                    f"Missing alternate icon declaration: {key} / {icon_name}")
+            compiled_icons.append(alternate)
+        for icon in compiled_icons:
             files = icon.get("CFBundleIconFiles")
             require(isinstance(files, list) and files and all(isinstance(item, str) and item for item in files),
                     f"Missing compiled icon file names: {key}")

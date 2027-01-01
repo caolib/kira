@@ -223,7 +223,8 @@ class PackageIosTest(unittest.TestCase):
     def test_missing_aot_resources_and_debug_assets(self):
         for name in ("Frameworks/App.framework/App", "Frameworks/Flutter.framework/Flutter",
                      "Frameworks/App.framework/flutter_assets/AssetManifest.bin", "Assets.car",
-                     "AppIcon-160x60@2x.png", "Base.lproj/Main.storyboardc", "PrivacyInfo.xcprivacy"):
+                     "AppIcon-160x60@2x.png", "AppIcon-260x60@2x.png",
+                     "Base.lproj/Main.storyboardc", "PrivacyInfo.xcprivacy"):
             with self.subTest(name=name):
                 entries = copy.deepcopy(self.entries)
                 del entries[name]

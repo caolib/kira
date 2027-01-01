@@ -35,6 +35,8 @@ class FlutterWindow : public Win32Window {
 
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       windows_install_channel_;
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      app_icon_channel_;
 
   bool window_state_ready_ = false;
   bool sizing_or_moving_ = false;

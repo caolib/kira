@@ -125,6 +125,7 @@ abstract final class BackupSchema {
     'image_load_timeout',
     'image_retry_count',
     'image_viewer_landscape_rotation',
+    'ink_logo_index',
     'logo_index',
     'network_auto_test_interval_hours',
     'network_proxy_mode',

@@ -732,7 +732,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appearanceTitle => '外观';
 
   @override
-  String get appearanceLogoChanged => '桌面图标已更换，可能需要重启应用后生效';
+  String get appearanceLogoChanged => '图标已更换，桌面可能稍后刷新';
+
+  @override
+  String appearanceLogoFailed(String reason) {
+    return '无法更换图标：$reason';
+  }
+
+  @override
+  String get appearanceLogoSaveFailed => '无法更换图标：写入本地设置失败';
 
   @override
   String get appearanceColorPickerHeading => '点击色盘选择一个自定义主题色';
@@ -5771,7 +5779,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get appearanceTitle => '外觀';
 
   @override
-  String get appearanceLogoChanged => '桌面圖示已更換，可能需要重啟應用後生效';
+  String get appearanceLogoChanged => '圖示已更換，桌面可能稍後重新整理';
+
+  @override
+  String appearanceLogoFailed(String reason) {
+    return '無法更換圖示：$reason';
+  }
+
+  @override
+  String get appearanceLogoSaveFailed => '無法更換圖示：寫入本機設定失敗';
 
   @override
   String get appearanceColorPickerHeading => '點擊色盤選擇一個自訂主題色';

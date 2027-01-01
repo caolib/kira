@@ -24,6 +24,7 @@ import flutter_foreground_task
       name: "io.github.caolib.kira/app_icon",
       binaryMessenger: messenger
     )
+    let appIcons: [String?] = [nil, "AppIcon-1", "AppIcon-2"]
     channel.setMethodCallHandler { (call, result) in
       let handleCall = {
         switch call.method {
@@ -32,10 +33,10 @@ import flutter_foreground_task
                 let number = arguments["index"] as? NSNumber,
                 CFGetTypeID(number) != CFBooleanGetTypeID(),
                 let index = arguments["index"] as? Int,
-                index == 0 || index == 1 else {
+                appIcons.indices.contains(index) else {
             result(FlutterError(
               code: "invalid_icon_index",
-              message: "应用图标索引必须为 0 或 1。",
+              message: "应用图标索引无效。",
               details: nil
             ))
             return
@@ -49,7 +50,7 @@ import flutter_foreground_task
             ))
             return
           }
-          let iconName: String? = index == 0 ? nil : "AppIcon-1"
+          let iconName = appIcons[index]
           if application.alternateIconName == iconName {
             result(nil)
             return
@@ -69,12 +70,10 @@ import flutter_foreground_task
             }
           }
         case "getAppIconIndex":
-          switch UIApplication.shared.alternateIconName {
-          case nil:
-            result(0)
-          case "AppIcon-1":
-            result(1)
-          case let iconName?:
+          let iconName = UIApplication.shared.alternateIconName
+          if let index = appIcons.firstIndex(of: iconName) {
+            result(index)
+          } else {
             result(FlutterError(
               code: "unknown_app_icon",
               message: "无法识别当前应用图标。",

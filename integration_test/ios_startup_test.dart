@@ -72,7 +72,7 @@ void main() {
       } finally {
         await credentials.writeToken(oldToken);
       }
-      expect(await AppIconSwitcher.getAppIconIndex(), anyOf(0, 1));
+      expect(await AppIconSwitcher.getAppIconIndex(), anyOf(0, 1, 2));
 
       // The WebView uses a local document and a JavaScript handler, like login,
       // without sending credentials or requests to an upstream website.

@@ -303,7 +303,11 @@ void main() {
         }
 
         expectStandard();
+        final pageState = tester.state(find.byType(AppearancePage));
+        final previousLogo = theme.logoIndex;
         await _selectStyle(tester, '漫绘');
+        expect(tester.state(find.byType(AppearancePage)), same(pageState));
+        expect(theme.logoIndex, ThemeSettings.inkLogoIndex);
         expect(theme.interfaceStyle, InterfaceStyle.ink);
         expect(find.text('漫绘'), findsOneWidget);
         expect(prefs.getString('interface_style'), 'ink');
@@ -348,6 +352,8 @@ void main() {
           expect(theme.interfaceStyle, InterfaceStyle.ink);
         }
         await _selectStyle(tester, '默认');
+        expect(tester.state(find.byType(AppearancePage)), same(pageState));
+        expect(theme.logoIndex, previousLogo);
         expectStandard();
         expect(theme.interfaceStyle, InterfaceStyle.standard);
         expect(theme.themeVariant, DynamicSchemeVariant.vibrant);
@@ -451,6 +457,24 @@ void main() {
     expect(tester.getSemantics(find.text('漫绘')), isSemantics(isSelected: true));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('默认风格可以单独选读书猫，不改变界面风格', (tester) async {
+    final user = UserManager();
+    await tester.pumpWidget(
+      wrapWithApp(const AppearancePage(), wrapInScaffold: false),
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => FontManager().listDownloadedFonts());
+    final cat = find.image(const AssetImage('assets/ic_launcher_ink.png'));
+    await tester.ensureVisible(cat);
+    await tester.pumpAndSettle();
+    await tester.tap(cat);
+    await tester.pumpAndSettle();
+    expect(user.logoIndex, ThemeSettings.inkLogoIndex);
+    expect(user.theme.interfaceStyle, InterfaceStyle.standard);
+    expect(user.appLogoPath, 'assets/ic_launcher_ink.png');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('漫绘 320 深色大字搜索定位到亮度，滑动保存且导航栏联动', (tester) async {
