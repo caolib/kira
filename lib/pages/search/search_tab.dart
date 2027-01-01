@@ -347,215 +347,165 @@ class _SearchTabState extends State<_SearchTab>
     final hp = ScreenLayout.horizontalPadding(screenWidth);
     final cardExtent = ScreenLayout.cardExtent(screenWidth);
 
-    final body = Stack(
-      children: [
-        Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                hp,
-                AppSpacing.md,
-                hp,
-                AppSpacing.sm,
+    final body = buildSearchTabBody(
+      context,
+      horizontalPadding: hp,
+      controller: _searchController,
+      focusNode: _searchFocus,
+      hintText: l10n.searchHint(l10n.comicLabel),
+      onSubmitted: _doSearch,
+      onClear: _hasSearchText || !_idle ? _clearSearch : null,
+      onScrollToTop: _canScrollUp ? _scrollToTop : null,
+      onRefresh: _refresh,
+      child: ResultScrollListener(
+        canScrollUp: _canScrollUp,
+        onCanScrollUpChanged: (value) => setState(() => _canScrollUp = value),
+        onLoadMore: _canLoadMore ? _loadMore : null,
+        child: CustomScrollView(
+          controller: _scrollController,
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            if (_searching)
+              SliverComicGridSkeleton(
+                horizontalPadding: hp,
+                cardExtent: cardExtent,
               ),
-              child: SearchBar(
-                controller: _searchController,
-                focusNode: _searchFocus,
-                hintText: l10n.searchHint(l10n.comicLabel),
-                leading: const Padding(
-                  padding: EdgeInsets.only(left: AppSpacing.sm),
-                  child: Icon(AppGlyph.search),
+            if (_idle) ...[
+              if (_keywordsLoading && _keywords.isEmpty)
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.all(AppSpacing.xl),
+                    child: Center(child: AppLoadingIndicator()),
+                  ),
                 ),
-                trailing: _hasSearchText || !_idle
-                    ? [
-                        IconButton(
-                          icon: const Icon(AppGlyph.close),
-                          tooltip: l10n.searchClearTooltip,
-                          onPressed: _clearSearch,
-                        ),
-                      ]
-                    : null,
-                onSubmitted: _doSearch,
+              if (_keywords.isNotEmpty) _buildHotKeywords(l10n, cs, hp),
+              if (_keywordsFailed)
+                SliverErrorRetryView(
+                  message: _keywordsError == null
+                      ? null
+                      : NetworkError.message(_keywordsError!),
+                  onRetry: () => _loadKeywords(forceRefresh: true),
+                ),
+            ],
+            if (!_idle && !_searching && _searchFailed)
+              SliverErrorRetryView(
+                message: _searchError == null
+                    ? l10n.searchRequestFailed
+                    : NetworkError.message(_searchError!),
+                onRetry: () => _doSearch(_searchQuery!),
               ),
-            ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _refresh,
-                child: ResultScrollListener(
-                  canScrollUp: _canScrollUp,
-                  onCanScrollUpChanged: (value) =>
-                      setState(() => _canScrollUp = value),
-                  onLoadMore: _canLoadMore ? _loadMore : null,
-                  child: CustomScrollView(
-                    controller: _scrollController,
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      if (_searching)
-                        SliverComicGridSkeleton(
-                          horizontalPadding: hp,
-                          cardExtent: cardExtent,
-                        ),
-                      if (_idle) ...[
-                        if (_keywordsLoading && _keywords.isEmpty)
-                          const SliverToBoxAdapter(
-                            child: Padding(
-                              padding: EdgeInsets.all(AppSpacing.xl),
-                              child: Center(child: AppLoadingIndicator()),
-                            ),
-                          ),
-                        if (_keywords.isNotEmpty)
-                          _buildHotKeywords(l10n, cs, hp),
-                        if (_keywordsFailed)
-                          SliverErrorRetryView(
-                            message: _keywordsError == null
-                                ? null
-                                : NetworkError.message(_keywordsError!),
-                            onRetry: () => _loadKeywords(forceRefresh: true),
-                          ),
-                      ],
-                      if (!_idle && !_searching && _searchFailed)
-                        SliverErrorRetryView(
-                          message: _searchError == null
-                              ? l10n.searchRequestFailed
-                              : NetworkError.message(_searchError!),
-                          onRetry: () => _doSearch(_searchQuery!),
-                        ),
-                      if (!_idle &&
-                          !_searching &&
-                          !_searchFailed &&
-                          !_hasResults)
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Padding(
-                            padding: EdgeInsets.all(hp),
-                            child: Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (InkTheme.maybeOf(context) != null)
-                                    const SizedBox.square(
-                                      dimension: AppIconSize.empty,
-                                      child: InkIllustration(
-                                        slot: 'comic.search.empty',
-                                        width: AppIconSize.empty,
-                                        height: AppIconSize.empty * 0.6,
-                                      ),
-                                    )
-                                  else
-                                    Icon(
-                                      AppGlyph.noResults,
-                                      size: AppIconSize.empty,
-                                      color: cs.onSurfaceVariant,
-                                    ),
-                                  const SizedBox(height: AppSpacing.lg),
-                                  Text(
-                                    l10n.searchEmptyResults,
-                                    style: tt.titleMedium,
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (!_idle && _hasResults) ...[
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              hp,
-                              AppSpacing.sm,
-                              hp,
-                              AppSpacing.md,
-                            ),
-                            child: Text(
-                              l10n.searchResultSummary(
-                                _searchQuery!,
-                                _total,
-                                l10n.comicLabel,
-                              ),
-                              style: tt.bodySmall?.copyWith(
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        ),
-                        _ComicGrid(
-                          comics: _comics,
-                          hp: hp,
-                          cardExtent: cardExtent,
-                          loadingMore: _loadingMore,
-                          scope: 'search',
-                          onOpen: (comic, heroTagBase) => context.pushNamed(
-                            AppRoutes.comicDetail,
-                            pathParameters: {'pathWord': comic.pathWord},
-                            extra: ComicDetailExtra(
-                              initialComic: comic,
-                              heroTagBase: heroTagBase,
-                            ),
-                          ),
-                        ),
-                        if (_loadMoreFailed)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: EdgeInsets.all(hp),
-                              child: Column(
-                                children: [
-                                  Text(
-                                    l10n.loadMoreFailed,
-                                    style: tt.bodyMedium?.copyWith(
-                                      color: cs.error,
-                                    ),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                  if (_loadMoreError != null) ...[
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      NetworkError.describe(_loadMoreError!),
-                                      style: tt.bodySmall?.copyWith(
-                                        color: cs.error,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ],
-                                  const SizedBox(height: AppSpacing.sm),
-                                  OutlinedButton.icon(
-                                    onPressed: () => _loadMore(retry: true),
-                                    icon: const Icon(AppGlyph.refresh),
-                                    label: Text(l10n.retryButton),
-                                  ),
-                                ],
-                              ),
+            if (!_idle && !_searching && !_searchFailed && !_hasResults)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Padding(
+                  padding: EdgeInsets.all(hp),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (InkTheme.maybeOf(context) != null)
+                          const SizedBox.square(
+                            dimension: AppIconSize.empty,
+                            child: InkIllustration(
+                              slot: 'comic.search.empty',
+                              width: AppIconSize.empty,
+                              height: AppIconSize.empty * 0.6,
                             ),
                           )
-                        else if (_hasMore)
-                          SliverToBoxAdapter(
-                            child: LoadMoreFooter(
-                              loading: _loadingMore,
-                              onPressed: _loadMore,
-                              label: l10n.loadMoreProgress(_offset, _total),
-                              horizontalPadding: hp,
-                            ),
+                        else
+                          Icon(
+                            AppGlyph.noResults,
+                            size: AppIconSize.empty,
+                            color: cs.onSurfaceVariant,
                           ),
+                        const SizedBox(height: AppSpacing.lg),
+                        Text(
+                          l10n.searchEmptyResults,
+                          style: tt.titleMedium,
+                          textAlign: TextAlign.center,
+                        ),
                       ],
-                      // 底部留白：让开悬浮底栏，并给右下角回到顶部按钮让位。
-                      const SliverToBoxAdapter(
-                        child: BranchBottomSlack(extra: 72),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
+            if (!_idle && _hasResults) ...[
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    hp,
+                    AppSpacing.sm,
+                    hp,
+                    AppSpacing.md,
+                  ),
+                  child: Text(
+                    l10n.searchResultSummary(
+                      _searchQuery!,
+                      _total,
+                      l10n.comicLabel,
+                    ),
+                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ),
+              ),
+              _ComicGrid(
+                comics: _comics,
+                hp: hp,
+                cardExtent: cardExtent,
+                loadingMore: _loadingMore,
+                scope: 'search',
+                onOpen: (comic, heroTagBase) => context.pushNamed(
+                  AppRoutes.comicDetail,
+                  pathParameters: {'pathWord': comic.pathWord},
+                  extra: ComicDetailExtra(
+                    initialComic: comic,
+                    heroTagBase: heroTagBase,
+                  ),
+                ),
+              ),
+              if (_loadMoreFailed)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.all(hp),
+                    child: Column(
+                      children: [
+                        Text(
+                          l10n.loadMoreFailed,
+                          style: tt.bodyMedium?.copyWith(color: cs.error),
+                          textAlign: TextAlign.center,
+                        ),
+                        if (_loadMoreError != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            NetworkError.describe(_loadMoreError!),
+                            style: tt.bodySmall?.copyWith(color: cs.error),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                        const SizedBox(height: AppSpacing.sm),
+                        OutlinedButton.icon(
+                          onPressed: () => _loadMore(retry: true),
+                          icon: const Icon(AppGlyph.refresh),
+                          label: Text(l10n.retryButton),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else if (_hasMore)
+                SliverToBoxAdapter(
+                  child: LoadMoreFooter(
+                    loading: _loadingMore,
+                    onPressed: _loadMore,
+                    label: l10n.loadMoreProgress(_offset, _total),
+                    horizontalPadding: hp,
+                  ),
+                ),
+            ],
+            searchTabBottomSlack,
           ],
         ),
-        if (_canScrollUp)
-          Positioned(
-            right: AppSpacing.lg,
-            // 叠加悬浮导航栏高度，底栏隐藏时按钮落到屏幕底部。
-            bottom: AppSpacing.lg + NavBarInset.of(context),
-            child: BackToTopButton(onPressed: _scrollToTop),
-          ),
-      ],
+      ),
     );
 
     // 只消费当前搜索标签的返回，发现页保留原来的退出行为。

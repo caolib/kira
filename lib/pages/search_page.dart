@@ -34,6 +34,7 @@ import '../widgets/result_scroll_listener.dart';
 import '../widgets/section_header.dart';
 import '../widgets/sliver_comic_grid_skeleton.dart';
 import 'home_page.dart' show ComicCard;
+import 'search/search_tab_layout.dart';
 
 part 'search/discover_tab.dart';
 part 'search/search_tab.dart';

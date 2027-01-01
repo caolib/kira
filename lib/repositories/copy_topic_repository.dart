@@ -3,12 +3,17 @@ import '../models/cached_repository.dart';
 import '../models/comic.dart' hide Theme;
 import '../utils/json_helpers.dart';
 
-/// 分页形式的 COPY 专题列表缓存数据。
-class CopyTopicPageData {
-  final List<MangaTopic> list;
-  final int total;
+/// 专题列表和专题内漫画的分页结果。两种缓存各自处理过滤和序列化。
+abstract class CopyTopicPage<T> {
+  const CopyTopicPage({required this.list, required this.total});
 
-  const CopyTopicPageData({required this.list, required this.total});
+  final List<T> list;
+  final int total;
+}
+
+/// 分页形式的 COPY 专题列表缓存数据。
+class CopyTopicPageData extends CopyTopicPage<MangaTopic> {
+  const CopyTopicPageData({required super.list, required super.total});
 
   factory CopyTopicPageData.fromJson(Map<String, dynamic> json) =>
       CopyTopicPageData(
@@ -29,11 +34,8 @@ class CopyTopicPageData {
 }
 
 /// 分页形式的 COPY 专题漫画列表缓存数据。
-class CopyTopicComicPageData {
-  final List<Comic> list;
-  final int total;
-
-  const CopyTopicComicPageData({required this.list, required this.total});
+class CopyTopicComicPageData extends CopyTopicPage<Comic> {
+  const CopyTopicComicPageData({required super.list, required super.total});
 
   factory CopyTopicComicPageData.fromJson(Map<String, dynamic> json) =>
       CopyTopicComicPageData(

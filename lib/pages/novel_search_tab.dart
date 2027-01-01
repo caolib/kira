@@ -18,19 +18,17 @@ import '../theme/app_spacing.dart';
 import '../theme/ink_theme.dart';
 import '../utils/app_logger.dart';
 import '../utils/screen_layout.dart';
-import '../widgets/back_to_top_button.dart';
-import '../widgets/branch_bottom_slack.dart';
 import '../widgets/error_retry_view.dart';
 import '../widgets/filter_chip_row.dart';
 import '../widgets/ink_illustration.dart';
 import '../widgets/load_more_footer.dart';
-import '../widgets/nav_bar_inset.dart';
 import '../widgets/novel_hero_tags.dart';
 import '../widgets/novel_paged_controller.dart';
 import '../widgets/novel_widgets.dart';
 import '../widgets/result_scroll_listener.dart';
 import '../widgets/section_header.dart';
 import '../widgets/shimmer_skeleton.dart';
+import 'search/search_tab_layout.dart';
 
 enum _NovelOrdering {
   popular('-popular'),
@@ -441,224 +439,164 @@ class _NovelSearchTabState extends ConsumerState<NovelSearchTab>
     final screenWidth = MediaQuery.sizeOf(context).width;
     final hp = ScreenLayout.horizontalPadding(screenWidth);
 
-    final body = Stack(
-      children: [
-        Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                hp,
-                AppSpacing.md,
-                hp,
-                AppSpacing.sm,
-              ),
-              child: SearchBar(
-                controller: _searchController,
-                focusNode: _searchFocus,
-                hintText: l10n.novelSearchHint,
-                leading: const Padding(
-                  padding: EdgeInsets.only(left: AppSpacing.sm),
-                  child: Icon(AppGlyph.search),
+    final body = buildSearchTabBody(
+      context,
+      horizontalPadding: hp,
+      controller: _searchController,
+      focusNode: _searchFocus,
+      hintText: l10n.novelSearchHint,
+      onSubmitted: _doSearch,
+      onClear: _hasSearchText || !_idle ? _clearSearch : null,
+      onScrollToTop: _canScrollUp ? _scrollToTop : null,
+      onRefresh: _refresh,
+      child: ResultScrollListener(
+        canScrollUp: _canScrollUp,
+        onCanScrollUpChanged: (value) => setState(() => _canScrollUp = value),
+        onLoadMore: _canLoadMore ? _loadMore : null,
+        child: CustomScrollView(
+          controller: _scrollController,
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            // 浏览态保留筛选区，搜索态整块换成结果。
+            if (_idle) SliverToBoxAdapter(child: _buildFilters(l10n, hp)),
+            if (_visible.loading && _visibleEmpty)
+              SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: hp),
+                sliver: ComicCoverSkeletonGrid(
+                  count: 8,
+                  gridDelegate: novelGridDelegate(
+                    context,
+                    screenWidth - hp * 2,
+                  ),
                 ),
-                trailing: _hasSearchText || !_idle
-                    ? [
-                        IconButton(
-                          icon: const Icon(AppGlyph.close),
-                          tooltip: l10n.searchClearTooltip,
-                          onPressed: _clearSearch,
-                        ),
-                      ]
-                    : null,
-                onSubmitted: _doSearch,
-              ),
-            ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _refresh,
-                child: ResultScrollListener(
-                  canScrollUp: _canScrollUp,
-                  onCanScrollUpChanged: (value) =>
-                      setState(() => _canScrollUp = value),
-                  onLoadMore: _canLoadMore ? _loadMore : null,
-                  child: CustomScrollView(
-                    controller: _scrollController,
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      // 浏览态保留筛选区，搜索态整块换成结果。
-                      if (_idle)
-                        SliverToBoxAdapter(child: _buildFilters(l10n, hp)),
-                      if (_visible.loading && _visibleEmpty)
-                        SliverPadding(
-                          padding: EdgeInsets.symmetric(horizontal: hp),
-                          sliver: ComicCoverSkeletonGrid(
-                            count: 8,
-                            gridDelegate: novelGridDelegate(
-                              context,
-                              screenWidth - hp * 2,
-                            ),
+              )
+            else if (_visibleFailed)
+              SliverErrorRetryView(
+                message: novelErrorMessage(
+                  _idle ? _books.error : _results.error,
+                  fallback: _idle
+                      ? l10n.novelLoadFailed
+                      : l10n.novelSearchFailed,
+                ),
+                onRetry: _idle
+                    ? () => unawaited(_books.refresh())
+                    : () => unawaited(_results.refresh()),
+              )
+            else if (_visibleEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Padding(
+                  padding: EdgeInsets.all(hp),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (InkTheme.maybeOf(context) != null)
+                        const SizedBox.square(
+                          dimension: AppIconSize.empty,
+                          child: InkIllustration(
+                            slot: 'novel.search.empty',
+                            width: AppIconSize.empty,
+                            height: AppIconSize.empty * 0.6,
                           ),
                         )
-                      else if (_visibleFailed)
-                        SliverErrorRetryView(
-                          message: novelErrorMessage(
-                            _idle ? _books.error : _results.error,
-                            fallback: _idle
-                                ? l10n.novelLoadFailed
-                                : l10n.novelSearchFailed,
-                          ),
-                          onRetry: _idle
-                              ? () => unawaited(_books.refresh())
-                              : () => unawaited(_results.refresh()),
-                        )
-                      else if (_visibleEmpty)
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Padding(
-                            padding: EdgeInsets.all(hp),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                if (InkTheme.maybeOf(context) != null)
-                                  const SizedBox.square(
-                                    dimension: AppIconSize.empty,
-                                    child: InkIllustration(
-                                      slot: 'novel.search.empty',
-                                      width: AppIconSize.empty,
-                                      height: AppIconSize.empty * 0.6,
-                                    ),
-                                  )
-                                else
-                                  Icon(
-                                    AppGlyph.noResults,
-                                    size: AppIconSize.empty,
-                                    color: cs.onSurfaceVariant,
-                                  ),
-                                const SizedBox(height: AppSpacing.lg),
-                                Text(
-                                  _idle
-                                      ? l10n.novelEmptyBooks
-                                      : l10n.novelSearchEmpty,
-                                  textAlign: TextAlign.center,
-                                  style: tt.titleMedium,
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                      else ...[
-                        if (!_idle && _visible.refreshing)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                hp,
-                                0,
-                                hp,
-                                AppSpacing.sm,
-                              ),
-                              child: const LinearProgressIndicator(),
-                            ),
-                          ),
-                        if (_visible.refreshError != null)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(horizontal: hp),
-                              child: InlineRetryNotice(
-                                message: novelErrorMessage(
-                                  _visible.refreshError,
-                                  fallback: _idle
-                                      ? l10n.novelLoadFailed
-                                      : l10n.novelSearchFailed,
-                                ),
-                                onRetry: () => unawaited(
-                                  _visible.refresh(keepItems: true),
-                                ),
-                              ),
-                            ),
-                          ),
-                        if (!_idle)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                hp,
-                                0,
-                                hp,
-                                AppSpacing.md,
-                              ),
-                              child: Text(
-                                l10n.searchResultSummary(
-                                  _query!,
-                                  _results.total,
-                                  l10n.novelTitle,
-                                ),
-                                style: tt.bodySmall?.copyWith(
-                                  color: cs.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ),
-                        SliverPadding(
-                          padding: EdgeInsets.symmetric(horizontal: hp),
-                          sliver: SliverGrid(
-                            gridDelegate: novelGridDelegate(
-                              context,
-                              screenWidth - hp * 2,
-                            ),
-                            delegate: SliverChildBuilderDelegate((
-                              context,
-                              index,
-                            ) {
-                              final book = _visible.items[index];
-                              final heroTagBase = NovelHeroTags.base(
-                                scope: 'novel-search',
-                                pathWord: book.pathWord,
-                                index: index,
-                              );
-                              return NovelBookCard(
-                                book: book,
-                                heroTagBase: heroTagBase,
-                                onTap: () =>
-                                    unawaited(_openBook(book, heroTagBase)),
-                              );
-                            }, childCount: _visible.items.length),
-                          ),
+                      else
+                        Icon(
+                          AppGlyph.noResults,
+                          size: AppIconSize.empty,
+                          color: cs.onSurfaceVariant,
                         ),
-                      ],
-                      if (!_visibleEmpty &&
-                          _visible.hasMore &&
-                          !_visible.refreshing &&
-                          _visible.refreshError == null)
-                        SliverToBoxAdapter(
-                          child: LoadMoreFooter(
-                            loading: _visible.loading,
-                            onPressed: () => _loadMore(retry: true),
-                            label: _visible.error == null
-                                ? l10n.loadMore
-                                : l10n.novelLoadMoreFailed,
-                            detail: _visible.error == null
-                                ? null
-                                : novelErrorMessage(_visible.error),
-                            horizontalPadding: hp,
-                          ),
-                        ),
-                      // 底部留白：让开悬浮底栏，并给右下角回到顶部按钮让位。
-                      const SliverToBoxAdapter(
-                        child: BranchBottomSlack(extra: 72),
+                      const SizedBox(height: AppSpacing.lg),
+                      Text(
+                        _idle ? l10n.novelEmptyBooks : l10n.novelSearchEmpty,
+                        textAlign: TextAlign.center,
+                        style: tt.titleMedium,
                       ),
                     ],
                   ),
                 ),
+              )
+            else ...[
+              if (!_idle && _visible.refreshing)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(hp, 0, hp, AppSpacing.sm),
+                    child: const LinearProgressIndicator(),
+                  ),
+                ),
+              if (_visible.refreshError != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: hp),
+                    child: InlineRetryNotice(
+                      message: novelErrorMessage(
+                        _visible.refreshError,
+                        fallback: _idle
+                            ? l10n.novelLoadFailed
+                            : l10n.novelSearchFailed,
+                      ),
+                      onRetry: () =>
+                          unawaited(_visible.refresh(keepItems: true)),
+                    ),
+                  ),
+                ),
+              if (!_idle)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(hp, 0, hp, AppSpacing.md),
+                    child: Text(
+                      l10n.searchResultSummary(
+                        _query!,
+                        _results.total,
+                        l10n.novelTitle,
+                      ),
+                      style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  ),
+                ),
+              SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: hp),
+                sliver: SliverGrid(
+                  gridDelegate: novelGridDelegate(
+                    context,
+                    screenWidth - hp * 2,
+                  ),
+                  delegate: SliverChildBuilderDelegate((context, index) {
+                    final book = _visible.items[index];
+                    final heroTagBase = NovelHeroTags.base(
+                      scope: 'novel-search',
+                      pathWord: book.pathWord,
+                      index: index,
+                    );
+                    return NovelBookCard(
+                      book: book,
+                      heroTagBase: heroTagBase,
+                      onTap: () => unawaited(_openBook(book, heroTagBase)),
+                    );
+                  }, childCount: _visible.items.length),
+                ),
               ),
-            ),
+            ],
+            if (!_visibleEmpty &&
+                _visible.hasMore &&
+                !_visible.refreshing &&
+                _visible.refreshError == null)
+              SliverToBoxAdapter(
+                child: LoadMoreFooter(
+                  loading: _visible.loading,
+                  onPressed: () => _loadMore(retry: true),
+                  label: _visible.error == null
+                      ? l10n.loadMore
+                      : l10n.novelLoadMoreFailed,
+                  detail: _visible.error == null
+                      ? null
+                      : novelErrorMessage(_visible.error),
+                  horizontalPadding: hp,
+                ),
+              ),
+            searchTabBottomSlack,
           ],
         ),
-        if (_canScrollUp)
-          Positioned(
-            right: AppSpacing.lg,
-            // 叠加悬浮导航栏高度，底栏隐藏时按钮落到屏幕底部。
-            bottom: AppSpacing.lg + NavBarInset.of(context),
-            child: BackToTopButton(onPressed: _scrollToTop),
-          ),
-      ],
+      ),
     );
 
     return PopScope<Object?>(
