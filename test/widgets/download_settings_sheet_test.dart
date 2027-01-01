@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -18,13 +19,43 @@ class _Novels extends Fake implements NovelDownloadManager {
   final concurrencyWrites = <int>[];
 
   @override
-  String? get customSaveDirectory => null;
+  String? customSaveDirectory;
+  @override
+  final localNovels = <LocalNovelInfo>[];
+  final directoryWrites = <String?>[];
+  final migration = Completer<void>();
+  late void Function(NovelDownloadMigrationProgress) reportProgress;
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<void> setSaveDirectory(
+    String? path, {
+    void Function(NovelDownloadMigrationProgress progress)? onProgress,
+  }) async {
+    directoryWrites.add(path);
+    reportProgress = onProgress!;
+    await migration.future;
+    customSaveDirectory = path;
+  }
 
   @override
   Future<int> setConcurrency(int value) async {
     concurrencyWrites.add(value);
     return concurrency = value;
   }
+}
+
+class _LocalNovel extends Fake implements LocalNovelInfo {}
+
+Future<void> _resetNovelDirectory(WidgetTester tester) async {
+  await tester.tap(find.byType(PopupMenuButton<String>));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('恢复默认目录'));
+  // 等菜单退出和弹窗进入，不等待不定进度条停止。
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
 }
 
 void main() {
@@ -62,6 +93,64 @@ void main() {
     },
     variant: const TargetPlatformVariant({TargetPlatform.iOS}),
   );
+
+  testWidgets('恢复默认小说目录时，有下载先确认，取消或点遮罩都不迁移', (tester) async {
+    final novels = _Novels()..customSaveDirectory = 'custom';
+    novels.localNovels.add(_LocalNovel());
+    await tester.pumpWidget(
+      wrapWithApp(DownloadSettingsSheet(novelDownloads: novels)),
+    );
+    for (final cancelByButton in [true, false]) {
+      await _resetNovelDirectory(tester);
+      expect(find.text('迁移已有下载？'), findsOneWidget);
+      expect(find.textContaining('1 部轻小说'), findsOneWidget);
+      if (cancelByButton) {
+        await tester.tap(find.widgetWithText(TextButton, '取消'));
+      } else {
+        await tester.tapAt(const Offset(5, 5));
+      }
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(novels.directoryWrites, isEmpty);
+      expect(find.text('custom'), findsOneWidget);
+    }
+  });
+
+  for (final hasDownloads in [true, false]) {
+    testWidgets('小说目录迁移显示实时进度，完成后刷新（已有下载：$hasDownloads）', (tester) async {
+      final novels = _Novels()..customSaveDirectory = 'custom';
+      if (hasDownloads) novels.localNovels.add(_LocalNovel());
+      await tester.pumpWidget(
+        wrapWithApp(DownloadSettingsSheet(novelDownloads: novels)),
+      );
+      await _resetNovelDirectory(tester);
+      if (hasDownloads) {
+        expect(novels.directoryWrites, isEmpty);
+        await tester.tap(find.widgetWithText(FilledButton, '确认'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      expect(novels.directoryWrites, [null]);
+      expect(find.text('正在迁移下载内容'), findsOneWidget);
+      final bar = find.byType(LinearProgressIndicator);
+      expect(tester.widget<LinearProgressIndicator>(bar).value, isNull);
+      expect(find.text('0 / 0'), findsOneWidget);
+      await tester.tapAt(const Offset(5, 5));
+      novels.reportProgress(const NovelDownloadMigrationProgress(1, 4));
+      await tester.pumpAndSettle();
+      expect(tester.widget<LinearProgressIndicator>(bar).value, 0.25);
+      expect(find.text('1 / 4'), findsOneWidget);
+      expect(find.text('保存目录已更新'), findsNothing);
+
+      novels.migration.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('应用内部目录（默认）'), findsOneWidget);
+      expect(find.text('保存目录已更新'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+    });
+  }
 
   for (final size in [
     const Size(375, 812),

@@ -479,6 +479,71 @@ void main() {
     expect(find.text('小说-waiting'), findsOneWidget);
   });
 
+  testWidgets('混合队列卡头保留作品与章节顺序、状态和操作，多选时只隐藏单项操作', (tester) async {
+    await _pumpPage(
+      tester,
+      comics: _FakeComicDownloads(
+        tasks: [_comicTask('c', ComicDownloadTaskStatus.paused)],
+      ),
+      novels: _FakeNovelDownloads(
+        tasks: [_novelTask('v', NovelDownloadStatus.failed)],
+      ),
+    );
+
+    Finder inCard(String title, Finder target) =>
+        find.descendant(of: find.widgetWithText(Card, title), matching: target);
+    for (final (title, part, status) in [
+      ('测试漫画', '漫画-c', '已暂停'),
+      ('测试小说', '小说-v', '下载失败'),
+    ]) {
+      final name = inCard(title, find.text(part));
+      expect(
+        tester.getTopLeft(find.text(title)).dy,
+        lessThan(tester.getTopLeft(name).dy),
+      );
+      expect(
+        tester.getTopLeft(name).dy,
+        lessThan(tester.getTopLeft(inCard(title, find.text(status))).dy),
+      );
+      for (final label in [find.text(title), name]) {
+        final text = tester.widget<Text>(label);
+        expect(text.maxLines, 1);
+        expect(text.overflow, TextOverflow.ellipsis);
+      }
+    }
+    expect(
+      inCard('测试漫画', find.byIcon(AppGlyph.pauseCircleOutline)),
+      findsOneWidget,
+    );
+    expect(inCard('测试漫画', find.byTooltip('继续下载')), findsOneWidget);
+    expect(inCard('测试漫画', find.byTooltip('删除')), findsOneWidget);
+    final cover = inCard('测试小说', find.byIcon(AppGlyph.novel));
+    expect(cover, findsOneWidget);
+    expect(inCard('测试小说', find.byTooltip('重试')), findsOneWidget);
+    final pause = inCard(
+      '测试小说',
+      find.widgetWithIcon(IconButton, AppGlyph.pauseRounded),
+    );
+    expect(tester.widget<IconButton>(pause).onPressed, isNull);
+
+    await tester.longPress(find.text('小说-v'));
+    await _pumpFrames(tester);
+    expect(cover, findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(Card), matching: find.byType(IconButton)),
+      findsNothing,
+    );
+    final checked = find.byIcon(AppGlyph.checkCircleFilled);
+    expect(tester.widget<Icon>(inCard('测试小说', checked)).size, isNull);
+    expect(
+      tester.widget<Icon>(inCard('测试漫画', find.byIcon(AppGlyph.circle))).size,
+      22,
+    );
+    await tester.tap(find.text('漫画-c'));
+    await _pumpFrames(tester);
+    expect(checked, findsNWidgets(2));
+  });
+
   testWidgets('全选可取消，切换筛选清空两类任务的选择', (tester) async {
     await _pumpPage(tester, comics: _mixedComics(), novels: _mixedNovels());
     await _chooseFilter(tester, '下载中 2');

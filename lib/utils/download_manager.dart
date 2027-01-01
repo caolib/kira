@@ -15,6 +15,7 @@ import '../models/chapter_comment.dart';
 import '../models/comic.dart';
 import 'app_logger.dart';
 import 'app_platform.dart';
+import 'comic_download_queue.dart';
 import 'download_root.dart';
 import 'downloaded_file_path.dart';
 import 'json_helpers.dart';
@@ -868,9 +869,6 @@ class DownloadManager extends ChangeNotifier {
     return _joinPath([_stripTrailingSeparators(toRoot), rest]);
   }
 
-  String _taskKey(String pathWord, String chapterUuid) =>
-      '$pathWord|||$chapterUuid';
-
   ({String pathWord, String chapterUuid}) _decodeTaskKey(String key) {
     final parts = key.split('|||');
     return (
@@ -879,3 +877,6 @@ class DownloadManager extends ChangeNotifier {
     );
   }
 }
+
+String _taskKey(String pathWord, String chapterUuid) =>
+    '$pathWord|||$chapterUuid';

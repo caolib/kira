@@ -97,15 +97,20 @@ class DownloadMigrationProgress {
   double get ratio => total <= 0 ? 0 : current / total;
 }
 
-class _DownloadTask {
+class _DownloadTask implements ComicQueueEntry {
   final String pathWord;
   final String group;
   final Chapter chapter;
+
+  @override
+  String get key => _taskKey(pathWord, chapter.uuid);
+
   // true 表示这是对已有部分下载的"补全重试"：不清空目录、不重复下载成功页。
   final bool isRetry;
   // 已执行的尝试次数（含当前，从 1 起）；用于整章失败后的自动重试退避。
   final int attempt;
   // 自动重试的退避到期时间；早于该时刻的任务不会被领取。
+  @override
   final DateTime? notBefore;
 
   // 只标识本次入队；自动退避重试沿用，不持久化。

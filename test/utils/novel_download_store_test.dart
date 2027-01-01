@@ -235,6 +235,22 @@ void main() {
     },
   );
 
+  test('根清单中的重复书籍使整份索引不可写，不发布先解析的记录', () async {
+    await saveFixture(store);
+    final manifest = File(p.join(root.path, NovelDownloadStore.manifestName));
+    final json = await readJson(manifest);
+    final book = jsonList(json, 'books').single;
+    json['books'] = [book, book];
+    final invalid = jsonEncode(json);
+    await manifest.writeAsString(invalid);
+    final restored = NovelDownloadStore.forTesting(rootDirectory: root);
+    await restored.init();
+    expect(restored.hasManifestError, isTrue);
+    expect(restored.localNovels, isEmpty);
+    await expectLater(saveFixture(restored), throwsStateError);
+    expect(await manifest.readAsString(), invalid);
+  });
+
   test('manifest traversal cannot read or delete outside files', () async {
     await saveFixture(store, complete: true);
     final outside = File(p.join(parent.path, 'outside.bin'));
@@ -330,6 +346,53 @@ void main() {
     await slow.waitForWrites();
     expect(await slow.readVolumeSnapshot('book', 'v1'), isNull);
     expect(slow.localNovels, isEmpty);
+  });
+
+  test('迁移按索引顺序计入缺失文件，进度结束后才提交并切换根目录', () async {
+    final events = <String>[];
+    final migrating = NovelDownloadStore.forTesting(
+      rootDirectory: root,
+      copyFile: (from, to) async {
+        events.add(p.basename(from.path).split('_').first);
+        await from.copy(to.path);
+      },
+    );
+    await saveFixture(migrating);
+    await migrating.saveCover('book', [1]);
+    final source = migrating.rootPath!;
+    final manifest = File(p.join(source, NovelDownloadStore.manifestName));
+    final snapshot = (await filesUnder(
+      root,
+    )).singleWhere((file) => p.basename(file.path).startsWith('snapshot_'));
+    await snapshot.delete();
+    final target = Directory(p.join(parent.path, 'target'));
+    await migrating.migrateTo(
+      target.path,
+      onProgress: (progress) =>
+          events.add('${progress.completed}/${progress.total}'),
+      commit: (path) async {
+        events.add('commit');
+        expect(migrating.isMigrating, isTrue);
+        expect(migrating.rootPath, source);
+        expect(await manifest.exists(), isTrue);
+        expect(await filesUnder(Directory(path)), hasLength(3));
+      },
+    );
+    expect(events, [
+      'manifest',
+      '1/4',
+      'cover',
+      '2/4',
+      '3/4',
+      'manifest',
+      '4/4',
+      'commit',
+    ]);
+    expect(await manifest.exists(), isFalse);
+    expect(migrating.isMigrating, isFalse);
+    final restored = NovelDownloadStore.forTesting(rootDirectory: target);
+    await restored.init();
+    expect(restored.getLocalNovelInfo('book')!.needsRepair, isTrue);
   });
 
   test(

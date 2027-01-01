@@ -567,6 +567,24 @@ class NovelDownloadManager extends ChangeNotifier {
   Future<String> _validateRoot(String path) async =>
       DownloadRoot.validate(path, await _protectedRoots());
 
+  Future<void> _commitDirectory(String? next, String? previous) async {
+    Future<bool> write(String? path) => path == null
+        ? _prefs!.remove(saveDirectoryKey)
+        : _prefs!.setString(saveDirectoryKey, path);
+
+    try {
+      if (!await write(next)) throw const DownloadDirectoryWriteFailed();
+    } catch (error, stack) {
+      // 即使平台写入后才报错，也先尝试恢复旧值，再让存储层回滚文件。
+      try {
+        if (!await write(previous)) throw StateError('小说下载目录设置回滚失败');
+      } catch (rollbackError, rollbackStack) {
+        _log(rollbackError, rollbackStack);
+      }
+      Error.throwWithStackTrace(error, stack);
+    }
+  }
+
   Future<void> setSaveDirectory(
     String? path, {
     void Function(NovelDownloadMigrationProgress progress)? onProgress,
@@ -589,24 +607,8 @@ class NovelDownloadManager extends ChangeNotifier {
       final custom = path?.trim().nullIfEmpty();
       final destination = await _validateRoot(custom ?? await _defaultRoot());
       final previous = _prefs!.getString(saveDirectoryKey);
-      Future<void> commit(String canonical) async {
-        try {
-          final saved = custom == null
-              ? await _prefs!.remove(saveDirectoryKey)
-              : await _prefs!.setString(saveDirectoryKey, canonical);
-          if (!saved) throw const DownloadDirectoryWriteFailed();
-        } catch (error, stack) {
-          try {
-            final restored = previous == null
-                ? await _prefs!.remove(saveDirectoryKey)
-                : await _prefs!.setString(saveDirectoryKey, previous);
-            if (!restored) throw StateError('小说下载目录设置回滚失败');
-          } catch (rollbackError, rollbackStack) {
-            _log(rollbackError, rollbackStack);
-          }
-          Error.throwWithStackTrace(error, stack);
-        }
-      }
+      Future<void> commit(String canonical) =>
+          _commitDirectory(custom == null ? null : canonical, previous);
 
       if (rootPath != null &&
           p.equals(await DownloadRoot.canonical(rootPath!), destination)) {

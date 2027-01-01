@@ -299,6 +299,56 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
     }
   }
 
+  Future<bool?> _showMigrationConfirmation(
+    AppLocalizations l10n,
+    String Function() content,
+  ) => showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(l10n.downloadMigrateConfirmTitle),
+      content: Text(content()),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(l10n.cancelButton),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(l10n.confirmButton),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _showMigrationProgress<T extends Object>(
+    AppLocalizations l10n,
+    ValueNotifier<T?> progress,
+    (int current, int total) Function(T) counts,
+  ) => showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => ValueListenableBuilder<T?>(
+      valueListenable: progress,
+      builder: (ctx, value, _) {
+        final (current, total) = value == null ? (0, 0) : counts(value);
+        return AlertDialog(
+          title: Text(l10n.downloadMigratingTitle),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              LinearProgressIndicator(
+                value: total > 0 ? current / total : null,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(l10n.downloadMigratingProgress(current, total)),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+
   Future<void> _applyNovelSaveDirectory(
     NovelDownloadManager novels,
     String? path,
@@ -307,22 +357,9 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
     await novels.init();
     final existingCount = novels.localNovels.length;
     if (existingCount > 0 && mounted) {
-      final migrate = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(l10n.downloadMigrateConfirmTitle),
-          content: Text(l10n.novelDownloadMigrateConfirmContent(existingCount)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(l10n.cancelButton),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(l10n.confirmButton),
-            ),
-          ],
-        ),
+      final migrate = await _showMigrationConfirmation(
+        l10n,
+        () => l10n.novelDownloadMigrateConfirmContent(existingCount),
       );
       if (migrate != true) return;
     }
@@ -331,31 +368,10 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
     final progress = ValueNotifier<NovelDownloadMigrationProgress?>(null);
     var dialogPopped = false;
     unawaited(
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) =>
-            ValueListenableBuilder<NovelDownloadMigrationProgress?>(
-              valueListenable: progress,
-              builder: (dialogContext, value, _) {
-                final total = value?.total ?? 0;
-                final current = value?.completed ?? 0;
-                return AlertDialog(
-                  title: Text(l10n.downloadMigratingTitle),
-                  content: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      LinearProgressIndicator(
-                        value: total > 0 ? current / total : null,
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(l10n.downloadMigratingProgress(current, total)),
-                    ],
-                  ),
-                );
-              },
-            ),
+      _showMigrationProgress(
+        l10n,
+        progress,
+        (value) => (value.completed, value.total),
       ).then((_) => dialogPopped = true),
     );
     try {
@@ -381,22 +397,9 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
     await downloads.init();
     final existingCount = downloads.localComics().length;
     if (existingCount > 0 && mounted) {
-      final migrate = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(l10n.downloadMigrateConfirmTitle),
-          content: Text(l10n.downloadMigrateConfirmContent(existingCount)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(l10n.cancelButton),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(l10n.confirmButton),
-            ),
-          ],
-        ),
+      final migrate = await _showMigrationConfirmation(
+        l10n,
+        () => l10n.downloadMigrateConfirmContent(existingCount),
       );
       if (migrate != true) return;
     }
@@ -405,30 +408,10 @@ class _DownloadSettingsSheetState extends State<DownloadSettingsSheet> {
     final progress = ValueNotifier<DownloadMigrationProgress?>(null);
     var dialogPopped = false;
     unawaited(
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (ctx) => ValueListenableBuilder<DownloadMigrationProgress?>(
-          valueListenable: progress,
-          builder: (ctx, value, _) {
-            final total = value?.total ?? 0;
-            final current = value?.current ?? 0;
-            return AlertDialog(
-              title: Text(l10n.downloadMigratingTitle),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  LinearProgressIndicator(
-                    value: total > 0 ? current / total : null,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(l10n.downloadMigratingProgress(current, total)),
-                ],
-              ),
-            );
-          },
-        ),
+      _showMigrationProgress(
+        l10n,
+        progress,
+        (value) => (value.current, value.total),
       ).then((_) => dialogPopped = true),
     );
     try {

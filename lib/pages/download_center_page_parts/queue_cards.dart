@@ -1,5 +1,47 @@
 part of '../download_center_page.dart';
 
+List<Widget> _queueSelectionMark(
+  ColorScheme cs,
+  bool selected, {
+  double? size,
+}) => [
+  Icon(
+    selected ? AppGlyph.checkCircleFilled : AppGlyph.circle,
+    size: size,
+    color: selected ? cs.primary : cs.onSurfaceVariant,
+  ),
+  const SizedBox(width: AppSpacing.sm),
+];
+
+Widget _queueTaskHeading(
+  ColorScheme cs,
+  TextTheme tt, {
+  required String workName,
+  required String partName,
+  required Widget status,
+}) => Expanded(
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        workName,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+      ),
+      const SizedBox(height: AppSpacing.xs),
+      Text(
+        partName,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+      ),
+      const SizedBox(height: AppSpacing.xs),
+      status,
+    ],
+  ),
+);
+
 class _NovelQueueTaskCard extends StatelessWidget {
   const _NovelQueueTaskCard({
     required this.task,
@@ -51,44 +93,19 @@ class _NovelQueueTaskCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  if (selecting) ...[
-                    Icon(
-                      (selected ? AppGlyph.checkCircleFilled : AppGlyph.circle),
-                      color: selected ? cs.primary : cs.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                  ],
+                  if (selecting) ..._queueSelectionMark(cs, selected),
                   _NovelTaskCover(task: task, colorScheme: cs),
                   const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          task.bookName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: tt.labelMedium?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          task.volumeName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: tt.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          _statusText(l10n),
-                          style: tt.labelSmall?.copyWith(
-                            color: _statusColor(context),
-                          ),
-                        ),
-                      ],
+                  _queueTaskHeading(
+                    cs,
+                    tt,
+                    workName: task.bookName,
+                    partName: task.volumeName,
+                    status: Text(
+                      _statusText(l10n),
+                      style: tt.labelSmall?.copyWith(
+                        color: _statusColor(context),
+                      ),
                     ),
                   ),
                   if (!selecting) ...[
@@ -299,39 +316,13 @@ class _ComicQueueTaskCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  if (selecting) ...[
-                    Icon(
-                      (selected ? AppGlyph.checkCircleFilled : AppGlyph.circle),
-                      size: 22,
-                      color: selected ? cs.primary : cs.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          task.comicName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: tt.labelMedium?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          task.chapterName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: tt.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        _comicStatusLabel(context, cs, tt),
-                      ],
-                    ),
+                  if (selecting) ..._queueSelectionMark(cs, selected, size: 22),
+                  _queueTaskHeading(
+                    cs,
+                    tt,
+                    workName: task.comicName,
+                    partName: task.chapterName,
+                    status: _comicStatusLabel(context, cs, tt),
                   ),
                   if (!selecting) ...[
                     IconButton(

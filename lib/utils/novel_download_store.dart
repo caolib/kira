@@ -14,6 +14,9 @@ import 'app_logger.dart';
 import 'download_root.dart';
 import 'json_helpers.dart';
 
+part 'novel_download_store_parts/manifest.dart';
+part 'novel_download_store_parts/migration.dart';
+
 /// Durable, account-independent local books. Nothing under this root is a cache.
 /// Only indexed, validated files are ever read, copied or deleted.
 class NovelDownloadStore {
@@ -63,60 +66,9 @@ class NovelDownloadStore {
   Future<void> init({String? rootPath}) {
     if (_initializing case final pending?) return pending;
     if (_root != null) return Future.value();
-    return _initializing ??= _initialize(rootPath).whenComplete(() {
+    return _initializing ??= _initializeManifest(rootPath).whenComplete(() {
       _initializing = null;
     });
-  }
-
-  Future<void> _initialize(String? path) async {
-    final root = path == null ? await _directory() : Directory(path);
-    await root.create(recursive: true);
-    _root = Directory(await root.resolveSymbolicLinks());
-    try {
-      final file = await _file(manifestName);
-      if (!await file.exists()) return;
-      final json = await _readJson(file);
-      if (jsonInt(json, 'version') != version || json['books'] is! List) {
-        throw const FormatException('小说下载清单版本或结构无效');
-      }
-      final parsed = <String, _LocalBook>{};
-      for (final raw in jsonList(json, 'books')) {
-        final value = jsonMap({'v': raw}, 'v');
-        if (value == null) throw const FormatException('小说下载书籍记录无效');
-        final book = _LocalBook.fromJson(value);
-        if (parsed.containsKey(book.book.pathWord)) {
-          throw const FormatException('小说下载清单存在重复书籍');
-        }
-        parsed[book.book.pathWord] = book;
-      }
-      _books.addAll(parsed);
-      for (final book in _books.values) {
-        if (book.cover != null) {
-          try {
-            final cover = book.cover!;
-            if (cover.path !=
-                '${_bookPath(book.book.pathWord)}/cover_${cover.digest}.bin') {
-              throw const FormatException('小说封面路径归属无效');
-            }
-            await _readAsset(
-              cover,
-              expectedPrefix: '${_bookPath(book.book.pathWord)}/',
-            );
-          } catch (error, stack) {
-            _log(error, stack);
-            book.cover = null;
-          }
-        }
-        for (final volume in book.downloaded.values) {
-          await _probeVolume(book, volume);
-        }
-      }
-    } catch (error, stack) {
-      manifestError = '小说下载清单损坏，请保留目录并修复';
-      _log(error, stack);
-      // Never overwrite an unreadable index, nor scan/delete unknown directories.
-      _books.clear();
-    }
   }
 
   LocalNovelInfo? getLocalNovelInfo(String pathWord) {
@@ -203,10 +155,9 @@ class NovelDownloadStore {
     snapshot.validate(pathWord: pathWord, volumeId: volumeId);
     await _serialize(_volumeKey(pathWord, volumeId), () async {
       _checkCurrent(isCurrent);
-      final bytes = utf8.encode(jsonEncode(snapshot.toJson()));
+      final bytes = _jsonBytes(snapshot.toJson());
       final digest = _digest(bytes);
-      final relative =
-          '${_volumePath(pathWord, volumeId)}/snapshot_$digest.json';
+      final relative = _snapshotPath(_volumePath(pathWord, volumeId), digest);
       final file = await _file(relative);
       final existed = await file.exists();
       await _atomicWrite(file, bytes);
@@ -226,10 +177,7 @@ class NovelDownloadStore {
         ..total = 1 + snapshot.imageUrls.length;
       // Reuse images only for this exact TXT+directory revision.
       if (old?.snapshot?.digest == digest) record.images.addAll(old!.images);
-      record.completed = 1 + record.images.length;
-      record.status = record.completed == record.total
-          ? NovelDownloadStatus.completed
-          : NovelDownloadStatus.partial;
+      record.updateProgress();
       local.downloaded[volumeId] = record;
       try {
         await _saveVolume(pathWord, record);
@@ -265,8 +213,7 @@ class NovelDownloadStore {
       if (snapshot == null || !snapshot.imageUrls.contains(url)) {
         throw const FormatException('插图不属于当前小说快照');
       }
-      final relative =
-          '${_volumePath(pathWord, volumeId)}/images/${_hash(url)}.bin';
+      final relative = _imagePath(_volumePath(pathWord, volumeId), url);
       final file = await _file(relative);
       final existed = await file.exists();
       await _atomicWrite(file, bytes);
@@ -276,10 +223,7 @@ class NovelDownloadStore {
       }
       final previous = record.images[url];
       record.images[url] = _Asset(relative, bytes.length, _digest(bytes));
-      record.completed = 1 + record.images.length;
-      record.status = record.completed == record.total
-          ? NovelDownloadStatus.completed
-          : NovelDownloadStatus.partial;
+      record.updateProgress();
       try {
         await _saveVolume(pathWord, record);
         await _saveManifest();
@@ -307,7 +251,7 @@ class NovelDownloadStore {
       _checkCurrent(isCurrent);
       final book = _books[pathWord];
       if (book == null) return;
-      final relative = '${_bookPath(pathWord)}/cover_${_digest(bytes)}.bin';
+      final relative = _coverPath(pathWord, _digest(bytes));
       final file = await _file(relative);
       final existed = await file.exists();
       await _atomicWrite(file, bytes);
@@ -374,86 +318,6 @@ class NovelDownloadStore {
     }
   }
 
-  /// Startup probe: confirms each indexed file still exists at its recorded
-  /// length, without reading a single byte of content.
-  ///
-  /// Validation used to read, hash and text-parse every volume at launch, so
-  /// startup time scaled with the size of the offline library — one user with
-  /// many downloaded novels stared at a blank screen for tens of seconds. The
-  /// digest and snapshot parse now happen lazily in [readVolumeSnapshot] and
-  /// [readImageBytes], which repair the record when bytes no longer match;
-  /// startup only proves the files are still on disk.
-  Future<void> _probeVolume(_LocalBook book, _LocalVolume record) async {
-    try {
-      final pathWord = book.book.pathWord;
-      final json = await _readJson(
-        await _file(_volumeManifest(pathWord, record.volume.id)),
-      );
-      if (jsonInt(json, 'version') != version ||
-          jsonString(json, 'path_word') != pathWord ||
-          jsonString(json, 'volume_id') != record.volume.id) {
-        throw const FormatException('小说卷清单身份无效');
-      }
-      final base = _volumePath(pathWord, record.volume.id);
-      final snapshot = _Asset.fromJson(jsonMap(json, 'snapshot') ?? {});
-      if (snapshot.path != '$base/snapshot_${snapshot.digest}.json') {
-        throw const FormatException('小说正文快照路径无效');
-      }
-      if (!await _assetIntact(snapshot)) {
-        throw const FormatException('小说正文快照文件缺失或长度不符');
-      }
-      record.snapshot = snapshot;
-
-      // The book manifest carries the full volume, so the expected illustration
-      // set is known without opening the text snapshot.
-      final manifestImages = jsonMap(json, 'images') ?? const {};
-      final validImages = <String, _Asset>{};
-      for (final entry in manifestImages.entries) {
-        try {
-          final image = _Asset.fromJson(jsonMap({'v': entry.value}, 'v') ?? {});
-          if (image.path != '$base/images/${_hash(entry.key)}.bin') {
-            throw const FormatException('小说插图路径无效');
-          }
-          if (!await _assetIntact(image)) {
-            throw const FormatException('小说插图文件缺失或长度不符');
-          }
-          validImages[entry.key] = image;
-        } catch (error, stack) {
-          _log(error, stack);
-        }
-      }
-      var expected = 0;
-      for (final entry in record.volume.contents) {
-        if (entry.isImage && entry.content?.isNotEmpty == true) expected++;
-      }
-      record.images
-        ..clear()
-        ..addAll(validImages);
-      record.total = expected + 1;
-      record.completed = record.total < validImages.length + 1
-          ? record.total
-          : validImages.length + 1;
-      record.status = record.completed == record.total
-          ? NovelDownloadStatus.completed
-          : NovelDownloadStatus.partial;
-      record.error = null;
-    } catch (error, stack) {
-      _repair(record, error, stack);
-    }
-  }
-
-  /// Existence and recorded length only; contents and digest are checked when
-  /// the asset is actually read.
-  Future<bool> _assetIntact(_Asset asset) async {
-    try {
-      final stat = await (await _file(asset.path)).stat();
-      return stat.type == FileSystemEntityType.file &&
-          stat.size == asset.length;
-    } catch (_) {
-      return false;
-    }
-  }
-
   Future<NovelVolumeSnapshot?> _validateVolume(
     _LocalBook book,
     _LocalVolume record,
@@ -462,7 +326,7 @@ class NovelDownloadStore {
       final asset = record.snapshot;
       if (asset == null) throw const FormatException('小说正文快照缺失');
       final base = _volumePath(book.book.pathWord, record.volume.id);
-      if (asset.path != '$base/snapshot_${asset.digest}.json') {
+      if (asset.path != _snapshotPath(base, asset.digest)) {
         throw const FormatException('小说正文快照路径无效');
       }
       final bytes = await _readAsset(asset, expectedPrefix: '$base/');
@@ -480,7 +344,7 @@ class NovelDownloadStore {
         final image = record.images[url];
         if (image == null) continue;
         try {
-          if (image.path != '$base/images/${_hash(url)}.bin') {
+          if (image.path != _imagePath(base, url)) {
             throw const FormatException('小说插图路径无效');
           }
           await _readAsset(image, expectedPrefix: '$base/images/');
@@ -493,10 +357,7 @@ class NovelDownloadStore {
         ..clear()
         ..addAll(validImages);
       record.total = snapshot.imageUrls.length + 1;
-      record.completed = validImages.length + 1;
-      record.status = record.completed == record.total
-          ? NovelDownloadStatus.completed
-          : NovelDownloadStatus.partial;
+      record.updateProgress();
       record.error = null;
       return snapshot;
     } catch (error, stack) {
@@ -511,35 +372,6 @@ class NovelDownloadStore {
     record.error = '本地小说文件损坏或缺失，需要重新下载';
     _log(error, stack);
   }
-
-  Future<void> _saveVolume(String pathWord, _LocalVolume record) async {
-    await _atomicWrite(
-      await _file(_volumeManifest(pathWord, record.volume.id)),
-      utf8.encode(
-        jsonEncode({
-          'version': version,
-          'path_word': pathWord,
-          'volume_id': record.volume.id,
-          'snapshot': record.snapshot?.toJson(),
-          'images': record.images.map(
-            (key, value) => MapEntry(key, value.toJson()),
-          ),
-        }),
-      ),
-    );
-  }
-
-  Future<void> _saveManifest() => _serialize('manifest', () async {
-    await _atomicWrite(
-      await _file(manifestName),
-      utf8.encode(
-        jsonEncode({
-          'version': version,
-          'books': _books.values.map((book) => book.toJson()).toList(),
-        }),
-      ),
-    );
-  });
 
   /// All paths are both lexically contained and checked for symlink ancestors.
   /// IDs never become path segments; only SHA-256 digests do.
@@ -605,13 +437,6 @@ class NovelDownloadStore {
     }
   }
 
-  static Future<Map<String, dynamic>> _readJson(File file) async {
-    final raw = jsonDecode(await file.readAsString());
-    final json = jsonMap({'v': raw}, 'v');
-    if (json == null) throw const FormatException('小说下载 JSON 无效');
-    return json;
-  }
-
   Future<T> _serialize<T>(String key, Future<T> Function() action) {
     final previous = _tails[key];
     final barrier = Completer<void>();
@@ -639,28 +464,8 @@ class NovelDownloadStore {
     if (check?.call() == false) throw const NovelDownloadWriteCancelled();
   }
 
-  static String _digest(List<int> bytes) => sha256.convert(bytes).toString();
-  static String _hash(String value) => _digest(utf8.encode(value));
-  static String _bookPath(String pathWord) => 'novels/${_hash(pathWord)}';
-  static String _volumePath(String pathWord, String volumeId) =>
-      '${_bookPath(pathWord)}/volumes/${_hash(volumeId)}';
-  static String _volumeManifest(String pathWord, String volumeId) =>
-      '${_volumePath(pathWord, volumeId)}/manifest_v1.json';
   static String _volumeKey(String pathWord, String volumeId) =>
       'volume:${_hash('$pathWord\n$volumeId')}';
-
-  Iterable<String> _volumeFiles(String pathWord, _LocalVolume record) sync* {
-    final base = _volumePath(pathWord, record.volume.id);
-    if (record.snapshot case final asset?) {
-      if (asset.path == '$base/snapshot_${asset.digest}.json') yield asset.path;
-    }
-    for (final entry in record.images.entries) {
-      if (entry.value.path == '$base/images/${_hash(entry.key)}.bin') {
-        yield entry.value.path;
-      }
-    }
-    yield _volumeManifest(pathWord, record.volume.id);
-  }
 
   Future<void> _deleteOwned(String relative, {Directory? root}) async {
     try {
@@ -692,102 +497,7 @@ class NovelDownloadStore {
     String target, {
     Future<void> Function(String path)? commit,
     void Function(NovelDownloadMigrationProgress progress)? onProgress,
-  }) async {
-    await init();
-    _checkWritable();
-    final destination = await DownloadRoot.canonical(target);
-    final source = _root!;
-    final current = await DownloadRoot.canonical(source.path);
-    if (p.equals(current, destination)) return;
-    if (DownloadRoot.overlaps(current, destination)) {
-      throw DownloadRootOverlap();
-    }
-    _migrating = true;
-    final created = <File>[];
-    final createdDirectories = <Directory>[];
-    var committed = false;
-    try {
-      await waitForWrites();
-      final targetDirectory = Directory(destination);
-      if (await targetDirectory.exists()) {
-        if (!await targetDirectory.list(followLinks: false).isEmpty) {
-          throw DownloadTargetNotEmpty();
-        }
-      } else {
-        await targetDirectory.create(recursive: true);
-        createdDirectories.add(targetDirectory);
-      }
-      await probeDirectory(destination);
-      final files = <String>{
-        if (await (await _file(manifestName)).exists()) manifestName,
-        for (final book in _books.values) ...[
-          if (book.cover case final asset?) asset.path,
-          for (final record in book.downloaded.values)
-            ..._volumeFiles(book.book.pathWord, record),
-        ],
-      };
-      var completed = 0;
-      for (final relative in files) {
-        final from = await _file(relative);
-        // Missing files stay marked repairable rather than blocking relocation.
-        if (await from.exists()) {
-          final to = await _file(relative, root: targetDirectory);
-          var parent = to.parent;
-          final missing = <Directory>[];
-          while (!await parent.exists()) {
-            missing.add(parent);
-            parent = parent.parent;
-          }
-          for (final dir in missing.reversed) {
-            await dir.create();
-            createdDirectories.add(dir);
-          }
-          if (await to.exists()) throw StateError('迁移目标出现已有文件');
-          created.add(to);
-          if (copyFile case final copy?) {
-            await copy(from, to);
-          } else {
-            await from.copy(to.path);
-          }
-          if (_digest(await from.readAsBytes()) !=
-              _digest(await to.readAsBytes())) {
-            throw const FileSystemException('小说迁移文件校验失败');
-          }
-        }
-        onProgress?.call(
-          NovelDownloadMigrationProgress(++completed, files.length),
-        );
-      }
-      await commit?.call(destination);
-      _root = targetDirectory;
-      committed = true;
-      // Delete only indexed files. Unknown directories and files stay untouched.
-      for (final relative in files) {
-        await _deleteOwned(relative, root: source);
-      }
-    } finally {
-      if (!committed) {
-        for (final file in created.reversed) {
-          try {
-            if (await file.exists()) await file.delete();
-          } catch (error, stack) {
-            _log(error, stack);
-          }
-        }
-        for (final dir in createdDirectories.reversed) {
-          try {
-            if (await dir.exists() &&
-                await dir.list(followLinks: false).isEmpty) {
-              await dir.delete();
-            }
-          } catch (error, stack) {
-            _log(error, stack);
-          }
-        }
-      }
-      _migrating = false;
-    }
-  }
+  }) => _migrateTo(target, commit, onProgress);
 
   static void _log(Object error, StackTrace stack) {
     unawaited(
@@ -802,74 +512,4 @@ class NovelDownloadStore {
 
 class NovelDownloadWriteCancelled implements Exception {
   const NovelDownloadWriteCancelled();
-}
-
-class _Asset {
-  final String path;
-  final int length;
-  final String digest;
-  const _Asset(this.path, this.length, this.digest);
-  Map<String, dynamic> toJson() => {
-    'path': path,
-    'length': length,
-    'sha256': digest,
-  };
-  factory _Asset.fromJson(Map<String, dynamic> json) {
-    final digest = jsonString(json, 'sha256');
-    final length = jsonInt(json, 'length');
-    if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(digest) || length <= 0) {
-      throw const FormatException('小说资源校验信息无效');
-    }
-    return _Asset(jsonString(json, 'path'), length, digest);
-  }
-}
-
-class _LocalVolume {
-  NovelVolume volume;
-  _Asset? snapshot;
-  final images = <String, _Asset>{};
-  NovelDownloadStatus status = NovelDownloadStatus.needsRepair;
-  int completed = 0;
-  int total = 1;
-  String? error;
-  _LocalVolume(this.volume);
-}
-
-class _LocalBook {
-  NovelBook book;
-  List<NovelVolume> volumes;
-  _Asset? cover;
-  final downloaded = <String, _LocalVolume>{};
-  _LocalBook(this.book, this.volumes);
-
-  Map<String, dynamic> toJson() => {
-    'book': book.toJson(),
-    'volumes': volumes.map((v) => v.toJson()).toList(),
-    'downloaded': downloaded.values.map((v) => v.volume.toJson()).toList(),
-    'cover': cover?.toJson(),
-  };
-
-  factory _LocalBook.fromJson(Map<String, dynamic> json) {
-    final book = NovelBook.fromJson(jsonMap(json, 'book') ?? {});
-    if (book.pathWord.isEmpty ||
-        json['volumes'] is! List ||
-        json['downloaded'] is! List) {
-      throw const FormatException('小说本地书籍元数据无效');
-    }
-    final local = _LocalBook(book, [
-      for (final raw in jsonList(json, 'volumes'))
-        NovelVolume.fromJson(jsonMap({'v': raw}, 'v') ?? {}),
-    ]);
-    for (final raw in jsonList(json, 'downloaded')) {
-      final volume = NovelVolume.fromJson(jsonMap({'v': raw}, 'v') ?? {});
-      if (volume.id.isEmpty || local.downloaded.containsKey(volume.id)) {
-        throw const FormatException('小说本地卷记录无效');
-      }
-      local.downloaded[volume.id] = _LocalVolume(volume);
-    }
-    if (jsonMap(json, 'cover') case final cover?) {
-      local.cover = _Asset.fromJson(cover);
-    }
-    return local;
-  }
 }

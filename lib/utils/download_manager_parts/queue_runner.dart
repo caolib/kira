@@ -55,28 +55,19 @@ extension DownloadManagerQueueRunnerPart on DownloadManager {
     while (_queue.isNotEmpty || _runs.isNotEmpty) {
       _DownloadTask? next;
       DateTime? retryAt;
-      // 领取与退避共用一次扫描。全局暂停或没有空位时只等显式唤醒。
+      // 全局暂停或没有空位时只等显式唤醒，不扫描队列或设置退避闹钟。
       if (!_paused &&
           _activeKeys.length < DownloadManager._maxChaptersInFlight) {
-        final now = DateTime.now();
-        for (final task in _queue) {
-          final key = _taskKey(task.pathWord, task.chapter.uuid);
-          if (_activeKeys.contains(key) || _pausedTaskKeys.contains(key)) {
-            continue;
-          }
-          final deadline = task.notBefore;
-          if (deadline == null || !deadline.isAfter(now)) {
-            next = task;
-            break;
-          }
-          if (retryAt == null || deadline.isBefore(retryAt)) {
-            retryAt = deadline;
-          }
-        }
+        (:next, :retryAt) = selectComicChapter(
+          _queue,
+          activeKeys: _activeKeys,
+          pausedKeys: _pausedTaskKeys,
+          now: DateTime.now(),
+        );
       }
 
       if (next != null) {
-        final key = _taskKey(next.pathWord, next.chapter.uuid);
+        final key = next.key;
         _activeKeys.add(key);
         if (_runs.containsKey(key)) {
           // 暂停期间已保留详情和剩余页，重新取得名额即可续传。

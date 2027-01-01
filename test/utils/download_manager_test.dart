@@ -399,6 +399,70 @@ void main() {
       expect(manager.downloadedChapters('pw'), hasLength(2));
     });
 
+    test('恢复混合退避队列时按队序领取，空位只等未暂停的最早重试', () async {
+      final now = DateTime.now();
+      const offsets = [3, 1, 2, -1, -2];
+      SharedPreferences.setMockInitialValues({
+        'download_chapter_comments': false,
+        'download_queue_state_v1': jsonEncode({
+          'version': 1,
+          'paused': true,
+          'paused_tasks': ['pw|||ch2'],
+          'tasks': [
+            for (final (i, chapter) in _chapters(offsets.length).indexed)
+              DownloadManager.encodeQueueTaskJson(
+                pathWord: 'pw',
+                group: 'default',
+                chapter: chapter,
+                isRetry: false,
+                attempt: 2,
+                notBefore: now.add(Duration(hours: offsets[i])),
+              ),
+          ],
+        }),
+      });
+      final details = <String>[];
+      final manager = DownloadManager.forTesting(
+        rootDirectory: root,
+        chapterDetailLoader: (_, uuid) async {
+          details.add(uuid);
+          return _detail(uuid, pages: 1);
+        },
+        imageDownloader: _writeFakeImage,
+      );
+      await manager.init();
+
+      // 记录实际退避闹钟，不让测试等待小时级超时。
+      final waits = <Duration>[];
+      runZoned(
+        manager.resumeDownloads,
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, delay, callback) {
+            if (delay > const Duration(minutes: 30)) waits.add(delay);
+            return parent.createTimer(zone, delay, callback);
+          },
+        ),
+      );
+      expect(details, ['ch4', 'ch5'], reason: '已到期任务按队序而非到期时间领取');
+      expect(waits, isEmpty, reason: '名额已满时不设退避闹钟');
+      await _waitUntil(
+        () =>
+            !manager.isDownloading('pw', 'ch4') &&
+            !manager.isDownloading('pw', 'ch5'),
+      );
+      expect(waits, isNotEmpty);
+      expect(
+        waits.map((d) => d.inMinutes),
+        everyElement(inInclusiveRange(119, 120)),
+      );
+      await manager.deleteQueuedChapters([
+        for (final chapter in _chapters(3))
+          (pathWord: 'pw', chapterUuid: chapter.uuid),
+      ]);
+      await _waitUntil(() => !manager.isBusy);
+      expect(details, ['ch4', 'ch5']);
+    });
+
     test(
       'two paused chapters let the next finish and resume in place',
       () async {
@@ -893,7 +957,7 @@ void main() {
       ).writeAsStringSync('{}');
       File(
         '${chapterDir.path}${Platform.pathSeparator}temporary.bin',
-      ).writeAsStringSync('x');
+      ).writeAsStringSync('10164');
 
       expect(await manager.downloadedFileCountOf('pw', 'ch1'), 2);
     });
@@ -1194,7 +1258,7 @@ void main() {
 
     test('file path reports false', () async {
       final filePath = '${sandbox.path}${sep}occupied.txt';
-      File(filePath).writeAsStringSync('x');
+      File(filePath).writeAsStringSync('10164');
       expect(
         await DownloadManager.isDirectoryWritable(Directory(filePath)),
         isFalse,
@@ -1236,7 +1300,7 @@ void main() {
 
     test('custom path occupied by a file falls back to default', () async {
       final filePath = '${sandbox.path}${sep}occupied.txt';
-      File(filePath).writeAsStringSync('x');
+      File(filePath).writeAsStringSync('10164');
 
       final root = await DownloadManager.resolveRootDirectory(
         customPath: filePath,

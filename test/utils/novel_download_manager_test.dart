@@ -8,11 +8,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/api/novel/novel_api.dart';
 import 'package:kira/models/novel.dart';
 import 'package:kira/models/novel_volume_snapshot.dart';
+import 'package:kira/utils/download_root.dart';
 import 'package:kira/utils/json_helpers.dart';
 import 'package:kira/utils/novel_download_manager.dart';
 import 'package:kira/utils/novel_download_store.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import 'novel_download_store_test.dart'
     show
@@ -21,6 +23,19 @@ import 'novel_download_store_test.dart'
         downloadSnapshot,
         filesUnder,
         saveFixture;
+
+class _FailedDirectoryReset extends InMemorySharedPreferencesStore {
+  _FailedDirectoryReset() : super.empty();
+
+  @override
+  Future<bool> remove(String key) async {
+    final removed = await super.remove(key);
+    // 模拟平台已删除旧值才报告保存失败，必须实际写回才能跨重启恢复。
+    return key == 'flutter.${NovelDownloadManager.saveDirectoryKey}'
+        ? false
+        : removed;
+  }
+}
 
 class _Identity extends ChangeNotifier {
   NovelDownloadIdentity value = const NovelDownloadIdentity(
@@ -655,6 +670,38 @@ void main() {
       expect(manager.rootPath, root.path);
     },
   );
+
+  test('恢复默认目录写偏好失败时回滚文件与旧设置，重启仍从原目录读取', () async {
+    await manager.waitForIdle();
+    SharedPreferences.setMockInitialValues({});
+    SharedPreferencesStorePlatform.instance = _FailedDirectoryReset();
+    addTearDown(() => SharedPreferences.setMockInitialValues({}));
+    await restart();
+    await manager.pauseDownloads();
+    await saveFixture(store, complete: true);
+    await manager.setSaveDirectory(p.join(parent.path, 'custom'));
+    final custom = manager.rootPath!;
+    final states = <(bool, String?)>[];
+    manager.addListener(
+      () => states.add((manager.isMigrating, manager.rootPath)),
+    );
+
+    await expectLater(
+      manager.setSaveDirectory(null),
+      throwsA(isA<DownloadDirectoryWriteFailed>()),
+    );
+    expect(states, [(true, custom), (false, custom)]);
+    expect(manager.customSaveDirectory, custom);
+    expect(await root.list().isEmpty, isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    expect(prefs.getString(NovelDownloadManager.saveDirectoryKey), custom);
+    await restart();
+    expect(manager.rootPath, custom);
+    expect(store.downloadedVolumes('book'), {'v1'});
+    expect(snapshots, 0);
+    expect(imageCalls, isEmpty);
+  });
 
   test(
     'directory rejects comic overlap and busy queue, migrates safely when paused',
