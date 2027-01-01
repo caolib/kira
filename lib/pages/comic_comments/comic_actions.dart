@@ -158,69 +158,16 @@ extension _ComicActions on _ComicCommentsSheetState {
   Future<void> _blockCommentUser(ComicComment comment) async {
     final l10n = AppLocalizations.of(context)!;
     final name = comment.userName.trim();
-    if (_user.commentBlockNoRemind) {
-      await _user.blockCommentUser(comment.userId, name);
-      if (!mounted) return;
-      _applyBlockedFilter();
-      showToast(context, l10n.chapterCommentsUserBlocked);
-      return;
+    if (!_user.commentBlockNoRemind) {
+      final choice = await showCommentBlockDialog(
+        context,
+        content: name.isEmpty
+            ? l10n.chapterCommentsBlockUnnamedConfirm
+            : l10n.comicCommentBlockNamedConfirm(name),
+      );
+      if (choice == null || !mounted) return;
+      if (choice.noRemind) await _user.setCommentBlockNoRemind(true);
     }
-
-    var noRemind = false;
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: Text(l10n.chapterCommentsBlockUser),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                name.isEmpty
-                    ? l10n.chapterCommentsBlockUnnamedConfirm
-                    : l10n.comicCommentBlockNamedConfirm(name),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              GestureDetector(
-                onTap: () => setLocal(() => noRemind = !noRemind),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: Checkbox(
-                        value: noRemind,
-                        onChanged: (v) => setLocal(() => noRemind = v ?? false),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      l10n.chapterCommentsNoRemindAgain,
-                      style: Theme.of(ctx).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(l10n.cancelButton),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(l10n.chapterCommentsBlock),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (confirm != true || !mounted) return;
-    if (noRemind) await _user.setCommentBlockNoRemind(true);
     await _user.blockCommentUser(comment.userId, name);
     if (!mounted) return;
     _applyBlockedFilter();

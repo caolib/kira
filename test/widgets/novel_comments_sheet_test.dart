@@ -1495,6 +1495,31 @@ void main() {
     expect(h.api.posts, isEmpty);
   });
 
+  testWidgets('匿名评论使用无名屏蔽提示，勾选后点遮罩不写入', (tester) async {
+    final h = _Harness();
+    h.api.load = (_, _) async => _page([
+      const NovelComment(id: 'anonymous', userId: 'a', comment: '匿名内容'),
+    ]);
+    await h.pump(tester);
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(NovelCommentsSheet)),
+    )!;
+    await tester.longPress(find.text('匿名内容'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.chapterCommentsBlockUser));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.chapterCommentsBlockUnnamedConfirm), findsOneWidget);
+    await tester.tap(find.text(l10n.chapterCommentsNoRemindAgain));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(h.user.blockedCalls, isEmpty);
+    expect(h.user.blockNoRemind, isFalse);
+    expect(find.text('匿名内容'), findsOneWidget);
+  });
+
   testWidgets('长按屏蔽用户走确认弹窗，确认后评论立即隐藏', (tester) async {
     final h = _Harness();
     await h.pump(tester);
@@ -1511,9 +1536,16 @@ void main() {
       find.text(l10n.comicCommentBlockNamedConfirm('小说读者')),
       findsOneWidget,
     );
+    final changes = <(bool, int)>[];
+    h.user.addListener(() {
+      changes.add((h.user.blockNoRemind, h.user.blockedCalls.length));
+    });
     await tester.tap(find.text(l10n.chapterCommentsNoRemindAgain));
+    await tester.pump();
+    expect(changes, isEmpty);
     await tester.tap(find.text(l10n.chapterCommentsBlock));
     await tester.pumpAndSettle();
+    expect(changes, [(true, 0), (true, 1)]);
     expect(find.text('评论正文'), findsNothing);
     expect(find.text('0/1|1'), findsOneWidget);
     expect(h.user.blockedCalls, [('', '小说读者')]);

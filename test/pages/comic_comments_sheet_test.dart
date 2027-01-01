@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/api/api_client.dart';
 import 'package:kira/api/manga/manga_api.dart';
 import 'package:kira/api/user/user_api.dart';
+import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/comic_comment.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/comic_comments_sheet.dart';
@@ -306,6 +307,52 @@ void main() {
     expect(member(2), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('作品屏蔽同时过滤主评论和已展开回复，勾选免提醒后再次屏蔽不弹窗', (tester) async {
+    api.comments = [
+      _comment(1, replyCount: 2),
+      _comment(2, content: '待屏蔽评论', userName: ' 乙 '),
+    ];
+    api.replies[1] = [
+      _comment(11, content: '乙的回复', userId: 'reader-2', parentId: 1),
+      _comment(12, content: '其他回复', parentId: 1),
+    ];
+    await pumpSheet(tester);
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(ComicCommentsSheet)),
+    )!;
+    await tester.tap(find.text('展开 2 条回复'));
+    await tester.pumpAndSettle();
+    expect(find.text('乙的回复'), findsOneWidget);
+
+    Future<void> block(Finder target) async {
+      await tester.longPress(target);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.chapterCommentsBlockUser));
+      await tester.pumpAndSettle();
+    }
+
+    await block(card(2));
+    expect(find.text(l10n.comicCommentBlockNamedConfirm('乙')), findsOneWidget);
+    await tester.tap(find.text(l10n.chapterCommentsNoRemindAgain));
+    await tester.pump();
+    await tester.tap(find.text(l10n.chapterCommentsBlock));
+    await tester.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('comment_block_no_remind'), isTrue);
+    expect(prefs.getStringList('comment_blocked_users'), ['reader-2|乙']);
+    expect(card(2), findsNothing);
+    expect(find.text('乙的回复'), findsNothing);
+    expect(find.text('其他回复'), findsOneWidget);
+
+    await block(find.text('其他回复'));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('其他回复'), findsNothing);
+    expect(card(1), findsOneWidget);
+    expect(UserManager().commentBlockedUsers, ['reader-2|乙', 'reader-12|读者12']);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('楼中楼发送目标是回复ID，但计数与重新加载属于根评论', (tester) async {

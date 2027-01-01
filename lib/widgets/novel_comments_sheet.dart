@@ -30,6 +30,7 @@ import '../utils/toast.dart';
 import 'account_avatar.dart';
 import 'app_loading_indicator.dart';
 import 'app_sheet.dart';
+import 'comment_block_dialog.dart';
 import 'comment_skeleton.dart';
 import 'error_retry_view.dart';
 import 'expandable_comment_text.dart';

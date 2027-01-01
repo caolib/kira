@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/api/ai_api.dart';
+import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/chapter_comment.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/chapter_comments/comment_toolbar.dart';
@@ -285,6 +286,56 @@ void main() {
     await pumpCommentsSheet(tester);
 
     expect(find.byType(LoadMoreFooter), findsNothing);
+  });
+
+  testWidgets('章节屏蔽勾选后取消不写入，再次确认只屏蔽该用户并重组同文评论', (tester) async {
+    await pumpCommentsSheet(
+      tester,
+      viewSize: const Size(375, 800),
+      comments: [
+        comment(id: 1, userId: 'a', userName: ' 甲 ', content: '独立评论'),
+        comment(id: 2, userId: 'a', userName: '甲', content: '同文！'),
+        comment(id: 3, userId: 'b', userName: '乙', content: '同文'),
+      ],
+    );
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(ChapterCommentsSheet)),
+    )!;
+    final prefs = await SharedPreferences.getInstance();
+    Future<void> openDialog() async {
+      await tester.longPress(find.text('独立评论'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.chapterCommentsBlockUser));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(l10n.chapterCommentsBlockNamedConfirm('甲')),
+        findsOneWidget,
+      );
+      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+    }
+
+    expect(find.text('同文！'), findsOneWidget);
+    expect(find.text('同文'), findsNothing);
+    await openDialog();
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+    await tester.tap(find.text(l10n.cancelButton));
+    await tester.pumpAndSettle();
+    expect(prefs.containsKey('comment_blocked_users'), isFalse);
+    expect(prefs.containsKey('comment_block_no_remind'), isFalse);
+
+    await openDialog();
+    await tester.tap(find.text(l10n.chapterCommentsBlock));
+    await tester.pumpAndSettle();
+    expect(prefs.getStringList('comment_blocked_users'), ['a|甲']);
+    expect(prefs.containsKey('comment_block_no_remind'), isFalse);
+    expect(find.text('独立评论'), findsNothing);
+    expect(find.text('同文！'), findsNothing);
+    expect(find.text('同文'), findsOneWidget);
+    expect(find.text('1/3|2'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('评论计数显示在章节名之后', (tester) async {
