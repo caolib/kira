@@ -132,11 +132,7 @@ extension _NovelReaderTtsPart on _NovelReaderPageState {
     }
     final document = _document;
     if (document == null || document.itemCount == 0) return;
-    final startItem = (_location?.itemIndex ?? document.itemFor(_target)).clamp(
-      0,
-      document.itemCount - 1,
-    );
-    await _startTtsAtItem(startItem);
+    await _startTtsAtItem(_currentItem(document));
   }
 
   Future<void> _startTtsFromAnchor(NovelReaderAnchor anchor) async {

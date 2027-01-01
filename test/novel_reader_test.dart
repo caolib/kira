@@ -574,7 +574,7 @@ void main() {
       NovelReaderEntry(
         entryIndex: 0,
         entry: NovelContentEntry(name: 'a', contentType: 1),
-        paragraphs: ['x', '', '  ', 'y', ''],
+        paragraphs: ['10164', '', '  ', 'y', ''],
       ),
       NovelReaderEntry(
         entryIndex: 1,
@@ -1643,6 +1643,16 @@ void main() {
     await _longPress(tester, find.text('v1 entry 0 paragraph 0'));
     expect(find.text('复制'), findsOneWidget);
     expect(find.text('书签'), findsOneWidget);
+    // 菜单选中态由关闭动作清除，不沿用书签闪光的 2.5 秒超时。
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(
+      find.ancestor(
+        of: paragraphText('v1 entry 0 paragraph 0'),
+        matching: highlightBand(),
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('复制'));
     await _settle(tester);
@@ -1817,6 +1827,26 @@ void main() {
       await _remove(tester);
     },
   );
+
+  testWidgets('续读改写落点时不居中或高亮同章的原书签段落', (tester) async {
+    await _seed(tester, store, _progress());
+    await _mount(
+      tester,
+      repository,
+      store,
+      initialEntry: 1,
+      initialParagraph: 41,
+      highlightOnEntry: true,
+      resume: true,
+    );
+    final anchor = _location(tester).anchor;
+    expect(anchor.entryIndex, 1);
+    expect(anchor.paragraphIndex, 40);
+    expect(anchor.alignment, closeTo(-0.04, 0.005));
+    expect(paragraphText('v1 entry 1 paragraph 41'), findsOneWidget);
+    expect(highlightBand(), findsNothing);
+    await _remove(tester);
+  });
 
   testWidgets(
     'entering from a bookmark flashes the target paragraph until the user scrolls',
@@ -2319,6 +2349,21 @@ void main() {
     await _remove(tester);
   });
 
+  testWidgets('切书后旧目录选章不跳转新书的同名卷', (tester) async {
+    await _mount(tester, repository, store);
+    await _tapToolbar(tester, 'novel-reader-contents');
+    await _settle(tester);
+    repository.content['v1'] = _volume(book: 'another');
+    await _mount(tester, repository, store, book: 'another', initialEntry: 1);
+    await tester.tap(find.byKey(const ValueKey('novel-toc-entry-2')));
+    await _settle(tester);
+    expect(find.byType(NovelReaderContentsSheet), findsNothing);
+    expect(_location(tester).anchor.entryIndex, 1);
+    expect(repository.calls, ['book/v1/false', 'another/v1/false']);
+    expect(repository.volumeCalls, ['book', 'another']);
+    await _remove(tester);
+  });
+
   testWidgets('reopening contents reuses session volumes and chapter details', (
     tester,
   ) async {
@@ -2421,6 +2466,24 @@ void main() {
     await _slideTo(tester, 100);
     expect(_location(tester).anchor.entryIndex, 1);
     expect(_location(tester).anchor.paragraphIndex, 0);
+    await _remove(tester);
+  });
+
+  testWidgets('拖动时滑块不吸附，标签按取整后的卷内下标预览；松手才定位', (tester) async {
+    await _mount(tester, repository, store);
+    await _showToolbar(tester);
+    final sliderFinder = find.byKey(const ValueKey('novel-reader-progress'));
+    tester.widget<Slider>(sliderFinder).onChanged!(99.6);
+    await tester.pump();
+    final preview = tester.widget<Slider>(sliderFinder);
+    expect(preview.value, 99.6);
+    expect(preview.label, '33.44%');
+    expect(_location(tester).anchor.entryIndex, 0);
+    preview.onChangeEnd!(99.6);
+    await _settle(tester);
+    expect(_location(tester).anchor.entryIndex, 1);
+    expect(_location(tester).anchor.paragraphIndex, 0);
+    expect(tester.widget<Slider>(sliderFinder).value, 100);
     await _remove(tester);
   });
 

@@ -14,8 +14,10 @@ import 'novel_reader_chapter_divider.dart';
 import 'novel_reader_dialogue.dart';
 import 'novel_reader_document.dart';
 import 'novel_reader_font.dart';
+import 'novel_reader_highlight.dart';
 import 'novel_reader_paginator.dart';
 import 'novel_reader_rich_text.dart';
+import 'novel_reader_text_styles.dart';
 import 'novel_tts_bar.dart';
 import 'novel_visible_text_range.dart';
 
@@ -161,31 +163,15 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
   Size? _size;
   EdgeInsets? _contentPadding;
   TextScaler? _textScaler;
-  NovelDialoguePresentation? _dialogue;
-  TextStyle? _layoutBodyStyle;
-  TextStyle? _layoutTitleStyle;
+  final _textStyles = NovelReaderTextStyles();
 
-  bool _updateTextStyles() {
-    final body = _bodyStyle(context);
-    final title = _titleStyle(context);
-    final changed =
-        _layoutBodyStyle?.compareTo(body) == RenderComparison.layout ||
-        _layoutTitleStyle?.compareTo(title) == RenderComparison.layout;
-    _layoutBodyStyle = body;
-    _layoutTitleStyle = title;
-    return changed;
-  }
-
-  bool _updateDialogue() {
-    final previous = _dialogue?.layoutKey;
-    _dialogue = resolveNovelDialoguePresentation(
-      widget.settings,
-      dark: MediaQuery.platformBrightnessOf(context) == Brightness.dark,
-      foreground: widget.palette.foreground,
-      background: widget.palette.background,
-    );
-    return previous != _dialogue?.layoutKey;
-  }
+  bool _updateTextStyles() => _textStyles.update(
+    context,
+    settings: widget.settings,
+    palette: widget.palette,
+    body: _bodyStyle(context),
+    title: _titleStyle(context),
+  );
 
   Timer? _buildTimer;
   NovelReaderLocation? _lastLocation;
@@ -245,10 +231,8 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final scaler = MediaQuery.textScalerOf(context);
-    final dialogueLayoutChanged = _updateDialogue();
     final textLayoutChanged = _updateTextStyles();
-    if (_textScaler != null &&
-        (_textScaler != scaler || dialogueLayoutChanged || textLayoutChanged)) {
+    if (_textScaler != null && (_textScaler != scaler || textLayoutChanged)) {
       _restart(_anchorNow());
     }
     _textScaler = scaler;
@@ -260,7 +244,6 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
     if (oldWidget.onVisibleText == null && widget.onVisibleText != null) {
       _sampleTextAfterPaint();
     }
-    final dialogueLayoutChanged = _updateDialogue();
     final textLayoutChanged = _updateTextStyles();
     if (!identical(oldWidget.document, widget.document)) {
       _restart(widget.target);
@@ -268,7 +251,6 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
     }
     final jumped = oldWidget.jumpRevision != widget.jumpRevision;
     if (oldWidget.settings.contentWidth != widget.settings.contentWidth ||
-        dialogueLayoutChanged ||
         textLayoutChanged) {
       // 同帧重排，避免将旧分页片段先放进变窄后的正文区域而溢出。
       _restart(jumped ? widget.target : _anchorNow());
@@ -432,11 +414,7 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
   /// 上。分页测量与页面渲染必须共用同一份样式，否则行高/换行会漂移。
   TextStyle _bodyStyle(BuildContext context) => novelContentTextStyle(
     DefaultTextStyle.of(context).style.merge(
-      Theme.of(context).textTheme.bodyLarge!.copyWith(
-        color: widget.palette.foreground,
-        fontSize: widget.settings.fontSize,
-        height: widget.settings.lineHeight,
-      ),
+      novelReaderBodyStyle(context, widget.settings, widget.palette.foreground),
     ),
     widget.fontFamily,
   );
@@ -471,7 +449,7 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
       paragraphSpacing: widget.settings.paragraphSpacing,
       titleSpacing: AppSpacing.xxl,
       emptyChapterText: widget.emptyChapterText,
-      dialogue: _dialogue,
+      dialogue: _textStyles.dialogue,
       chapterStart: widget.chapterStart,
     );
   }
@@ -919,7 +897,7 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
           ),
         );
       }
-      final styled = novelParagraphDialogue(paragraph, _dialogue);
+      final styled = novelParagraphDialogue(paragraph, _textStyles.dialogue);
       final display =
           styled?.text ??
           novelParagraphDisplayText(paragraph, widget.emptyChapterText);
@@ -937,7 +915,7 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
               text: display,
               style: style,
               dialogue: styled,
-              presentation: _dialogue,
+              presentation: _textStyles.dialogue,
               start: start,
               end: end,
               textScaler: _textScaler,
@@ -953,24 +931,14 @@ class NovelReaderPageViewState extends State<NovelReaderPageView>
           : NovelDialogueText(
               paragraph: styled,
               baseStyle: style,
-              dialogue: _dialogue,
+              dialogue: _textStyles.dialogue,
               start: start,
               end: end,
               textScaler: _textScaler,
             );
       final highlighted =
-          slice.startLine == 0 &&
-          widget.highlight != null &&
-          widget.highlight!.entryIndex == entry.entryIndex &&
-          widget.highlight!.paragraphIndex == paragraph.paragraphIndex &&
-          (widget.highlight!.volumeId.isEmpty ||
-              widget.highlight!.volumeId == paragraph.volumeId);
-      final ttsHighlighted =
-          widget.ttsHighlight != null &&
-          widget.ttsHighlight!.entryIndex == entry.entryIndex &&
-          widget.ttsHighlight!.paragraphIndex == paragraph.paragraphIndex &&
-          (widget.ttsHighlight!.volumeId.isEmpty ||
-              widget.ttsHighlight!.volumeId == paragraph.volumeId);
+          slice.startLine == 0 && paragraph.matchesHighlight(widget.highlight);
+      final ttsHighlighted = paragraph.matchesHighlight(widget.ttsHighlight);
       if (ttsHighlighted) {
         body = CustomPaint(
           painter: NovelTtsHighlightPainter(

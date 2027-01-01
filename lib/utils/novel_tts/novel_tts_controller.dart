@@ -3,14 +3,16 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../../models/novel_reader_document.dart';
 import '../../models/novel_reader_settings.dart';
-import '../../pages/novel_reader/novel_reader_document.dart';
 import '../app_logger.dart';
 import 'edge_tts_client.dart';
 import 'novel_tts_audio_player.dart';
 import 'novel_tts_media_bridge.dart';
 import 'novel_tts_settings.dart';
 import 'novel_tts_text_splitter.dart';
+
+part 'novel_tts_cursor.dart';
 
 enum NovelTtsStatus { idle, loading, playing, paused, error }
 
@@ -39,23 +41,6 @@ enum NovelTtsSleepTimerMode {
     minutes30 => const Duration(minutes: 30),
     minutes60 => const Duration(minutes: 60),
   };
-}
-
-@immutable
-class _TtsCursor {
-  const _TtsCursor(this.itemIndex, this.chunkIndex);
-
-  final int itemIndex;
-  final int chunkIndex;
-
-  @override
-  bool operator ==(Object other) =>
-      other is _TtsCursor &&
-      itemIndex == other.itemIndex &&
-      chunkIndex == other.chunkIndex;
-
-  @override
-  int get hashCode => Object.hash(itemIndex, chunkIndex);
 }
 
 /// 轻小说在线 Edge TTS 听书控制器。
@@ -153,14 +138,6 @@ class NovelTtsController extends ChangeNotifier {
   int? _lastDialogueEntryIndex;
   NovelTtsVoiceRole? _lastDialogueRole;
 
-  /// 预合成窗口策略：按累计字数动态决定预取条数，并随播放倍速小幅缩放目标字数。
-  /// 1.0x 下目标 400 字（0.5x -> 300 字，2.0x -> 600 字），条数限制在 3~16 之间。
-  static const int _prefetchBaseTargetChars = 400;
-  static const int _prefetchMinTargetChars = 300;
-  static const int _prefetchMaxTargetChars = 600;
-  static const int _prefetchMinCount = 3;
-  static const int _prefetchMaxCount = 16;
-
   /// 严格顺序预取状态：同一时间最多只有一条后台预取在执行，避免中间失败后
   /// 继续预取后续段落造成空洞，也避免旧预取堆积阻塞前台请求。
   int _prefetchEpoch = 0;
@@ -246,7 +223,7 @@ class NovelTtsController extends ChangeNotifier {
       if (_disposed) return;
     }
 
-    final first = _findNextSpeakable(startItemIndex, inclusive: true);
+    final first = _firstSpeakableFrom(startItemIndex);
     if (first == null) {
       _status = NovelTtsStatus.error;
       _errorMessage = '当前位置之后没有可朗读的正文';
@@ -535,7 +512,7 @@ class NovelTtsController extends ChangeNotifier {
 
   Future<void> jumpToItem(int itemIndex) async {
     if (_disposed || _document == null) return;
-    final target = _findNextSpeakable(itemIndex, inclusive: true);
+    final target = _firstSpeakableFrom(itemIndex);
     if (target != null) {
       await _playCursor(target, stopCurrent: true);
     }
@@ -848,79 +825,34 @@ class NovelTtsController extends ChangeNotifier {
     }
   }
 
-  int _prefetchTargetChars() {
-    var effectiveRate = _settings.rate;
-    if (_settings.separateDialogueVoices) {
-      if (_settings.dialogueRateA > effectiveRate) {
-        effectiveRate = _settings.dialogueRateA;
-      }
-      if (_settings.dialogueRateB > effectiveRate) {
-        effectiveRate = _settings.dialogueRateB;
-      }
-    }
-    final factor = 1.0 + (effectiveRate - NovelTtsSettings.defaultRate) * 0.5;
-    return (_prefetchBaseTargetChars * factor).round().clamp(
-      _prefetchMinTargetChars,
-      _prefetchMaxTargetChars,
-    );
-  }
-
   void _prefetchAhead(
     _TtsCursor current, {
     bool retryPaused = false,
     bool includeCurrent = false,
   }) {
-    final targetChars = _prefetchTargetChars();
-    final desiredList = <_TtsCursor>[];
-    final desiredSet = <_TtsCursor>{};
-    var queuedChars = 0;
-    if (includeCurrent) {
-      desiredList.add(current);
-      desiredSet.add(current);
-      final chunks = _chunksFor(current.itemIndex);
-      if (current.chunkIndex < chunks.length) {
-        queuedChars += chunks[current.chunkIndex].text.length;
-      }
-    }
-    var probe = current;
-    while (desiredList.length < _prefetchMaxCount) {
-      if (desiredList.length >= _prefetchMinCount &&
-          queuedChars >= targetChars) {
-        break;
-      }
-      final next = _cursorAfter(probe);
-      if (next == null) break;
-      desiredList.add(next);
-      desiredSet.add(next);
-      final chunks = _chunksFor(next.itemIndex);
-      if (next.chunkIndex < chunks.length) {
-        queuedChars += chunks[next.chunkIndex].text.length;
-      }
-      probe = next;
-    }
-
-    _readyAudioCache.removeWhere((key, _) => !desiredSet.contains(key));
-    _skippedPrefetchCursors.removeWhere((key) => !desiredSet.contains(key));
+    final window = _prefetchWindow(current, includeCurrent: includeCurrent);
+    _readyAudioCache.removeWhere((key, _) => !window.contains(key));
+    _skippedPrefetchCursors.removeWhere((key) => !window.contains(key));
     if (_pausedPrefetchCursor != null &&
-        (retryPaused || !desiredSet.contains(_pausedPrefetchCursor))) {
+        (retryPaused || !window.contains(_pausedPrefetchCursor))) {
       _pausedPrefetchCursor = null;
     }
     if (_inFlightPrefetchCursor != null &&
-        !desiredSet.contains(_inFlightPrefetchCursor)) {
+        !window.contains(_inFlightPrefetchCursor)) {
       _cancelInFlightPrefetch();
     }
     _syncParagraphIndicators();
-    _pumpNextPrefetch(desiredList);
+    _pumpNextPrefetch(window);
   }
 
-  void _pumpNextPrefetch(List<_TtsCursor> desiredList) {
+  void _pumpNextPrefetch(Set<_TtsCursor> window) {
     if (_disposed ||
         _inFlightPrefetchCursor != null ||
         _pausedPrefetchCursor != null) {
       return;
     }
     _TtsCursor? next;
-    for (final candidate in desiredList) {
+    for (final candidate in window) {
       if (_readyAudioCache.containsKey(candidate) ||
           _skippedPrefetchCursors.contains(candidate)) {
         continue;
@@ -1313,45 +1245,6 @@ class NovelTtsController extends ChangeNotifier {
     _syncMediaNotification();
   }
 
-  List<NovelTtsChunk> _chunksFor(int itemIndex) {
-    final document = _document;
-    if (document == null || itemIndex < 0 || itemIndex >= document.itemCount) {
-      return const [];
-    }
-    return _chunkCache.putIfAbsent(itemIndex, () {
-      final paragraph = document.paragraphAt(itemIndex);
-      if (paragraph.hasImage) return const [];
-      if (paragraph.hasTitle && paragraph.text.isNotEmpty) {
-        final prefixLen = paragraph.entry.name.length + 1;
-        final raw = '${paragraph.entry.name}。${paragraph.text}';
-        return [
-          for (final chunk in NovelTtsTextSplitter.splitWithOffsets(raw))
-            NovelTtsChunk(
-              text: chunk.text,
-              startOffset: chunk.startOffset <= prefixLen
-                  ? 0
-                  : chunk.startOffset - prefixLen,
-              endOffset: chunk.endOffset <= prefixLen
-                  ? 0
-                  : chunk.endOffset - prefixLen,
-              prefixLength: chunk.startOffset < prefixLen
-                  ? math.min(chunk.text.length, prefixLen - chunk.startOffset)
-                  : 0,
-            ),
-        ];
-      }
-      if (paragraph.hasTitle) {
-        return [
-          for (final chunk in NovelTtsTextSplitter.splitWithOffsets(
-            paragraph.entry.name,
-          ))
-            NovelTtsChunk(text: chunk.text, startOffset: 0, endOffset: 0),
-        ];
-      }
-      return NovelTtsTextSplitter.splitWithOffsets(paragraph.text);
-    });
-  }
-
   Duration _estimateDurationFromBytes(Uint8List bytes) {
     if (bytes.isEmpty) return Duration.zero;
     final ms = math.max(1, bytes.length * 1000 ~/ _fallbackMp3BytesPerSecond);
@@ -1408,49 +1301,6 @@ class NovelTtsController extends ChangeNotifier {
       _currentTextOffset = estimated;
       onCursorChanged?.call(_currentAnchor!, cursor.itemIndex, estimated);
     }
-  }
-
-  _TtsCursor? _findNextSpeakable(int fromItem, {required bool inclusive}) {
-    final document = _document;
-    if (document == null || document.itemCount == 0) return null;
-    final start = (inclusive ? fromItem : fromItem + 1).clamp(
-      0,
-      document.itemCount,
-    );
-    for (var i = start; i < document.itemCount; i++) {
-      if (_chunksFor(i).isNotEmpty) {
-        return _TtsCursor(i, 0);
-      }
-    }
-    return null;
-  }
-
-  _TtsCursor? _findPreviousSpeakable(int beforeItem) {
-    final document = _document;
-    if (document == null || document.itemCount == 0) return null;
-    final start = (beforeItem - 1).clamp(-1, document.itemCount - 1);
-    for (var i = start; i >= 0; i--) {
-      final chunks = _chunksFor(i);
-      if (chunks.isNotEmpty) {
-        return _TtsCursor(i, chunks.length - 1);
-      }
-    }
-    return null;
-  }
-
-  _TtsCursor? _cursorAfter(_TtsCursor cursor) {
-    final chunks = _chunksFor(cursor.itemIndex);
-    if (cursor.chunkIndex + 1 < chunks.length) {
-      return _TtsCursor(cursor.itemIndex, cursor.chunkIndex + 1);
-    }
-    return _findNextSpeakable(cursor.itemIndex, inclusive: false);
-  }
-
-  _TtsCursor? _cursorBefore(_TtsCursor cursor) {
-    if (cursor.chunkIndex > 0) {
-      return _TtsCursor(cursor.itemIndex, cursor.chunkIndex - 1);
-    }
-    return _findPreviousSpeakable(cursor.itemIndex);
   }
 
   void _handleMediaAction(NovelTtsMediaAction action) {

@@ -2,6 +2,11 @@ part of '../novel_reader_page.dart';
 
 typedef _EpubChapterStarts = Set<(int, int)>;
 
+extension on NovelReaderSettings {
+  bool get _preferOriginalEpub =>
+      epubOriginalLayout && NovelReaderOriginalEpub.supported;
+}
+
 extension _EpubLayoutPart on _NovelReaderPageState {
   bool _isOriginalEntry(
     int entry,
@@ -11,8 +16,7 @@ extension _EpubLayoutPart on _NovelReaderPageState {
       layout != null &&
       entry >= 0 &&
       entry < layout.length &&
-      (_epubFallbackEntries.contains(entry) ||
-          settings.epubOriginalLayout && NovelReaderOriginalEpub.supported);
+      (_epubFallbackEntries.contains(entry) || settings._preferOriginalEpub);
 
   void _indexEpubReading(
     NovelVolumeContent content,

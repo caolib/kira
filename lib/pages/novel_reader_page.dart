@@ -59,9 +59,13 @@ import 'novel_reader/novel_tts_bar.dart';
 import 'novel_reader/novel_tts_settings_sheet.dart';
 import 'novel_reader/novel_visible_text_range.dart';
 
+part 'novel_reader_page_parts/bookmarks.dart';
 part 'novel_reader_page_parts/continuous.dart';
 part 'novel_reader_page_parts/epub_layout.dart';
+part 'novel_reader_page_parts/navigation.dart';
+part 'novel_reader_page_parts/progress.dart';
 part 'novel_reader_page_parts/reading_stats.dart';
+part 'novel_reader_page_parts/settings.dart';
 part 'novel_reader_page_parts/tts.dart';
 part 'novel_reader_page_parts/view.dart';
 
@@ -122,7 +126,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
   late final NovelBookmarkStore _bookmarks;
   // 状态组件配置与漫画阅读器相互独立（开关/位置/段位/颜色）。
   late final NovelReaderStatusSettings _statusSettings =
-      NovelReaderStatusSettings()..addListener(_onStatusSettingsChanged);
+      NovelReaderStatusSettings()..addListener(_onReaderStoreChanged);
   bool _bookmarksLoaded = false;
   bool _bookmarking = false;
   GlobalKey<NovelReaderViewportState> _viewportKey = GlobalKey();
@@ -196,8 +200,6 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
   /// 工具栏滑出屏幕的位移倍数（留一点余量，避免边缘露出）。
   static const _hiddenToolbarSlideOffset = 1.05;
 
-  /// 短暂高亮的书签段落；定时自动清除，滚动或跳转提前清除。
-  static const _highlightDuration = Duration(milliseconds: 2500);
   NovelReaderAnchor? _highlight;
   Timer? _highlightTimer;
   NovelTtsController? _ttsController;
@@ -234,7 +236,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     _store = ref.read(novelReadingStoreProvider);
     NovelReadingStore.restored.addListener(_onNovelProgressRestored);
     _bookmarks = ref.read(novelBookmarkStoreProvider)
-      ..addListener(_onBookmarksChanged);
+      ..addListener(_onReaderStoreChanged);
     unawaited(_loadBookmarks());
     WidgetsBinding.instance.addObserver(this);
     _statsSettings.addListener(_onReadingStatsSettingChanged);
@@ -280,20 +282,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     }
   }
 
-  Future<void> _loadBookmarks() async {
-    try {
-      await _bookmarks.ensureLoaded();
-      if (mounted) setState(() => _bookmarksLoaded = true);
-    } catch (error, stack) {
-      _warn(error, stack, 'bookmarks.load');
-    }
-  }
-
-  void _onBookmarksChanged() {
-    if (mounted) setState(() {});
-  }
-
-  void _onStatusSettingsChanged() {
+  void _onReaderStoreChanged() {
     if (mounted) setState(() {});
   }
 
@@ -304,24 +293,6 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
 
   bool get _paged =>
       !_usesOriginalLayout && _settings.mode == NovelReaderMode.paged;
-
-  /// 当前生效视图的位置快照；恢复中返回 null（由调用方回退到上次快照）。
-  NovelReaderLocation? get _viewerLocation => _usesOriginalLayout
-      ? _location
-      : _fullLocation(
-          _paged
-              ? _pageViewKey.currentState?.currentLocation
-              : _viewportKey.currentState?.currentLocation,
-        );
-
-  /// 当前生效视图垂直中点处的段落（工具栏书签以此为准）。
-  NovelReaderLocation? get _viewerCenter => _usesOriginalLayout
-      ? _location
-      : _fullLocation(
-          _paged
-              ? _pageViewKey.currentState?.anchorAtViewportCenter()
-              : _viewportKey.currentState?.anchorAtViewportCenter(),
-        );
 
   // ── 音量键翻页（仅翻页模式且开关开启时拦截）──
 
@@ -386,154 +357,6 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
       ),
     );
   }
-
-  /// 工具栏书签按钮的参照段落：视口垂直中点覆盖的段落（阅读习惯以
-  /// 屏幕中间为基准），顶部首段仅在视口状态不可用时兜底。
-  NovelReaderAnchor? get _bookmarkAnchor =>
-      _viewerCenter?.anchor ?? _location?.anchor;
-
-  /// 当前正在读的卷。连续阅读跨过接缝后正文属于下一卷，工具栏、
-  /// 书签、目录与上/下一卷都要跟着它走。锚点自带卷 id 时直接采信，
-  /// 避免回收旧卷后 item 下标短暂错位。
-  String get _currentVolumeId {
-    final located = (_viewerLocation ?? _location)?.anchor.volumeId ?? '';
-    if (located.isNotEmpty) return located;
-    final document = _document;
-    if (document == null || document.itemCount == 0) return _volumeId;
-    final item = (_location?.itemIndex ?? document.itemFor(_target)).clamp(
-      0,
-      document.itemCount - 1,
-    );
-    final volumeId = document.volumeIdForItem(item);
-    return volumeId.isEmpty ? _volumeId : volumeId;
-  }
-
-  /// Current volume metadata, including volumes stitched in by continuous
-  /// reading. Falls back to the entry detail before the first load completes.
-  NovelVolumeDetail? get _currentVolumeDetail {
-    final volumeId = _currentVolumeId;
-    return _volumeDetails[volumeId] ??
-        (_accessDetail?.volume.id == volumeId ? _accessDetail : null);
-  }
-
-  bool get _hasCurrentVolumeIllustrations =>
-      _currentVolumeDetail?.volume.contents.any((entry) => entry.isImage) ??
-      false;
-
-  bool get _isBookmarked {
-    final anchor = _bookmarkAnchor;
-    return anchor != null &&
-        _bookmarks.isBookmarked(
-          pathWord: _pathWord,
-          volumeId: anchor.volumeId.isEmpty ? _volumeId : anchor.volumeId,
-          entryIndex: anchor.entryIndex,
-          paragraphIndex: anchor.paragraphIndex,
-        );
-  }
-
-  /// 长按菜单指定段落，工具栏默认取视口中点；两者共用当前阅读会话的操作锁。
-  Future<void> _toggleBookmark({NovelReaderLocation? target}) async {
-    if (_loading || _bookmarking) return;
-    final location = target ?? _viewerCenter ?? _viewerLocation;
-    if (location == null || _content == null || _document == null) return;
-    final session = _session;
-    setState(() => _bookmarking = true);
-    try {
-      final added = await _bookmarks.toggle(
-        progress: _progressAt(location, DateTime.now()),
-      );
-      if (!_active(session)) return;
-      setState(() => _bookmarksLoaded = true);
-      // 添加/取消书签都不弹提示：添加有段落闪光确认，取消时书签
-      // 标记消失本身已可见。
-      if (added) {
-        _showHighlight(location.anchor);
-      } else if (_isSameAnchor(_highlight, location.anchor)) {
-        _clearHighlight();
-      }
-    } catch (error, stack) {
-      _warn(error, stack, 'bookmarks.toggle');
-      if (mounted && _active(session)) {
-        showToast(
-          context,
-          AppLocalizations.of(
-            context,
-          )!.bookmarksUpdateFailedDetail(novelErrorMessage(error)),
-          isError: true,
-        );
-      }
-    } finally {
-      if (_active(session)) setState(() => _bookmarking = false);
-    }
-  }
-
-  /// 闪光高亮一个段落（书签指向处）：淡入后保持，到期/滚动/跳转淡出。
-  void _showHighlight(NovelReaderAnchor anchor) {
-    _highlightTimer?.cancel();
-    setState(() => _highlight = anchor);
-    _startHighlightFade();
-  }
-
-  /// 长按菜单打开期间的段落选中态：同高亮卡片样式，但不自动过期，
-  /// 随菜单关闭淡出。传 null 清除。
-  void _selectParagraph(NovelReaderAnchor? anchor) {
-    _highlightTimer?.cancel();
-    if (anchor == null) {
-      _clearHighlight();
-      return;
-    }
-    setState(() => _highlight = anchor);
-    _startHighlightFade(expire: false);
-  }
-
-  /// 启动一次高亮生命周期：淡入 → 保持 [_highlightDuration]。
-  /// [expire] 为 false 时不安排自动清除（长按选中态由调用方控制）。
-  void _startHighlightFade({bool expire = true}) {
-    ++_highlightGen;
-    final fade =
-        _highlightFade ??
-        AnimationController(
-          vsync: this,
-          duration: const Duration(milliseconds: 180),
-          reverseDuration: const Duration(milliseconds: 400),
-        );
-    if (prefersReducedMotion(context)) {
-      fade.stop();
-      fade.value = 1;
-    } else {
-      fade.forward(from: 0);
-    }
-    if (expire) {
-      _highlightTimer = Timer(_highlightDuration, _clearHighlight);
-    }
-  }
-
-  void _clearHighlight() {
-    _highlightTimer?.cancel();
-    if (_highlight == null) return;
-    final fade = _highlightFade;
-    final gen = ++_highlightGen;
-    if (fade == null || prefersReducedMotion(context)) {
-      fade?.stop();
-      fade?.value = 0;
-      setState(() => _highlight = null);
-      return;
-    }
-    fade.reverse().whenCompleteOrCancel(() {
-      // 淡出期间又打了新书签：旧淡出作废，新高亮不受影响。
-      if (gen != _highlightGen) return;
-      if (mounted && !_disposed && _highlight != null) {
-        setState(() => _highlight = null);
-      }
-    });
-  }
-
-  /// 高亮锚点与某段落是否同一位置（连续阅读下卷 id 也参与判定）。
-  bool _isSameAnchor(NovelReaderAnchor? a, NovelReaderAnchor b) =>
-      a != null &&
-      a.entryIndex == b.entryIndex &&
-      a.paragraphIndex == b.paragraphIndex &&
-      (a.volumeId.isEmpty || b.volumeId.isEmpty || a.volumeId == b.volumeId);
 
   void _beginSession() {
     final session = ++_session;
@@ -652,43 +475,6 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     );
   }
 
-  Future<List<NovelVolume>> _ensureVolumes(int session, String path) {
-    if (_volumesReady) return Future.value(_volumes);
-    if (_volumesLoad case final pending?) return pending;
-    final source = _source;
-    final loading = source
-        .loadVolumes(path)
-        .then(
-          (volumes) {
-            if (_active(session)) {
-              setState(() {
-                _volumes = volumes;
-                _volumesReady = true;
-              });
-              // 正文先打开时读者可能已滑到卷界；目录补齐后允许继续滑动触发拼接。
-              _viewportKey.currentState?.rearmSeams();
-            }
-            return volumes;
-          },
-          onError: (Object error, StackTrace stack) {
-            if (_active(session)) _volumesLoad = null;
-            Error.throwWithStackTrace(error, stack);
-          },
-        );
-    _volumesLoad = loading;
-    return loading;
-  }
-
-  Future<void> _loadVolumes(int session, String path) async {
-    try {
-      await _ensureVolumes(session, path);
-    } catch (error, stack) {
-      if (_active(session)) _volumesLoad = null;
-      // A missing remote directory must not prevent cached text from opening.
-      _warn(error, stack, 'volumes.load');
-    }
-  }
-
   Future<void> _loadVolume(
     String volume, {
     required NovelReaderAnchor anchor,
@@ -758,15 +544,11 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
       final epubLayout = source is EpubNovelReaderSource
           ? await source.loadOriginalLayout(
               path,
-              allowLegacy:
-                  _settings.epubOriginalLayout &&
-                  NovelReaderOriginalEpub.supported,
+              allowLegacy: _settings._preferOriginalEpub,
             )
           : null;
       final preferOriginal =
-          epubLayout != null &&
-          _settings.epubOriginalLayout &&
-          NovelReaderOriginalEpub.supported;
+          epubLayout != null && _settings._preferOriginalEpub;
       if (!preferOriginal) await _prepareDialogueContent(content);
       if (!_active(session) || request != _request) return;
       _volumeDetails[volume] = content.detail;
@@ -800,33 +582,9 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
           _target = lastEntry
               // 回翻到上一卷：落在文档末段（最后一页附近），而不是末章开头。
               ? document.anchorFor(document.itemCount - 1)
-              : document.anchorFor(
-                  document.itemFor(anchor),
-                  alignment: anchor.alignment,
-                );
+              : document._resolveAnchor(anchor);
         }
-        // 书签进入的高亮：只在实际落点与书签段落一致时生效，避免
-        // resume 等情况改写落点后高亮到别的段落。命中时把落点改为
-        // 视口中部（阅读习惯），不再贴顶显示。
-        final pending = _pendingEntryHighlight;
-        _pendingEntryHighlight = null;
-        if (pending != null &&
-            document.itemCount > 0 &&
-            pending.entryIndex == _target.entryIndex &&
-            pending.paragraphIndex == _target.paragraphIndex) {
-          _target = document.anchorFor(
-            document.itemFor(pending),
-            alignment: 0.5,
-          );
-          // 这里已处于 setState 内，直接改字段即可；动画启动交给
-          // 帧回调，避免在同一次 build 里触发 vsync 断言。
-          _highlight = pending;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && !_disposed && _highlight == pending) {
-              _startHighlightFade();
-            }
-          });
-        }
+        _applyEntryHighlight(document);
         _updateEpubWindow();
       });
       _handleVolumeLoadedForTts(document);
@@ -846,87 +604,6 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
           _setToolbarVisible(true);
         }
       }
-    }
-  }
-
-  /// 进度按「当前正在读的卷」记录。连续阅读跨过接缝后，卷元数据跟着
-  /// 段落所属卷走，进度条与恢复定位始终对应同一卷。
-  NovelReadingProgress _progressAt(
-    NovelReaderLocation location,
-    DateTime updatedAt,
-  ) {
-    final document = _document!;
-    final volumeId = document.volumeIdForItem(location.itemIndex);
-    final content = _stackContents[volumeId] ?? _content!;
-    final detail = content.detail;
-    final book = detail.book;
-    final volume = detail.volume;
-    return NovelReadingProgress(
-      pathWord: _pathWord,
-      name: book.name.isEmpty ? _fallbackName : book.name,
-      cover: book.cover.isEmpty ? _fallbackCover : book.cover,
-      volumeId: volume.id.isEmpty ? _volumeId : volume.id,
-      volumeName: volume.name,
-      chapterName: detail.toc == null
-          ? document.paragraphAt(location.itemIndex).entry.name
-          : epubChapterName(
-              detail,
-              entryIndex: location.anchor.entryIndex,
-              paragraphIndex: location.anchor.paragraphIndex,
-            ),
-      entryIndex: location.anchor.entryIndex,
-      paragraphIndex: location.anchor.paragraphIndex,
-      paragraphAlignment: location.anchor.alignment,
-      progress: location.progress,
-      txtAddr: volume.txtAddr,
-      updatedAt: updatedAt,
-    );
-  }
-
-  void _recordLocation(
-    NovelReaderLocation location, {
-    bool rebuild = true,
-    bool debounce = true,
-    bool releaseLanding = false,
-  }) {
-    final content = _content;
-    final document = _document;
-    if (_disposed || content == null || document == null || _loading) return;
-    final previous = _location;
-    final released = releaseLanding && _preserveLayoutLanding;
-    if (released) _preserveLayoutLanding = false;
-    _location = location;
-    // 连续阅读时 entryIndex 会跨卷重复，卷 id 必须一起比较。
-    final changed =
-        previous == null ||
-        previous.anchor.entryIndex != location.anchor.entryIndex ||
-        previous.anchor.paragraphIndex != location.anchor.paragraphIndex ||
-        previous.anchor.volumeId != location.anchor.volumeId ||
-        (previous.anchor.alignment - location.anchor.alignment).abs() >
-            0.0001 ||
-        (_usesOriginalLayout && previous.progress != location.progress);
-    if (!changed && !released) return;
-    if (!_preserveLayoutLanding) {
-      final now = DateTime.now();
-      _lastTimestamp = now.isAfter(_lastTimestamp)
-          ? now
-          : _lastTimestamp.add(const Duration(microseconds: 1));
-      _pendingProgress = _progressAt(location, _lastTimestamp);
-      if (debounce) {
-        _saveTimer?.cancel();
-        _saveTimer = Timer(
-          const Duration(milliseconds: 350),
-          () => unawaited(_flush(flushStats: false)),
-        );
-      }
-    }
-    if (rebuild &&
-        mounted &&
-        (previous == null ||
-            previous.itemIndex != location.itemIndex ||
-            (previous.progress * 100).round() !=
-                (location.progress * 100).round())) {
-      ++_locationRevision.value;
     }
   }
 
@@ -963,525 +640,9 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     return finish();
   }
 
-  void _releaseLayoutLanding() {
-    if (!_preserveLayoutLanding) return;
-    final current = _viewerLocation ?? _location;
-    if (current != null) {
-      _recordLocation(current, releaseLanding: true);
-    } else {
-      _preserveLayoutLanding = false;
-    }
-  }
-
-  void _stepOriginal(int direction) {
-    final entry = _epubLayout?.adjacent(_target.entryIndex, direction);
-    if (entry == null) return;
-    _stepEpub(entry, direction);
-  }
-
-  void _onSliderValueChanged(double value) {
-    setState(() => _sliderValue = value);
-  }
-
-  void _jumpTo(NovelReaderAnchor anchor, {bool flushBeforeJump = true}) {
-    final document = _document;
-    if (document == null || document.itemCount == 0) return;
-    final wasPaged = _paged;
-    if (flushBeforeJump) unawaited(_flush());
-    _clearHighlight();
-    setState(() {
-      _preserveLayoutLanding = false;
-      final wasOriginal = _usesOriginalLayout;
-      final window = _epubWindow;
-      final entry = anchor.entryIndex;
-      final layout = _epubLayout;
-      final landing =
-          _isOriginalEntry(entry, layout, _settings) && layout!.isFixed(entry)
-          ? NovelReaderAnchor(entryIndex: entry, volumeId: anchor.volumeId)
-          : anchor;
-      _target = document.anchorFor(
-        document.itemFor(landing),
-        alignment: landing.alignment,
-      );
-      _updateEpubWindow();
-      if (wasOriginal ||
-          _usesOriginalLayout ||
-          !identical(window, _epubWindow)) {
-        _location = null;
-      }
-      ++_jumpRevision;
-      _sliderValue = null;
-    });
-    if (wasPaged != _paged) _updateVolumeIntercept();
-  }
-
-  void _followLocalLink(NovelReaderTarget target) {
-    if (_document == null) return;
-    final origin = _viewerLocation?.anchor ?? _location?.anchor ?? _target;
-    final destination = NovelReaderAnchor(
-      entryIndex: target.entryIndex,
-      paragraphIndex: target.paragraphIndex,
-      volumeId: _currentVolumeId,
-    );
-    if (_isSameAnchor(origin, destination)) return;
-    if (_isSameAnchor(_linkOrigin, destination)) {
-      _returnToLinkOrigin();
-      return;
-    }
-    _linkOrigin ??= origin;
-    _setToolbarVisible(false);
-    _jumpTo(destination);
-  }
-
-  void _returnToLinkOrigin() {
-    final origin = _linkOrigin;
-    if (origin == null) return;
-    _linkOrigin = null;
-    _jumpTo(origin);
-  }
-
-  String? _adjacentVolume(int direction) =>
-      _adjacentVolumeOf(_currentVolumeId, direction);
-
   /// 供分片扩展方法更新界面（扩展方法不能直接调用受保护的 setState）。
   void _refresh(VoidCallback update) {
     if (mounted && !_disposed) setState(update);
-  }
-
-  bool _canStepVolume(int direction) =>
-      !_loading && !_disposed && _adjacentVolume(direction) != null;
-
-  /// 工具栏与翻页卷界都直接切换相邻卷，不做卷内章跳。
-  /// 下一卷从首页开始，回翻上一卷落在末尾；卷内章节通过目录选择。
-  void _stepVolume(int direction) {
-    if (_loading || _disposed) return;
-    final volume = _adjacentVolume(direction);
-    if (volume == null) return;
-    unawaited(
-      _loadVolume(
-        volume,
-        anchor: NovelReaderAnchor(entryIndex: 0, volumeId: volume),
-        lastEntry: direction < 0,
-      ),
-    );
-  }
-
-  /// 工具栏「插图」入口：直接打开当前卷插图，不关闭阅读页、不改进度。
-  Future<void> _openIllustrations() async {
-    final detail = _currentVolumeDetail;
-    if (detail == null) return;
-    final illustrations = detail.volume.contents
-        .where((entry) => entry.isImage)
-        .toList(growable: false);
-    if (illustrations.isEmpty) return;
-    await showDialog<void>(
-      context: ReaderTheme.panelContextOf(context),
-      useSafeArea: false,
-      builder: (_) => ReaderTheme(
-        child: NovelReaderIllustrations(
-          volumeName: detail.volume.name,
-          illustrations: illustrations,
-          loadBytes: (url) =>
-              _source.loadImageBytes(_pathWord, detail.volume.id, url),
-          onClosed: _syncSystemUi,
-        ),
-      ),
-    );
-  }
-
-  Future<void> _showContents() async {
-    final session = _session;
-    final current = _currentVolumeId;
-    final toc = _currentVolumeDetail?.toc;
-    final document = _document;
-    if (toc != null && document != null) {
-      final target = await showAppSheet<NovelReaderTarget>(
-        context,
-        title: AppLocalizations.of(context)!.novelReaderContents,
-        child: NovelReaderEpubContents(
-          items: toc,
-          document: document,
-          position: _viewerLocation?.anchor ?? _location?.anchor ?? _target,
-        ),
-      );
-      if (!_active(session)) return;
-      _syncSystemUi();
-      if (target != null) {
-        _linkOrigin = null;
-        _setToolbarVisible(false);
-        _jumpTo(
-          NovelReaderAnchor(
-            entryIndex: target.entryIndex,
-            paragraphIndex: target.paragraphIndex,
-            volumeId: current,
-          ),
-        );
-      }
-      return;
-    }
-    if (_source is EpubNovelReaderSource) return;
-    final selection = await showAppSheet<Object?>(
-      context,
-      title: AppLocalizations.of(context)!.novelReaderContents,
-      closeButtonKey: const ValueKey('novel-toc-close'),
-      child: NovelReaderContentsSheet(
-        repository: _repository,
-        source: _source,
-        pathWord: _pathWord,
-        volumeId: current,
-        entryIndex: _location?.anchor.entryIndex ?? _target.entryIndex,
-        detail: _accessDetail,
-        volumes: _volumesReady ? _volumes : null,
-        loadVolumes: () => _ensureVolumes(session, _pathWord),
-        volumeDetails: _volumeDetails,
-        onDetailLoaded: (detail) {
-          if (_active(session)) _volumeDetails[detail.volume.id] = detail;
-        },
-      ),
-    );
-    if (!_active(session)) return;
-    _syncSystemUi();
-    if (selection == null) return;
-    if (selection is NovelReaderCatalogExit) {
-      await _exitToDetail();
-      return;
-    }
-    if (selection case (final String volume, final int entry)) {
-      if (volume == current && _document != null) {
-        _jumpTo(NovelReaderAnchor(entryIndex: entry, volumeId: current));
-      } else {
-        await _loadVolume(
-          volume,
-          anchor: NovelReaderAnchor(entryIndex: entry, volumeId: volume),
-        );
-      }
-    }
-  }
-
-  /// 「总目录」出口：目录抽屉的悬浮按钮统一收口到这里。
-  /// 正常入口下详情页在栈底，pop 即可；无详情页直入时 pop 只会落回来源
-  /// 列表页，不符「总目录」语义，改为原地替换成详情页（与漫画阅读器的
-  /// _exitToCatalog 同一套规则）。
-  Future<void> _exitToDetail() async {
-    await _flush();
-    if (!mounted) return;
-    if (!widget.noDetailBelow) {
-      await Navigator.of(context).maybePop();
-      return;
-    }
-    // 替换路由不会触发 PopScope，必须在目标页面开始布局前恢复。
-    _systemUi.restore();
-    // pushReplacementNamed 返回 void：路由替换同步生效，无需 await。
-    context.pushReplacementNamed(
-      AppRoutes.novelDetail,
-      pathParameters: {'pathWord': _pathWord},
-    );
-  }
-
-  Future<void> _prepareDialogueContent(NovelVolumeContent content) async {
-    while (!_disposed && _settings.dialogueEnabled) {
-      final quotes = _settings.dialogueQuotes;
-      await novelDialogueCache.prepare(content.entries, quotes: quotes);
-      // 预热期间设置可能已提交，换卷时也要使用新的选择。
-      if (quotes == _settings.dialogueQuotes) return;
-    }
-  }
-
-  Future<String?> _loadContentFont(String selection) async {
-    try {
-      return await loadNovelReaderFont(selection);
-    } catch (error, stack) {
-      _warn(error, stack, 'font.load');
-      if (mounted && !_disposed) {
-        showToast(
-          context,
-          AppLocalizations.of(
-            context,
-          )!.appearanceFontLoadFailed(error.toString()),
-          isError: true,
-        );
-      }
-      return null;
-    }
-  }
-
-  Future<void> _changeSettings(NovelReaderSettings settings) async {
-    if (!mounted || _disposed) return;
-    _ttsController?.updateDialogueQuotes(settings.dialogueQuotes);
-    final revision = ++_settingsRevision;
-    final session = _session;
-    final fontFamily = settings.fontFamily == _settings.fontFamily
-        ? _contentFontFamily
-        : await _loadContentFont(settings.fontFamily);
-    if (!_active(session) || revision != _settingsRevision) return;
-    final source = _source;
-    var layout = _epubLayout;
-    if (source is EpubNovelReaderSource &&
-        layout == null &&
-        settings.epubOriginalLayout &&
-        NovelReaderOriginalEpub.supported) {
-      try {
-        layout = await source.loadOriginalLayout(_pathWord, allowLegacy: true);
-      } catch (error, stack) {
-        _warn(error, stack, 'epub.layout.load');
-        if (mounted && _active(session) && revision == _settingsRevision) {
-          showToast(
-            context,
-            epubErrorMessage(error, l10n: AppLocalizations.of(context)!),
-            isError: true,
-          );
-        }
-        return;
-      }
-      if (!_active(session) || revision != _settingsRevision) return;
-    }
-    final original =
-        layout != null &&
-        settings.epubOriginalLayout &&
-        NovelReaderOriginalEpub.supported;
-    final switchingLayout =
-        original !=
-        (_epubLayout != null &&
-            _settings.epubOriginalLayout &&
-            NovelReaderOriginalEpub.supported);
-    if (!original &&
-        settings.dialogueEnabled &&
-        !settings.dialogueQuotes.isEmpty &&
-        (switchingLayout ||
-            !_settings.dialogueEnabled ||
-            settings.dialogueQuotes != _settings.dialogueQuotes)) {
-      int contentRevision;
-      do {
-        contentRevision = _contentRevision;
-        await novelDialogueCache.prepare([
-          for (final content in _stackContents.values) ...content.entries,
-        ], quotes: settings.dialogueQuotes);
-        if (!_active(session) || revision != _settingsRevision) return;
-      } while (contentRevision != _contentRevision);
-    }
-    unawaited(_flush());
-    // 切换阅读模式：以当前位置为锚点，新视图接管后进度与落点连续。
-    final anchor = switchingLayout && _preserveLayoutLanding
-        ? _target
-        : switchingLayout || settings.mode != _settings.mode
-        ? (_viewerLocation?.anchor ?? _location?.anchor)
-        : null;
-    // 空行显隐改变文档形状：以当前位置为落点重建，锚点身份不变。
-    // 连续阅读的卷栈逐卷重建，已追加的下一卷不会被丢掉。
-    final reflow =
-        switchingLayout ||
-        !original &&
-            settings.ignoreBlankParagraphs != _settings.ignoreBlankParagraphs;
-    final current = _document;
-    setState(() {
-      _settings = settings;
-      _epubLayout = layout;
-      _contentFontFamily = fontFamily;
-      if (switchingLayout) {
-        _location = null;
-        _preserveLayoutLanding = true;
-      }
-      if (anchor != null) _target = anchor;
-      if (reflow &&
-          _stackVolumes.isNotEmpty &&
-          current != null &&
-          current.itemCount > 0) {
-        for (var index = 0; index < _stackVolumes.length; index++) {
-          _stackVolumes[index] = _stackVolumes[index].rebuilt(
-            ignoreBlankParagraphs: !original && settings.ignoreBlankParagraphs,
-          );
-        }
-        _stack = NovelReaderStack(List.of(_stackVolumes));
-        _document = _stack;
-        ++_contentRevision;
-        // 文档形状变了，必须重新定位（与单纯追加下一卷区分开）。
-        ++_jumpRevision;
-        final base = anchor ?? _target;
-        _target = _document!.anchorFor(
-          _document!.itemFor(base),
-          alignment: base.alignment,
-        );
-      }
-      _updateEpubWindow();
-    });
-    _setScreenOn(settings.keepScreenOn);
-    _updateVolumeIntercept();
-    unawaited(
-      settings.save().catchError((Object error, StackTrace stack) {
-        _warn(error, stack, 'settings.save');
-      }),
-    );
-  }
-
-  Future<void> _showSettings() async {
-    final dragPreview = ValueNotifier<bool>(false);
-    ModalRoute<void>? sheetRoute;
-    void syncDragPreview() {
-      if (!mounted || _settingsDragPreview == dragPreview.value) return;
-      // 临时显示专注遮罩并收起阅读 chrome；不改开关或系统栏，保持正文尺寸。
-      setState(() => _settingsDragPreview = dragPreview.value);
-    }
-
-    dragPreview.addListener(syncDragPreview);
-    try {
-      await showAppSheet<void>(
-        context,
-        title: AppLocalizations.of(context)!.novelReaderSettings,
-        barrierColor: Colors.transparent,
-        fadeOutWhen: dragPreview,
-        child: Builder(
-          builder: (context) {
-            sheetRoute = ModalRoute.of<void>(context);
-            return NovelReaderSettingsSheet(
-              settings: _settings,
-              fontFamily: _contentFontFamily,
-              systemBrightness: MediaQuery.platformBrightnessOf(context),
-              dragPreview: dragPreview,
-              showEpubLayout:
-                  _source is EpubNovelReaderSource &&
-                  NovelReaderOriginalEpub.supported,
-              onOpenTtsSettings: _showTtsSettings,
-              onChanged: _changeSettings,
-            );
-          },
-        ),
-      );
-    } finally {
-      dragPreview.removeListener(syncDragPreview);
-      if (mounted && _settingsDragPreview) {
-        setState(() => _settingsDragPreview = false);
-      }
-      // pop 先结束返回值 Future；退出动画期间滑块仍可能收到手势回调。
-      if (sheetRoute case final route?) await route.completed;
-      dragPreview.dispose();
-    }
-  }
-
-  /// 长按段落弹出的轻量上下文菜单：复制、书签。两种阅读模式同一手势
-  /// （点按在翻页模式要翻页，双击识别会给单击引入延迟或先翻两页）。
-  /// 菜单贴着落点弹出；书签 id 与按钮书签一致（同段落仅一个）。
-  Future<void> _showParagraphMenu(
-    NovelReaderParagraph paragraph,
-    Offset position,
-  ) async {
-    final document = _document;
-    if (document == null || _loading) return;
-    final session = _session;
-    final request = _request;
-    final anchor = NovelReaderAnchor(
-      entryIndex: paragraph.entry.entryIndex,
-      paragraphIndex: paragraph.paragraphIndex,
-      volumeId: paragraph.volumeId,
-    );
-    final bookmarked = _bookmarks.isBookmarked(
-      pathWord: _pathWord,
-      volumeId: paragraph.volumeId.isEmpty ? _volumeId : paragraph.volumeId,
-      entryIndex: anchor.entryIndex,
-      paragraphIndex: anchor.paragraphIndex,
-    );
-    final overlay =
-        Overlay.of(context, rootOverlay: true).context.findRenderObject()!
-            as RenderBox;
-    // 菜单打开期间给目标段落挂选中态（同书签高亮卡片，但由菜单生命
-    // 周期控制）：长按到「操作哪个段落」一目了然。
-    _selectParagraph(anchor);
-    final panelContext = ReaderTheme.panelContextOf(context);
-    final action = await showMenu<_ParagraphAction>(
-      context: panelContext,
-      position: RelativeRect.fromRect(
-        Rect.fromPoints(position, position.translate(0.01, 0.01)),
-        Offset.zero & overlay.size,
-      ),
-      items: _paragraphMenuItems(panelContext, paragraph, bookmarked),
-    );
-    final stillHere = _active(session) && request == _request;
-    if (stillHere) _selectParagraph(null);
-    if (!stillHere || action == null) return;
-    switch (action) {
-      case _ParagraphAction.copy:
-        await Clipboard.setData(ClipboardData(text: paragraph.text));
-        if (mounted && _active(session)) {
-          showToast(
-            context,
-            AppLocalizations.of(context)!.chapterCommentsCopied,
-          );
-        }
-      case _ParagraphAction.toggleBookmark:
-        await _toggleParagraphBookmark(anchor);
-      case _ParagraphAction.readFromHere:
-        await _startTtsFromAnchor(anchor);
-    }
-  }
-
-  List<PopupMenuEntry<_ParagraphAction>> _paragraphMenuItems(
-    BuildContext panelContext,
-    NovelReaderParagraph paragraph,
-    bool bookmarked,
-  ) {
-    final l10n = AppLocalizations.of(context)!;
-    // 空行/空章节占位没有正文：复制无内容，也不允许打书签。
-    final hasText = paragraph.text.trim().isNotEmpty;
-    return [
-      PopupMenuItem(
-        value: _ParagraphAction.copy,
-        enabled: hasText,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(AppGlyph.copyText),
-            const SizedBox(width: AppSpacing.md),
-            Text(l10n.copyButton),
-          ],
-        ),
-      ),
-      PopupMenuItem(
-        value: _ParagraphAction.toggleBookmark,
-        enabled: hasText,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 墨线菜单用实心/空心区分书签状态，工具栏仍保留原高亮色。
-            Icon(
-              bookmarked ? AppGlyph.bookmarkFilled : AppGlyph.bookmarks,
-              color: bookmarked
-                  ? InkTheme.maybeOf(panelContext)?.ink ?? Colors.amberAccent
-                  : null,
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Text(l10n.novelReaderBookmark),
-          ],
-        ),
-      ),
-      PopupMenuItem(
-        value: _ParagraphAction.readFromHere,
-        enabled: hasText,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(AppGlyph.headphones),
-            const SizedBox(width: AppSpacing.md),
-            Text(l10n.novelTtsReadFromHere),
-          ],
-        ),
-      ),
-    ];
-  }
-
-  /// 对任意段落打/取消书签：进度取该段落在卷内的位置，对齐值用段首。
-  /// 空行/空章节占位不接受书签（菜单项已禁用，这里再兜底）。
-  Future<void> _toggleParagraphBookmark(NovelReaderAnchor anchor) async {
-    final document = _document;
-    if (document == null || document.itemCount == 0) return;
-    final item = document.itemFor(anchor);
-    if (document.paragraphAt(item).text.trim().isEmpty) return;
-    await _toggleBookmark(
-      target: NovelReaderLocation(
-        anchor: anchor,
-        itemIndex: item,
-        // 段落书签落在段首：进度按该段落在所属卷内的位置计算。
-        progress: document.progressAt(item, 0),
-      ),
-    );
   }
 
   void _setScreenOn(bool enabled) {
@@ -1562,7 +723,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     if (progress.updatedAt.isAfter(_lastTimestamp)) {
       _lastTimestamp = progress.updatedAt;
     }
-    final currentAnchor = (_viewerLocation ?? _location)?.anchor ?? _target;
+    final currentAnchor = _currentAnchor;
     if (progress.volumeId == _currentVolumeId &&
         progress.entryIndex == currentAnchor.entryIndex &&
         progress.paragraphIndex == currentAnchor.paragraphIndex) {
@@ -1599,8 +760,8 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
     _ttsController?.removeListener(_onTtsStateChanged);
     _ttsController?.dispose();
     NovelReadingStore.restored.removeListener(_onNovelProgressRestored);
-    _bookmarks.removeListener(_onBookmarksChanged);
-    _statusSettings.removeListener(_onStatusSettingsChanged);
+    _bookmarks.removeListener(_onReaderStoreChanged);
+    _statusSettings.removeListener(_onReaderStoreChanged);
     _statsSettings.removeListener(_onReadingStatsSettingChanged);
     WidgetsBinding.instance.removeObserver(this);
     _setScreenOn(false);
@@ -1755,6 +916,3 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage>
 class _NoCachedVolume {
   const _NoCachedVolume();
 }
-
-/// 长按段落菜单的动作。
-enum _ParagraphAction { copy, toggleBookmark, readFromHere }

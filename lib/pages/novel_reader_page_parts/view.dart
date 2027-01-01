@@ -374,18 +374,6 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
     return '${capped.toStringAsFixed(2)}%';
   }
 
-  /// 滑杆落点：滑杆坐标是当前卷内的 item 下标，换算成卷栈里的绝对下标。
-  void _jumpToLocalItem(int local) {
-    final document = _document;
-    if (document == null || document.itemCount == 0) return;
-    final item = (_location?.itemIndex ?? document.itemFor(_target)).clamp(
-      0,
-      document.itemCount - 1,
-    );
-    final absolute = item - document.localItemFor(item) + local;
-    _jumpTo(document.anchorFor(absolute.clamp(0, document.itemCount - 1)));
-  }
-
   String _chapterName(AppLocalizations l10n) {
     final document = _document;
     final item = _location?.itemIndex ?? 0;
@@ -417,36 +405,40 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
     final document = _document;
     final total = document?.itemCount ?? 0;
     // 进度按当前卷计算：连续阅读跨卷后滑杆与百分比回到新卷的 0..1。
-    final count = document == null
-        ? 0
-        : document.localItemCountFor(
-            (_location?.itemIndex ?? document.itemFor(_target)).clamp(
-              0,
-              math.max(0, total - 1),
-            ),
-          );
+    final item = document == null ? 0 : _currentItem(document);
+    final count = document?.localItemCountFor(item) ?? 0;
     final current = document == null
         ? 0
-        : _sliderValue?.round() ??
-              document.localItemFor(
-                (_location?.itemIndex ?? document.itemFor(_target)).clamp(
-                  0,
-                  math.max(0, total - 1),
-                ),
-              );
+        : _sliderValue?.round() ?? document.localItemFor(item);
     final value = _sliderValue ?? current.toDouble();
-    final progress = _sliderValue != null
-        ? (count > 1 ? value.round() / (count - 1) : 0.0)
-        : (_location?.progress ?? (count > 1 ? current / (count - 1) : 0.0));
+    // 拖动时按取整后的落点预览，松手后优先显示实际阅读进度。
+    final measured = _sliderValue == null ? _location?.progress : null;
+    final progress = measured ?? (count > 1 ? current / (count - 1) : 0.0);
     final progressLabel = _progressLabel(progress);
     final original = _usesOriginalLayout ? _epubLayout : null;
     final entry = _target.entryIndex;
     final rtl = original?.rightToLeft ?? false;
     Widget stepButton(int direction) {
       final previous = direction < 0;
-      final fixed = original!.isFixed(entry);
+      final key = ValueKey(
+        previous ? 'novel-reader-previous' : 'novel-reader-next',
+      );
+      if (original == null) {
+        final enabled = _canStepVolume(direction);
+        return IconButton(
+          key: key,
+          tooltip: previous ? l10n.novelReaderPrevious : l10n.novelReaderNext,
+          onPressed: enabled ? () => _stepVolume(direction) : null,
+          // 与漫画阅读器底栏一致：颜色显式指定，禁用态仍可见。
+          icon: Icon(
+            previous ? AppGlyph.skipPrevious : AppGlyph.skipNextRounded,
+            color: enabled ? bar.foreground : bar.disabled,
+          ),
+        );
+      }
+      final fixed = original.isFixed(entry);
       return IconButton(
-        key: ValueKey(previous ? 'novel-reader-previous' : 'novel-reader-next'),
+        key: key,
         tooltip: previous
             ? (fixed ? l10n.epubPreviousPage : l10n.epubPreviousChapter)
             : (fixed ? l10n.epubNextPage : l10n.epubNextChapter),
@@ -525,23 +517,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    if (original != null)
-                      stepButton(rtl ? 1 : -1)
-                    else
-                      IconButton(
-                        key: const ValueKey('novel-reader-previous'),
-                        tooltip: l10n.novelReaderPrevious,
-                        onPressed: _canStepVolume(-1)
-                            ? () => _stepVolume(-1)
-                            : null,
-                        // 与漫画阅读器底栏一致：颜色显式指定，禁用态仍可见。
-                        icon: Icon(
-                          AppGlyph.skipPrevious,
-                          color: _canStepVolume(-1)
-                              ? bar.foreground
-                              : bar.disabled,
-                        ),
-                      ),
+                    stepButton(rtl ? 1 : -1),
                     IconButton(
                       key: const ValueKey('novel-reader-contents'),
                       tooltip: l10n.novelReaderContents,
@@ -585,22 +561,7 @@ extension _NovelReaderViewPart on _NovelReaderPageState {
                       onPressed: _loading ? null : _showSettings,
                       icon: const Icon(AppGlyph.gear),
                     ),
-                    if (original != null)
-                      stepButton(rtl ? -1 : 1)
-                    else
-                      IconButton(
-                        key: const ValueKey('novel-reader-next'),
-                        tooltip: l10n.novelReaderNext,
-                        onPressed: _canStepVolume(1)
-                            ? () => _stepVolume(1)
-                            : null,
-                        icon: Icon(
-                          AppGlyph.skipNextRounded,
-                          color: _canStepVolume(1)
-                              ? bar.foreground
-                              : bar.disabled,
-                        ),
-                      ),
+                    stepButton(rtl ? -1 : 1),
                   ],
                 ),
               ],

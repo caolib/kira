@@ -4,7 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/backup/backup_category.dart';
 import 'package:kira/models/novel.dart';
-import 'package:kira/pages/novel_reader/novel_reader_document.dart';
+import 'package:kira/models/novel_reader_document.dart';
+import 'package:kira/models/novel_reader_rich.dart';
 import 'package:kira/utils/novel_tts/edge_tts_client.dart';
 import 'package:kira/utils/novel_tts/novel_tts_audio_player.dart';
 import 'package:kira/utils/novel_tts/novel_tts_controller.dart';
@@ -201,6 +202,61 @@ void main() {
       expect(controller.readyParagraphs.value, {('', 0, 3), ('', 1, 0)});
       await controller.stop();
       expect(controller.readyParagraphs.value, isEmpty);
+    },
+  );
+
+  test(
+    'manual navigation skips images and returns to the last body chunk',
+    () async {
+      final synth = _FakeSynthesizer();
+      final player = _FakeAudioPlayer();
+      final paragraphs = <int>[];
+      final cursors = <(int, int, NovelTtsStatus)>[];
+      late final NovelTtsController controller;
+      controller = NovelTtsController(
+        synthesizer: synth,
+        player: player,
+        mediaBridge: NovelTtsMediaBridge(supported: false),
+        onParagraphChanged: (_, item) => paragraphs.add(item),
+        onCursorChanged: (_, item, offset) =>
+            cursors.add((item, offset, controller.status)),
+      );
+      addTearDown(controller.dispose);
+      final document = NovelReaderDocument([
+        NovelReaderEntry(
+          entryIndex: 7,
+          entry: const NovelContentEntry(name: '章名', contentType: 1),
+          paragraphs: ['甲' * 245, '……', '插图说明', '  ', '段尾'],
+          richParagraphs: const {
+            2: NovelReaderRichParagraph(imagePath: 'p.png'),
+          },
+        ),
+      ]);
+      await controller.start(document: document, startItemIndex: -1);
+      await Future<void>.delayed(Duration.zero);
+      expect(synth.requests.map((r) => r.text), [
+        '章名。${'甲' * 237}',
+        '甲' * 8,
+        '段尾',
+      ]);
+
+      await controller.previousSentence(); // 首句不回退
+      await controller.nextSentence();
+      await controller.jumpToItem(1);
+      await controller.jumpToItem(document.itemCount); // 越界不改位置
+      await controller.previousSentence();
+      await controller.previousSentence();
+
+      expect(paragraphs, [0, 4, 0]);
+      expect(cursors, [
+        (0, 0, NovelTtsStatus.loading),
+        (0, 237, NovelTtsStatus.playing),
+        (4, 0, NovelTtsStatus.playing),
+        (0, 237, NovelTtsStatus.loading),
+        (0, 0, NovelTtsStatus.loading),
+      ]);
+      expect(player.stopCount, 4);
+      expect(player.playCount, 5);
     },
   );
 
@@ -401,6 +457,53 @@ void main() {
     expect(finishedCalls, 1);
     expect(controller.status, NovelTtsStatus.loading);
   });
+
+  test(
+    'preview keeps the media cursor paused and disposal rejects late prefetch',
+    () async {
+      final player = _FakeAudioPlayer();
+      final pending = Completer<Uint8List>();
+      NovelTtsCancelToken? token;
+      final synth = _ScriptedSynthesizer((request) {
+        if (request.priority == NovelTtsRequestPriority.prefetch) {
+          token = request.cancelToken;
+          return pending.future;
+        }
+        return Future.value(Uint8List.fromList([1]));
+      });
+      final media = <(int, NovelTtsStatus)>[];
+      late final NovelTtsController controller;
+      controller = NovelTtsController(
+        synthesizer: synth,
+        player: player,
+        mediaBridge: NovelTtsMediaBridge(supported: false),
+        chapterTitleResolver: (item) {
+          media.add((item, controller.status));
+          return '章节';
+        },
+      );
+      await controller.start(document: _sampleDocument(), startItemIndex: 1);
+      await controller.preview('试听');
+      player.completeCurrent();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.isPreviewing, isFalse);
+      expect(controller.isPaused, isTrue);
+      expect(controller.currentItemIndex, 1);
+      expect(media, [
+        (1, NovelTtsStatus.loading),
+        (1, NovelTtsStatus.playing),
+        (1, NovelTtsStatus.paused),
+      ]);
+      expect(token?.isCancelled, isFalse);
+      controller.dispose();
+      expect(token?.isCancelled, isTrue);
+      pending.complete(Uint8List.fromList([2]));
+      await Future<void>.delayed(Duration.zero);
+      expect(synth.requestedTexts, ['第一段正文内容。', '第二段正文内容。', '试听']);
+      expect(player.playCount, 2);
+      expect(player.prepareCount, 0);
+    },
+  );
 
   test('preview plays sample text without advancing reading cursor', () async {
     final synth = _FakeSynthesizer();
@@ -687,13 +790,16 @@ void main() {
         ),
       ]);
 
-      Future<int> countRequestsForRate(double rate) async {
+      Future<int> countRequestsForRate(
+        double rate, {
+        NovelTtsSettings settings = const NovelTtsSettings(),
+      }) async {
         final synth = _FakeSynthesizer();
         final controller = NovelTtsController(
           synthesizer: synth,
           player: _FakeAudioPlayer(),
           mediaBridge: NovelTtsMediaBridge(supported: false),
-          settings: NovelTtsSettings(rate: rate),
+          settings: settings.copyWith(rate: rate),
         );
         addTearDown(controller.dispose);
         await controller.start(document: mediumDoc, startItemIndex: 0);
@@ -704,6 +810,19 @@ void main() {
       expect(await countRequestsForRate(0.5), 4); // 当前 1 + 预取 3（324 >= 300）
       expect(await countRequestsForRate(1.0), 5); // 当前 1 + 预取 4（432 >= 400）
       expect(await countRequestsForRate(2.0), 7); // 当前 1 + 预取 6（648 >= 600）
+
+      // 只有开启分角色朗读才按三者的最快语速计算窗口。
+      const voices = NovelTtsSettings(dialogueRateA: 1.5, dialogueRateB: 2);
+      expect(await countRequestsForRate(1, settings: voices), 5);
+      final separate = voices.copyWith(separateDialogueVoices: true);
+      expect(await countRequestsForRate(1, settings: separate), 7);
+      expect(
+        await countRequestsForRate(
+          1,
+          settings: separate.copyWith(dialogueRateB: 1),
+        ),
+        6,
+      );
     },
   );
 

@@ -17,8 +17,10 @@ import 'novel_reader_chapter_divider.dart';
 import 'novel_reader_dialogue.dart';
 import 'novel_reader_document.dart';
 import 'novel_reader_font.dart';
+import 'novel_reader_highlight.dart';
 import 'novel_reader_paginator.dart' show novelPageMetricsFor;
 import 'novel_reader_rich_text.dart';
+import 'novel_reader_text_styles.dart';
 import 'novel_tts_bar.dart';
 import 'novel_visible_text_range.dart';
 
@@ -133,16 +135,10 @@ class NovelReaderViewportState extends State<NovelReaderViewport> {
   NovelReaderLocation? _lastLocation;
   Size? _size;
   TextScaler? _textScaler;
-  NovelDialoguePresentation? _dialogue;
-  TextStyle? _layoutBodyStyle;
-  TextStyle? _layoutTitleStyle;
+  final _textStyles = NovelReaderTextStyles();
 
   TextStyle _bodyStyle(BuildContext context) => novelContentTextStyle(
-    Theme.of(context).textTheme.bodyLarge!.copyWith(
-      color: widget.palette.foreground,
-      fontSize: widget.settings.fontSize,
-      height: widget.settings.lineHeight,
-    ),
+    novelReaderBodyStyle(context, widget.settings, widget.palette.foreground),
     widget.fontFamily,
   );
 
@@ -153,27 +149,13 @@ class NovelReaderViewportState extends State<NovelReaderViewport> {
     widget.fontFamily,
   );
 
-  bool _updateTextStyles() {
-    final body = _bodyStyle(context);
-    final title = _titleStyle(context);
-    final changed =
-        _layoutBodyStyle?.compareTo(body) == RenderComparison.layout ||
-        _layoutTitleStyle?.compareTo(title) == RenderComparison.layout;
-    _layoutBodyStyle = body;
-    _layoutTitleStyle = title;
-    return changed;
-  }
-
-  bool _updateDialogue() {
-    final previous = _dialogue?.layoutKey;
-    _dialogue = resolveNovelDialoguePresentation(
-      widget.settings,
-      dark: MediaQuery.platformBrightnessOf(context) == Brightness.dark,
-      foreground: widget.palette.foreground,
-      background: widget.palette.background,
-    );
-    return previous != _dialogue?.layoutKey;
-  }
+  bool _updateTextStyles() => _textStyles.update(
+    context,
+    settings: widget.settings,
+    palette: widget.palette,
+    body: _bodyStyle(context),
+    title: _titleStyle(context),
+  );
 
   bool _restoring = true;
   int _restoration = 0;
@@ -364,10 +346,8 @@ class NovelReaderViewportState extends State<NovelReaderViewport> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final scaler = MediaQuery.textScalerOf(context);
-    final dialogueLayoutChanged = _updateDialogue();
     final textLayoutChanged = _updateTextStyles();
-    if (_textScaler != null &&
-        (_textScaler != scaler || dialogueLayoutChanged || textLayoutChanged)) {
+    if (_textScaler != null && (_textScaler != scaler || textLayoutChanged)) {
       _scheduleRestore(
         _restoring ? _desired : _lastLocation?.anchor ?? _desired,
       );
@@ -384,7 +364,6 @@ class NovelReaderViewportState extends State<NovelReaderViewport> {
     } else if (oldWidget.onVisibleText == null) {
       _sampleTextAfterLayout();
     }
-    final dialogueLayoutChanged = _updateDialogue();
     final textLayoutChanged = _updateTextStyles();
     if (oldWidget.contentRevision != widget.contentRevision) {
       // 连续阅读在原位追加了下一卷（或拼接了上一卷）：已有内容位置不变，
@@ -406,7 +385,6 @@ class NovelReaderViewportState extends State<NovelReaderViewport> {
         oldWidget.settings.paragraphSpacing !=
             widget.settings.paragraphSpacing ||
         oldWidget.settings.contentWidth != widget.settings.contentWidth ||
-        dialogueLayoutChanged ||
         textLayoutChanged) {
       _scheduleRestore(
         _restoring ? _desired : _lastLocation?.anchor ?? _desired,
@@ -781,24 +759,12 @@ class NovelReaderViewportState extends State<NovelReaderViewport> {
     final entry = paragraph.entry;
     final l10n = AppLocalizations.of(context)!;
     final style = _bodyStyle(context);
-    final highlighted =
-        widget.highlight != null &&
-        widget.highlight!.entryIndex == entry.entryIndex &&
-        widget.highlight!.paragraphIndex == paragraph.paragraphIndex &&
-        (widget.highlight!.volumeId.isEmpty ||
-            widget.highlight!.volumeId ==
-                widget.document.volumeIdForItem(index));
-    final ttsHighlighted =
-        widget.ttsHighlight != null &&
-        widget.ttsHighlight!.entryIndex == entry.entryIndex &&
-        widget.ttsHighlight!.paragraphIndex == paragraph.paragraphIndex &&
-        (widget.ttsHighlight!.volumeId.isEmpty ||
-            widget.ttsHighlight!.volumeId ==
-                widget.document.volumeIdForItem(index));
+    final highlighted = paragraph.matchesHighlight(widget.highlight);
+    final ttsHighlighted = paragraph.matchesHighlight(widget.ttsHighlight);
     final bodyText = entry.paragraphs.isEmpty
         ? l10n.novelReaderEmptyChapter
         : (paragraph.text.isEmpty ? ' ' : paragraph.text);
-    final styled = novelParagraphDialogue(paragraph, _dialogue);
+    final styled = novelParagraphDialogue(paragraph, _textStyles.dialogue);
     Widget body = paragraph.hasImage
         ? LayoutBuilder(
             builder: (context, constraints) => NovelInlineImage(
@@ -816,7 +782,7 @@ class NovelReaderViewportState extends State<NovelReaderViewport> {
             text: styled?.text ?? bodyText,
             style: style,
             dialogue: styled,
-            presentation: _dialogue,
+            presentation: _textStyles.dialogue,
             onLink: widget.onLink == null
                 ? null
                 : (target) {
@@ -830,7 +796,7 @@ class NovelReaderViewportState extends State<NovelReaderViewport> {
         : NovelDialogueText(
             paragraph: styled,
             baseStyle: style,
-            dialogue: _dialogue,
+            dialogue: _textStyles.dialogue,
           );
     if (widget.onVisibleText != null && paragraph.text.isNotEmpty) {
       body = NovelTextRangeProbe(
