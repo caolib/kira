@@ -114,7 +114,7 @@ const _credentialPrefix = SecureCredentialStore.preferencePrefix;
 
 Future<void> _prepareCredentialPage(
   WidgetTester tester, {
-  Object primaryToken = 'primary-session-token',
+  Object primaryToken = '10015',
 }) async {
   await _setUpPaths(tester);
   addTearDown(_tearDownPaths);
@@ -122,10 +122,7 @@ Future<void> _prepareCredentialPage(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  const copy = CopyAccountSession(
-    token: 'copy-session-token',
-    userId: 'copy-id',
-  );
+  const copy = CopyAccountSession(token: '10009', userId: 'copy-id');
   final copyRecord = jsonEncode({
     'migrationHandled': true,
     'accounts': [copy.toJson()],
@@ -134,7 +131,7 @@ Future<void> _prepareCredentialPage(
   final rollbackKey = base64Encode(List<int>.filled(32, 7));
   await tester.runAsync(() async {
     SharedPreferences.setMockInitialValues({
-      'user_token': 'stale-primary-token',
+      'user_token': '10185',
       '${_credentialPrefix}user_token': primaryToken,
       'user_id': 'primary-id',
       'login_source': 'copy',
@@ -144,8 +141,8 @@ Future<void> _prepareCredentialPage(
       '${_credentialPrefix}credentials_migrated_to_secure': 'true',
       'backup_rollback_key_v1': rollbackKey,
       '${_credentialPrefix}backup_rollback_key_v1': rollbackKey,
-      'backup_webdav_credentials_v1': 'legacy-dav-secret',
-      '${_credentialPrefix}backup_webdav_credentials_v1': 'dav-secret',
+      'backup_webdav_credentials_v1': '10117',
+      '${_credentialPrefix}backup_webdav_credentials_v1': '10073',
       'backup_password_v1': 'legacy-backup-password',
       '${_credentialPrefix}backup_password_v1': 'backup-password',
       'banner_visible': false,
@@ -318,12 +315,9 @@ void main() {
       SharedPreferences.resetStatic();
       SecureCredentialStore.resetInstance();
       await UserManager().init();
-      expect(UserManager().token, 'primary-session-token');
-      expect(UserManager().copyToken, 'copy-session-token');
-      expect(
-        await SecureCredentialStore().readWebDavCredentials(),
-        'dav-secret',
-      );
+      expect(UserManager().token, '10015');
+      expect(UserManager().copyToken, '10009');
+      expect(await SecureCredentialStore().readWebDavCredentials(), '10073');
       expect(
         await SecureCredentialStore().readBackupPassword(),
         'backup-password',
@@ -337,9 +331,7 @@ void main() {
 
   for (final wrapped in [false, true]) {
     testWidgets('正式凭据默认脱敏，显隐状态同时控制详情与复制，列表=$wrapped', (tester) async {
-      final token = wrapped
-          ? 'VGhpcyBpcyB0aGUgcHJlZml4IGZvciBhIGxpc3Qu-secret'
-          : 'primary-session-token';
+      final token = wrapped ? '10039' : '10015';
       await _prepareCredentialPage(
         tester,
         primaryToken: wrapped ? [token] : token,
@@ -449,6 +441,60 @@ void main() {
     expect(coverCard, greaterThan(illustrationCard));
     expect(novelHeader, greaterThan(coverCard));
     expect(novelCard, greaterThan(novelHeader));
+  });
+
+  testWidgets('文件与字体卡片保留各自操作，多选时显示大小且空卡不可选', (tester) async {
+    await _setUpPaths(tester);
+    addTearDown(_tearDownPaths);
+    await tester.binding.setSurfaceSize(const Size(900, 1100));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues({});
+    final novelDir = Directory(
+      '${_supportDir.path}/${FileNovelCacheStore.directoryName}',
+    )..createSync();
+    File('${novelDir.path}/volume.json').writeAsStringSync('{}');
+    final fonts = Directory('${_supportDir.path}/fonts')..createSync();
+    File('${fonts.path}/Sample.ttf').writeAsBytesSync(List.filled(1536, 0));
+    await _pumpPage(tester);
+
+    final file = find.widgetWithText(ListTile, '轻小说正文缓存');
+    final font = find.widgetWithText(ExpansionTile, '下载字体');
+    expect(
+      find.descendant(of: file, matching: find.text('清空')),
+      findsOneWidget,
+    );
+    await tester.tap(font);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'Sample'), findsOneWidget);
+    expect(find.text('1.5 KB'), findsOneWidget);
+    expect(
+      find.descendant(of: font, matching: find.text('删除')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byTooltip('多选卡片'));
+    await tester.pumpAndSettle();
+    expect(font, findsNothing);
+    expect(find.text('清空'), findsNothing);
+    expect(find.text('1 个文件 · 2 B'), findsOneWidget);
+    expect(find.text('1 个文件 · 1.5 KB'), findsOneWidget);
+    Finder checkbox(String label) => find.descendant(
+      of: find.widgetWithText(ListTile, label),
+      matching: find.byType(Checkbox),
+    );
+    final empty = tester.widget<ListTile>(
+      find.widgetWithText(ListTile, '漫画阅读器'),
+    );
+    expect(empty.enabled, isFalse);
+    expect(empty.onTap, isNull);
+    expect(tester.widget<Checkbox>(checkbox('漫画阅读器')).onChanged, isNull);
+    await tester.tap(file);
+    await tester.pumpAndSettle();
+    await tester.tap(checkbox('下载字体'));
+    await tester.pumpAndSettle();
+    expect(find.text('已选 2 个卡片'), findsOneWidget);
+    expect(tester.widget<Checkbox>(checkbox('轻小说正文缓存')).value, isTrue);
+    expect(tester.widget<Checkbox>(checkbox('下载字体')).value, isTrue);
   });
 
   testWidgets('轻小说书签归入轻小说阅读记录，而不是其他数据', (tester) async {

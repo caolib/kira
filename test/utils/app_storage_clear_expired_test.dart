@@ -37,7 +37,7 @@ void main() {
 
   test('clearExpired ignores non-cache preference keys', () async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('user_token', 'token-1');
+    await prefs.setString('user_token', '20096');
     // 构造一个键名不带 cache_ 前缀、但内容里含过期戳的偏好项。
     await prefs.setString(
       'looks_like_cache',
@@ -47,7 +47,7 @@ void main() {
     final removed = await AppStorage.cache.clearExpired();
 
     expect(removed, 0);
-    expect(prefs.getString('user_token'), 'token-1');
+    expect(prefs.getString('user_token'), '20096');
     expect(prefs.getString('looks_like_cache'), isNotNull);
   });
 

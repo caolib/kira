@@ -11,6 +11,7 @@ import 'package:kira/utils/remote_notice_service.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/notice_card.dart';
 import 'package:kira/widgets/settings_section.dart';
+import 'package:kira/widgets/timeline_item.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test_helpers.dart';
@@ -473,6 +474,110 @@ void main() {
       find.byKey(const ValueKey('notice-unread-dot-expired-unread-notice')),
       findsNothing,
     );
+  });
+
+  testWidgets('有效与过期时间线分开排序和连线，全部已读只标记有效项', (tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final now = DateTime.now();
+    RemoteNotice item(
+      String id,
+      int days, {
+      bool pinned = false,
+      bool expired = false,
+    }) => RemoteNotice(
+      id: id,
+      title: id,
+      content: '$id 正文',
+      publishedAt: now.subtract(Duration(days: days)),
+      pinned: pinned,
+      expiresAt: expired ? now.subtract(const Duration(hours: 1)) : null,
+    );
+    final service = _FakeNoticeService(
+      notices: [
+        item('较早过期置顶', 4, pinned: true, expired: true),
+        item('最新', 0),
+        item('较新过期', 3, expired: true),
+        item('有效置顶', 2, pinned: true),
+      ],
+    );
+    await tester.pumpWidget(
+      wrapWithApp(NoticeCenterPage(service: service), wrapInScaffold: false),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('过期通知'));
+    await tester.pump();
+
+    double top(String title) => tester.getTopLeft(find.text(title)).dy;
+    expect(top('有效置顶'), lessThan(top('最新')));
+    expect(top('较新过期'), lessThan(top('较早过期置顶')));
+    expect(find.text('已过期'), findsNWidgets(2));
+    final rows = tester.widgetList<TimelineItem>(find.byType(TimelineItem));
+    expect(rows.map((row) => (row.first, row.last)), [
+      (true, false),
+      (false, true),
+      (true, false),
+      (false, true),
+    ]);
+    await tester.tap(find.byTooltip('全部已读'));
+    await tester.pump();
+    expect(service.markedNoticeIds, ['最新', '有效置顶']);
+    expect(find.text('较新过期 正文', findRichText: true), findsNothing);
+    await tester.tap(find.text('较新过期'));
+    await tester.pump();
+    expect(service.markedNoticeIds, ['最新', '有效置顶', '较新过期']);
+    expect(find.text('较新过期 正文', findRichText: true), findsOneWidget);
+    expect(RemoteNoticeService.unreadActiveCount.value, 0);
+  });
+
+  testWidgets('正文链接不吞末尾标点，内容不变复用手势，更新后替换', (tester) async {
+    final now = DateTime.now();
+    RemoteNotice item(String data) => RemoteNotice(
+      id: 'links',
+      title: '链接通知',
+      content: data,
+      publishedAt: now,
+      url: 'https://example.org/details',
+    );
+    List<TextSpan> links(String data) {
+      final body = find.text(data, findRichText: true);
+      final span = tester.widget<RichText>(body).text;
+      if (span is! TextSpan) fail('通知正文应使用 TextSpan');
+      return span.children!
+          .whereType<TextSpan>()
+          .where((s) => s.recognizer != null)
+          .toList();
+    }
+
+    const initial = '详情 https://example.org/a）。 或 http://example.org/b!';
+    const updated = '新地址 https://example.org/new';
+    final service = _FakeNoticeService(notices: [item(initial)]);
+    await tester.pumpWidget(
+      wrapWithApp(NoticeCenterPage(service: service), wrapInScaffold: false),
+    );
+    await tester.pumpAndSettle();
+    final original = links(initial);
+    expect(original.map((s) => s.text), [
+      'https://example.org/a',
+      'http://example.org/b',
+    ]);
+    expect(find.text('打开链接'), findsOneWidget);
+    await tester.tap(find.text('链接通知'));
+    await tester.pump();
+    expect(links(initial).first.recognizer, same(original.first.recognizer));
+
+    service.notices[0] = item(updated);
+    await tester.tap(find.byTooltip('刷新通知'));
+    await tester.pumpAndSettle();
+    final current = links(updated).single;
+    expect(current.text, 'https://example.org/new');
+    expect(current.recognizer, isNot(same(original.first.recognizer)));
+    expect(
+      find.byKey(const ValueKey('notice-unread-dot-links')),
+      findsOneWidget,
+    );
+    expect(service.markSeenCalls, 1);
   });
 
   testWidgets('opening and both refresh actions always request notices', (

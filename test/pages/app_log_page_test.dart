@@ -190,8 +190,42 @@ void main() {
     expect(find.textContaining('beta-failure'), findsNothing);
   });
 
+  testWidgets('等级与详情搜索取交集，清空搜索保留等级且不重读日志', (tester) async {
+    final logger = await pumpPage(
+      tester,
+      entries: [
+        AppLogEntry(
+          timestamp: DateTime(2026, 1, 2, 3, 4, 5),
+          level: AppLogLevel.warning,
+          source: 'Reader',
+          message: 'first',
+          context: const {'chapterId': 'Volume42'},
+          stackTrace: 'loadPage()',
+        ),
+        _entry(AppLogLevel.warning, 'second'),
+        _entry(AppLogLevel.error, 'Volume42'),
+      ],
+    );
+    await tester.tap(find.byType(SelectTile<AppLogLevel?>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('警告').last);
+    await tester.pumpAndSettle();
+    for (final query in ['reader', 'CHAPTERID', '  vOLume42 ', 'loadpage']) {
+      await tester.enterText(find.byType(TextField), query);
+      await tester.pumpAndSettle();
+      expect(find.text('first'), findsOneWidget, reason: query);
+      expect(find.text('second'), findsNothing, reason: query);
+      expect(find.text('Volume42'), findsNothing, reason: query);
+    }
+    await tester.tap(find.byTooltip('清空'));
+    await tester.pumpAndSettle();
+    expect(find.text('second'), findsOneWidget);
+    expect(find.text('Volume42'), findsNothing);
+    expect(logger.readCalls, 1);
+  });
+
   testWidgets('expanding an entry drops the title line clamp', (tester) async {
-    final longMessage = 'long-message-${'x' * 400}';
+    final longMessage = 'long-message-${'10164' * 400}';
     await pumpPage(tester, entries: [_entry(AppLogLevel.error, longMessage)]);
 
     Text titleWidget() =>

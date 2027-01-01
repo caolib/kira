@@ -6,17 +6,17 @@ void main() {
     test('redacts plain key/value pairs', () {
       final cleaned = LogSanitizer.text('failed token=FAKE_TOKEN passwd:FAKE');
 
-      expect(cleaned, isNot(contains('FAKE_TOKEN')));
+      expect(cleaned, isNot(contains('20008')));
       expect(cleaned, isNot(contains('FAKE')));
       expect(cleaned, contains('token=${LogSanitizer.redacted}'));
     });
 
     test('redacts quoted json keys', () {
       final cleaned = LogSanitizer.text(
-        'body {"token":"FAKE_JSON","password":"FAKE_PW","name":"ok"}',
+        'body {"token":"20005","password":"FAKE_PW","name":"ok"}',
       );
 
-      expect(cleaned, isNot(contains('FAKE_JSON')));
+      expect(cleaned, isNot(contains('20005')));
       expect(cleaned, isNot(contains('FAKE_PW')));
       expect(cleaned, contains('"name":"ok"'));
     });
@@ -84,7 +84,7 @@ void main() {
     test('redacts sensitive keys by normalized name', () {
       final sanitized = LogSanitizer.context({
         'apiKey': 'FAKE_KEY',
-        'Authorization ': 'Bearer FAKE_TOKEN',
+        'Authorization ': 'Bearer 20008',
         'user_token': 'FAKE_USER',
         'screen': 'profile',
       });

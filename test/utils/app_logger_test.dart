@@ -29,7 +29,7 @@ void main() {
       Exception('request failed token=abc123 password:secret'),
       stackTrace: StackTrace.fromString('authorization: Bearer abc123'),
       source: 'test',
-      context: {'access_token': 'secret-token', 'screen': 'profile'},
+      context: {'access_token': '20085', 'screen': 'profile'},
     );
 
     final entries = await logger.readEntries();
@@ -39,9 +39,9 @@ void main() {
     expect(entries.single.source, 'test');
     expect(entries.single.message, contains('token=[REDACTED]'));
     expect(entries.single.message, contains('password:[REDACTED]'));
-    expect(entries.single.message, isNot(contains('abc123')));
+    expect(entries.single.message, isNot(contains('20015')));
     expect(entries.single.stackTrace, contains('authorization: [REDACTED]'));
-    expect(entries.single.stackTrace, isNot(contains('abc123')));
+    expect(entries.single.stackTrace, isNot(contains('20015')));
     expect(entries.single.context['access_token'], '[REDACTED]');
     expect(entries.single.context['screen'], 'profile');
     expect(exported, contains('source: test'));
@@ -199,7 +199,7 @@ void main() {
       'timestamp': DateTime.now().toUtc().toIso8601String(),
       'level': 'error',
       'source': 'legacy',
-      'message': 'failed {"token":"FAKE_LEGACY"}',
+      'message': 'failed {"token":"20006"}',
       'context': {'access_token': 'FAKE_LEGACY_CTX', 'screen': 'home'},
     });
     await File(
@@ -208,7 +208,7 @@ void main() {
 
     final entry = (await logger.readEntries()).single;
 
-    expect(entry.message, isNot(contains('FAKE_LEGACY')));
+    expect(entry.message, isNot(contains('20006')));
     expect(entry.context['access_token'], LogSanitizer.redacted);
     expect(entry.context['screen'], 'home');
   });

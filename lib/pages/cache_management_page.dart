@@ -344,7 +344,6 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
                           section: section,
                           selectionMode: _selectionMode,
                           selected: _selectedSectionIds.contains(section.id),
-                          sizeLabel: _formatBytes(section.sizeBytes),
                           onToggleSelected: () =>
                               _toggleImageSectionSelected(section),
                           onClear: () => _deleteImageCacheSection(section),
@@ -374,7 +373,6 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
                         selected: _selectedSectionIds.contains(
                           novelTextSection.id,
                         ),
-                        sizeLabel: _formatBytes(novelTextSection.sizeBytes),
                         onToggleSelected: () =>
                             _toggleNovelTextSectionSelected(novelTextSection),
                         onClear: () =>
@@ -398,11 +396,10 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
                     padding: const EdgeInsets.only(bottom: 12),
                     child: SettingAnchor(
                       id: 'cache.cacheFontLabel',
-                      child: _FontCacheSectionCard(
+                      child: _FileCacheSectionCard.fonts(
                         section: fontSection,
                         selectionMode: _selectionMode,
                         selected: _selectedSectionIds.contains(fontSection.id),
-                        sizeLabel: _formatBytes(fontSection.sizeBytes),
                         onToggleSelected: () =>
                             _toggleFontSectionSelected(fontSection),
                         onClear: () => _deleteFontSection(fontSection),
