@@ -2993,6 +2993,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get timelineIntervalAxis => '更新间隔（天）';
 
   @override
+  String get timelineMinPages => '每话最少页数';
+
+  @override
+  String get timelineMinPagesHint => '仅影响所有漫画的柱状图。设为 1 不过滤。';
+
+  @override
+  String get timelineNotEnoughDays => '符合条件的更新日不足两天';
+
+  @override
   String get timelineUntilNow => '至今';
 
   @override
@@ -8041,6 +8050,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get timelineIntervalAxis => '更新間隔（天）';
+
+  @override
+  String get timelineMinPages => '每話最少頁數';
+
+  @override
+  String get timelineMinPagesHint => '僅影響所有漫畫的長條圖。設為 1 不篩選。';
+
+  @override
+  String get timelineNotEnoughDays => '符合條件的更新日不足兩天';
 
   @override
   String get timelineUntilNow => '至今';

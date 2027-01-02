@@ -339,6 +339,50 @@ void main() {
       },
     );
 
+    test('更新时间线门槛默认 4 页，只持久化正整数，重建实例保留选择', () async {
+      const key = 'reader_timeline_min_pages';
+      final prefs = await SharedPreferences.getInstance();
+      expect(settings.timelineMinPages, 4);
+      await expectLater(settings.setTimelineMinPages(0), throwsRangeError);
+      expect(prefs.containsKey(key), isFalse);
+      await settings.setTimelineMinPages(8);
+      expect(prefs.getInt(key), 8);
+      ReaderSettings.resetForTest();
+      final fresh = ReaderSettings();
+      await fresh.initFromPrefs(await SharedPreferences.getInstance());
+      expect(fresh.timelineMinPages, 8);
+      await prefs.setInt(key, -1);
+      await fresh.initFromPrefs(prefs);
+      expect(fresh.timelineMinPages, 4);
+      await prefs.setString(key, 'bad');
+      await fresh.initFromPrefs(prefs);
+      expect(fresh.timelineMinPages, 4);
+    });
+
+    test('更新时间线门槛写入失败回滚，重试成功只通知一次', () async {
+      const key = 'reader_timeline_min_pages';
+      final backend = _FailingPreferences();
+      SharedPreferencesStorePlatform.instance = backend;
+      SharedPreferences.resetStatic();
+      final prefs = await SharedPreferences.getInstance();
+      await settings.initFromPrefs(prefs);
+      await settings.setTimelineMinPages(6);
+      var notifications = 0;
+      void listener() => notifications++;
+      settings.addListener(listener);
+      addTearDown(() => settings.removeListener(listener));
+      backend.failWrite = true;
+      await expectLater(settings.setTimelineMinPages(1), throwsStateError);
+      expect(notifications, 0);
+      expect(settings.timelineMinPages, 6);
+      expect(prefs.getInt(key), 6);
+      backend.failWrite = false;
+      await settings.setTimelineMinPages(1);
+      await settings.setTimelineMinPages(1);
+      expect(settings.timelineMinPages, 1);
+      expect(notifications, 1);
+    });
+
     test('novel auto locate is independent of comic auto locate', () async {
       await settings.setNovelAutoLocateLastReadChapter(true);
       expect(settings.autoLocateLastReadChapter, isFalse);

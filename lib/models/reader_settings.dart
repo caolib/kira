@@ -83,6 +83,8 @@ class ReaderSettings extends ReaderStatusStore {
   static const _keyContinuousReading = 'reader_continuous_reading';
   static const _keyAutoLocateLastReadChapter =
       'reader_auto_locate_last_read_chapter';
+  static const _keyTimelineMinPages = 'reader_timeline_min_pages';
+  static const defaultTimelineMinPages = 4;
   static const _keyNovelDetailListLayout = 'reader_novel_detail_list_layout';
   static const _keyNovelAutoLocateLastReadChapter =
       'reader_novel_auto_locate_last_read_chapter';
@@ -172,6 +174,7 @@ class ReaderSettings extends ReaderStatusStore {
   double _autoScrollDistance = 0.8;
   bool _continuousReading = true;
   bool _autoLocateLastReadChapter = false;
+  int _timelineMinPages = defaultTimelineMinPages;
   bool _novelDetailListLayout = true;
   bool _novelAutoLocateLastReadChapter = false;
   bool _viewerAutoRotateLandscape = false;
@@ -249,6 +252,7 @@ class ReaderSettings extends ReaderStatusStore {
   double get autoScrollDistance => _autoScrollDistance;
   bool get continuousReading => _continuousReading;
   bool get autoLocateLastReadChapter => _autoLocateLastReadChapter;
+  int get timelineMinPages => _timelineMinPages;
   bool get novelDetailListLayout => _novelDetailListLayout;
   bool get novelAutoLocateLastReadChapter => _novelAutoLocateLastReadChapter;
   bool get viewerAutoRotateLandscape => _viewerAutoRotateLandscape;
@@ -374,6 +378,10 @@ class ReaderSettings extends ReaderStatusStore {
     _continuousReading = prefs.getBool(_keyContinuousReading) ?? true;
     _autoLocateLastReadChapter =
         prefs.getBool(_keyAutoLocateLastReadChapter) ?? false;
+    final minPages = prefs.get(_keyTimelineMinPages);
+    _timelineMinPages = minPages is int && minPages > 0
+        ? minPages
+        : defaultTimelineMinPages;
     _novelDetailListLayout = prefs.getBool(_keyNovelDetailListLayout) ?? true;
     _novelAutoLocateLastReadChapter =
         prefs.getBool(_keyNovelAutoLocateLastReadChapter) ?? false;
@@ -634,6 +642,16 @@ class ReaderSettings extends ReaderStatusStore {
         shouldWrite: () => _autoLocateLastReadChapter != value,
         onSaved: () => _autoLocateLastReadChapter = value,
       );
+
+  Future<void> setTimelineMinPages(int value) async {
+    if (value < 1) throw RangeError.range(value, 1, null, 'value');
+    await _writeCheckedPreference(
+      _keyTimelineMinPages,
+      value,
+      shouldWrite: () => _timelineMinPages != value,
+      onSaved: () => _timelineMinPages = value,
+    );
+  }
 
   Future<void> setNovelDetailListLayout(bool value) => _writeCheckedPreference(
     _keyNovelDetailListLayout,

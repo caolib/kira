@@ -30,8 +30,9 @@ class UpdateDay {
   final int? intervalDays;
   final List<Chapter> chapters;
 
-  UpdateDay._(this.date, this.intervalDays, List<Chapter> chapters)
-    : chapters = List.unmodifiable(chapters);
+  UpdateDay._(this.date, DateTime? previous, Iterable<Chapter> chapters)
+    : intervalDays = previous == null ? null : date.difference(previous).inDays,
+      chapters = List.unmodifiable(chapters);
 
   String get key => date.toIso8601String().substring(0, 10);
 }
@@ -95,11 +96,7 @@ class UpdateTimeline {
     return UpdateTimeline._(
       List.unmodifiable([
         for (final (i, date) in dates.indexed)
-          UpdateDay._(
-            date,
-            i == 0 ? null : date.difference(dates[i - 1]).inDays,
-            groups[date]!,
-          ),
+          UpdateDay._(date, i == 0 ? null : dates[i - 1], groups[date]!),
       ]),
       List.unmodifiable(unknown),
       dates.isNotEmpty && unique[latestChapterId?.trim()]?.$2 == dates.last,
@@ -107,6 +104,32 @@ class UpdateTimeline {
       isFinished,
       unique.values.firstOrNull?.$1,
       unique.values.lastOrNull?.$1,
+    );
+  }
+
+  /// 仅重算图表的相邻更新日，摘要与下方时间线仍用原始目录。
+  ({List<UpdateDay> days, int? elapsedDays}) intervalChart({
+    required int minPages,
+    required DateTime today,
+  }) {
+    final filtered = <UpdateDay>[];
+    for (final day in days) {
+      // 目录未提供页数时 size 为 0，不能据此断定是短篇。
+      final visible = UpdateDay._(
+        day.date,
+        filtered.lastOrNull?.date,
+        day.chapters.where((c) => c.size <= 0 || c.size >= minPages),
+      );
+      if (visible.chapters.isNotEmpty) filtered.add(visible);
+    }
+
+    // 仍由原目录判定是否覆盖最新话，再把「至今」起点移到最近达标日。
+    final elapsed = daysSinceLatest(today);
+    return (
+      days: List<UpdateDay>.unmodifiable(filtered),
+      elapsedDays: elapsed == null || filtered.length < 2
+          ? null
+          : elapsed + days.last.date.difference(filtered.last.date).inDays,
     );
   }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -5,14 +6,19 @@ import 'package:flutter/services.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import '../l10n/app_localizations.dart';
+import '../models/reader_settings.dart';
 import '../models/update_timeline.dart';
+import '../theme/app_glyph.dart';
+import '../theme/app_icon_sizes.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import '../utils/app_logger.dart';
 import 'app_sheet.dart';
 import 'timeline_item.dart';
 
 part 'update_timeline_sheet_parts/interval_chart.dart';
+part 'update_timeline_sheet_parts/min_pages_dialog.dart';
 
 /// 只读当前分组、当前页的原始目录快照。
 Future<void> showUpdateTimelineSheet(
@@ -20,12 +26,19 @@ Future<void> showUpdateTimelineSheet(
   required UpdateTimeline timeline,
 }) {
   final l10n = AppLocalizations.of(context)!;
+  final settings = ReaderSettings();
   return showAppSheet<void>(
     context,
     title: timeline.days.isEmpty
         ? l10n.timelineUnavailable
         : l10n.timelineTitle,
-    child: _TimelineBody(timeline: timeline),
+    child: ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) => _TimelineBody(
+        timeline: timeline,
+        minPages: settings.timelineMinPages,
+      ),
+    ),
   );
 }
 
@@ -59,7 +72,7 @@ class _SummaryMetrics extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: cs.surfaceContainer,
-        borderRadius: AppRadius.mdR,
+        borderRadius: AppRadius.resolve(context, AppRadius.mdR),
       ),
       child: Row(
         children: [
@@ -135,9 +148,10 @@ class _Metric extends StatelessWidget {
 }
 
 class _TimelineBody extends StatefulWidget {
-  const _TimelineBody({required this.timeline});
+  const _TimelineBody({required this.timeline, required this.minPages});
 
   final UpdateTimeline timeline;
+  final int minPages;
 
   @override
   State<_TimelineBody> createState() => _TimelineBodyState();
@@ -148,12 +162,40 @@ class _TimelineBodyState extends State<_TimelineBody> {
   static final _numberedChapter = RegExp(r'^第\s*\d+(?:\.\d+)?\s*[话話回章]');
   final _items = ItemScrollController();
   final _today = DateTime.now();
-  late UpdateDay? _selected = widget.timeline.days.lastOrNull;
+  late ({List<UpdateDay> days, int? elapsedDays}) _chart;
+  UpdateDay? _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshChart();
+  }
+
+  @override
+  void didUpdateWidget(_TimelineBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.minPages != widget.minPages) _refreshChart();
+  }
+
+  void _refreshChart() {
+    _chart = widget.timeline.intervalChart(
+      minPages: widget.minPages,
+      today: _today,
+    );
+    // 首日只是基准；选中的柱子消失时才回到最近的有效更新。
+    _selected = _chart.days.length < 2
+        ? widget.timeline.days.lastOrNull
+        : _chart.days
+                  .skip(1)
+                  .where((day) => day.date == _selected?.date)
+                  .firstOrNull ??
+              _chart.days.last;
+  }
 
   void _select(UpdateDay day, bool pinned) {
     setState(() => _selected = day);
     final days = widget.timeline.days;
-    final index = days.length - 1 - days.indexOf(day);
+    final index = days.length - 1 - days.indexWhere((d) => d.date == day.date);
     _items.jumpTo(index: pinned ? index : index + 1);
   }
 
@@ -257,15 +299,38 @@ class _TimelineBodyState extends State<_TimelineBody> {
             Text(_estimateLabel(l10n, estimate), style: meta),
           ],
           if (average != null) ...[
-            const SizedBox(height: AppSpacing.lg),
-            Text(l10n.timelineIntervalAxis, style: meta),
-            const SizedBox(height: AppSpacing.xs),
-            _IntervalChart(
-              days: days,
-              selected: _selected!,
-              elapsedDays: elapsed,
-              onSelected: (day) => _select(day, pinned),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(l10n.timelineIntervalAxis, style: meta),
+                Tooltip(
+                  message: l10n.timelineMinPages,
+                  child: TextButton.icon(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => const _MinPagesDialog(),
+                    ),
+                    icon: const Icon(AppGlyph.filter, size: AppIconSize.sm),
+                    label: Text('≥ ${l10n.pageCountLabel(widget.minPages)}'),
+                  ),
+                ),
+              ],
             ),
+            if (_chart.days.length > 1)
+              _IntervalChart(
+                key: ValueKey(widget.minPages),
+                days: _chart.days,
+                selected: _selected!,
+                elapsedDays: _chart.elapsedDays,
+                onSelected: (day) => _select(day, pinned),
+              )
+            else
+              Text(
+                l10n.timelineNotEnoughDays,
+                style: meta,
+                textAlign: TextAlign.center,
+              ),
           ],
           if (timeline.totalChapters > 1) ...[
             const SizedBox(height: AppSpacing.sm),
@@ -325,7 +390,7 @@ class _TimelineBodyState extends State<_TimelineBody> {
     final cs = theme.colorScheme;
     final tt = theme.textTheme;
     final chapters = day?.chapters ?? widget.timeline.unknown;
-    final selected = day != null && day == _selected;
+    final selected = day != null && day.date == _selected?.date;
     final date = day == null ? l10n.timelineUnknown : _dateLabel(day);
     final label = [
       if (chapters.length > 1) l10n.timelineChapters(chapters.length),

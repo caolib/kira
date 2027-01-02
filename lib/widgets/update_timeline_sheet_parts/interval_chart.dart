@@ -3,6 +3,7 @@ part of '../update_timeline_sheet.dart';
 /// 首日只是基准，不画 0 天柱。滚动原点在最右，时间仍从左到右。
 class _IntervalChart extends StatefulWidget {
   const _IntervalChart({
+    super.key,
     required this.days,
     required this.selected,
     required this.elapsedDays,
@@ -180,7 +181,7 @@ class _IntervalChartState extends State<_IntervalChart> {
         child: InkWell(
           // 整张图只占一个 Tab 停靠点，左右方向键逐柱选择。
           canRequestFocus: false,
-          borderRadius: AppRadius.smR,
+          borderRadius: AppRadius.resolve(context, AppRadius.smR),
           onTap: select,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.end,

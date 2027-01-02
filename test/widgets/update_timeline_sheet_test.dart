@@ -3,14 +3,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/models/chapter.dart';
+import 'package:kira/models/reader_settings.dart';
 import 'package:kira/models/update_timeline.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/update_timeline_sheet.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test_helpers.dart';
 
-Chapter _chapter(String id, String? date, {String? name}) =>
-    Chapter(uuid: id, name: name ?? '第 $id 话', index: 0, datetimeCreated: date);
+Chapter _chapter(String id, String? date, {String? name, int size = 0}) =>
+    Chapter(
+      uuid: id,
+      name: name ?? '第 $id 话',
+      index: 0,
+      size: size,
+      datetimeCreated: date,
+    );
 
 UpdateTimeline _sample({String? latest}) => UpdateTimeline.chapters([
   _chapter('01', '2022-04-27'),
@@ -73,7 +81,11 @@ Finder _record(String key) => find.byKey(ValueKey('timeline-day-$key'));
 Finder _node(String key) => find.byKey(ValueKey('timeline-node-$key'));
 
 void main() {
-  setUp(setupSecureCredentialStoreForTest);
+  setUp(() async {
+    setupSecureCredentialStoreForTest();
+    SharedPreferences.setMockInitialValues({});
+    await ReaderSettings().initFromPrefs(await SharedPreferences.getInstance());
+  });
   tearDown(teardownSecureCredentialStoreForTest);
 
   testWidgets('首屏直接对比 7、7、14、14 天；点柱原位显示当日全部章节', (tester) async {
@@ -155,6 +167,99 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
     await tester.pumpAndSettle();
     expect(find.byType(AppSheet), findsNothing);
+  });
+
+  testWidgets('默认过滤短篇，点柱仍选中原时间线且保留同日短篇和原间隔', (tester) async {
+    final timeline = UpdateTimeline.chapters([
+      _chapter('1', '2024-01-01', size: 4),
+      _chapter('2', '2024-01-04', size: 1),
+      _chapter('3', '2024-01-08', size: 2),
+      _chapter('4', '2024-01-08', size: 10),
+      _chapter('5', '2024-01-12'),
+      _chapter('6', '2024-01-16', size: 3),
+    ], latestChapterId: '6');
+    await _open(tester, timeline);
+    expect(find.text('≥ 4 页'), findsOneWidget);
+    expect(find.text('3 天/话'), findsOneWidget);
+    expect(_bar('2024-01-04'), findsNothing);
+    expect(_bar('2024-01-16'), findsNothing);
+    expect(_record('2024-01-16'), findsOneWidget);
+    expect(
+      tester.widget<Semantics>(_bar('2024-01-12')).properties.selected,
+      isTrue,
+    );
+    final elapsed = timeline.daysSinceLatest(DateTime.now())!;
+    expect(find.text('已 $elapsed 天未更新'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: _bar('elapsed'),
+        matching: find.text('${elapsed + 4}'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel('2024-01-08 · 间隔 7 天'), findsOneWidget);
+    await tester.tap(_bar('2024-01-08'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Semantics>(_record('2024-01-08')).properties.selected,
+      isTrue,
+    );
+    expect(find.text('2 话 · 间隔 4 天'), findsOneWidget);
+    expect(find.text('第 3 话').hitTestable(), findsOneWidget);
+    expect(find.text('第 4 话').hitTestable(), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Semantics>(_record('2024-01-12')).properties.selected,
+      isTrue,
+    );
+  });
+
+  testWidgets('调高门槛后仍能修改，设为 1 恢复全部柱子且跨漫画生效', (tester) async {
+    final timeline = UpdateTimeline.chapters([
+      _chapter('1', '2024-01-01', size: 4),
+      _chapter('2', '2024-01-02', size: 2),
+      _chapter('3', '2024-01-08', size: 6),
+    ]);
+    await _open(tester, timeline);
+    expect(_bar('2024-01-02'), findsNothing);
+    await tester.tap(find.text('≥ 4 页'));
+    await tester.pumpAndSettle();
+    expect(find.text('每话最少页数'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '0');
+    await tester.pumpAndSettle();
+    expect(find.text('请输入正整数'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, '确认'))
+          .onPressed,
+      isNull,
+    );
+    await tester.enterText(find.byType(TextField), '5');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    expect(_chart, findsNothing);
+    expect(find.text('符合条件的更新日不足两天'), findsOneWidget);
+    expect(_record('2024-01-02'), findsOneWidget);
+    await tester.tap(find.text('≥ 5 页'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '1');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(_bar('2024-01-02'), findsOneWidget);
+    expect(find.text('6'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
+    await tester.pumpAndSettle();
+    await _open(
+      tester,
+      UpdateTimeline.chapters([
+        _chapter('a', '2025-01-01', size: 1),
+        _chapter('b', '2025-01-02', size: 3),
+      ]),
+    );
+    expect(find.text('≥ 1 页'), findsOneWidget);
+    expect(_bar('2025-01-02'), findsOneWidget);
   });
 
   testWidgets('仅多话柱显示话数，基准日不占行，单话和至今留空对齐', (tester) async {

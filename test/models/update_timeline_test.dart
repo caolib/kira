@@ -2,8 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/models/chapter.dart';
 import 'package:kira/models/update_timeline.dart';
 
-Chapter _chapter(String id, String? date, {String? name}) =>
-    Chapter(uuid: id, index: 0, name: name ?? '第 $id 话', datetimeCreated: date);
+Chapter _chapter(String id, String? date, {String? name, int size = 0}) =>
+    Chapter(
+      uuid: id,
+      index: 0,
+      name: name ?? '第 $id 话',
+      datetimeCreated: date,
+      size: size,
+    );
 
 void main() {
   test('6 话 5 日：同日两话不产生零天柱，但都参与每话平均值', () {
@@ -32,6 +38,65 @@ void main() {
     expect(timeline.averageDaysPerChapter, 8.4);
     expect(timeline.daysSinceLatest(DateTime(2022, 6, 11, 23)), 3);
     expect(timeline.daysSinceLatest(DateTime(2022, 6, 7)), isNull);
+  });
+
+  test('按单话页数过滤柱图并重算间隔，保留同日合格话和未知页数，不改原始统计', () {
+    final today = DateTime(2025, 1, 20);
+    final timeline = UpdateTimeline.chapters([
+      _chapter('a', '2025-01-01', size: 1),
+      _chapter('b', '2025-01-03', size: 4),
+      _chapter('c', '2025-01-05', size: 2),
+      _chapter('d', '2025-01-05', size: 3),
+      _chapter('e', '2025-01-10', size: 3),
+      _chapter('f', '2025-01-10', size: 20),
+      _chapter('g', '2025-01-10'),
+      _chapter('h', '2025-01-15', size: 1),
+      _chapter('i', null, size: 6),
+    ], latestChapterId: 'h');
+    final chart = timeline.intervalChart(minPages: 4, today: today);
+    expect(chart.days.map((d) => d.key), ['2025-01-03', '2025-01-10']);
+    expect(chart.days.map((d) => d.intervalDays), [null, 7]);
+    expect(chart.days.last.chapters.map((c) => c.uuid), ['f', 'g']);
+    expect(chart.elapsedDays, 10);
+
+    expect(timeline.days.map((d) => d.intervalDays), [null, 2, 2, 5, 5]);
+    expect(timeline.days[3].chapters, hasLength(3));
+    expect(timeline.unknown.single.uuid, 'i');
+    expect(timeline.averageDaysPerChapter, 2);
+    expect(timeline.daysSinceLatest(today), 5);
+    expect(timeline.estimateNextUpdate(today)?.date, DateTime.utc(2025, 1, 17));
+    final all = timeline.intervalChart(minPages: 1, today: today);
+    expect(all.days.map((d) => d.key), timeline.days.map((d) => d.key));
+    expect(all.elapsedDays, 5);
+  });
+
+  test('不足两个达标日、历史页、完结或原始最新日期在未来时不画至今柱', () {
+    final chapters = [
+      _chapter('a', '2024-12-29', size: 8),
+      _chapter('b', '2025-01-01', size: 6),
+      _chapter('c', '2025-01-05', size: 1),
+    ];
+    final today = DateTime(2025, 1, 8);
+    final latest = UpdateTimeline.chapters(chapters, latestChapterId: 'c');
+    final single = latest.intervalChart(minPages: 7, today: today);
+    expect(single.days.single.intervalDays, isNull);
+    expect(single.elapsedDays, isNull);
+    final empty = latest.intervalChart(minPages: 9, today: today);
+    expect(empty.days, isEmpty);
+    expect(empty.elapsedDays, isNull);
+    for (final timeline in [
+      UpdateTimeline.chapters(chapters),
+      UpdateTimeline.chapters(chapters, latestChapterId: 'c', isFinished: true),
+    ]) {
+      final chart = timeline.intervalChart(minPages: 4, today: today);
+      expect(chart.days.last.intervalDays, 3);
+      expect(chart.elapsedDays, isNull);
+    }
+    final future = latest.intervalChart(
+      minPages: 4,
+      today: DateTime(2025, 1, 3),
+    );
+    expect(future.elapsedDays, isNull);
   });
 
   test('按每话平均值估算，跨日后不过期顺延，不把等待天数加入历史', () {

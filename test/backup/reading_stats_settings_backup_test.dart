@@ -168,6 +168,26 @@ void main() {
     expect(settings.autoLocateLastReadChapter, isTrue);
   });
 
+  test('漫画更新时间线最少页数按整数备份，恢复旧备份时回到 4 页', () async {
+    const key = 'reader_timeline_min_pages';
+    expect(BackupSchema.categoryOf(key), BackupCategory.settings);
+    expect(BackupSchema.typeOf(key), 'int');
+    final legacy = await exportThroughCodec();
+    expect(legacy.preferences[key], isNull);
+
+    await settings.setTimelineMinPages(1);
+    final document = await exportThroughCodec();
+    expect(document.preferences[key]?.type, 'int');
+    expect(document.preferences[key]?.value, 1);
+
+    await service.restore(legacy, {BackupCategory.settings});
+    expect(settings.timelineMinPages, 4);
+    await service.restore(document, {BackupCategory.settings});
+    expect(settings.timelineMinPages, 1);
+    await recreate();
+    expect(settings.timelineMinPages, 1);
+  });
+
   test('all seven keys have exact portable settings types', () {
     for (final entry in _newTypes.entries) {
       expect(

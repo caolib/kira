@@ -5460,6 +5460,24 @@ abstract class AppLocalizations {
   /// **'更新间隔（天）'**
   String get timelineIntervalAxis;
 
+  /// No description provided for @timelineMinPages.
+  ///
+  /// In zh, this message translates to:
+  /// **'每话最少页数'**
+  String get timelineMinPages;
+
+  /// No description provided for @timelineMinPagesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅影响所有漫画的柱状图。设为 1 不过滤。'**
+  String get timelineMinPagesHint;
+
+  /// No description provided for @timelineNotEnoughDays.
+  ///
+  /// In zh, this message translates to:
+  /// **'符合条件的更新日不足两天'**
+  String get timelineNotEnoughDays;
+
   /// No description provided for @timelineUntilNow.
   ///
   /// In zh, this message translates to:

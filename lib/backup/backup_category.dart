@@ -141,6 +141,7 @@ abstract final class BackupSchema {
     'reader_reading_stats_chart_style',
     'reader_reading_stats_novel_chart_style',
     'reader_scroll_direction',
+    'reader_timeline_min_pages',
     'reader_status_overlay_foreground',
     'reader_status_overlay_background',
     'reader_status_overlay_position',
