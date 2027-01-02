@@ -1,7 +1,7 @@
 <h1 align="center">
-	<img src="assets\ic_launcher.png" style="zoom: 33%;" />
+  <img src="assets/ic_launcher.png" width="88" alt=""><br>
+  Kira
 </h1>
-
 
 <p align="center">
   <img src="https://skills.syvixor.com/api/icons?perline=15&i=flutter,dart,materialdesign,android,windows,apple"/>
@@ -12,38 +12,59 @@
   <img alt="GitHub Issues or Pull Requests" src="https://img.shields.io/github/issues/caolib/kira">
   <img src="https://img.shields.io/github/stars/caolib/kira" alt="Stars"/>
   <img src="https://img.shields.io/github/downloads/caolib/kira/latest/total">
-  <a href="https://deepwiki.com/caolib/kira"><img src="./docs/img/deepwiki.svg" alt="Ask DeepWiki"></a>  
+  <a href="https://deepwiki.com/caolib/kira"><img src="./docs/img/deepwiki.svg" alt="Ask DeepWiki"></a>
   <a href="https://pd.qq.com/s/63qy59nir2"><img src="https://img.shields.io/badge/QQ%E9%A2%91%E9%81%93-white?logo=QQ" alt="QQ Channel"/></a>
 </p>
 
+<p align="center">
+  <a href="https://kira.caolib.qzz.io/">官网</a> ·
+  <a href="https://github.com/caolib/kira/releases/latest">下载最新版</a> ·
+  <a href="docs/CHANGELOG.md">更新日志</a>
+</p>
 
 ## 简介
 
-一个拷贝漫画、热辣漫画的第三方客户端，支持漫画、轻小说
+Kira 是拷贝漫画与热辣漫画的第三方客户端，支持漫画、轻小说和本地 EPUB 阅读。
 
-[![](https://files.seeusercontent.com/2026/11/15/Rb6x/20261115172824814.png)](https://kira.caolib.qzz.io/)
+## 界面预览
 
+在「我的 → 外观 → 界面风格」中切换「默认」和「漫绘」。截图中的作品和阅读内容均为虚构，仅作演示。
 
+| 默认 | 漫绘 |
+| :---: | :---: |
+| <img src="docs/img/screenshots/default-home.webp" width="320" alt="默认风格的漫画首页"> | <img src="docs/img/screenshots/ink-home.webp" width="320" alt="漫绘风格的漫画首页，带竖排旁白和笔刷标题"> |
 
 <details>
-  <summary>查看更多截图</summary>
-<table>
-  <tr>
-    <td><img src="https://kira.caolib.qzz.io/screenshots/reading-edition/discover.webp"/></td>
-    <td><img src="https://kira.caolib.qzz.io/screenshots/reading-edition/reader.webp"/></td>
-  </tr>
-  <tr>
-    <td><img src="https://kira.caolib.qzz.io/screenshots/reading-edition/novels.webp"/></td>
-    <td><img src="https://kira.caolib.qzz.io/screenshots/reading-edition/novel-reader.webp"/></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center">
-      <img src="https://kira.caolib.qzz.io/screenshots/reading-edition/desktop.webp"/>
-    </td>
-  </tr>
-</table>
+<summary>漫画详情与轻小说</summary>
+
+| 默认 | 漫绘 |
+| :---: | :---: |
+| ![默认风格的漫画详情与章节列表](docs/img/screenshots/default-detail.webp) | ![漫绘风格的漫画详情与章节列表](docs/img/screenshots/ink-detail.webp) |
+| ![默认风格的轻小说分类与搜索（深色）](docs/img/screenshots/default-novels.webp) | ![漫绘风格的轻小说分类与搜索（深色）](docs/img/screenshots/ink-novels.webp) |
+
 </details>
 
+<details>
+<summary>阅读器</summary>
+
+| 漫画 | 轻小说 |
+| :---: | :---: |
+| ![漫画阅读器与翻页工具栏](docs/img/screenshots/comic-reader.webp) | ![轻小说阅读器与排版工具栏](docs/img/screenshots/novel-reader.webp) |
+
+</details>
+
+<details>
+<summary>桌面端</summary>
+
+**默认**
+
+![默认风格的桌面端双栏首页](docs/img/screenshots/default-desktop.webp)
+
+**漫绘**
+
+![漫绘风格的桌面端双栏首页](docs/img/screenshots/ink-desktop.webp)
+
+</details>
 
 ## 开发
 
