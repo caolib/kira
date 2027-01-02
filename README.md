@@ -26,44 +26,76 @@
 
 Kira 是拷贝漫画与热辣漫画的第三方客户端，支持漫画、轻小说和本地 EPUB 阅读。
 
-## 界面预览
+<h2>界面预览</h2>
 
-在「我的 → 外观 → 界面风格」中切换「默认」和「漫绘」。截图中的作品和阅读内容均为虚构，仅作演示。
+<p>在「我的 → 外观 → 界面风格」中切换「默认」和「漫绘」。截图中的作品和阅读内容均为虚构，仅作演示。</p>
 
-| 默认 | 漫绘 |
-| :---: | :---: |
-| <img src="docs/img/screenshots/default-home.webp" width="320" alt="默认风格的漫画首页"> | <img src="docs/img/screenshots/ink-home.webp" width="320" alt="漫绘风格的漫画首页，带竖排旁白和笔刷标题"> |
+<p><img src="docs/img/screenshots/kira-web.png" alt="Kira Web 界面截图"></p>
 
 <details>
-<summary>漫画详情与轻小说</summary>
-
-| 默认 | 漫绘 |
-| :---: | :---: |
-| ![默认风格的漫画详情与章节列表](docs/img/screenshots/default-detail.webp) | ![漫绘风格的漫画详情与章节列表](docs/img/screenshots/ink-detail.webp) |
-| ![默认风格的轻小说分类与搜索（深色）](docs/img/screenshots/default-novels.webp) | ![漫绘风格的轻小说分类与搜索（深色）](docs/img/screenshots/ink-novels.webp) |
-
+  <summary>漫画首页</summary>
+  <table>
+    <thead>
+      <tr>
+        <th align="center">默认</th>
+        <th align="center">漫绘</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td align="center"><img src="docs/img/screenshots/default-home.webp" width="320" alt="默认风格的漫画首页"></td>
+        <td align="center"><img src="docs/img/screenshots/ink-home.webp" width="320" alt="漫绘风格的漫画首页，带竖排旁白和笔刷标题"></td>
+      </tr>
+    </tbody>
+  </table>
 </details>
 
 <details>
-<summary>阅读器</summary>
-
-| 漫画 | 轻小说 |
-| :---: | :---: |
-| ![漫画阅读器与翻页工具栏](docs/img/screenshots/comic-reader.webp) | ![轻小说阅读器与排版工具栏](docs/img/screenshots/novel-reader.webp) |
-
+  <summary>漫画详情与轻小说</summary>
+  <table>
+    <thead>
+      <tr>
+        <th align="center">默认</th>
+        <th align="center">漫绘</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td align="center"><img src="docs/img/screenshots/default-detail.webp" width="320" alt="默认风格的漫画详情与章节列表"></td>
+        <td align="center"><img src="docs/img/screenshots/ink-detail.webp" width="320" alt="漫绘风格的漫画详情与章节列表"></td>
+      </tr>
+      <tr>
+        <td align="center"><img src="docs/img/screenshots/default-novels.webp" width="320" alt="默认风格的轻小说分类与搜索（深色）"></td>
+        <td align="center"><img src="docs/img/screenshots/ink-novels.webp" width="320" alt="漫绘风格的轻小说分类与搜索（深色）"></td>
+      </tr>
+    </tbody>
+  </table>
 </details>
 
 <details>
-<summary>桌面端</summary>
+  <summary>阅读器</summary>
+  <table>
+    <thead>
+      <tr>
+        <th align="center">漫画</th>
+        <th align="center">轻小说</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td align="center"><img src="docs/img/screenshots/comic-reader.webp" width="320" alt="漫画阅读器与翻页工具栏"></td>
+        <td align="center"><img src="docs/img/screenshots/novel-reader.webp" width="320" alt="轻小说阅读器与排版工具栏"></td>
+      </tr>
+    </tbody>
+  </table>
+</details>
 
-**默认**
-
-![默认风格的桌面端双栏首页](docs/img/screenshots/default-desktop.webp)
-
-**漫绘**
-
-![漫绘风格的桌面端双栏首页](docs/img/screenshots/ink-desktop.webp)
-
+<details>
+  <summary>桌面端</summary>
+  <p><strong>默认</strong></p>
+  <p><img src="docs/img/screenshots/default-desktop.webp" alt="默认风格的桌面端双栏首页"></p>
+  <p><strong>漫绘</strong></p>
+  <p><img src="docs/img/screenshots/ink-desktop.webp" alt="漫绘风格的桌面端双栏首页"></p>
 </details>
 
 ## 开发
