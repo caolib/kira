@@ -142,6 +142,7 @@ extension _ComicDetailActions on _ComicDetailPageState {
       return;
     }
 
+    final request = _chapterRequest;
     final added = await _downloads.enqueueChapters(
       pathWord: widget.pathWord,
       comic: _comic!,
@@ -157,7 +158,7 @@ extension _ComicDetailActions on _ComicDetailPageState {
           ? l10n.comicDetailAddedToDownloadQueue(added)
           : l10n.comicDetailSelectedAlreadyDownloadedOrQueued,
     );
-    _exitSelectionMode();
+    if (request == _chapterRequest) _exitSelectionMode();
   }
 
   Future<void> _showDownloadSettings() async {

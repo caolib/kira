@@ -8,7 +8,6 @@ extension _NovelCatalogView on _NovelVolumeCatalogState {
     required VoidCallback? onPressed,
     bool active = false,
   }) {
-    final cs = Theme.of(context).colorScheme;
     return Tooltip(
       message: tooltip,
       child: Semantics(
@@ -17,7 +16,7 @@ extension _NovelCatalogView on _NovelVolumeCatalogState {
         child: FilledButton.tonal(
           key: ValueKey(keyName),
           onPressed: onPressed,
-          style: chapterListActionStyle(cs, active: active),
+          style: chapterListActionStyle(context, active: active),
           child: Icon(icon, size: AppIconSize.lg),
         ),
       ),
@@ -219,6 +218,10 @@ extension _NovelCatalogView on _NovelVolumeCatalogState {
           ? const Radius.circular(AppRadius.lg)
           : Radius.zero,
     );
+    final rowRadius = AppRadius.resolve(
+      context,
+      isVolume ? AppRadius.lgR : panelRadius,
+    );
     final title = isVolume
         ? volume.name
         : isIllustrations
@@ -247,7 +250,7 @@ extension _NovelCatalogView on _NovelVolumeCatalogState {
     return Padding(
       padding: EdgeInsets.symmetric(vertical: isVolume ? AppSpacing.xs : 0),
       child: ClipRRect(
-        borderRadius: isVolume ? AppRadius.lgR : panelRadius,
+        borderRadius: rowRadius,
         child: ColoredBox(
           color: isVolume ? Colors.transparent : cs.surfaceContainerLow,
           child: Semantics(
@@ -260,11 +263,9 @@ extension _NovelCatalogView on _NovelVolumeCatalogState {
                   : isVolume
                   ? cs.surfaceContainerHigh
                   : cs.surfaceContainerLow,
-              borderRadius: isVolume
-                  ? AppRadius.lgR
-                  : selected
-                  ? AppRadius.mdR
-                  : panelRadius,
+              borderRadius: !isVolume && selected
+                  ? AppRadius.resolve(context, AppRadius.mdR)
+                  : rowRadius,
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: !available

@@ -28,16 +28,15 @@ extension _ComicDetailAutoLocate on _ComicDetailPageState {
     }
   }
 
-  void _scheduleLastReadLocation() {
+  bool _scheduleLastReadLocation() {
     final id = _lastBrowseId;
     if (id == null ||
         !_readerSettings.autoLocateLastReadChapter ||
-        _chapterListGroup != _selectedGroup ||
+        !_hasCurrentChapterList ||
         _chapterByUuid(id) == null) {
-      return;
+      return false;
     }
     final request = ++_locateRequest;
-    final chapters = _chapters;
     final group = _selectedGroup;
     final page = _chapterPage;
     bool isCurrent() =>
@@ -45,9 +44,11 @@ extension _ComicDetailAutoLocate on _ComicDetailPageState {
         request == _locateRequest &&
         _readerSettings.autoLocateLastReadChapter &&
         _lastBrowseId == id &&
-        identical(_chapters, chapters) &&
+        // 快速刷新可能在布局前替换同页快照，应按章节身份而非列表实例校验。
+        _hasCurrentChapterList &&
         _selectedGroup == group &&
         _chapterPage == page &&
+        _chapterByUuid(id) != null &&
         (!_loadingChapters || _keepShowingCachedChapters) &&
         (ModalRoute.of(context)?.isCurrent ?? true);
 
@@ -60,6 +61,7 @@ extension _ComicDetailAutoLocate on _ComicDetailPageState {
       });
       binding.scheduleFrame();
     });
+    return true;
   }
 
   Future<void> _locateLastReadChapter(

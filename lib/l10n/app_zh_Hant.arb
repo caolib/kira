@@ -1792,6 +1792,7 @@
       }
     }
   },
+  "comicDetailEmptyChapters": "暫無章節",
   "timelineTitle": "更新時間軸",
   "timelineChapterRange": "{first} – {last}，共 {count} 話",
   "@timelineChapterRange": {"placeholders": {"first": {"type": "String"}, "last": {"type": "String"}, "count": {"type": "int"}}},

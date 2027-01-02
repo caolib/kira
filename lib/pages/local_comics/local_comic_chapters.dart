@@ -5,24 +5,23 @@ extension _LocalComicChapters on _LocalComicDetailPageState {
     List<LocalComicGroup> grouped,
     List<DownloadedChapterSummary> selectedGroupChapters,
     Comic comic,
-    ColorScheme cs,
   ) {
     return <Widget>[
       SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: grouped.length == 1
-                    ? _buildGroupSegments(comic, grouped, cs, expanded: true)
-                    : SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: _buildGroupSegments(comic, grouped, cs),
-                      ),
-              ),
-              _buildChapterListActions(cs),
-            ],
+          child: ComicGroupBar(
+            groups: ComicGroupSelector(
+              key: const ValueKey('local-comic-group'),
+              labels: {
+                for (final e in grouped)
+                  e.group:
+                      '${_groupDisplayName(comic, e.group)}(${e.chapters.length})',
+              },
+              selected: _selectedGroup!,
+              onSelected: _selectGroup,
+            ),
+            actions: _buildChapterListActions(),
           ),
         ),
       ),
@@ -40,48 +39,14 @@ extension _LocalComicChapters on _LocalComicDetailPageState {
     return group;
   }
 
-  Widget _buildGroupSegments(
-    Comic comic,
-    List<LocalComicGroup> grouped,
-    ColorScheme cs, {
-    bool expanded = false,
-  }) {
-    return SegmentedButton<String>(
-      key: const ValueKey('local-comic-group'),
-      showSelectedIcon: false,
-      expandedInsets: expanded ? EdgeInsets.zero : null,
-      segments: grouped
-          .map(
-            (e) => ButtonSegment(
-              value: e.group,
-              label: Text(
-                '${_groupDisplayName(comic, e.group)}(${e.chapters.length})',
-                style: const TextStyle(fontSize: 13),
-              ),
-            ),
-          )
-          .toList(),
-      selected: {_selectedGroup!},
-      onSelectionChanged: (v) => _selectGroup(v.first),
-      style: ButtonStyle(
-        visualDensity: VisualDensity.compact,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        side: WidgetStatePropertyAll(
-          BorderSide(color: controlOutlineColor(cs)),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildChapterListActions(ColorScheme cs) => Padding(
+  Widget _buildChapterListActions() => Padding(
     padding: const EdgeInsets.only(left: AppSpacing.sm),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _buildSortButton(cs),
+        _buildSortButton(),
         buildComicAutoLocateButton(
           _readerSettings,
-          cs,
           buttonKey: const ValueKey('local-comic-locate'),
           onPressed: _savingAutoLocate ? null : _toggleAutoLocate,
         ),
@@ -89,12 +54,12 @@ extension _LocalComicChapters on _LocalComicDetailPageState {
     ),
   );
 
-  Widget _buildSortButton(ColorScheme cs) {
+  Widget _buildSortButton() {
     final l10n = AppLocalizations.of(context)!;
     return FilledButton.tonal(
       key: const ValueKey('local-comic-sort'),
       onPressed: _toggleSort,
-      style: chapterListActionStyle(cs),
+      style: chapterListActionStyle(context),
       child: Tooltip(
         message: _reversed ? l10n.sortReverse : l10n.sortNormal,
         child: Icon(

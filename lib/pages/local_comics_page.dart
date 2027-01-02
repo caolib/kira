@@ -21,13 +21,12 @@ import '../utils/download_manager.dart';
 import '../utils/json_helpers.dart';
 import '../utils/network_error.dart';
 import '../utils/reading_history.dart';
-import '../utils/time_format.dart';
 import '../utils/toast.dart';
 import '../widgets/app_back_button.dart';
 import '../widgets/app_loading_indicator.dart';
 import '../widgets/book_detail_layout.dart';
 import '../widgets/chapter_list_action_style.dart';
-import '../widgets/comic_info_chips.dart';
+import '../widgets/comic_group_selector.dart';
 import '../widgets/fab_frame.dart';
 import '../widgets/local_content_list_page.dart';
 import 'comic_detail/auto_locate_button.dart';
@@ -550,13 +549,8 @@ class _LocalComicDetailPageState extends State<LocalComicDetailPage> {
     final l10n = AppLocalizations.of(context)!;
     final bodyContent = buildLocalDetailContent(
       context,
-      infoSlivers: _buildInfoSlivers(info, cs, tt, l10n),
-      catalogSlivers: _buildChapterSlivers(
-        ordered,
-        selected.chapters,
-        comic,
-        cs,
-      ),
+      infoSlivers: _buildInfoSlivers(info, cs, tt),
+      catalogSlivers: _buildChapterSlivers(ordered, selected.chapters, comic),
     );
     return Scaffold(
       appBar: _buildAppBar(comic, selected.chapters, l10n),

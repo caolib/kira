@@ -33,7 +33,6 @@ import '../utils/network_error.dart';
 import '../utils/novel_download_manager.dart';
 import '../utils/reading_history.dart';
 import '../utils/share_origin.dart';
-import '../utils/time_format.dart';
 import '../utils/toast.dart';
 import '../widgets/app_back_button.dart';
 import '../widgets/app_hero.dart';
@@ -44,8 +43,8 @@ import '../widgets/book_detail_header.dart';
 import '../widgets/book_detail_layout.dart';
 import '../widgets/chapter_list_action_style.dart';
 import '../widgets/comic_card_surface.dart';
+import '../widgets/comic_group_selector.dart';
 import '../widgets/comic_hero_tags.dart';
-import '../widgets/comic_info_chips.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/download_settings_sheet.dart';
 import '../widgets/error_retry_view.dart';
@@ -133,9 +132,12 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
   Timer? _locateHighlightTimer;
   Comic? _comic;
   List<Chapter> _chapters = [];
+  // 按钮立即跟随用户选择，目录、分页和续读数据则属于最后一次加载成功的组。
   String? _chapterListGroup;
-  final Set<String> _selectedChapterIds = {};
   String _selectedGroup = 'default';
+  bool get _hasCurrentChapterList => _chapterListGroup == _selectedGroup;
+  String? _chapterError;
+  final Set<String> _selectedChapterIds = {};
   bool _loadingComic = true;
   _RefreshStage _refreshStage = _RefreshStage.idle;
   bool get _refreshingComic => _refreshStage != _RefreshStage.idle;
@@ -247,9 +249,16 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
     if (!mounted || _comicRequest != 0) return;
     await _loadLocalHistory();
     if (!mounted || _comicRequest != 0) return;
+    // 命中详情快照就先定位。后台刷新不能二次滚动，也不重置高亮计时。
+    final locatedFromCache =
+        locateOnEntry &&
+        chapterRequest == _chapterRequest &&
+        (_lastBrowseChapterListPage == null ||
+            _lastBrowseChapterListPage == _chapterPage) &&
+        _scheduleLastReadLocation();
     await _loadComic(
       chapterRequest: chapterRequest,
-      locateAfterLoad: locateOnEntry,
+      locateAfterLoad: locateOnEntry && !locatedFromCache,
     );
   }
 
@@ -337,7 +346,7 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
     await _repo.saveView(
       ComicDetailData(
         comic: comic,
-        selectedGroup: _selectedGroup,
+        selectedGroup: _chapterListGroup ?? _selectedGroup,
         chapterPage: _chapterPage,
         chapterTotal: _chapterTotal,
         chapters: _chapters,
@@ -441,8 +450,11 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
       if (forceRefresh && _comic != null) {
         showToast(context, _comicError!, isError: true);
         // 详情和目录是独立接口，详情失败也允许修复眼前的历史页。
-        if (chapterRequest == _chapterRequest && _chapterListGroup != null) {
-          await _loadChapterPage(page: _chapterPage, forceRefresh: true);
+        if (chapterRequest == _chapterRequest) {
+          await _loadChapterPage(
+            page: _hasCurrentChapterList ? _chapterPage : null,
+            forceRefresh: true,
+          );
         }
       }
     }
@@ -502,15 +514,22 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
     bool isCurrent() => mounted && request == _chapterRequest;
     final targetGroup = group ?? _selectedGroup;
     setState(() {
+      if (_selectedGroup != targetGroup) {
+        _selectedGroup = targetGroup;
+        _locateRequest++;
+        _locateHighlightTimer?.cancel();
+        _locateHighlightedId = null;
+      }
+      _chapterError = null;
       _loadingChapters = true;
       _keepShowingCachedChapters =
-          targetGroup == _chapterListGroup && (page == null || forceRefresh);
+          _hasCurrentChapterList && (page == null || forceRefresh);
       _selectionMode = false;
       _selectedChapterIds.clear();
     });
 
     try {
-      // 切组不能提前改写正在显示的续读按钮、章节列表或下载分组。
+      // 新组目录与历史一起生效，迟到的响应不能覆盖当前选择。
       final record = page == null
           ? await ReadingHistory.get(widget.pathWord, group: targetGroup)
           : null;
@@ -583,22 +602,25 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
       );
       if (!mounted || request != _chapterRequest) return;
       final locateCachedPage = locateAfterLoad && _loadingChapters;
+      final message = NetworkError.message(
+        e,
+        l10n: AppLocalizations.of(context)!,
+      );
+      final showRetry = !_hasCurrentChapterList || _chapters.isEmpty;
       setState(() {
         _loadingChapters = false;
         _keepShowingCachedChapters = false;
+        if (showRetry) _chapterError = message;
       });
-      if (forceRefresh || targetGroup != _selectedGroup || page != null) {
-        showToast(
-          context,
-          NetworkError.message(e, l10n: AppLocalizations.of(context)!),
-          isError: true,
-        );
+      if (!showRetry) {
+        showToast(context, message, isError: true);
       }
       if (locateCachedPage) _scheduleLastReadLocation();
     }
   }
 
-  int get _totalPages => (_chapterTotal / _pageSize).ceil();
+  int get _totalPages =>
+      _hasCurrentChapterList ? (_chapterTotal / _pageSize).ceil() : 0;
 
   /// 优先使用阅读记录中的章节列表页；旧记录再按章节名估算分页。
   int _resolveHistoryChapterPage(
@@ -611,6 +633,13 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
       return _normalizeChapterListPage(recordedPage, total);
     }
 
+    // 旧记录没有页码时，优先使用实际包含该 UUID 的页，而非从话名推算。
+    final id =
+        record?.chapterUuid ??
+        (group == ReadingHistory.defaultGroup ? _officialLastBrowseId : null);
+    if (_chapterListGroup == group && _chapterByUuid(id) != null) {
+      return _normalizeChapterListPage(_chapterPage, total);
+    }
     final name =
         record?.chapterName ??
         (group == ReadingHistory.defaultGroup ? _officialLastBrowseName : null);
@@ -638,13 +667,14 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
     return null;
   }
 
-  List<Chapter> get _displayChapters =>
-      _reversed ? _chapters.reversed.toList() : _chapters;
+  List<Chapter> get _displayChapters {
+    if (!_hasCurrentChapterList) return const [];
+    return _reversed ? _chapters.reversed.toList() : _chapters;
+  }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
     _syncReadingActionsAfterLayout();
 
     return Scaffold(
@@ -691,7 +721,7 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
             )
           : Stack(
               children: [
-                _buildBody(cs, tt),
+                _buildBody(cs),
                 if (_canShowLastBrowseAction || _showBackToTop)
                   _buildReadingActions(),
               ],

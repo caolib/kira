@@ -1819,6 +1819,7 @@
       }
     }
   },
+  "comicDetailEmptyChapters": "暂无章节",
   "timelineTitle": "更新时间线",
   "timelineChapterRange": "{first} – {last}，共 {count} 话",
   "@timelineChapterRange": {"placeholders": {"first": {"type": "String"}, "last": {"type": "String"}, "count": {"type": "int"}}},

@@ -5,7 +5,6 @@ extension _LocalComicLayout on _LocalComicDetailPageState {
     LocalComicInfo info,
     ColorScheme cs,
     TextTheme tt,
-    AppLocalizations l10n,
   ) {
     final comic = info.comic;
 
@@ -19,7 +18,7 @@ extension _LocalComicLayout on _LocalComicDetailPageState {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ClipRRect(
-                borderRadius: AppRadius.mdR,
+                borderRadius: AppRadius.resolve(context, AppRadius.mdR),
                 child: SizedBox(
                   width: 120,
                   height: 160,
@@ -52,41 +51,7 @@ extension _LocalComicLayout on _LocalComicDetailPageState {
                       cs,
                       displayLabel: (data) => jsonString(data, 'display'),
                     ),
-                    if (comic.popular > 0) ...[
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Icon(AppGlyph.heat, size: 14, color: cs.primary),
-                          const SizedBox(width: AppSpacing.xs),
-                          Text(
-                            formatPopularCount(context, comic.popular),
-                            style: tt.labelSmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                    if (comic.datetimeUpdated != null &&
-                        comic.datetimeUpdated!.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      Row(
-                        children: [
-                          Icon(
-                            AppGlyph.updated,
-                            size: 14,
-                            color: cs.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          Text(
-                            TimeFormat.relativeOf(comic.datetimeUpdated!, l10n),
-                            style: tt.labelSmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                    ?buildComicDetailStats(context, comic),
                   ],
                 ),
               ),

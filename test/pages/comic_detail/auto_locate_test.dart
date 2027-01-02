@@ -21,8 +21,10 @@ import 'package:kira/utils/app_storage.dart';
 import 'package:kira/utils/bookmark_store.dart';
 import 'package:kira/utils/download_manager.dart';
 import 'package:kira/utils/reading_history.dart';
+import 'package:kira/widgets/app_loading_indicator.dart';
 import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/book_brief.dart';
+import 'package:kira/widgets/comic_group_selector.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -52,6 +54,7 @@ class _Manga extends Fake implements MangaApi {
   final bool hasGroup;
   final String? brief;
   final offsets = <int>[];
+  Completer<void>? delayNextPage;
 
   @override
   Future<Comic> getComicDetail(String pathWord) async => Comic(
@@ -75,6 +78,9 @@ class _Manga extends Fake implements MangaApi {
     int offset = 0,
   }) async {
     offsets.add(offset);
+    final delay = delayNextPage;
+    delayNextPage = null;
+    if (delay != null) await delay.future;
     return (
       list: [
         for (var i = offset; i < total && i < offset + limit; i++) chapter(i),
@@ -177,25 +183,6 @@ class _CollectManga extends _Manga {
 
   final queries = <Completer<Map<String, dynamic>>>[];
   final toggles = <Completer<void>>[];
-  Completer<void>? delayNextPage;
-
-  @override
-  Future<({List<Chapter> list, int total})> getChapterList(
-    String pathWord, {
-    String group = 'default',
-    int limit = 100,
-    int offset = 0,
-  }) async {
-    final delay = delayNextPage;
-    delayNextPage = null;
-    if (delay != null) await delay.future;
-    return super.getChapterList(
-      pathWord,
-      group: group,
-      limit: limit,
-      offset: offset,
-    );
-  }
 
   @override
   Future<Comic> getComicDetail(String pathWord) async =>
@@ -593,6 +580,94 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('首次目录失败展示实际原因；重试只重新请求目录，成功后恢复章节', (tester) async {
+    screen(tester, const Size(375, 800));
+    final request = Completer<void>();
+    final manga = _Manga(total: 1)..delayNextPage = request;
+    await openDetail(tester, manga, settle: false);
+    expect(manga.delayNextPage, isNull);
+    request.completeError(StateError('章节目录服务不可用'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('章节目录服务不可用'), findsOneWidget);
+    expect(find.byType(ChapterCard), findsNothing);
+    await tester.tap(find.text('重试'));
+    await tester.pumpAndSettle();
+    expect(manga.offsets, [0, 0]);
+    expect(card(0), findsOneWidget);
+    expect(find.text('重试'), findsNothing);
+  });
+
+  testWidgets('空目录有提示，重试不复用空页', (tester) async {
+    final manga = _Manga(total: 0);
+    await openDetail(tester, manga);
+    expect(find.text('暂无章节'), findsOneWidget);
+    manga.total = 1;
+    await tester.tap(find.text('重试'));
+    await tester.pumpAndSettle();
+    expect(manga.offsets, [0, 0]);
+    expect(card(0), findsOneWidget);
+  });
+
+  for (final failure in [false, true]) {
+    testWidgets('缓存先定位，刷新${failure ? '失败' : '完成'}不抢回用户滚动位置', (tester) async {
+      screen(tester, const Size(375, 667));
+      final manga = _Manga(total: 100);
+      await openDetail(tester, manga);
+      await tester.pumpWidget(const SizedBox());
+      await readChapter(90);
+      await settings.setAutoLocateLastReadChapter(true);
+      final request = manga.delayNextPage = Completer<void>();
+      await openDetail(tester, manga, reduceMotion: true, settle: false);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(manga.offsets, [0, 0]);
+      expect(request.isCompleted, isFalse);
+      expectHighlight(tester, 90);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.tap(find.byTooltip(_backToTop));
+      await tester.pumpAndSettle();
+      expect(card(0).hitTestable(), findsOneWidget);
+      if (failure) {
+        request.completeError(StateError('刷新目录失败'));
+      } else {
+        request.complete();
+      }
+      await tester.pumpAndSettle();
+      expect(card(0).hitTestable(), findsOneWidget);
+      expect(card(90).hitTestable(), findsNothing);
+      expect(find.text('重试'), findsNothing);
+    });
+  }
+
+  testWidgets('刷新先于定位回调返回时，同一页仍按章节定位；快照不含目标时定位到新页', (tester) async {
+    screen(tester, const Size(375, 667));
+    final manga = _Manga(total: 100);
+    await openDetail(tester, manga);
+    await settings.setAutoLocateLastReadChapter(true);
+    for (final index in [90, 190]) {
+      await tester.pumpWidget(const SizedBox());
+      await readChapter(index, listPage: index ~/ 100);
+      if (index == 190) {
+        manga.total = 200;
+        final repo = ComicDetailRepository(_pathWord);
+        final snapshot = (await repo.loadFromCache())!;
+        await repo.saveToCache(
+          ComicDetailData(
+            comic: await manga.getComicDetail(_pathWord),
+            chapters: snapshot.chapters,
+            selectedGroup: 'default',
+            chapterPage: 0,
+            chapterTotal: 200,
+            isCollected: false,
+          ),
+        );
+      }
+      await openDetail(tester, manga, reduceMotion: true);
+      expectHighlight(tester, index);
+    }
+  });
+
   testWidgets('默认关闭，开启后按当前倒序定位离屏章节，高亮 1.5 秒', (tester) async {
     screen(tester, const Size(375, 667));
     final manga = _Manga(total: 100);
@@ -670,11 +745,11 @@ void main() {
     expect(manga.offsets, [100]);
   });
 
-  Set<String> selectedGroup(WidgetTester tester) => tester
-      .widget<SegmentedButton<String>>(find.byType(SegmentedButton<String>))
+  String selectedGroup(WidgetTester tester) => tester
+      .widget<ComicGroupSelector>(find.byType(ComicGroupSelector))
       .selected;
 
-  testWidgets('切组失败后正篇选择、历史、阅读和下载参数一致', (tester) async {
+  testWidgets('点击立即选中新组，失败保留错误和重试，主动切回后阅读下载仍属于正篇', (tester) async {
     screen(tester, const Size(480, 920));
     final manga = _GroupedManga();
     await ReadingHistory.save(
@@ -707,9 +782,24 @@ void main() {
     await openDetail(tester, manga, child: Router.withConfig(config: router));
     await tester.tap(find.text('番外(1)'));
     await tester.pump();
+    expect(selectedGroup(tester), 'extra');
+    expect(find.byType(AppLoadingIndicator), findsOneWidget);
+    expect(find.byType(ChapterCard), findsNothing);
+    expect(find.textContaining('正篇第一话'), findsNothing);
+    expect(tester.widget<FilledButton>(calendar).onPressed, isNull);
     manga.pending['extra']!.completeError(StateError('番外请求失败'));
     await tester.pumpAndSettle();
-    expect(selectedGroup(tester), {'default'});
+    expect(selectedGroup(tester), 'extra');
+    expect(find.byType(AppLoadingIndicator), findsNothing);
+    expect(find.textContaining('番外请求失败'), findsOneWidget);
+    expect(find.text('重试'), findsOneWidget);
+    expect(find.byType(ChapterCard), findsNothing);
+    expect(find.textContaining('正篇第一话'), findsNothing);
+    expect(tester.widget<FilledButton>(calendar).onPressed, isNull);
+    await tester.tap(find.text('正篇(1)'));
+    await tester.pumpAndSettle();
+    expect(selectedGroup(tester), 'default');
+    expect(find.textContaining('番外请求失败'), findsNothing);
     final main = find.widgetWithText(ChapterCard, '正篇第一话');
     expect(tester.widget<ChapterCard>(main).isLastRead, isTrue);
     await tester.tap(main);
@@ -741,6 +831,39 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('切组加载中不重复请求，失败在当前组重试并恢复操作', (tester) async {
+    screen(tester, const Size(480, 920));
+    final manga = _GroupedManga();
+    await openDetail(tester, manga);
+    final extra = find.text('番外(1)');
+    await tester.tap(extra);
+    await tester.pump();
+    await tester.tap(extra);
+    await tester.pump();
+    expect(manga.requests, [('default', 0), ('extra', 0)]);
+    expect(selectedGroup(tester), 'extra');
+    expect(find.byType(AppLoadingIndicator), findsOneWidget);
+    manga.pending['extra']!.completeError(StateError('番外请求失败'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, '下载'))
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.text('重试'));
+    await tester.pump();
+    expect(selectedGroup(tester), 'extra');
+    expect(find.textContaining('番外请求失败'), findsNothing);
+    expect(find.byType(AppLoadingIndicator), findsOneWidget);
+    expect(manga.requests, [('default', 0), ('extra', 0), ('extra', 0)]);
+    manga.pending['extra']!.complete(Chapter(uuid: 'e', index: 0, name: '番外篇'));
+    await tester.pumpAndSettle();
+    expect(selectedGroup(tester), 'extra');
+    expect(find.widgetWithText(ChapterCard, '番外篇'), findsOneWidget);
+    expect(tester.widget<FilledButton>(calendar).onPressed, isNotNull);
+  });
+
   testWidgets('请求番外时点回原组取消切换，不重新定位到历史页', (tester) async {
     screen(tester, const Size(480, 920));
     final manga = _GroupedManga();
@@ -759,12 +882,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('番外(1)'));
     await tester.pump();
-    expect(selectedGroup(tester), {'short'});
+    expect(selectedGroup(tester), 'extra');
+    expect(find.widgetWithText(FilledButton, '2'), findsNothing);
     await tester.tap(find.text('短篇(101)'));
     await tester.pump();
     manga.pending['extra']!.complete(Chapter(uuid: 'e', index: 0, name: '番外篇'));
     await tester.pumpAndSettle();
-    expect(selectedGroup(tester), {'short'});
+    expect(selectedGroup(tester), 'short');
     expect(find.widgetWithText(ChapterCard, '短篇末话'), findsOneWidget);
   });
 
@@ -789,7 +913,7 @@ void main() {
         Chapter(uuid: 's101', index: 100, name: '短篇末话'),
       );
       await tester.pumpAndSettle();
-      expect(selectedGroup(tester), {'short'});
+      expect(selectedGroup(tester), 'short');
       if (fail) {
         manga.pending['extra']!.completeError(StateError('过期的番外错误'));
       } else {
@@ -798,7 +922,7 @@ void main() {
         );
       }
       await tester.pumpAndSettle();
-      expect(selectedGroup(tester), {'short'});
+      expect(selectedGroup(tester), 'short');
       expect(
         tester.widget<ChapterCard>(find.byType(ChapterCard)).isLastRead,
         isTrue,
@@ -1215,7 +1339,7 @@ void main() {
 
     final view = find.byType(CustomScrollView);
     expect(view, findsOneWidget);
-    final groups = find.byType(SegmentedButton<String>);
+    final groups = find.byType(ComicGroupSelector);
     expect(tester.getSize(groups).width, tester.getSize(view).width - 32);
     final position = tester
         .state<ScrollableState>(find.byType(Scrollable).first)
@@ -1499,12 +1623,54 @@ void main() {
     });
   }
 
+  testWidgets('无分页时操作区仅在分组放不下时换行，变宽后重新同行', (tester) async {
+    screen(tester, const Size(430, 900));
+    final manga = _GroupedManga();
+    await openDetail(tester, manga);
+    final groups = find.byType(ComicGroupSelector);
+    final locate = find.widgetWithIcon(FilledButton, AppGlyph.locateOff);
+    final sort = find.widgetWithIcon(FilledButton, AppGlyph.ascending);
+    final groupRect = tester.getRect(groups);
+    expect(groupRect.width, 430 - 32);
+    final shortLabel = find.widgetWithText(TextButton, '正篇(1)');
+    final longLabel = find.widgetWithText(TextButton, '短篇(101)');
+    expect(
+      tester.getSize(longLabel).width,
+      greaterThan(tester.getSize(shortLabel).width),
+    );
+    expect(tester.getSize(longLabel).height, tester.getSize(shortLabel).height);
+    expect(groupRect.bottom, lessThanOrEqualTo(tester.getTopLeft(calendar).dy));
+    expect(tester.getTopRight(locate).dx, groupRect.right);
+    expect(tester.getCenter(calendar).dy, tester.getCenter(sort).dy);
+    expect(tester.getCenter(calendar).dy, tester.getCenter(locate).dy);
+    for (final label in ['正篇(1)', '番外(1)', '短篇(101)']) {
+      expect(find.text(label).hitTestable(), findsOneWidget);
+    }
+
+    tester.view.physicalSize = const Size(760, 900);
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(groups).dy, tester.getCenter(calendar).dy);
+    expect(
+      tester.getTopRight(groups).dx,
+      lessThan(tester.getTopLeft(calendar).dx),
+    );
+    expect(tester.getTopRight(locate).dx, 760 - 16);
+    expect(manga.requests, [('default', 0)]);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final size in [const Size(320, 700), const Size(640, 360)]) {
     testWidgets('双倍字号分组可横滑，切组与翻页期间时间线禁用（$size）', (tester) async {
       screen(tester, size);
       final manga = _GroupedManga();
       await openDetail(tester, manga, textScale: 2, reduceMotion: true);
       final left = tester.getTopLeft(calendar);
+      final strip = find.byKey(const PageStorageKey('comic-groups-$_pathWord'));
+      expect(tester.getBottomLeft(strip).dy, lessThanOrEqualTo(left.dy));
+      expect(
+        tester.getSize(strip).width,
+        tester.getSize(find.byType(CustomScrollView).last).width - 32,
+      );
       final short = find.text('短篇(101)');
       expect(short.hitTestable(), findsNothing);
       await tester.drag(find.text('正篇(1)'), const Offset(-600, 0));
@@ -1545,7 +1711,7 @@ void main() {
       expect(find.textContaining('2022-04-08'), findsOneWidget);
       expect(find.textContaining('2022-04-01'), findsNothing);
       await closeTimeline(tester);
-      expect(selectedGroup(tester), {'short'});
+      expect(selectedGroup(tester), 'short');
       expect(short.hitTestable(), findsOneWidget);
       expect(manga.requests, [('default', 0), ('short', 0), ('short', 100)]);
       expect(tester.takeException(), isNull);

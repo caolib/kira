@@ -7,7 +7,7 @@ extension _ComicDetailLastBrowse on _ComicDetailPageState {
   }
 
   bool get _canShowLastBrowseAction {
-    if (_lastBrowseId == null) return false;
+    if (_lastBrowseId == null || !_hasCurrentChapterList) return false;
     return _usingLocalHistory || _selectedGroup == ReadingHistory.defaultGroup;
   }
 
@@ -22,7 +22,7 @@ extension _ComicDetailLastBrowse on _ComicDetailPageState {
       : comicChapterLabel(name);
 
   Future<void> _syncNextBrowseChapter({required bool cacheOnly}) async {
-    if (!mounted) return;
+    if (!mounted || !_hasCurrentChapterList) return;
 
     // 切组再切回时分组和 UUID 都可能相同，预取只能更新它所属的那次目录。
     final request = ++_nextBrowseRequest;

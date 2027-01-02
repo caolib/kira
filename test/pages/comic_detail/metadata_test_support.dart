@@ -11,6 +11,8 @@ model.Comic taggedComic(String pathWord, {required Object region}) =>
       name: '测试漫画',
       pathWord: pathWord,
       cover: '',
+      popular: 8765,
+      datetimeUpdated: '2024-02-14',
       authors: [
         model.Author(name: ' ', pathWord: 'hidden'),
         model.Author(name: ' 画手 ', pathWord: ' artist '),
@@ -31,6 +33,13 @@ GoRoute get rankingTestRoute => GoRoute(
 );
 
 Future<void> checkComicTags(WidgetTester tester, GoRouter router) async {
+  final heat = find.byIcon(AppGlyph.heat);
+  final updated = find.byIcon(AppGlyph.updated);
+  expect(tester.getCenter(heat).dy, tester.getCenter(updated).dy);
+  expect(
+    tester.getTopRight(find.text('8765')).dx,
+    lessThan(tester.getTopLeft(updated).dx),
+  );
   expect(find.byType(AuthorChip), findsNWidgets(2));
   expect(find.byType(ThemeChip), findsNWidgets(2));
   expect(

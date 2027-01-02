@@ -152,6 +152,45 @@ void main() {
     }
   }
 
+  for (final ink in [false, true]) {
+    testWidgets('${ink ? '漫绘' : '默认'}卷行、章节面板和选中背景使用一致的主题形状', (tester) async {
+      final fixture = _Fixture(count: 1);
+      await tester.pumpWidget(
+        fixture.app(
+          theme: ink ? InkTheme.apply(ThemeData.light()) : ThemeData.light(),
+          progress: _progress('v0', 1),
+        ),
+      );
+      await tester.tap(_volume('v0'));
+      await _settle(tester);
+      final sort = tester.widget<FilledButton>(_action('sort'));
+      final shape = sort.style!.shape!.resolve({})! as RoundedRectangleBorder;
+      expect(
+        shape.borderRadius,
+        ink ? BorderRadius.zero : BorderRadius.circular(12),
+      );
+      const corner = Radius.circular(16);
+      for (final (row, outer) in [
+        (_volume('v0'), BorderRadius.circular(16)),
+        (_chapter('v0', 0), const BorderRadius.vertical(top: corner)),
+        (_chapter('v0', 1), BorderRadius.zero),
+        (_chapter('v0', 3), const BorderRadius.vertical(bottom: corner)),
+      ]) {
+        final clip = find
+            .ancestor(of: row, matching: find.byType(ClipRRect))
+            .first;
+        expect(
+          tester.widget<ClipRRect>(clip).borderRadius,
+          ink ? BorderRadius.zero : outer,
+        );
+      }
+      expect(
+        tester.widget<Material>(_chapter('v0', 1)).borderRadius,
+        ink ? BorderRadius.zero : BorderRadius.circular(12),
+      );
+    });
+  }
+
   testWidgets('本地分组与小按钮沿用漫画规格，章节行紧凑排列', (tester) async {
     final fixture = _Fixture(count: 1);
     await tester.pumpWidget(fixture.app());

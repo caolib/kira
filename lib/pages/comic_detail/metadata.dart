@@ -5,8 +5,52 @@ import '../../l10n/app_localizations.dart';
 import '../../models/comic.dart' hide Theme;
 import '../../routing/route_contracts.dart';
 import '../../theme/app_glyph.dart';
+import '../../theme/app_spacing.dart';
+import '../../utils/time_format.dart';
 import '../../utils/toast.dart';
 import '../../widgets/comic_info_chips.dart';
+
+/// 线上和下载详情共用一行热度和更新时间，只有一项时不保留另一项的空位。
+Widget? buildComicDetailStats(BuildContext context, Comic comic) {
+  final updated = comic.datetimeUpdated?.trim() ?? '';
+  final hasHeat = comic.popular > 0;
+  if (!hasHeat && updated.isEmpty) return null;
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final style = theme.textTheme.labelSmall?.copyWith(
+    color: cs.onSurfaceVariant,
+  );
+  Widget label(String text) => Flexible(
+    child: Tooltip(
+      message: text,
+      child: Text(
+        text,
+        style: style,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    ),
+  );
+  return Padding(
+    padding: const EdgeInsets.only(top: AppSpacing.sm),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (hasHeat) ...[
+          Icon(AppGlyph.heat, size: 14, color: cs.primary),
+          const SizedBox(width: AppSpacing.xs),
+          label(formatPopularCount(context, comic.popular)),
+        ],
+        if (updated.isNotEmpty) ...[
+          if (hasHeat) const SizedBox(width: AppSpacing.sm),
+          Icon(AppGlyph.updated, size: 14, color: cs.onSurfaceVariant),
+          const SizedBox(width: AppSpacing.xs),
+          label(TimeFormat.relativeOf(updated, AppLocalizations.of(context)!)),
+        ],
+      ],
+    ),
+  );
+}
 
 /// 在线和下载详情共用原页面上下文；两种来源对 status / region 的 display 解码不同。
 Widget? buildComicDetailChips(

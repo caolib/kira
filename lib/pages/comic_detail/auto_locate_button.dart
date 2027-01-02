@@ -7,8 +7,7 @@ import '../../theme/app_icon_sizes.dart';
 import '../../widgets/chapter_list_action_style.dart';
 
 Widget buildComicAutoLocateButton(
-  ReaderSettings settings,
-  ColorScheme cs, {
+  ReaderSettings settings, {
   required VoidCallback? onPressed,
   Key? buttonKey,
 }) => ListenableBuilder(
@@ -25,7 +24,7 @@ Widget buildComicAutoLocateButton(
         child: FilledButton.tonal(
           key: buttonKey,
           onPressed: onPressed,
-          style: chapterListActionStyle(cs, active: enabled),
+          style: chapterListActionStyle(context, active: enabled),
           child: Icon(
             enabled ? AppGlyph.locate : AppGlyph.locateOff,
             size: AppIconSize.lg,

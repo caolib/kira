@@ -10,72 +10,64 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
     await _loadComic(forceRefresh: true);
   }
 
-  Widget _buildGroupSegments(Comic comic) {
-    final segments = SegmentedButton<String>(
-      showSelectedIcon: false,
-      segments: comic.groups!.entries
-          .map(
-            (e) => ButtonSegment(
-              value: e.key,
-              label: Text(
-                '${e.value.name}(${_repo.chapters(e.key).knownTotal ?? e.value.count})',
-                style: const TextStyle(fontSize: 13),
-              ),
-            ),
-          )
-          .toList(),
-      selected: {_selectedGroup},
-      // 切组未完成时仍选中原组，再点原组可取消切换。
-      emptySelectionAllowed: _loadingChapters && _chapterListGroup != null,
-      onSelectionChanged: (selection) {
-        if (selection.isNotEmpty) {
-          unawaited(_loadChapterPage(group: selection.first));
+  ComicGroupSelector _buildGroupSegments(Comic comic) {
+    return ComicGroupSelector(
+      key: PageStorageKey('comic-groups-${widget.pathWord}'),
+      labels: {
+        for (final e in comic.groups!.entries)
+          e.key:
+              '${e.value.name}(${_repo.chapters(e.key).knownTotal ?? e.value.count})',
+      },
+      selected: _selectedGroup,
+      onSelected: (group) {
+        if (group == _selectedGroup && _chapterError == null) return;
+        if (_loadingChapters && group == _chapterListGroup) {
+          // 用户主动点回已加载的组：取消在途切换并恢复刚才的分页。
+          _setState(() {
+            _chapterRequest++;
+            _selectedGroup = group;
+            _loadingChapters = _keepShowingCachedChapters = false;
+          });
           return;
         }
-        _setState(() {
-          _chapterRequest++;
-          _loadingChapters = false;
-          _keepShowingCachedChapters = false;
-        });
+        unawaited(_loadChapterPage(group: group));
       },
-      style: const ButtonStyle(
-        visualDensity: VisualDensity.compact,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-    );
-    // 宽度足够时仍铺满分组区，窄栏和大字号只横滑分组，不挤压操作按钮。
-    return LayoutBuilder(
-      builder: (_, constraints) => SingleChildScrollView(
-        // 切到多页分组时该控件会换行，保留刚刚横滑到的分组。
-        key: PageStorageKey('comic-groups-${widget.pathWord}'),
-        scrollDirection: Axis.horizontal,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minWidth: constraints.maxWidth),
-          child: segments,
-        ),
-      ),
     );
   }
 
-  Widget _buildChapterListActions(ColorScheme cs) => Padding(
+  Widget _buildChapterListActions() => Padding(
     padding: const EdgeInsets.only(left: AppSpacing.sm),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 160),
+          child: _refreshingComic
+              ? const Padding(
+                  key: ValueKey('comic_detail_refreshing'),
+                  padding: EdgeInsets.only(right: AppSpacing.sm),
+                  child: SizedBox.square(
+                    dimension: 38,
+                    child: AppLoadingIndicator(),
+                  ),
+                )
+              : const SizedBox.shrink(
+                  key: ValueKey('comic_detail_not_refreshing'),
+                ),
+        ),
         Tooltip(
           message: AppLocalizations.of(context)!.timelineTitle,
           child: FilledButton.tonal(
-            onPressed: _loadingChapters || _chapterListGroup != _selectedGroup
+            onPressed: _loadingChapters || !_hasCurrentChapterList
                 ? null
                 : _showChapterTimeline,
-            style: chapterListActionStyle(cs),
+            style: chapterListActionStyle(context),
             child: const Icon(AppGlyph.calendar, size: AppIconSize.lg),
           ),
         ),
-        _buildSortButton(cs),
+        _buildSortButton(),
         buildComicAutoLocateButton(
           _readerSettings,
-          cs,
           onPressed: _savingAutoLocate ? null : _toggleAutoLocate,
         ),
       ],
@@ -105,10 +97,10 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
     );
   }
 
-  Widget _buildSortButton(ColorScheme cs) {
+  Widget _buildSortButton() {
     return FilledButton.tonal(
       onPressed: () => _setState(() => _reversed = !_reversed),
-      style: chapterListActionStyle(cs),
+      style: chapterListActionStyle(context),
       child: Tooltip(
         message: _reversed
             ? AppLocalizations.of(context)!.sortReverse
@@ -320,11 +312,11 @@ extension _ComicDetailUiBuilders on _ComicDetailPageState {
 
   /// 横屏（宽 > 高且 ≥640）时左右分栏：左侧漫画信息 + 操作按钮，右侧章节列表，
   /// 避免顶部按钮和内容在宽屏下被整行拉满；竖屏维持原单列滚动布局。
-  Widget _buildBody(ColorScheme cs, TextTheme tt) {
+  Widget _buildBody(ColorScheme cs) {
     final comic = _comic!;
     final size = MediaQuery.sizeOf(context);
     final isWide = comicDetailUsesTwoPane(size);
-    final comicInfo = _buildComicInfo(cs, tt, comic);
+    final comicInfo = _buildComicInfo(cs, comic);
     final chapterControls = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

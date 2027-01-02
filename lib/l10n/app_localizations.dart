@@ -5376,6 +5376,12 @@ abstract class AppLocalizations {
   /// **'{years}年前'**
   String relativeTimeYearsAgo(int years);
 
+  /// No description provided for @comicDetailEmptyChapters.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无章节'**
+  String get comicDetailEmptyChapters;
+
   /// No description provided for @timelineTitle.
   ///
   /// In zh, this message translates to:

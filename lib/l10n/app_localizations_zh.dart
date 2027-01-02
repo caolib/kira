@@ -2937,6 +2937,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get comicDetailEmptyChapters => '暂无章节';
+
+  @override
   String get timelineTitle => '更新时间线';
 
   @override
@@ -7994,6 +7997,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String relativeTimeYearsAgo(int years) {
     return '$years年前';
   }
+
+  @override
+  String get comicDetailEmptyChapters => '暫無章節';
 
   @override
   String get timelineTitle => '更新時間軸';

@@ -11,6 +11,7 @@ import 'package:kira/pages/local_comics_page.dart';
 import 'package:kira/routing/app_router.dart';
 import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/utils/download_manager.dart';
+import 'package:kira/widgets/comic_group_selector.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test_helpers.dart';
@@ -89,6 +90,8 @@ class _Harness {
       pathWord: 'comic',
       cover: '',
       brief: brief,
+      popular: metadata?.popular ?? 0,
+      datetimeUpdated: metadata?.datetimeUpdated,
       authors: metadata?.authors ?? const [],
       themes: metadata?.themes ?? const [],
       status: metadata?.status,
@@ -257,7 +260,7 @@ void main() {
     );
     await harness.pump(tester);
 
-    expect(find.byType(SegmentedButton<String>), findsOneWidget);
+    expect(find.byType(ComicGroupSelector), findsOneWidget);
     expect(find.text('本地(3)'), findsOneWidget);
     expect(find.text('默认(3)'), findsNothing);
     expect(find.textContaining('本地章节'), findsNothing);
@@ -280,13 +283,13 @@ void main() {
     expect(sort.style!.side!.resolve({})!.color, cs.outlineVariant);
     expect(locate.style!.side!.resolve({})!.color, cs.outlineVariant);
     expect(sort.style!.backgroundColor!.resolve({}), cs.surfaceContainerHigh);
-    final group = tester.widget<SegmentedButton<String>>(
-      find.byType(SegmentedButton<String>),
+    final group = find.byType(ComicGroupSelector);
+    final surface = tester.widget<Material>(
+      find.descendant(of: group, matching: find.byType(Material)).first,
     );
-    expect(group.style!.side!.resolve({})!.color, cs.outlineVariant);
-    expect(group.expandedInsets, EdgeInsets.zero);
+    expect((surface.shape! as StadiumBorder).side.color, cs.outlineVariant);
     expect(
-      tester.getSize(find.byType(SegmentedButton<String>)).width,
+      tester.getSize(find.byType(ComicGroupSelector)).width,
       greaterThan(200),
     );
 
@@ -322,17 +325,11 @@ void main() {
     );
     await harness.pump(tester);
 
-    SegmentedButton<String> groups() => tester.widget<SegmentedButton<String>>(
+    ComicGroupSelector groups() => tester.widget<ComicGroupSelector>(
       find.byKey(const ValueKey('local-comic-group')),
     );
-    expect(groups().segments.map((segment) => segment.value), [
-      'default',
-      'vol2',
-      'vol1',
-      'z',
-      'a',
-    ]);
-    expect(groups().selected, {'default'});
+    expect(groups().labels.keys, ['default', 'vol2', 'vol1', 'z', 'a']);
+    expect(groups().selected, 'default');
     await tester.tap(find.text('乙卷(1)'));
     await tester.pumpAndSettle();
     expect(find.text('乙1话'), findsOneWidget);
@@ -343,7 +340,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('乙卷(1)'), findsNothing);
-    expect(groups().selected, {'default'});
+    expect(groups().selected, 'default');
     expect(find.text('第1话'), findsOneWidget);
     expect(_continueLabel(tester), '默认进度 · 3/10');
   });
@@ -840,13 +837,13 @@ void main() {
     );
     await harness.pump(tester, textScale: 2);
 
-    final group = find.byType(SegmentedButton<String>);
+    final group = find.byType(ComicGroupSelector);
     expect(group, findsOneWidget);
-    expect(
-      tester.widget<SegmentedButton<String>>(group).expandedInsets,
-      EdgeInsets.zero,
-    );
     expect(tester.getSize(group).width, greaterThan(150));
+    expect(
+      tester.getSize(find.widgetWithText(TextButton, '本地(2)')).width,
+      tester.getSize(group).width,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -864,11 +861,14 @@ void main() {
     );
     await harness.pump(tester, textScale: 2);
 
-    final group = find.byType(SegmentedButton<String>);
+    final short = find.widgetWithText(TextButton, '本地(2)');
+    final long = find.widgetWithText(TextButton, '超长真实分组名(2)');
     expect(
-      tester.widget<SegmentedButton<String>>(group).expandedInsets,
-      isNull,
+      tester.getSize(long).width,
+      greaterThan(tester.getSize(short).width),
     );
+    expect(tester.getSize(long).height, tester.getSize(short).height);
+    expect(long.hitTestable(), findsNothing);
     await tester.ensureVisible(find.text('单行本(2)'));
     await tester.tap(find.text('单行本(2)'));
     await tester.pumpAndSettle();

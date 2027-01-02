@@ -70,10 +70,12 @@ extension _ComicDetailReadingActionsPart on _ComicDetailPageState {
             totalPages: _lastBrowseTotalPage,
           ),
           onContinue: _canShowLastBrowseAction ? _continueReading : null,
-          nextLabel: _nextBrowseChapter == null
+          nextLabel: !_hasCurrentChapterList || _nextBrowseChapter == null
               ? null
               : _nextChapterLabel(_nextBrowseChapter!.name),
-          onNext: _nextBrowseChapter == null ? null : _readNextChapter,
+          onNext: _hasCurrentChapterList && _nextBrowseChapter != null
+              ? _readNextChapter
+              : null,
           onBackToTop: _showBackToTop ? _scrollToComicTop : null,
         ),
       ),

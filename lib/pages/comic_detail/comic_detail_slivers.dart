@@ -68,7 +68,7 @@ class DetailTitle extends StatelessWidget {
 }
 
 extension _ComicDetailSlivers on _ComicDetailPageState {
-  Widget _buildComicInfo(ColorScheme cs, TextTheme tt, Comic comic) {
+  Widget _buildComicInfo(ColorScheme cs, Comic comic) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -107,47 +107,7 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
                   cs,
                   displayLabel: (data) => data['display'] ?? '',
                 ),
-                if (comic.popular > 0) ...[
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Icon(AppGlyph.heat, size: 14, color: cs.primary),
-                      const SizedBox(width: AppSpacing.xs),
-                      Flexible(
-                        child: Text(
-                          formatPopularCount(context, comic.popular),
-                          style: tt.labelSmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                if (comic.datetimeUpdated != null) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Row(
-                    children: [
-                      Icon(
-                        AppGlyph.updated,
-                        size: 14,
-                        color: cs.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Flexible(
-                        child: Text(
-                          TimeFormat.relativeOf(
-                            comic.datetimeUpdated!,
-                            AppLocalizations.of(context)!,
-                          ),
-                          style: tt.labelSmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                ?buildComicDetailStats(context, comic),
               ],
             ),
           ),
@@ -191,91 +151,82 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
       AppSpacing.lg,
       0,
     );
+    final actions = _buildChapterListActions();
+    if (!paged) {
+      return [
+        Padding(
+          padding: groupPadding,
+          child: groups == null
+              ? Align(alignment: Alignment.centerRight, child: actions)
+              : ComicGroupBar(groups: groups, actions: actions),
+        ),
+        _buildDownloadToolbar(),
+      ];
+    }
     return [
-      if (paged && groups != null)
-        Padding(padding: groupPadding, child: groups),
+      if (groups != null) Padding(padding: groupPadding, child: groups),
       Padding(
-        padding: paged
-            ? const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.sm,
-                AppSpacing.sm,
-              )
-            : groupPadding,
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.sm,
+        ),
         child: Row(
           children: [
-            if (!paged)
-              Expanded(child: groups ?? const SizedBox.shrink())
-            else
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: List.generate(_totalPages, (i) {
-                      final isSelected = i == _chapterPage;
-                      final pageButtonShape = RoundedRectangleBorder(
-                        borderRadius: ink == null
-                            ? AppRadius.mdR
-                            : BorderRadius.zero,
-                      );
-                      return isSelected
-                          ? FilledButton(
-                              onPressed: () {},
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size(38, 38),
-                                maximumSize: const Size(38, 38),
-                                fixedSize: const Size(38, 38),
-                                padding: EdgeInsets.zero,
-                                backgroundColor: cs.primary,
-                                foregroundColor: cs.onPrimary,
-                                disabledBackgroundColor: cs.primary,
-                                disabledForegroundColor: cs.onPrimary,
-                                shape: pageButtonShape,
-                                tapTargetSize: MaterialTapTargetSize.padded,
-                                visualDensity: VisualDensity.standard,
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: List.generate(_totalPages, (i) {
+                    final isSelected = i == _chapterPage;
+                    final pageButtonShape = RoundedRectangleBorder(
+                      borderRadius: ink == null
+                          ? AppRadius.mdR
+                          : BorderRadius.zero,
+                    );
+                    return isSelected
+                        ? FilledButton(
+                            onPressed: () {},
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(38, 38),
+                              maximumSize: const Size(38, 38),
+                              fixedSize: const Size(38, 38),
+                              padding: EdgeInsets.zero,
+                              backgroundColor: cs.primary,
+                              foregroundColor: cs.onPrimary,
+                              disabledBackgroundColor: cs.primary,
+                              disabledForegroundColor: cs.onPrimary,
+                              shape: pageButtonShape,
+                              tapTargetSize: MaterialTapTargetSize.padded,
+                              visualDensity: VisualDensity.standard,
+                            ),
+                            child: Text('${i + 1}'),
+                          )
+                        : FilledButton.tonal(
+                            onPressed: () => _loadChapterPage(page: i),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(38, 38),
+                              maximumSize: const Size(38, 38),
+                              fixedSize: const Size(38, 38),
+                              padding: EdgeInsets.zero,
+                              backgroundColor: cs.surfaceContainerHigh,
+                              foregroundColor: cs.onSurfaceVariant,
+                              shape: pageButtonShape,
+                              side: BorderSide(
+                                color: ink?.border ?? controlOutlineColor(cs),
+                                width: ink == null ? 0.5 : 1,
                               ),
-                              child: Text('${i + 1}'),
-                            )
-                          : FilledButton.tonal(
-                              onPressed: () => _loadChapterPage(page: i),
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size(38, 38),
-                                maximumSize: const Size(38, 38),
-                                fixedSize: const Size(38, 38),
-                                padding: EdgeInsets.zero,
-                                backgroundColor: cs.surfaceContainerHigh,
-                                foregroundColor: cs.onSurfaceVariant,
-                                shape: pageButtonShape,
-                                side: BorderSide(
-                                  color: ink?.border ?? controlOutlineColor(cs),
-                                  width: ink == null ? 0.5 : 1,
-                                ),
-                                tapTargetSize: MaterialTapTargetSize.padded,
-                                visualDensity: VisualDensity.standard,
-                              ),
-                              child: Text('${i + 1}'),
-                            );
-                    }),
-                  ),
+                              tapTargetSize: MaterialTapTargetSize.padded,
+                              visualDensity: VisualDensity.standard,
+                            ),
+                            child: Text('${i + 1}'),
+                          );
+                  }),
                 ),
               ),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 160),
-              child: _refreshingComic
-                  ? const Padding(
-                      key: ValueKey('comic_detail_refreshing'),
-                      padding: EdgeInsets.only(left: 8),
-                      child: SizedBox.square(
-                        dimension: 38,
-                        child: AppLoadingIndicator(),
-                      ),
-                    )
-                  : const SizedBox.shrink(
-                      key: ValueKey('comic_detail_not_refreshing'),
-                    ),
             ),
-            _buildChapterListActions(cs),
+            actions,
           ],
         ),
       ),
@@ -293,8 +244,25 @@ extension _ComicDetailSlivers on _ComicDetailPageState {
             child: Center(child: AppLoadingIndicator()),
           ),
         )
-      else if (_chapters.isNotEmpty)
-        _buildChapterGrid(),
+      else if (_hasCurrentChapterList && _chapters.isNotEmpty)
+        _buildChapterGrid()
+      else if (_chapterError != null ||
+          _comicError != null ||
+          _hasCurrentChapterList)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: ErrorRetryView(
+              message:
+                  _chapterError ??
+                  _comicError ??
+                  AppLocalizations.of(context)!.comicDetailEmptyChapters,
+              onRetry: _comicError != null && _chapterError == null
+                  ? _refresh
+                  : () => _loadChapterPage(forceRefresh: true),
+            ),
+          ),
+        ),
       SliverPadding(
         padding: EdgeInsets.only(bottom: _readingActionsBottomPadding),
       ),
