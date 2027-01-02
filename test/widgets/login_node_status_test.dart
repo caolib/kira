@@ -59,7 +59,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('拷贝链接'), findsOneWidget);
+    expect(find.text(UserManager().copyLoginHost), findsOneWidget);
+    expect(find.text('拷贝链接'), findsNothing);
+    expect(find.text('mapi.login.test'), findsNothing);
     expect(find.text('120 ms'), findsOneWidget);
   });
 
@@ -97,11 +99,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(probedHosts, containsAll(latencies.keys));
-    expect(find.text('拷贝 API 链接'), findsOneWidget);
+    expect(find.text(apiHost), findsOneWidget);
+    expect(find.text('拷贝 API 链接'), findsNothing);
     expect(find.text('237 ms'), findsOneWidget);
-    expect(find.text('拷贝链接'), findsNothing);
+    expect(find.text(loginHost), findsNothing);
     expect(find.text('481 ms'), findsNothing);
     expect(find.text('120 ms'), findsNothing);
+
+    await tester.pumpWidget(
+      wrapWithApp(
+        const LoginNodeStatusCard(
+          useCopyLogin: true,
+          copyChannel: CopyLoginChannel.webApi,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(loginHost), findsOneWidget);
+    expect(find.text('481 ms'), findsOneWidget);
+    expect(find.text(apiHost), findsNothing);
+    expect(find.text('237 ms'), findsNothing);
   });
 
   testWidgets('shows timeout value on the host row when host is unreachable', (

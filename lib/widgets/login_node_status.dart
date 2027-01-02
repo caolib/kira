@@ -26,7 +26,7 @@ typedef LoginHostProbe =
 /// 热辣来源显示本次探测的节点（见 ApiTransport.previewNextHost）。线路模式下
 /// 登录时会独立加权随机选择，首个请求不一定使用此节点。
 /// 拷贝来源按登录通道区分——网页通道打的是
-/// `copyLoginHost`（官网），接口通道打的是 `copyApiHost`（COPY API 节点），
+/// `copyLoginHost`（含网页接口），仅 App 接口走 `copyApiHost`（COPY API 节点），
 /// 两者是不同域名，探测与展示都必须跟着通道走，否则显示的是绿的、真正
 /// 发请求的那个却超时。进入页面即后台探测（切换来源/通道时结果立即可用），
 /// 让用户在登录前就能看出当前网络是否可达。
@@ -94,23 +94,6 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
     return hosts;
   }
 
-  /// 当前展示的行（标签, host）。
-  (String, String) _displayRow(AppLocalizations l10n) {
-    if (widget.useCopyLogin) {
-      final copy = _copyHost;
-      if (copy.isNotEmpty) {
-        return (
-          widget.copyChannel == CopyLoginChannel.app
-              ? l10n.networkCopyApiHost
-              : l10n.networkCopyLoginHost,
-          copy,
-        );
-      }
-    }
-    final host = _hotHost ?? _api.network.previewRouteHost();
-    return (host, host);
-  }
-
   /// 当前展示的域名。切换登录通道会换成另一个域名，此时必须补测，否则
   /// 新域名永远停在没有结果的状态（显示「检测中」）。
   String get _displayHost => widget.useCopyLogin
@@ -172,8 +155,8 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final row = _displayRow(l10n);
-    final tone = _toneFor(row.$2, cs);
+    final host = _displayHost;
+    final tone = _toneFor(host, cs);
     final ink = InkTheme.maybeOf(context);
 
     return Container(
@@ -201,7 +184,7 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
         ),
         child: Row(
           children: [
-            Expanded(child: _buildHostRow(row, tone, l10n)),
+            Expanded(child: _buildHostRow(host, tone, l10n)),
             // 探测中/空闲占同一 48x48 槽位，行高恒定，卡片不跳动。
             // 按钮重新测当前展示的域名（会覆盖已有结果）。
             IconButton(
@@ -256,11 +239,10 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
   }
 
   Widget _buildHostRow(
-    (String, String) row,
+    String host,
     ({Color color, bool emphasize, bool alert}) tone,
     AppLocalizations l10n,
   ) {
-    final (label, host) = row;
     final tt = Theme.of(context).textTheme;
     final pending = !_results.containsKey(host);
     final latency = _results[host];
@@ -272,7 +254,7 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
       children: [
         Expanded(
           child: Text(
-            label,
+            host,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
@@ -294,7 +276,7 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
             color: tone.emphasize
                 ? AppStatusColors.fill(tone.color, alpha: 0.16)
                 : null,
-            borderRadius: AppRadius.xsR,
+            borderRadius: AppRadius.resolve(context, AppRadius.xsR),
           ),
           child: Text(
             valueText,

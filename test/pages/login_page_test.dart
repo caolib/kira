@@ -265,6 +265,8 @@ void main() {
         find.byType(LoginNodeStatusCard),
       );
       expect(card.copyChannel, CopyLoginChannel.webApi);
+      expect(find.text(UserManager().copyLoginHost), findsOneWidget);
+      expect(find.text('拷贝链接'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });
