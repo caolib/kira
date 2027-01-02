@@ -330,7 +330,7 @@ void main() {
         final previousLogo = theme.logoIndex;
         await _selectStyle(tester, '漫绘');
         expect(tester.state(find.byType(AppearancePage)), same(pageState));
-        expect(theme.logoIndex, ThemeSettings.inkLogoIndex);
+        expect(theme.logoIndex, previousLogo);
         expect(theme.interfaceStyle, InterfaceStyle.ink);
         expect(find.text('漫绘'), findsOneWidget);
         expect(prefs.getString('interface_style'), 'ink');

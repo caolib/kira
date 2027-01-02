@@ -205,8 +205,6 @@ class _AppearancePageState extends State<AppearancePage>
   Future<void> _selectInterfaceStyle(InterfaceStyle value) async {
     try {
       await _user.theme.setInterfaceStyle(value);
-      if (!mounted) return;
-      if (_user.theme.logoSwitchError case final error?) _showLogoError(error);
     } catch (error) {
       // ThemeSettings 已记录原始异常和堆栈，保留当前选中项。
       if (!mounted) return;

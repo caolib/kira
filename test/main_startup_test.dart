@@ -63,16 +63,12 @@ void main() {
     teardownSecureCredentialStoreForTest();
   });
 
-  testWidgets('应用初始化画面使用当前风格和手动选择的图标', (tester) async {
+  testWidgets('两种风格的初始化画面均使用独立选择的图标', (tester) async {
     final user = UserManager();
     final prefs = await SharedPreferences.getInstance();
-    for (final (style, logo, expected) in [
-      ('ink', 0, 2),
-      ('default', 2, 2),
-      ('default', 1, 1),
-    ]) {
+    for (final (style, expected) in [('ink', 0), ('default', 2), ('ink', 1)]) {
       await prefs.setString('interface_style', style);
-      await prefs.setInt('logo_index', logo);
+      await prefs.setInt('app_logo_index', expected);
       await user.theme.initFromPrefs(prefs);
       await tester.pumpWidget(wrapWithApp(StartupLogo(key: UniqueKey())));
       final image = tester.widget<Image>(

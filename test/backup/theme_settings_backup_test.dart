@@ -75,38 +75,76 @@ void main() {
     },
   );
 
-  test('默认图标与漫绘手动覆盖独立备份，切回默认后恢复原选择', () async {
-    await user.setLogoIndex(ThemeSettings.inkLogoIndex);
+  test('风格与全局图标独立备份，恢复后切换风格不影响手选图标', () async {
     await user.theme.setInterfaceStyle(InterfaceStyle.ink);
-    final automatic = await exportSettings();
-    expect(automatic.preferences['logo_index']?.value, 2);
-    expect(automatic.preferences.containsKey('ink_logo_index'), isFalse);
     await user.setLogoIndex(0);
-    final manual = await exportSettings();
-    expect(manual.preferences['ink_logo_index']?.type, 'int');
-    expect(manual.preferences['ink_logo_index']?.value, 0);
+    final document = await exportSettings();
+    expect(document.preferences['app_logo_index']?.type, 'int');
+    expect(document.preferences['app_logo_index']?.value, 0);
+    expect(document.preferences.containsKey('logo_index'), isFalse);
+    expect(document.preferences.containsKey('ink_logo_index'), isFalse);
     await user.theme.setInterfaceStyle(InterfaceStyle.standard);
-    await user.setLogoIndex(1);
-    await service.restore(manual, {BackupCategory.settings});
+    await user.setLogoIndex(2);
+    await service.restore(document, {BackupCategory.settings});
     await reload();
     expect(user.theme.interfaceStyle, InterfaceStyle.ink);
     expect(user.logoIndex, 0);
     await user.theme.setInterfaceStyle(InterfaceStyle.standard);
-    expect(user.logoIndex, 2);
-    await service.restore(automatic, {BackupCategory.settings});
     await reload();
-    expect(user.logoIndex, 2);
+    expect(user.logoIndex, 0);
+  });
+
+  for (final override in [null, 0]) {
+    test('恢复旧漫绘备份后立即切风格，保留当时生效的图标（手选：$override）', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('interface_style', 'ink');
+      await prefs.setInt('logo_index', 1);
+      if (override != null) await prefs.setInt('ink_logo_index', override);
+      final legacy = await exportSettings();
+      await user.setLogoIndex(2);
+      await service.restore(legacy, {BackupCategory.settings});
+      await reload();
+      expect(user.logoIndex, override ?? ThemeSettings.inkLogoIndex);
+      expect(platform.values.containsKey('flutter.app_logo_index'), isFalse);
+      await user.theme.setInterfaceStyle(InterfaceStyle.standard);
+      await reload();
+      expect(user.logoIndex, override ?? ThemeSettings.inkLogoIndex);
+      final migrated = await exportSettings();
+      expect(migrated.preferences['app_logo_index']?.value, user.logoIndex);
+      expect(migrated.preferences.containsKey('logo_index'), isFalse);
+      expect(migrated.preferences.containsKey('ink_logo_index'), isFalse);
+    });
+  }
+
+  test('迁移失败不丢失旧图标或中断初始化，重建偏好后可重试', () async {
+    platform.values.addAll({
+      'flutter.interface_style': 'ink',
+      'flutter.logo_index': 0,
+      'flutter.ink_logo_index': 1,
+    });
+    platform.failRemoveKey = 'ink_logo_index';
+    SharedPreferences.resetStatic();
+    await user.theme.initFromPrefs(await SharedPreferences.getInstance());
+    expect(user.logoIndex, 1);
+    expect(platform.values['flutter.logo_index'], 0);
+    expect(platform.values['flutter.ink_logo_index'], 1);
+    expect(platform.values.containsKey('flutter.app_logo_index'), isFalse);
+    SharedPreferences.resetStatic();
+    await user.theme.initFromPrefs(await SharedPreferences.getInstance());
+    expect(user.logoIndex, 1);
+    expect(platform.values['flutter.app_logo_index'], 1);
+    expect(platform.values.containsKey('flutter.logo_index'), isFalse);
     expect(platform.values.containsKey('flutter.ink_logo_index'), isFalse);
   });
 
   test('图标或风格写入失败不影响已选图标，重载后可重试', () async {
     platform
-      ..failKey = 'logo_index'
+      ..failKey = 'app_logo_index'
       ..failValue = 2;
     await expectLater(user.setLogoIndex(2), throwsStateError);
     expect(user.logoIndex, 1);
     expect(
-      (await SharedPreferences.getInstance()).containsKey('logo_index'),
+      (await SharedPreferences.getInstance()).containsKey('app_logo_index'),
       isFalse,
     );
     await reload();
@@ -123,10 +161,10 @@ void main() {
     );
     await reload();
     expect(user.theme.interfaceStyle, InterfaceStyle.standard);
-    expect(user.logoIndex, 1);
-    expect(platform.values['flutter.ink_logo_index'], 0);
+    expect(user.logoIndex, 0);
+    expect(platform.values['flutter.app_logo_index'], 0);
     await user.theme.setInterfaceStyle(InterfaceStyle.ink);
-    expect(user.logoIndex, 2);
+    expect(user.logoIndex, 0);
     expect(platform.values.containsKey('flutter.ink_logo_index'), isFalse);
   });
 
