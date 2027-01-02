@@ -36,9 +36,10 @@ final networkLatencyTesterProvider = Provider<NetworkLatencyTester>((ref) {
 final networkAutoTestSchedulerProvider = Provider<NetworkAutoTestScheduler>((
   ref,
 ) {
+  final tester = ref.read(networkLatencyTesterProvider)..watchConnectivity();
   final scheduler = NetworkAutoTestScheduler(
     settings: ref.read(userManagerProvider).network,
-    tester: ref.read(networkLatencyTesterProvider),
+    tester: tester,
   );
   final user = ref.read(userManagerProvider);
   user.addListener(scheduler.refreshSettings);

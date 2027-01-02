@@ -179,6 +179,36 @@ void main() {
     },
   );
 
+  test('节点偏好可跨旧备份恢复，跳过线路编号和运行缓存', () async {
+    final user = UserManager();
+    await user.init();
+    final prefs = await SharedPreferences.getInstance();
+    await user.setFixedNodeHost('mapi.hotmangasd.com');
+    await user.setNetworkSelectionMode(NetworkSelectionMode.fixedNode);
+    await prefs.setInt('api_route', 1);
+    await prefs.setString('cache_hot_api_last_host', '"mapi.hotmangasg.com"');
+    final service = createService();
+    final legacy = decodeBackup(await service.exportPlainText());
+    final entries = preferencesOf(legacy);
+    expect(entries.containsKey('api_route'), isFalse);
+    expect(entries.containsKey('cache_hot_api_last_host'), isFalse);
+    expect(entries['network_selection_mode'], {'type': 'int', 'value': 1});
+    expect(entries['network_fixed_node_host'], {
+      'type': 'string',
+      'value': 'mapi.hotmangasd.com',
+    });
+    entries['api_route'] = {'type': 'int', 'value': 0};
+    legacy['preferences'] = entries;
+    await prefs.remove('api_route');
+    await user.setNetworkSelectionMode(NetworkSelectionMode.automatic);
+    await user.setFixedNodeHost(null);
+    await service.importPlainText(jsonEncode(legacy));
+    await user.init(persistMigrations: false);
+    expect(user.networkSelectionMode, NetworkSelectionMode.fixedNode);
+    expect(user.fixedNodeHost, 'mapi.hotmangasd.com');
+    expect(prefs.containsKey('api_route'), isFalse);
+  });
+
   test('reader overlay colors round-trip as integer preferences', () async {
     final prefs = await SharedPreferences.getInstance();
     final manga = ReaderSettings();

@@ -8,7 +8,6 @@ import 'package:dio/io.dart';
 import '../../models/comic.dart';
 import '../../models/copy_account_session.dart';
 import '../../utils/app_dio.dart';
-import '../../utils/app_logger.dart';
 import '../../utils/app_storage.dart';
 import '../../utils/copy_app_headers.dart';
 import '../../utils/json_helpers.dart';
@@ -87,8 +86,6 @@ String _describeResponseFailure(
 }
 
 class UserApi {
-  static const hotRouteRequestTimeout = Duration(seconds: 10);
-
   final ApiTransport _t;
   final Dio Function(BaseOptions options)? copyDioFactory;
   final Dio Function(BaseOptions options)? profileDioFactory;
@@ -120,73 +117,34 @@ class UserApi {
         (status != null && status >= 400 && code == status);
   }
 
-  Future<Response<dynamic>> _requestHotRoute(String url, String? form) {
-    final cancelToken = CancelToken();
-    final request = _t.dio.request<dynamic>(
-      url,
-      data: form,
-      cancelToken: cancelToken,
-      options: Options(
+  Future<T> _retryHotRoutes<T extends Object>(String path, {String? form}) =>
+      _t.requestHot<T>(
+        path,
         method: form == null ? 'GET' : 'POST',
-        contentType: form == null
-            ? null
-            : 'application/x-www-form-urlencoded;charset=utf-8',
-        connectTimeout: hotRouteRequestTimeout,
-        sendTimeout: hotRouteRequestTimeout,
-        receiveTimeout: hotRouteRequestTimeout,
-      ),
-    );
-    // Dio 各阶段独立计时，另限制整个节点请求的总耗时。
-    return request.timeout(
-      hotRouteRequestTimeout,
-      onTimeout: () {
-        cancelToken.cancel();
-        throw DioException.receiveTimeout(
-          timeout: hotRouteRequestTimeout,
-          requestOptions: cancelToken.requestOptions!,
-        );
-      },
-    );
-  }
-
-  Future<T> _retryHotRoutes<T extends Object>(
-    String path, {
-    String? form,
-  }) async {
-    final hosts = _t.hotRouteHostsForRetry();
-    for (final host in hosts) {
-      try {
-        final response = await _requestHotRoute(_t.url(path, host: host), form);
-        // 部分节点将 JSON 标成纯文本，不能把错误页或业务拒绝当作注册成功。
-        final raw = response.data;
-        if (raw is String) response.data = jsonDecode(raw);
-        final data = response.data;
-        final results = data is Map ? data['results'] : null;
-        if (data is Map &&
-            (data['code'] == null || data['code'] == 200) &&
-            results is T) {
-          return results;
-        }
-        NetworkError.throwBadResponse(
-          response: response,
-          message: _describeResponseFailure('Invalid response', response, data),
-          source: 'api',
-        );
-      } on DioException catch (error) {
-        if (host == hosts.last || !_shouldRetryHotRoute(error)) rethrow;
-      } on FormatException catch (error, stack) {
-        if (host == hosts.last) rethrow;
-        unawaited(
-          AppLogger.instance.recordWarning(
-            error,
-            stackTrace: stack,
-            source: 'api.hot_route',
-          ),
-        );
-      }
-    }
-    throw StateError('No hot manga routes configured');
-  }
+        form: form,
+        accountRetry: _shouldRetryHotRoute,
+        decode: (response) {
+          // 部分节点将 JSON 标成纯文本，不能把错误页或业务拒绝当作注册成功。
+          final raw = response.data;
+          if (raw is String) response.data = jsonDecode(raw);
+          final data = response.data;
+          final results = data is Map ? data['results'] : null;
+          if (data is Map &&
+              (data['code'] == null || data['code'] == 200) &&
+              results is T) {
+            return results;
+          }
+          NetworkError.throwBadResponse(
+            response: response,
+            message: _describeResponseFailure(
+              'Invalid response',
+              response,
+              data,
+            ),
+            source: 'api',
+          );
+        },
+      );
 
   /// 按 [useProxy] 覆盖 Dio 的传输层。
   ///
@@ -497,18 +455,25 @@ class UserApi {
           enableErrorLog: false,
         );
     try {
-      final response = await dio.get(_t.url('/api/v3/member/info'));
-      final data = response.data;
-      if (response.statusCode == 200 && data is Map && data['code'] == 200) {
-        final results = data['results'];
-        if (results is Map) return Map<String, dynamic>.from(results);
-      }
-      throw DioException(
-        requestOptions: response.requestOptions,
-        response: response,
-        type: DioExceptionType.badResponse,
-        // 带上状态码与上游文案：只写一句固定英文，界面和日志都看不出原因。
-        message: _describeResponseFailure('账号资料请求失败', response, data),
+      return await _t.requestHot<Map<String, dynamic>>(
+        '/api/v3/member/info',
+        client: dio,
+        decode: (response) {
+          final data = response.data;
+          if (response.statusCode == 200 &&
+              data is Map &&
+              data['code'] == 200) {
+            final results = data['results'];
+            if (results is Map) return Map<String, dynamic>.from(results);
+          }
+          throw DioException(
+            requestOptions: response.requestOptions,
+            response: response,
+            type: DioExceptionType.badResponse,
+            // 带上状态码与上游文案：只写一句固定英文，界面和日志都看不出原因。
+            message: _describeResponseFailure('账号资料请求失败', response, data),
+          );
+        },
       );
     } finally {
       dio.close();
@@ -660,12 +625,7 @@ class UserApi {
     return _t.get('/api/v3/member/info');
   }
 
-  Future<void> logout() async {
-    await _t.dio.post(
-      _t.url('/api/v3/logout'),
-      options: Options(contentType: 'application/x-www-form-urlencoded'),
-    );
-  }
+  Future<void> logout() => _t.write('/api/v3/logout');
 
   void clearAuthState() {
     _t.clearCookies();
@@ -736,10 +696,7 @@ class UserApi {
         dio.close();
       }
     } else {
-      await _t.dio.delete(
-        _t.url('/api/v3/member/browse/comics'),
-        options: Options(contentType: 'application/x-www-form-urlencoded'),
-      );
+      await _t.write('/api/v3/member/browse/comics', method: 'DELETE');
     }
   }
 }

@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/api/network/hot_node_selector.dart';
 import 'package:kira/api/network/network_api.dart';
+import 'package:kira/api/network_defaults.dart';
 import 'package:kira/models/network_settings.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/providers/app_providers.dart';
@@ -16,24 +19,19 @@ import 'network_test_support.dart';
 
 class _FakeApi implements NetworkApi {
   int calls = 0;
-  Map<int, Map<String, int?>> results = {
-    0: {'slow.test': 500},
-    1: {'fast.test': 100},
-  };
+  Map<String, int?> results = {defaultHotApiHost: 500, hotApiHosts.first: 100};
   Completer<void>? pending;
 
   @override
-  List<String> getRouteHosts(int routeIndex) =>
-      results[routeIndex]!.keys.toList();
+  final nodes = HotNodeSelector(UserManager().network);
 
   @override
-  Future<Map<String, int?>> testRouteLatency(
-    int routeIndex, {
+  Future<Map<String, int?>> testNodeLatency({
     void Function(String host, int? latency)? onHostResult,
   }) async {
     calls++;
     await pending?.future;
-    final result = results[routeIndex]!;
+    final result = results;
     for (final entry in result.entries) {
       onHostResult?.call(entry.key, entry.value);
     }
@@ -110,11 +108,66 @@ void main() {
     await settings.markAutoTest(clock.subtract(elapsed ?? Duration.zero));
   }
 
-  test('disabled by default does not arm timers or probe routes', () async {
+  test('预览不触发，首次使用按需探测一次，且不改定时排期', () async {
+    expect(api.nodes.current, defaultHotApiHost);
+    expect(api.calls, 0);
+    api.nodes.requestHosts();
+    api.nodes.requestHosts();
+    await Future<void>.delayed(Duration.zero);
+    expect(api.calls, 1);
+    expect(api.nodes.current, hotApiHosts.first);
+    api.nodes.requestHosts();
+    await Future<void>.delayed(Duration.zero);
+    expect(api.calls, 1);
+    expect(settings.lastAutoTestAt, isNull);
+    expect(timers, isEmpty);
+  });
+
+  test('网络类型和有效代理变化后按需重测，重复事件不重测', () async {
+    final changes = StreamController<List<ConnectivityResult>>(sync: true);
+    addTearDown(changes.close);
+    tester.watchConnectivity(changes: changes.stream);
+    changes.add([ConnectivityResult.wifi]);
+    await tester.testAndSelect();
+    changes.add([ConnectivityResult.wifi]);
+    api.nodes.requestHosts();
+    await Future<void>.delayed(Duration.zero);
+    expect(api.calls, 1);
+    changes.add([ConnectivityResult.mobile]);
+    expect(tester.latencies, isEmpty);
+    expect(api.calls, 1);
+    api.nodes.requestHosts();
+    await Future<void>.delayed(Duration.zero);
+    expect(api.calls, 2);
+    await settings.setProxyMode(NetworkProxyMode.direct);
+    expect(api.calls, 2);
+    api.nodes.requestHosts();
+    await Future<void>.delayed(Duration.zero);
+    expect(api.calls, 3);
+  });
+
+  test('代理切换时旧探测晚到，不污染新环境的结果', () async {
+    final old = Completer<void>();
+    api.pending = old;
+    final first = tester.testAndSelect();
+    await Future<void>.delayed(Duration.zero);
+    await settings.setProxyMode(NetworkProxyMode.direct);
+    api.pending = null;
+    await tester.testAndSelect();
+    expect(api.nodes.current, hotApiHosts.first);
+    api.results = {hotApiHosts.first: null, defaultHotApiHost: 50};
+    old.complete();
+    await first;
+    expect(tester.latencies[hotApiHosts.first], 100);
+    expect(api.nodes.current, hotApiHosts.first);
+    expect(api.calls, 2);
+  });
+
+  test('disabled by default does not arm timers or probe nodes', () async {
     await scheduler.checkNow();
     expect(timers, isEmpty);
     expect(api.calls, 0);
-    expect(settings.apiRoute, NetworkSettings.defaultApiRoute);
+    expect(api.nodes.current, defaultHotApiHost);
   });
 
   test('enabling waits one interval instead of probing immediately', () async {
@@ -135,8 +188,8 @@ void main() {
       expect(timers.last.delay, const Duration(seconds: 1));
       clock = clock.add(const Duration(seconds: 1));
       await scheduler.checkNow();
-      expect(api.calls, 2);
-      expect(settings.apiRoute, 1);
+      expect(api.calls, 1);
+      expect(api.nodes.current, hotApiHosts.first);
       expect(settings.lastAutoTestAt, clock);
       expect(timers.last.delay, Duration(hours: hours));
     });
@@ -148,8 +201,8 @@ void main() {
       await enable(elapsed: const Duration(days: 2));
       await scheduler.checkNow();
       await scheduler.checkNow();
-      expect(api.calls, 2);
-      expect(settings.apiRoute, 1);
+      expect(api.calls, 1);
+      expect(api.nodes.current, hotApiHosts.first);
     },
   );
 
@@ -159,7 +212,7 @@ void main() {
     clock = clock.add(const Duration(hours: 1));
     timers.last.fire();
     await scheduler.checkNow();
-    expect(api.calls, 2);
+    expect(api.calls, 1);
   });
 
   test('changing interval and disabling update the armed timer', () async {
@@ -178,31 +231,28 @@ void main() {
   });
 
   test(
-    'all timeouts preserve the route and wait until the next interval',
+    'all timeouts preserve the current node and wait until the next interval',
     () async {
-      api.results = {
-        0: {'slow.test': null},
-        1: {'fast.test': null},
-      };
+      api.results = {for (final host in hotApiHosts) host: null};
       await enable(elapsed: const Duration(hours: 2));
       await scheduler.checkNow();
-      expect(settings.apiRoute, NetworkSettings.defaultApiRoute);
-      expect(api.calls, 2);
+      expect(api.nodes.current, defaultHotApiHost);
+      expect(api.calls, 1);
       await scheduler.checkNow();
-      expect(api.calls, 2);
+      expect(api.calls, 1);
     },
   );
 
   test(
-    'fixed-node mode selects the lowest-latency node without changing mode',
+    'fixed-node mode keeps a reachable preferred node even when slower',
     () async {
       await settings.setSelectionMode(NetworkSelectionMode.fixedNode);
-      await settings.setFixedNodeHost('slow.test');
+      await settings.setFixedNodeHost(defaultHotApiHost);
       await enable(elapsed: const Duration(hours: 2));
       await scheduler.checkNow();
-      expect(settings.fixedNodeHost, 'fast.test');
+      expect(settings.fixedNodeHost, defaultHotApiHost);
       expect(settings.selectionMode, NetworkSelectionMode.fixedNode);
-      expect(settings.apiRoute, NetworkSettings.defaultApiRoute);
+      expect(api.nodes.current, defaultHotApiHost);
     },
   );
 
@@ -214,12 +264,25 @@ void main() {
       final checking = scheduler.checkNow();
       await Future<void>.delayed(Duration.zero);
       final manual = tester.testAndSelect();
-      expect(api.calls, 2);
+      expect(api.calls, 1);
       api.pending!.complete();
       await Future.wait([checking, manual]);
-      expect(api.calls, 2);
+      expect(api.calls, 1);
     },
   );
+
+  test('共享测速过程中关闭定时任务，手动测速仍然生效', () async {
+    final pending = api.pending = Completer<void>();
+    await enable(elapsed: const Duration(hours: 2));
+    final checking = scheduler.checkNow();
+    await Future<void>.delayed(Duration.zero);
+    final manual = tester.testAndSelect();
+    await settings.setAutoTestEnabled(false);
+    pending.complete();
+    await Future.wait([checking, manual]);
+    expect(api.calls, 1);
+    expect(api.nodes.current, hotApiHosts.first);
+  });
 
   test('disabling mid-probe prevents switching', () async {
     api.pending = Completer<void>();
@@ -229,22 +292,22 @@ void main() {
     await settings.setAutoTestEnabled(false);
     api.pending!.complete();
     await checking;
-    expect(settings.apiRoute, NetworkSettings.defaultApiRoute);
+    expect(api.nodes.current, defaultHotApiHost);
     expect(timers.last.isActive, isFalse);
   });
 
   test(
-    'switching away and back mid-probe preserves the final manual route',
+    'mode changes invalidate an in-flight probe even after switching back',
     () async {
       api.pending = Completer<void>();
       await enable(elapsed: const Duration(hours: 2));
       final checking = scheduler.checkNow();
       await Future<void>.delayed(Duration.zero);
-      await settings.setApiRoute(1);
-      await settings.setApiRoute(0);
+      await settings.setSelectionMode(NetworkSelectionMode.fixedNode);
+      await settings.setSelectionMode(NetworkSelectionMode.automatic);
       api.pending!.complete();
       await checking;
-      expect(settings.apiRoute, 0);
+      expect(api.nodes.current, defaultHotApiHost);
     },
   );
 
@@ -273,8 +336,8 @@ void main() {
       await user.theme.setBannerVisible(!user.bannerVisible);
       backend.writeGate!.complete();
       await checking;
-      expect(api.calls, 2);
-      expect(settings.apiRoute, 1);
+      expect(api.calls, 1);
+      expect(api.nodes.current, hotApiHosts.first);
     },
   );
 
@@ -283,22 +346,22 @@ void main() {
     final checking = tester.testAndSelect();
     await Future<void>.delayed(Duration.zero);
     await settings.setSelectionMode(NetworkSelectionMode.fixedNode);
-    await settings.setFixedNodeHost('slow.test');
+    await settings.setFixedNodeHost(defaultHotApiHost);
     api.pending!.complete();
     await checking;
-    expect(settings.fixedNodeHost, 'slow.test');
+    expect(settings.fixedNodeHost, defaultHotApiHost);
   });
 
   test(
-    'equal route latency preserves the current route and excludes extra hosts',
-    () {
-      final results = {
-        0: {'a.test': 100, 'b.test': 300},
-        1: {'c.test': 200, 'd.test': null},
-        -1: {'copy.test': 1},
+    'equal latency preserves the current node and excludes extra hosts',
+    () async {
+      api.results = {
+        defaultHotApiHost: 200,
+        hotApiHosts.first: 200,
+        'copy.test': 1,
       };
-      expect(NetworkLatencyTester.bestAverageRoute(results, current: 1), 1);
-      expect(NetworkLatencyTester.bestLatencyHost(results), 'a.test');
+      await tester.testAndSelect();
+      expect(api.nodes.current, defaultHotApiHost);
     },
   );
 
@@ -312,14 +375,14 @@ void main() {
       final paused = NetworkAutoTestScheduler.pauseForRestore();
       api.pending!.complete();
       await Future.wait([checking, paused]);
-      expect(settings.apiRoute, NetworkSettings.defaultApiRoute);
+      expect(api.nodes.current, defaultHotApiHost);
       clock = clock.add(const Duration(hours: 2));
       await scheduler.checkNow();
-      expect(api.calls, 2);
+      expect(api.calls, 1);
       NetworkAutoTestScheduler.resumeAfterRestore();
       await scheduler.checkNow();
-      expect(api.calls, 4);
-      expect(settings.apiRoute, 1);
+      expect(api.calls, 2);
+      expect(api.nodes.current, hotApiHosts.first);
     },
   );
 

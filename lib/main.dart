@@ -13,6 +13,7 @@ import 'package:material_color_utilities/palettes/core_palettes.dart';
 import 'package:material_color_utilities/palettes/tonal_palette.dart';
 import 'package:system_fonts/system_fonts.dart';
 
+import 'api/api_client.dart';
 import 'api/copy_settings_auto_updater.dart';
 import 'backup/backup_auto_sync.dart';
 import 'backup/backup_labels.dart';

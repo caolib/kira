@@ -87,7 +87,7 @@ void main() {
     final user = UserManager();
     await user.init();
 
-    expect(user.networkSelectionMode, NetworkSelectionMode.route);
+    expect(user.networkSelectionMode, NetworkSelectionMode.automatic);
 
     await user.setFixedNodeHost('mapi.hotmangasd.com');
     await user.setNetworkSelectionMode(NetworkSelectionMode.fixedNode);
@@ -97,25 +97,22 @@ void main() {
     expect(user.fixedNodeHost, 'mapi.hotmangasd.com');
   });
 
-  test(
-    'a persisted legacy automatic(==2) selection mode falls back to route on init',
-    () async {
-      // 历史版本曾持久化索引 2(automatic),该模式已删除,init 后应回落 route。
-      SharedPreferences.setMockInitialValues(<String, Object>{
-        'network_selection_mode': 2,
-      });
-      UserManager().network.resetPrefsCache();
-      var user = UserManager();
-      await user.init();
-      expect(user.networkSelectionMode, NetworkSelectionMode.route);
+  test('legacy automatic (2) normalizes to automatic (0) on init', () async {
+    // 历史版本曾持久化索引 2(automatic),init 后规范化为 0。
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'network_selection_mode': 2,
+    });
+    UserManager().network.resetPrefsCache();
+    var user = UserManager();
+    await user.init();
+    expect(user.networkSelectionMode, NetworkSelectionMode.automatic);
 
-      // 模拟重启:回落后的 route 索引应被持久化,再次 init 仍是 route。
-      UserManager().network.resetPrefsCache();
-      user = UserManager();
-      await user.init();
-      expect(user.networkSelectionMode, NetworkSelectionMode.route);
-    },
-  );
+    // 模拟重启:再次 init 仍是自动选择。
+    UserManager().network.resetPrefsCache();
+    user = UserManager();
+    await user.init();
+    expect(user.networkSelectionMode, NetworkSelectionMode.automatic);
+  });
 
   test('last nav key defaults to comic and persists', () async {
     final user = UserManager();

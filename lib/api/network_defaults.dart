@@ -1,3 +1,15 @@
+/// 热辣 API 只允许在以下内置域名之间切换。网页与拷贝 API 不参与。
+const hotApiHosts = [
+  'mapi.hotmangasg.com',
+  'mapi.hotmangasd.com',
+  'mapi.hotmangasf.com',
+  'mapi.elfgjfghkk.club',
+  'mapi.fgjfghkkcenter.club',
+  'mapi.fgjfghkk.club',
+];
+
+String get defaultHotApiHost => hotApiHosts[3];
+
 const defaultCopyApiHost = 'api.copy202601.com';
 const defaultCopyAppVersion = '3.1.1';
 

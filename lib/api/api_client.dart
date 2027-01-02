@@ -14,8 +14,6 @@ import 'user/user_api.dart';
 /// Consumers access domain-specific APIs via [manga], [network],
 /// and [user].  The shared HTTP transport ([ApiTransport]) is internal.
 class ApiClient {
-  static int get routeCount => routes.length;
-
   static ApiClient _instance = ApiClient._();
   factory ApiClient() => _instance;
 

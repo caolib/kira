@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/models/app_theme_option.dart';
-import 'package:kira/models/network_settings.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -27,7 +26,7 @@ void main() {
     required T Function() readStore,
     required Future<void> Function(T) writeFacade,
     required Future<void> Function(T) writeStore,
-    required Object Function(T) storedValue,
+    required Object? Function(T) storedValue,
     bool skipsSameValue = true,
   }) {
     test('$key shares state, notifications and persistence', () async {
@@ -134,14 +133,14 @@ void main() {
     writeStore: user.theme.setDisplayModeRefreshRate,
     storedValue: (value) => value,
   );
-  testSharedSetting(
-    key: 'api_route',
-    initial: NetworkSettings.defaultApiRoute,
-    changed: 0,
-    readFacade: () => user.apiRoute,
-    readStore: () => user.network.apiRoute,
-    writeFacade: user.setApiRoute,
-    writeStore: user.network.setApiRoute,
+  testSharedSetting<String?>(
+    key: 'network_fixed_node_host',
+    initial: null,
+    changed: 'mapi.hotmangasd.com',
+    readFacade: () => user.fixedNodeHost,
+    readStore: () => user.network.fixedNodeHost,
+    writeFacade: user.setFixedNodeHost,
+    writeStore: user.network.setFixedNodeHost,
     storedValue: (value) => value,
     skipsSameValue: false,
   );

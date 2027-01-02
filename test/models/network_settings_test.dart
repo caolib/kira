@@ -19,6 +19,27 @@ void main() {
     return prefs;
   }
 
+  test('只在正常启动迁移旧线路并清除不可信固定域名', () async {
+    SharedPreferences.setMockInitialValues({
+      'api_route': 1,
+      'network_selection_mode': 1,
+      'network_fixed_node_host': 'foreign.test',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await settings.initFromPrefs(prefs, persistMigrations: false);
+    expect(settings.selectionMode, NetworkSelectionMode.automatic);
+    expect(settings.fixedNodeHost, isNull);
+    expect(prefs.getInt('api_route'), 1);
+    expect(prefs.getInt('network_selection_mode'), 1);
+    await settings.initFromPrefs(prefs);
+    expect(prefs.containsKey('api_route'), isFalse);
+    expect(prefs.containsKey('network_fixed_node_host'), isFalse);
+    expect(prefs.getInt('network_selection_mode'), 0);
+    expect(BackupSchema.categoryOf('api_route'), isNull);
+    await settings.setFixedNodeHost('foreign.test');
+    expect(settings.fixedNodeHost, isNull);
+  });
+
   test(
     'automatic tests default to disabled with a one-hour interval',
     () async {

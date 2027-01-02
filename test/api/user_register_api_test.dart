@@ -76,7 +76,7 @@ void main() {
 
   group('热辣账号请求逐节点重试', () {
     test('从固定节点开始，六个节点各试一次后抛出最后的错误', () async {
-      final fixed = routes.last.last;
+      final fixed = hotApiHosts.last;
       await UserManager().setFixedNodeHost(fixed);
       await UserManager().setNetworkSelectionMode(
         NetworkSelectionMode.fixedNode,
@@ -98,7 +98,7 @@ void main() {
       );
       final hosts = adapter.requests.map((r) => r.uri.host);
       expect(hosts.first, fixed);
-      expect(hosts, unorderedEquals(routes.expand((group) => group)));
+      expect(hosts, unorderedEquals(hotApiHosts));
       expect(UserManager().fixedNodeHost, fixed);
     });
 
@@ -269,10 +269,7 @@ void main() {
         adapter.requests.single.uri.path,
         '/api/v3/member/securityquestionall/',
       );
-      expect(
-        routes.expand((group) => group),
-        contains(adapter.requests.single.uri.host),
-      );
+      expect(hotApiHosts, contains(adapter.requests.single.uri.host));
 
       // 第二次命中 6 小时缓存，不再发网络请求。
       final second = await api.getSecurityQuestions();
@@ -327,7 +324,7 @@ void main() {
       final req = adapter.requests.single;
       expect(req.method, 'POST');
       expect(req.uri.path, '/api/v3/register');
-      expect(routes.expand((group) => group), contains(req.uri.host));
+      expect(hotApiHosts, contains(req.uri.host));
       expect(req.contentType, contains('application/x-www-form-urlencoded'));
 
       final form = Uri.splitQueryString(req.data as String);

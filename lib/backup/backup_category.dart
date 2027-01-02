@@ -116,7 +116,6 @@ abstract final class BackupSchema {
   };
 
   static const _intKeys = {
-    'api_route',
     'app_logo_index',
     'bookshelf_cache_ttl_minutes',
     'bookshelf_refresh_pages',

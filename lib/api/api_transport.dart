@@ -1,18 +1,16 @@
+import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:dio/dio.dart';
 
 import '../models/user_manager.dart';
 import '../utils/app_dio.dart';
+import '../utils/app_logger.dart';
 import '../utils/data_cache.dart';
+import '../utils/network_error.dart';
+import 'network/hot_node_selector.dart';
 
 export 'network_defaults.dart';
-
-const routes = [
-  ['mapi.hotmangasg.com', 'mapi.hotmangasd.com', 'mapi.hotmangasf.com'],
-  ['mapi.elfgjfghkk.club', 'mapi.fgjfghkkcenter.club', 'mapi.fgjfghkk.club'],
-];
 
 /// Shared HTTP transport used by all API service classes.
 /// Wraps the Dio instances and provides common request methods.
@@ -22,18 +20,17 @@ class ApiTransport {
   final UserManager user;
   final DataCache cache;
 
-  int _hostIndex = 0;
+  final HotNodeSelector nodes;
   // 手动管理 cookie: host → {name: value}
   final Map<String, Map<String, String>> _cookies = {};
-
-  final Map<String, double> _hostWeights = {};
 
   ApiTransport({
     required this.dio,
     required this.commentDio,
     required this.user,
     required this.cache,
-  }) {
+    DateTime Function()? now,
+  }) : nodes = HotNodeSelector(user.network, now: now) {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
@@ -139,58 +136,155 @@ class ApiTransport {
     handler.next(response);
   }
 
-  String nextHost() => _pickRouteHost(advance: true);
+  static const _attemptTimeout = Duration(seconds: 10);
+  static const _readBudget = Duration(seconds: 30);
 
-  /// 返回热辣 API 的全部节点，首个节点遵循当前网络选择策略，后续节点
-  /// 按路由表顺序补齐，用于登录/注册失败后的逐节点重试。
-  Iterable<String> hotRouteHostsForRetry() => {
-    nextHost(),
-    ...routes.expand((route) => route),
-  };
-
-  /// 预览下一次请求将使用的节点：与 [nextHost] 选择逻辑一致
-  /// （固定节点优先，其次按测速权重随机），但不推进轮询序号。
-  String previewNextHost() => _pickRouteHost(advance: false);
-
-  String _pickRouteHost({required bool advance}) {
-    if (user.networkSelectionMode == NetworkSelectionMode.fixedNode) {
-      final fixed = user.fixedNodeHost;
-      if (fixed != null && routes.expand((route) => route).contains(fixed)) {
-        return fixed;
-      }
+  static bool _nodeFailure(DioException error) {
+    if (CancelToken.isCancel(error) || NetworkError.isRateLimited(error)) {
+      return false;
     }
-    // 线路索引来自持久化设置：脏数据或路由表缩短都会越界，
-    // 那会让每个请求都抛 RangeError 而不是退回可用线路。
-    final route = routes[user.apiRoute.clamp(0, routes.length - 1)];
-
-    double totalWeight = 0.0;
-    for (final host in route) {
-      if (!_hostWeights.containsKey(host)) {
-        _hostWeights[host] = 1.0;
-      }
-      totalWeight += _hostWeights[host]!;
+    final status = error.response?.statusCode;
+    if (status != null) {
+      if (status != 408 && (status < 500 || status >= 600)) return false;
+      final data = error.response?.data;
+      final code = data is Map ? data['code'] : null;
+      return code == null || code == status || code == 200;
     }
-
-    if (totalWeight <= 0) {
-      // 如果所有节点都超时（权重为0），或者未测试，退回到轮询
-      final host = route[_hostIndex % route.length];
-      if (advance) _hostIndex++;
-      return host;
-    }
-
-    double r = Random().nextDouble() * totalWeight;
-    for (final host in route) {
-      r -= _hostWeights[host]!;
-      if (r <= 0) return host;
-    }
-
-    final host = route[_hostIndex % route.length];
-    if (advance) _hostIndex++;
-    return host;
+    return switch (error.type) {
+      DioExceptionType.connectionError ||
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.receiveTimeout ||
+      DioExceptionType.sendTimeout => true,
+      _ => false,
+    };
   }
 
-  String url(String path, {String? host}) =>
-      'https://${host ?? nextHost()}$path';
+  /// 一次逻辑请求只走一层重试。账号接口保留独立的响应校验和六节点上限。
+  Future<T> requestHot<T>(
+    String path, {
+    required T Function(Response<dynamic>) decode,
+    Map<String, dynamic>? params,
+    Dio? client,
+    String method = 'GET',
+    String? form,
+    bool Function(DioException)? accountRetry,
+    HotReadKind? kind,
+  }) async {
+    final account = accountRetry != null;
+    final read = method == 'GET';
+    final total = Stopwatch()..start();
+    final tried = <String>{};
+    String? nextHost() {
+      if (!account &&
+          (tried.length >= (read ? 3 : 1) || total.elapsed >= _readBudget)) {
+        return null;
+      }
+      // 上一次请求等待期间，测速、并发请求或手动选点都可能改变顺序。
+      return nodes
+          .requestHosts(includeCooling: account)
+          .where((host) => !tried.contains(host))
+          .firstOrNull;
+    }
+
+    var nextAttempt = read && !account && client == null && kind != null
+        ? nodes.beginRead(kind)
+        : nodes.begin(nextHost()!);
+    while (true) {
+      final attempt = nextAttempt;
+      final host = attempt.host;
+      tried.add(host);
+      final watch = Stopwatch()..start();
+      try {
+        final remaining = _readBudget - total.elapsed;
+        final response = await _sendHot(
+          client ?? dio,
+          'https://$host$path',
+          method,
+          params,
+          form,
+          timeout: account
+              ? _attemptTimeout
+              : read
+              ? (remaining < _attemptTimeout ? remaining : _attemptTimeout)
+              : null,
+          account: account,
+        );
+        final result = decode(response);
+        nodes.succeeded(attempt, watch.elapsedMilliseconds);
+        return result;
+      } on DioException catch (error) {
+        if (!(accountRetry ?? _nodeFailure)(error)) rethrow;
+        nodes.failed(attempt, api: error.response != null);
+        final next = nextHost();
+        if (next == null) rethrow;
+        nextAttempt = nodes.begin(next);
+      } on FormatException catch (error, stack) {
+        if (!account) rethrow;
+        nodes.failed(attempt, api: true);
+        final next = nextHost();
+        if (next == null) rethrow;
+        nextAttempt = nodes.begin(next);
+        unawaited(
+          AppLogger.instance.recordWarning(
+            error,
+            stackTrace: stack,
+            source: 'api.hot_route',
+          ),
+        );
+      } finally {
+        // 取消或业务拒绝也必须释放试探名额，不计入节点故障。
+        nodes.finish(attempt);
+      }
+    }
+  }
+
+  // Dio 的各阶段独立计时，额外限制单节点总耗时。普通写操作保留原超时。
+  Future<Response<dynamic>> _sendHot(
+    Dio client,
+    String url,
+    String method,
+    Map<String, dynamic>? params,
+    String? form, {
+    required Duration? timeout,
+    required bool account,
+  }) {
+    final token = CancelToken();
+    final request = client.request<dynamic>(
+      url,
+      queryParameters: params,
+      data: form,
+      cancelToken: token,
+      options: Options(
+        method: method,
+        contentType: method == 'GET'
+            ? null
+            : account
+            ? 'application/x-www-form-urlencoded;charset=utf-8'
+            : 'application/x-www-form-urlencoded',
+        connectTimeout: timeout,
+        sendTimeout: timeout,
+        receiveTimeout: timeout,
+      ),
+    );
+    if (timeout == null) return request;
+    return request.timeout(
+      timeout,
+      onTimeout: () {
+        token.cancel();
+        final error = DioException.receiveTimeout(
+          timeout: timeout,
+          requestOptions: token.requestOptions!,
+        );
+        unawaited(
+          NetworkError.recordDioException(error, source: 'api.hot_timeout'),
+        );
+        throw error;
+      },
+    );
+  }
+
+  Future<void> write(String path, {String method = 'POST', String? form}) =>
+      requestHot<void>(path, method: method, form: form, decode: (_) {});
 
   Options browserRequestOptions(
     String host, {
@@ -213,33 +307,15 @@ class ApiTransport {
   Future<Map<String, dynamic>> get(
     String path, {
     Map<String, dynamic>? params,
-  }) async {
-    final resp = await dio.get(url(path), queryParameters: params);
-    return resp.data['results'];
-  }
+    HotReadKind? kind,
+  }) => requestHot(
+    path,
+    kind: kind,
+    params: params,
+    decode: (response) => response.data['results'],
+  );
 
   void clearCookies() {
     _cookies.clear();
-  }
-
-  void setHostWeight(String host, double weight) {
-    _hostWeights[host] = weight;
-  }
-
-  /// 探测失败后保留的最小权重。
-  ///
-  /// 归零意味着该节点永久出局——一次瞬断就把它拉黑到进程结束，且没有任何
-  /// 自动恢复路径。留一个极小值，它仍有极低概率被选中，一旦恢复正常，
-  /// 下一次测速就会把权重调回去。
-  static const minHostWeight = 0.01;
-
-  /// 由网络页测速调用:依据测得的延迟更新线路权重(供线路模式加权选优)。
-  /// 旧版会同步反馈给已删除的自动节点选择器,现在仅用于权重调整。
-  void recordNodeProbe(String host, int? latencyMs) {
-    if (latencyMs == null || latencyMs <= 0) {
-      setHostWeight(host, minHostWeight);
-    } else {
-      setHostWeight(host, 1000.0 / latencyMs);
-    }
   }
 }

@@ -13,6 +13,7 @@ import '../../utils/comment_text.dart';
 import '../../utils/json_helpers.dart';
 import '../../utils/network_error.dart';
 import '../api_transport.dart';
+import '../network/hot_node_selector.dart' show HotReadKind;
 
 class MangaApi {
   final ApiTransport _t;
@@ -40,6 +41,7 @@ class MangaApi {
   Future<MangaHome> getMangaHome() async {
     final data = await _t.get(
       '/api/v3/h5/discoverIndex/freeComic',
+      kind: HotReadKind.home,
       params: {'platform': 3, '_update': true},
     );
     return MangaHome.fromJson(data);
@@ -346,6 +348,7 @@ class MangaApi {
   Future<List<String>> getHotKeywords() async {
     final data = await _t.get(
       '/api/v3/search/key',
+      kind: HotReadKind.keywords,
       params: {'limit': 20, 'offset': 0},
     );
     return jsonList(data, 'list')
@@ -359,6 +362,7 @@ class MangaApi {
   Future<List<Theme>> getComicTags() async {
     final data = await _t.get(
       '/api/v3/theme/comic/count',
+      kind: HotReadKind.tags,
       params: {'free_type': 1, 'limit': 500, 'offset': 0, '_update': true},
     );
     return _mapList(data, 'list', Theme.fromJson);
@@ -372,6 +376,7 @@ class MangaApi {
   }) async {
     final data = await _t.get(
       '/api/v3/recs',
+      kind: HotReadKind.recommendations,
       params: {'pos': pos, 'limit': limit, 'offset': offset, 'free_type': 1},
     );
     return jsonList(data, 'list')
@@ -398,7 +403,11 @@ class MangaApi {
     };
     if (theme != null) params['theme'] = theme;
     if (author != null) params['author'] = author;
-    final data = await _t.get('/api/v3/comics', params: params);
+    final data = await _t.get(
+      '/api/v3/comics',
+      kind: HotReadKind.comics,
+      params: params,
+    );
     final list = _mapList(data, 'list', Comic.fromJson);
     return (list: list, total: jsonInt(data, 'total', fallback: list.length));
   }
@@ -407,6 +416,7 @@ class MangaApi {
   Future<Comic> getComicDetail(String pathWord) async {
     final data = await _t.get(
       '/api/v3/comic2/$pathWord',
+      kind: HotReadKind.detail,
       params: {'platform': 3},
     );
     return Comic.fromDetailJson(data);
@@ -426,6 +436,7 @@ class MangaApi {
   }) async {
     final data = await _t.get(
       '/api/v3/comic/$pathWord/group/$group/chapters',
+      kind: HotReadKind.chapters,
       params: {'limit': limit, 'offset': offset},
     );
     final list = _mapList(data, 'list', Chapter.fromJson);
@@ -440,6 +451,7 @@ class MangaApi {
   }) async {
     final data = await _t.get(
       '/api/v3/search/comic',
+      kind: HotReadKind.search,
       params: {
         'platform': 3,
         'q': query,
@@ -482,6 +494,7 @@ class MangaApi {
 
     final data = await _t.get(
       '/api/v3/comic/$pathWord/chapter/$chapterUuid',
+      kind: HotReadKind.chapter,
       params: params,
     );
     final detail = ChapterDetail.fromJson(data);
@@ -729,10 +742,9 @@ class MangaApi {
 
   // 11. 收藏/取消收藏漫画
   Future<void> toggleCollect(String comicId, {required bool collect}) async {
-    await _t.dio.post(
-      _t.url('/api/v3/member/collect/comic'),
-      data: 'comic_id=$comicId&is_collect=${collect ? 1 : 0}',
-      options: Options(contentType: 'application/x-www-form-urlencoded'),
+    await _t.write(
+      '/api/v3/member/collect/comic',
+      form: 'comic_id=$comicId&is_collect=${collect ? 1 : 0}',
     );
   }
 }

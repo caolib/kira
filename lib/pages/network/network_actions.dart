@@ -1,28 +1,9 @@
 part of '../network_page.dart';
 
 extension _NetworkActions on _NetworkPageState {
-  Color _latencyTone(double avg, ColorScheme cs) {
-    if (avg <= 800) return AppStatusColors.successOf(context);
-    if (avg <= 2000) return AppStatusColors.warningOf(context);
-    return AppStatusColors.danger(cs);
-  }
-
-  double? _averageLatency(Map<String, int?>? results) =>
-      NetworkLatencyTester.averageLatency(results);
-
-  String _latencyHostKey(int index, String host) => '$index|$host';
-
-  bool _isLatencyPending(int index, String host) {
-    return _pendingLatencyHosts.contains(_latencyHostKey(index, host));
-  }
-
-  // ─────────────────────────────────────────────────────────────────────
-  // 操作逻辑
-  // ─────────────────────────────────────────────────────────────────────
-
   Future<void> _setSelectionMode(NetworkSelectionMode mode) async {
     if (mode == NetworkSelectionMode.fixedNode && _user.fixedNodeHost == null) {
-      await _user.setFixedNodeHost(ApiClient().network.getRouteHosts(0).first);
+      await _user.setFixedNodeHost(_currentHost);
     }
     await _user.setNetworkSelectionMode(mode);
   }
@@ -31,13 +12,8 @@ extension _NetworkActions on _NetworkPageState {
     if (_manualLatencyTest) return;
     _setState(() {
       _manualLatencyTest = true;
-      _testingLatency = true;
-      _latencyResults[-1] = {
-        for (final host in _networkApi.getExtraApiHosts()) host: null,
-      };
-      _pendingLatencyHosts.addAll(
-        _networkApi.getExtraApiHosts().map((host) => _latencyHostKey(-1, host)),
-      );
+      _extraLatencies.clear();
+      _pendingExtra.addAll(_networkApi.getExtraApiHosts());
     });
     try {
       await Future.wait([
@@ -47,13 +23,13 @@ extension _NetworkActions on _NetworkPageState {
               onHostResult: (host, latency) {
                 if (!mounted) return;
                 _setState(() {
-                  _latencyResults[-1]?[host] = latency;
-                  _pendingLatencyHosts.remove(_latencyHostKey(-1, host));
+                  _extraLatencies[host] = latency;
+                  _pendingExtra.remove(host);
                 });
               },
             )
             .then((result) {
-              if (mounted) _setState(() => _latencyResults[-1] = result);
+              if (mounted) _setState(() => _extraLatencies.addAll(result));
             }),
       ]);
     } catch (error, stack) {
@@ -75,8 +51,7 @@ extension _NetworkActions on _NetworkPageState {
       if (mounted) {
         _setState(() {
           _manualLatencyTest = false;
-          _pendingLatencyHosts.removeWhere((key) => key.startsWith('-1|'));
-          _syncLatencyResults();
+          _pendingExtra.clear();
         });
       }
     }
@@ -118,8 +93,8 @@ extension _NetworkActions on _NetworkPageState {
   // 切换/删除/修改网页域名后，延迟结果里旧 host 的条目已失效，统一清空。
   void _resetLatencyResults() {
     _setState(() {
-      _latencyResults = {};
-      _pendingLatencyHosts = {};
+      _extraLatencies.clear();
+      _pendingExtra.clear();
     });
   }
 

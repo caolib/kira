@@ -1882,7 +1882,7 @@ abstract class AppLocalizations {
   /// No description provided for @networkAutoTestEnabled.
   ///
   /// In zh, this message translates to:
-  /// **'定时测速并切换线路'**
+  /// **'定时测速'**
   String get networkAutoTestEnabled;
 
   /// No description provided for @networkAutoTestInterval.
@@ -1891,17 +1891,11 @@ abstract class AppLocalizations {
   /// **'测速间隔'**
   String get networkAutoTestInterval;
 
-  /// No description provided for @networkModeRoute.
+  /// No description provided for @networkModeAutomatic.
   ///
   /// In zh, this message translates to:
-  /// **'线路'**
-  String get networkModeRoute;
-
-  /// No description provided for @networkRouteLabel.
-  ///
-  /// In zh, this message translates to:
-  /// **'线路 {index}'**
-  String networkRouteLabel(int index);
+  /// **'自动选择'**
+  String get networkModeAutomatic;
 
   /// No description provided for @networkTestingNodes.
   ///
@@ -1918,7 +1912,7 @@ abstract class AppLocalizations {
   /// No description provided for @networkHighLatencyHint.
   ///
   /// In zh, this message translates to:
-  /// **'当前线路延迟较高'**
+  /// **'当前节点延迟较高'**
   String get networkHighLatencyHint;
 
   /// No description provided for @networkRateLimitMessage.
@@ -2119,30 +2113,6 @@ abstract class AppLocalizations {
   /// **'填充'**
   String get networkFill;
 
-  /// No description provided for @networkAverageTesting.
-  ///
-  /// In zh, this message translates to:
-  /// **'平均：检测中'**
-  String get networkAverageTesting;
-
-  /// No description provided for @networkAverageTimeout.
-  ///
-  /// In zh, this message translates to:
-  /// **'平均：超时'**
-  String get networkAverageTimeout;
-
-  /// No description provided for @networkAverageLatency.
-  ///
-  /// In zh, this message translates to:
-  /// **'平均：{milliseconds} ms'**
-  String networkAverageLatency(int milliseconds);
-
-  /// No description provided for @networkNodeLabel.
-  ///
-  /// In zh, this message translates to:
-  /// **'节点 {index}'**
-  String networkNodeLabel(int index);
-
   /// No description provided for @networkTesting.
   ///
   /// In zh, this message translates to:
@@ -2218,7 +2188,7 @@ abstract class AppLocalizations {
   /// No description provided for @networkStatusGoodHint.
   ///
   /// In zh, this message translates to:
-  /// **'当前最佳延迟 {ms} ms，状态良好'**
+  /// **'当前节点延迟 {ms} ms，状态良好'**
   String networkStatusGoodHint(int ms);
 
   /// No description provided for @networkStatusGoodFallback.
@@ -2272,7 +2242,7 @@ abstract class AppLocalizations {
   /// No description provided for @networkModeFixedNodeShort.
   ///
   /// In zh, this message translates to:
-  /// **'节点'**
+  /// **'优先固定'**
   String get networkModeFixedNodeShort;
 
   /// No description provided for @networkCurrentInUse.
@@ -2284,7 +2254,7 @@ abstract class AppLocalizations {
   /// No description provided for @networkNodesSectionTitle.
   ///
   /// In zh, this message translates to:
-  /// **'线路与节点'**
+  /// **'节点选择'**
   String get networkNodesSectionTitle;
 
   /// No description provided for @aiConfigTitle.

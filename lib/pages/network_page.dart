@@ -3,10 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../api/api_client.dart';
-import '../api/api_transport.dart'
+import '../api/network_defaults.dart'
     show
-        routes,
+        hotApiHosts,
         defaultCopyApiHost,
         defaultCopyAppVersion,
         defaultCopyVersionCode,
@@ -25,7 +24,6 @@ import '../theme/ink_theme.dart';
 import '../utils/adaptive_motion.dart';
 import '../utils/app_logger.dart';
 import '../utils/network_error.dart';
-import '../utils/network_latency_tester.dart';
 import '../utils/network_proxy.dart';
 import '../utils/screen_layout.dart';
 import '../utils/time_format.dart';
@@ -46,8 +44,7 @@ part 'network/network_shared_widgets.dart';
 ///
 ///  - 顶部状态卡：呼吸灯 + 当前健康度 + 测速入口。
 ///  - 代理设置：tile 组内完成模式切换与手动代理配置。
-///  - 线路与节点：模式可选「线路 / 节点」，选中项用主色描边 + 填充 +
-///    「使用中」徽标表达，一眼可见。
+///  - 热辣节点：自动选择 / 优先固定，分别显示使用中的节点与手选节点。
 ///  - 高级设置（COPY）：默认折叠，点击标题就地展开（无动画）。
 class NetworkPage extends ConsumerStatefulWidget {
   const NetworkPage({super.key});
@@ -72,7 +69,7 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
   final _customLoginHostController = TextEditingController();
   final _customHotWebHostController = TextEditingController();
 
-  bool _testingLatency = false;
+  bool get _testingLatency => _manualLatencyTest || _latencyTester.busy;
   bool _manualLatencyTest = false;
   bool _refreshingSystemProxy = false;
   bool _autoFillingCopySettings = false;
@@ -82,9 +79,10 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
   bool _searchTargetHandled = false;
   NetworkProxyType _manualProxyType = NetworkProxyType.http;
 
-  /// 节点延迟结果。key 为线路索引(>=0)或 -1(其他固定 host)。
-  Map<int, Map<String, int?>> _latencyResults = {};
-  Set<String> _pendingLatencyHosts = {};
+  final _extraLatencies = <String, int?>{};
+  final _pendingExtra = <String>{};
+  String get _currentHost => _latencyTester.nodes.current;
+  int? get _currentLatency => _latencyTester.latencies[_currentHost];
 
   /// 拷贝登录域名连通性：host → 延迟 ms（null = 超时）。
   /// 展开高级设置时测试。
@@ -104,7 +102,7 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
     _manualProxyType = _user.networkProxyType;
     _user.addListener(_onChanged);
     _latencyTester.addListener(_onLatencyChanged);
-    _syncLatencyResults();
+    _latencyTester.nodes.addListener(_onLatencyChanged);
   }
 
   @override
@@ -133,7 +131,7 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
     _advancedExpanded = advancedTargets.contains(target);
     _addingLoginHost = target == 'network.networkCopyLoginDomainCustom';
     _addingHotWebHost = target == 'network.networkHotWebDomainCustom';
-    // 普通访问保留自动择优；搜索定位只展示控件，不改写线路偏好。
+    // 普通访问保留自动择优；搜索定位只展示控件，不触发测速。
     if (target == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_testLatency());
@@ -146,6 +144,7 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
     _breathController.dispose();
     _user.removeListener(_onChanged);
     _latencyTester.removeListener(_onLatencyChanged);
+    _latencyTester.nodes.removeListener(_onLatencyChanged);
     _proxyAddressController.dispose();
     _copyApiHostController.dispose();
     _copyAppVersionController.dispose();
@@ -164,20 +163,8 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
     return '$displayHost:${_user.networkProxyPort}';
   }
 
-  void _syncLatencyResults() {
-    _testingLatency = _manualLatencyTest || _latencyTester.busy;
-    for (final route in _latencyTester.latencies.entries) {
-      _latencyResults[route.key] = Map.of(route.value);
-    }
-    _pendingLatencyHosts.removeWhere((key) => !key.startsWith('-1|'));
-    _pendingLatencyHosts.addAll([
-      for (final (route, host) in _latencyTester.pendingHosts)
-        _latencyHostKey(route, host),
-    ]);
-  }
-
   void _onLatencyChanged() {
-    if (mounted) setState(_syncLatencyResults);
+    if (mounted) setState(() {});
   }
 
   void _onChanged() {
@@ -201,13 +188,18 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
   }
 
   // ─────────────────────────────────────────────────────────────────────
-  /// 健康度推导：根据当前线路的节点延迟均值判断。
   _HealthLevel _deriveHealth() {
-    if (_testingLatency) return _HealthLevel.busy;
-    final avg = _averageLatency(_latencyResults[_user.apiRoute]);
-    if (avg == null) return _HealthLevel.unknown;
-    if (avg <= 800) return _HealthLevel.good;
-    if (avg <= 2000) return _HealthLevel.warn;
+    if (_latencyTester.busy ||
+        (_manualLatencyTest && _latencyTester.latencies.isEmpty)) {
+      return _HealthLevel.busy;
+    }
+    if (!_latencyTester.latencies.containsKey(_currentHost)) {
+      return _HealthLevel.unknown;
+    }
+    final latency = _currentLatency;
+    if (latency == null) return _HealthLevel.bad;
+    if (latency <= 800) return _HealthLevel.good;
+    if (latency <= 2000) return _HealthLevel.warn;
     return _HealthLevel.bad;
   }
 
@@ -289,7 +281,9 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
         secondary = _statusSecondaryWarn(l10n);
       case _HealthLevel.bad:
         primary = l10n.networkStatusBad;
-        secondary = l10n.networkHighLatencyHint;
+        secondary = _currentLatency == null
+            ? l10n.networkTimeout
+            : l10n.networkHighLatencyHint;
       case _HealthLevel.busy:
         primary = l10n.networkStatusBusy;
         secondary = l10n.networkTestingNodes;
@@ -358,27 +352,16 @@ class _NetworkPageState extends ConsumerState<NetworkPage>
   }
 
   String _statusSecondaryGood(AppLocalizations l10n) {
-    final ms = _bestNumericLatency();
+    final ms = _currentLatency;
     return ms != null
         ? l10n.networkStatusGoodHint(ms)
         : l10n.networkStatusGoodFallback;
   }
 
   String _statusSecondaryWarn(AppLocalizations l10n) {
-    final ms = _bestNumericLatency();
+    final ms = _currentLatency;
     return ms != null
         ? l10n.networkStatusWarnHint(ms)
         : l10n.networkHighLatencyHint;
-  }
-
-  /// 当前可用的最低数值延迟（ms），用于状态卡副文案；无数据返回 null。
-  int? _bestNumericLatency() {
-    int? best;
-    for (final route in _latencyResults.values) {
-      for (final v in route.values) {
-        if (v != null && (best == null || v < best)) best = v;
-      }
-    }
-    return best;
   }
 }

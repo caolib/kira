@@ -74,6 +74,10 @@ Future<void> _bootstrap() async {
     if (await AppIconSwitcher.needsStartupLogo()) runApp(const StartupLogo());
   });
   await _startupStep('network_proxy', NetworkProxy.init);
+  await _startupStep(
+    'hot_node_cache',
+    () => ApiClient().network.nodes.restore(),
+  );
   // 恢复漫画与轻小说持久化下载队列并自动续传。
   final comicDownloads = DownloadManager();
   await _startupStep('comic_downloads', comicDownloads.init);

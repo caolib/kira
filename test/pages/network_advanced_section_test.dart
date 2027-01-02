@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/api/api_client.dart';
 import 'package:kira/api/api_transport.dart';
 import 'package:kira/api/copy_settings_remote.dart';
+import 'package:kira/api/network/hot_node_selector.dart';
 import 'package:kira/api/network/network_api.dart';
 import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/user_manager.dart';
@@ -22,18 +23,17 @@ class _NetworkApi implements NetworkApi {
   int versionRequests = 0;
 
   @override
-  List<String> getRouteHosts(int routeIndex) => const ['route.test'];
+  final nodes = HotNodeSelector(UserManager().network);
 
   @override
   List<String> getExtraApiHosts() => const [];
 
   @override
-  Future<Map<String, int?>> testRouteLatency(
-    int routeIndex, {
+  Future<Map<String, int?>> testNodeLatency({
     void Function(String host, int? latency)? onHostResult,
   }) async {
-    onHostResult?.call('route.test', 100);
-    return {'route.test': 100};
+    onHostResult?.call(hotApiHosts.first, 100);
+    return {hotApiHosts.first: 100};
   }
 
   @override

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kira/api/api_client.dart';
+import 'package:kira/api/network_defaults.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/login_page.dart' show CopyLoginChannel;
 import 'package:kira/theme/app_glyph.dart';
@@ -48,6 +50,35 @@ void main() {
     expect(find.text('120 ms'), findsOneWidget);
     expect(find.text('超时'), findsNothing);
     expect(find.text('当前延迟较大，建议开启代理'), findsNothing);
+  });
+
+  testWidgets('热辣节点故障切换时状态卡跟随首选域名及其延迟', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final user = UserManager();
+    await user.init();
+    await user.setFixedNodeHost(hotApiHosts.first);
+    await user.setNetworkSelectionMode(NetworkSelectionMode.fixedNode);
+    LoginNodeStatusCard.hotHostOverride = null;
+    LoginNodeStatusCard.probeOverride = (hosts, {onHostResult}) async {
+      final results = {
+        for (final host in hosts) host: host == hotApiHosts.first ? 80 : 260,
+      };
+      results.forEach((host, ms) => onHostResult?.call(host, ms));
+      return results;
+    };
+    final nodes = ApiClient().network.nodes;
+    addTearDown(nodes.resetEnvironment);
+    await tester.pumpWidget(
+      wrapWithApp(const LoginNodeStatusCard(useCopyLogin: false)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('80 ms'), findsOneWidget);
+    nodes.failed(nodes.begin(hotApiHosts.first), api: true);
+    await tester.pumpAndSettle();
+    expect(find.text(hotApiHosts.first), findsNothing);
+    expect(find.text(nodes.current), findsOneWidget);
+    expect(find.text('260 ms'), findsOneWidget);
+    expect(find.text('80 ms'), findsNothing);
   });
 
   testWidgets('copy source shows only the copy login host', (tester) async {

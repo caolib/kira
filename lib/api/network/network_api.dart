@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -6,27 +7,22 @@ import 'package:dio/dio.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/user_manager.dart';
 import '../../utils/app_dio.dart';
+import '../../utils/app_logger.dart';
 import '../../utils/json_helpers.dart';
 import '../../utils/network_error.dart';
 import '../../utils/network_proxy.dart';
 import '../api_transport.dart';
 import '../copy_settings_remote.dart';
+import 'hot_node_selector.dart';
 
 class NetworkApi {
   final ApiTransport _t;
 
   NetworkApi(this._t);
 
-  // ── 线路延迟测试 ──
+  HotNodeSelector get nodes => _t.nodes;
 
-  /// 获取指定线路的所有 host
-  List<String> getRouteHosts(int routeIndex) => routes[routeIndex];
-
-  /// 预览下一次请求将使用的热辣 API 节点（与实际请求同一选择逻辑，
-  /// 但不推进轮询序号），登录页状态卡展示用。
-  String previewRouteHost() => _t.previewNextHost();
-
-  /// 获取线路以外的固定 host（COPY API / 拷贝网页 / 热辣网页），去重后用于
+  /// 获取节点池以外的固定 host（COPY API / 拷贝网页 / 热辣网页），去重后用于
   /// 延迟测试展示。
   List<String> getExtraApiHosts() {
     final hosts = <String>[];
@@ -51,27 +47,11 @@ class NetworkApi {
     return l10n.networkCopyLoginHost;
   }
 
-  /// 测试指定线路所有 host 的延迟，返回 {host: 毫秒数，超时为 null}
-  ///
-  /// 遵循应用代理设置：测得的是「按当前网络设置实际到达该节点的延迟」，
-  /// 与 API 实际请求路径一致，避免代理用户被直连测速误导。
-  Future<Map<String, int?>> testRouteLatency(
-    int routeIndex, {
+  Future<Map<String, int?>> testNodeLatency({
     void Function(String host, int? latency)? onHostResult,
-  }) async {
-    final results = await testHostsConnectivity(
-      getRouteHosts(routeIndex),
-      onHostResult: onHostResult,
-    );
+  }) => testHostsConnectivity(hotApiHosts, onHostResult: onHostResult);
 
-    for (final entry in results.entries) {
-      _t.recordNodeProbe(entry.key, entry.value);
-    }
-
-    return results;
-  }
-
-  /// 测试固定 API / Web host 的延迟，仅用于诊断展示，不参与线路权重。
+  /// 测试固定 API / Web host 的延迟，仅用于诊断展示，不参与选点。
   ///
   /// 同样遵循应用代理设置（见 [testHostsConnectivity]）。
   Future<Map<String, int?>> testExtraApiLatency({
@@ -112,8 +92,14 @@ class NetworkApi {
           sw.stop();
           latency = sw.elapsedMilliseconds;
           request.abort();
-        } catch (_) {
-          latency = null;
+        } catch (error, stack) {
+          unawaited(
+            AppLogger.instance.recordWarning(
+              error,
+              stackTrace: stack,
+              source: 'network.connectivity_probe',
+            ),
+          );
         } finally {
           client.close(force: true);
         }

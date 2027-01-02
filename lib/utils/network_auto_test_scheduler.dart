@@ -106,7 +106,7 @@ class NetworkAutoTestScheduler {
     }
   }
 
-  /// 备份恢复先停排期并排空写入，避免线路与时间戳覆盖恢复事务。
+  /// 备份恢复先停排期并排空写入，避免测速与时间戳覆盖恢复事务。
   static Future<void> pauseForRestore() async {
     await Future.wait([
       for (final scheduler in _instances) scheduler._pauseForRestore(),
@@ -117,8 +117,7 @@ class NetworkAutoTestScheduler {
     _suspended = true;
     _revision++;
     _timer?.cancel();
-    await _checking;
-    await tester.pauseForRestore();
+    await Future.wait([?_checking, tester.pauseForRestore()]);
     await settings.flushAutoTestWrites();
   }
 

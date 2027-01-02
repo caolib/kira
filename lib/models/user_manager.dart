@@ -336,7 +336,6 @@ class UserManager extends ChangeNotifier {
   bool get useUpdateMirror => _useUpdateMirror;
   bool get disclaimerAccepted => _disclaimerAccepted;
   String get loginSource => _loginSource;
-  int get apiRoute => network.apiRoute;
   NetworkSelectionMode get networkSelectionMode => network.selectionMode;
   String? get fixedNodeHost => network.fixedNodeHost;
   NetworkProxyMode get networkProxyMode => network.proxyMode;

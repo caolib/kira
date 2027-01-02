@@ -1,10 +1,6 @@
 part of '../network_page.dart';
 
 extension _NetworkNodesSection on _NetworkPageState {
-  /// 线路与节点：模式选择（线路 / 节点）+ 线路卡片 + 其他固定 host。
-  ///
-  /// 选中态统一用「主色 2px 描边 + 主色淡填充 + 使用中徽标」表达，
-  /// 与外观页的主题色 / 图标选择卡片同语言。
   Widget _buildNodesSection(
     AppLocalizations l10n,
     TextTheme tt,
@@ -13,18 +9,20 @@ extension _NetworkNodesSection on _NetworkPageState {
   }) {
     final isFixed =
         _user.networkSelectionMode == NetworkSelectionMode.fixedNode;
-    // 两种模式都始终展示全部线路：未测速时延迟显示为「—」，
-    // 用户无需等测速完成即可点选。
     final cards = [
-      for (var r = 0; r < routes.length; r++)
-        _buildRouteCard(
-          routeIndex: r,
-          isFixed: isFixed,
-          l10n: l10n,
-          tt: tt,
-          cs: cs,
+      _nodeGroup(cs, [
+        for (final host in hotApiHosts)
+          _buildNode(host, l10n, tt, cs, selectable: isFixed),
+      ]),
+      _nodeGroup(cs, [
+        Text(
+          l10n.networkOtherRouteGroup,
+          style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w700),
         ),
-      _buildExtraGroup(l10n, tt, cs),
+        const SizedBox(height: AppSpacing.xs),
+        for (final host in _networkApi.getExtraApiHosts())
+          _buildNode(host, l10n, tt, cs, extra: true),
+      ]),
     ];
 
     return SettingAnchor(
@@ -32,13 +30,15 @@ extension _NetworkNodesSection on _NetworkPageState {
       child: SettingsSection(
         icon: AppGlyph.altRouteRounded,
         title: l10n.networkNodesSectionTitle,
-        // 模式切换下拉放标题行右上角；标题下方直接跟模式说明。
         trailing: SettingAnchor(
           id: 'network.networkSelectionMode',
           child: SelectTile<NetworkSelectionMode>(
             value: _user.networkSelectionMode,
             items: [
-              SelectItem(NetworkSelectionMode.route, l10n.networkModeRoute),
+              SelectItem(
+                NetworkSelectionMode.automatic,
+                l10n.networkModeAutomatic,
+              ),
               SelectItem(
                 NetworkSelectionMode.fixedNode,
                 l10n.networkModeFixedNodeShort,
@@ -101,181 +101,80 @@ extension _NetworkNodesSection on _NetworkPageState {
     );
   }
 
-  // ─────────────────────────────────────────────────────────────────────
-  // 线路卡片
-  // ─────────────────────────────────────────────────────────────────────
-
-  /// 线路模式：整张卡可点选，选中卡 = 主色描边 + 淡填充 + 「使用中」徽标，
-  /// 卡内节点以信息条形式展示各自延迟。
-  ///
-  /// 节点模式：卡片降级为分组容器（描边弱化），标题行不可点，
-  /// 节点条升级为可选中的胶囊。
-  Widget _buildRouteCard({
-    required int routeIndex,
-    required bool isFixed,
-    required AppLocalizations l10n,
-    required TextTheme tt,
-    required ColorScheme cs,
-  }) {
-    final hosts = routes[routeIndex];
-    final results = _latencyResults[routeIndex];
-    final untested = !_testingLatency && results == null;
-    final average = _averageLatency(results);
-    final isSelected = !isFixed && _user.apiRoute == routeIndex;
-    final buildNode = isFixed ? _buildNodeChip : _buildNodeInfoRow;
-    final nodes = [
-      for (final host in hosts)
-        buildNode(
-          routeIndex: routeIndex,
-          host: host,
-          latency: results?[host],
-          untested: untested,
-          l10n: l10n,
-          tt: tt,
-          cs: cs,
-        ),
-    ];
-
+  Widget _nodeGroup(ColorScheme cs, List<Widget> children) {
     return Material(
-      // 描边宽度恒定：宽度随选中态变化会引起内容 1px 位移（页面抖动）。
-      color: isSelected
-          ? Color.alphaBlend(cs.primary.withValues(alpha: 0.10), cs.surface)
-          : Color.alphaBlend(
-              cs.surfaceContainerHighest.withValues(alpha: 0.25),
-              cs.surface,
-            ),
+      color: Color.alphaBlend(
+        cs.surfaceContainerHighest.withValues(alpha: .25),
+        cs.surface,
+      ),
       shape: RoundedRectangleBorder(
         borderRadius: AppRadius.resolve(context, AppRadius.lgR),
-        side: BorderSide(
-          color: isSelected
-              ? cs.primary
-              : cs.outlineVariant.withValues(alpha: 0.7),
-          width: 2,
-        ),
+        side: BorderSide(color: cs.outlineVariant.withValues(alpha: .7)),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        // 线路模式整卡点选切换线路；节点模式卡片仅作分组容器，不可点。
-        onTap: isFixed ? null : () => _user.setApiRoute(routeIndex),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildRouteHeader(
-                routeIndex: routeIndex,
-                average: average,
-                isSelected: isSelected,
-                l10n: l10n,
-                tt: tt,
-                cs: cs,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              if (isFixed)
-                // 节点模式：节点胶囊可点选。
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
-                  children: nodes,
-                )
-              else
-                // 线路模式：节点延迟仅作展示，整卡点选。
-                Column(children: nodes),
-            ],
-          ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: children,
         ),
       ),
     );
   }
 
-  Widget _buildRouteHeader({
-    required int routeIndex,
-    required double? average,
-    required bool isSelected,
-    required AppLocalizations l10n,
-    required TextTheme tt,
-    required ColorScheme cs,
+  Widget _buildNode(
+    String host,
+    AppLocalizations l10n,
+    TextTheme tt,
+    ColorScheme cs, {
+    bool selectable = false,
+    bool extra = false,
   }) {
-    final hasPending = _pendingLatencyHosts.any(
-      (k) => k.startsWith('$routeIndex|'),
-    );
-
-    return Row(
-      children: [
-        // 不加随选中出现的勾选图标：图标的出现/消失会平移标题，
-        // 选中态由描边 + 填充 + 「使用中」徽标表达。
-        Text(
-          l10n.networkRouteLabel(routeIndex + 1),
-          style: tt.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: isSelected ? cs.primary : cs.onSurface,
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Text(
-            average == null
-                ? (hasPending
-                      ? l10n.networkAverageTesting
-                      : l10n.networkAverageTimeout)
-                : l10n.networkAverageLatency(average.round()),
-            style: tt.labelMedium?.copyWith(
-              color: average == null
-                  ? cs.onSurfaceVariant
-                  : _latencyTone(average, cs),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        if (isSelected)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: cs.primary,
-              borderRadius: AppRadius.xsR,
-            ),
-            child: Text(
-              l10n.networkCurrentInUse,
-              style: tt.labelSmall?.copyWith(
-                color: cs.onPrimary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  /// 线路模式的节点和其他固定 host 共用展示行：节点名 + 延迟，不响应点击。
-  Widget _buildNodeInfoRow({
-    required int routeIndex,
-    required String host,
-    required int? latency,
-    required bool untested,
-    required AppLocalizations l10n,
-    required TextTheme tt,
-    required ColorScheme cs,
-  }) {
-    final isPending = _isLatencyPending(routeIndex, host);
-    final tone = _nodeTone(isPending, latency);
-    final color = untested ? cs.onSurfaceVariant : tone.color(context);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+    final results = extra ? _extraLatencies : _latencyTester.latencies;
+    final pending = (extra ? _pendingExtra : _latencyTester.pendingHosts)
+        .contains(host);
+    final untested = !pending && !results.containsKey(host);
+    final latency = results[host];
+    final color = untested
+        ? cs.onSurfaceVariant
+        : _nodeTone(pending, latency).color(context);
+    final selected = selectable && host == _user.fixedNodeHost;
+    final active = !extra && host == _currentHost;
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
       child: Row(
         children: [
-          _LatencyDot(color: color),
+          SizedBox(
+            width: AppIconSize.sm,
+            child: selected
+                ? Icon(AppGlyph.check, size: AppIconSize.sm, color: cs.primary)
+                : Center(child: _LatencyDot(color: color)),
+          ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
-            child: Text(
-              host,
-              style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+            child: Tooltip(
+              message: host,
+              excludeFromSemantics: true,
+              child: Text(
+                host,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: tt.bodyMedium?.copyWith(
+                  color: active || selected ? cs.primary : cs.onSurface,
+                  fontWeight: active || selected
+                      ? FontWeight.w700
+                      : FontWeight.w500,
+                ),
+              ),
             ),
           ),
+          const SizedBox(width: AppSpacing.sm),
           _buildLatencyText(
-            isPending: isPending,
-            // 其他固定 host 未测速时只使用中性色，仍显示超时而非破折号。
-            untested: routeIndex != -1 && untested,
+            isPending: pending,
+            untested: untested && !extra,
             latency: latency,
             color: color,
             tt: tt,
@@ -284,77 +183,27 @@ extension _NetworkNodesSection on _NetworkPageState {
         ],
       ),
     );
-  }
-
-  /// 节点模式下的可选节点胶囊：选中 = 主色描边 + 淡填充 + 勾选图标。
-  Widget _buildNodeChip({
-    required int routeIndex,
-    required String host,
-    required int? latency,
-    required bool untested,
-    required AppLocalizations l10n,
-    required TextTheme tt,
-    required ColorScheme cs,
-  }) {
-    final isPending = _isLatencyPending(routeIndex, host);
-    final isSelected = _user.fixedNodeHost == host;
-    final tone = _nodeTone(isPending, latency);
-    final color = untested ? cs.onSurfaceVariant : tone.color(context);
-    final title = Text(
-      host,
-      style: tt.labelMedium?.copyWith(
-        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-        color: isSelected ? cs.primary : cs.onSurface,
-      ),
-    );
-
-    return Material(
-      color: isSelected
-          ? Color.alphaBlend(cs.primary.withValues(alpha: 0.12), cs.surface)
-          : Color.alphaBlend(
-              cs.surfaceContainerHighest.withValues(alpha: 0.35),
-              cs.surface,
-            ),
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.mdR,
-        // 描边宽度恒定，避免选中/取消时内容位移。
-        side: BorderSide(
-          color: isSelected ? cs.primary : cs.outlineVariant,
-          width: 1.5,
+    if (extra) return content;
+    return Semantics(
+      value: active ? l10n.networkCurrentInUse : null,
+      selected: selectable ? selected : null,
+      button: selectable,
+      child: Ink(
+        decoration: BoxDecoration(
+          color: active ? cs.primary.withValues(alpha: .1) : null,
+          borderRadius: AppRadius.mdR,
+          border: Border.all(color: selected ? cs.primary : Colors.transparent),
         ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: isPending ? null : () => _user.setFixedNodeHost(host),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (isSelected) ...[
-                Icon(AppGlyph.check, size: 14, color: cs.primary),
-                const SizedBox(width: AppSpacing.xs),
-              ],
-              // 给勾选图标留出位置，主机名和延迟放不下时再换行。
-              Flexible(
-                child: Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.xs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    title,
-                    _buildLatencyText(
-                      isPending: isPending,
-                      untested: untested,
-                      latency: latency,
-                      color: color,
-                      tt: tt,
-                      l10n: l10n,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+        child: InkWell(
+          borderRadius: AppRadius.mdR,
+          onTap: selectable && !pending
+              ? () => _user.setFixedNodeHost(host)
+              : null,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: kMinInteractiveDimension,
+            ),
+            child: content,
           ),
         ),
       ),
@@ -386,47 +235,6 @@ extension _NetworkNodesSection on _NetworkPageState {
       style: tt.labelMedium?.copyWith(
         color: color,
         fontWeight: FontWeight.w700,
-      ),
-    );
-  }
-
-  // ─────────────────────────────────────────────────────────────────────
-  // 其他固定 host（COPY API / 拷贝登录）
-  // ─────────────────────────────────────────────────────────────────────
-
-  Widget _buildExtraGroup(AppLocalizations l10n, TextTheme tt, ColorScheme cs) {
-    final results = _latencyResults[-1];
-    final hosts = _networkApi.getExtraApiHosts();
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          cs.surfaceContainerHighest.withValues(alpha: 0.25),
-          cs.surface,
-        ),
-        borderRadius: AppRadius.resolve(context, AppRadius.lgR),
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.7)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l10n.networkOtherRouteGroup,
-            style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          for (final host in hosts)
-            _buildNodeInfoRow(
-              routeIndex: -1,
-              host: host,
-              latency: results?[host],
-              untested: results == null,
-              l10n: l10n,
-              tt: tt,
-              cs: cs,
-            ),
-        ],
       ),
     );
   }

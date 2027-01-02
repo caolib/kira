@@ -23,8 +23,7 @@ typedef LoginHostProbe =
 
 /// 登录页顶部的登录节点状态卡。
 ///
-/// 热辣来源显示本次探测的节点（见 ApiTransport.previewNextHost）。线路模式下
-/// 登录时会独立加权随机选择，首个请求不一定使用此节点。
+/// 热辣来源跟随实际请求首选节点，切换后仅显示对应域名的测速结果。
 /// 拷贝来源按登录通道区分——网页通道打的是
 /// `copyLoginHost`（含网页接口），仅 App 接口走 `copyApiHost`（COPY API 节点），
 /// 两者是不同域名，探测与展示都必须跟着通道走，否则显示的是绿的、真正
@@ -51,7 +50,7 @@ class LoginNodeStatusCard extends StatefulWidget {
   /// widget 测试必须覆盖它，否则会发起真实网络请求。
   static LoginHostProbe? probeOverride;
 
-  /// 测试注入的热辣节点选择函数；null 时走 NetworkApi.previewRouteHost。
+  /// 测试注入的热辣节点选择函数；null 时走 NetworkApi.nodes.current。
   /// 离线 fake 测试必须覆盖它，否则会触碰真实 ApiClient。
   static String Function()? hotHostOverride;
 
@@ -72,6 +71,9 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
 
   /// 本次探测选中的热辣节点（探测时确定，展示与探测保持一致）。
   String? _hotHost;
+  late final _nodes = LoginNodeStatusCard.hotHostOverride == null
+      ? _api.network.nodes
+      : null;
 
   /// 当前拷贝通道实际会打的主机：网页通道是官网登录域名，接口通道是
   /// COPY API 节点。
@@ -86,7 +88,7 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
   List<String> _collectProbeHosts() {
     _hotHost =
         LoginNodeStatusCard.hotHostOverride?.call() ??
-        _api.network.previewRouteHost();
+        _api.network.nodes.current;
     final hosts = <String>[_hotHost!];
     for (final copy in [_copyHost, _user.copyLoginHost]) {
       if (copy.isNotEmpty && !hosts.contains(copy)) hosts.add(copy);
@@ -98,7 +100,7 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
   /// 新域名永远停在没有结果的状态（显示「检测中」）。
   String get _displayHost => widget.useCopyLogin
       ? _copyHost
-      : (_hotHost ?? _api.network.previewRouteHost());
+      : (_hotHost ?? _api.network.nodes.current);
 
   /// 本卡片是否有探测在跑（按钮转圈用）。
   bool get _testing => _inflight.isNotEmpty;
@@ -106,7 +108,20 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
   @override
   void initState() {
     super.initState();
+    _nodes?.addListener(_onNodeChanged);
     unawaited(_probe());
+  }
+
+  @override
+  void dispose() {
+    _nodes?.removeListener(_onNodeChanged);
+    super.dispose();
+  }
+
+  void _onNodeChanged() {
+    if (widget.useCopyLogin || _hotHost == _nodes?.current) return;
+    setState(() => _hotHost = _nodes?.current);
+    unawaited(_probe(hotOnly: true));
   }
 
   @override
@@ -122,12 +137,13 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
 
   /// 探测当前展示的域名。切换登录来源/通道后重测一次，让数值跟着刷新；
   /// 已有探测覆盖了当前域名时不重复发请求。
-  Future<void> _probe() async {
+  Future<void> _probe({bool hotOnly = false}) async {
     if (!mounted) return;
     // 先收集（顺带确定本轮的热辣节点），再判断当前展示的域名。
-    final hosts = _collectProbeHosts();
+    final hosts = hotOnly ? [_hotHost!] : _collectProbeHosts();
     final host = _displayHost;
     if (host.isEmpty || _inflight.contains(host)) return;
+    hosts.removeWhere(_inflight.contains);
     setState(() => _inflight.addAll(hosts));
     try {
       final probe =

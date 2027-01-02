@@ -2,17 +2,12 @@ import 'dart:async';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../api/network_defaults.dart';
 import 'network_proxy_types.dart';
 import 'prefs_store.dart';
 
-/// 网络节点选择模式。
-/// - [route]: 线路模式，在选定线路的多个 host 间随机/加权轮询。
-/// - [fixedNode]: 固定节点模式，始终使用用户指定的某颗节点。
-///
-/// 历史版本曾存在 [automatic]「自动选择」模式，依据节点延迟历史自动选优；
-/// 该模式及相关的历史记录、熔断、通畅锁定机制均已移除。若用户之前保存的
-/// 选择模式索引对应旧的 automatic 值，初始化与加载时会一并回落到 [route]。
-enum NetworkSelectionMode { route, fixedNode }
+/// 持久化索引沿用旧版：0 线路变为自动，1 仍优先使用手选节点。
+enum NetworkSelectionMode { automatic, fixedNode }
 
 /// Network configuration settings, extracted from UserManager.
 class NetworkSettings extends PrefsStore {
@@ -20,13 +15,6 @@ class NetworkSettings extends PrefsStore {
   factory NetworkSettings() => _instance;
   NetworkSettings._();
 
-  // ── Enums (kept here to avoid circular dependency with UserManager) ─
-
-  // These are re-exported from user_manager.dart for backward compat.
-
-  // ── Preference keys ────────────────────────────────────────────────
-
-  static const _keyApiRoute = 'api_route';
   static const _keySelectionMode = 'network_selection_mode';
   static const _keyFixedNodeHost = 'network_fixed_node_host';
   static const _keyAutoTestEnabled = 'network_auto_test_enabled';
@@ -41,11 +29,7 @@ class NetworkSettings extends PrefsStore {
 
   // ── Fields ─────────────────────────────────────────────────────────
 
-  /// 未保存过线路时默认使用线路 2（索引 1）。
-  static const defaultApiRoute = 1;
-
-  int _apiRoute = defaultApiRoute;
-  NetworkSelectionMode _selectionMode = NetworkSelectionMode.route;
+  NetworkSelectionMode _selectionMode = NetworkSelectionMode.automatic;
   String? _fixedNodeHost;
   bool _autoTestEnabled = false;
   int _autoTestIntervalHours = 1;
@@ -60,7 +44,6 @@ class NetworkSettings extends PrefsStore {
 
   // ── Getters ────────────────────────────────────────────────────────
 
-  int get apiRoute => _apiRoute;
   NetworkSelectionMode get selectionMode => _selectionMode;
   String? get fixedNodeHost => _fixedNodeHost;
   bool get autoTestEnabled => _autoTestEnabled;
@@ -87,15 +70,22 @@ class NetworkSettings extends PrefsStore {
     syncPrefs(prefs);
     _selectionRevision++;
     _autoTestRevision++;
-    _apiRoute = prefs.getInt(_keyApiRoute) ?? defaultApiRoute;
-    _selectionMode = _normalizeSelectionMode(prefs.getInt(_keySelectionMode));
-    // 若旧版本持久化的是已删除的 automatic(索引 2),自动回落为 route,并修正持久化。
-    if (persistMigrations &&
-        _selectionMode == NetworkSelectionMode.route &&
-        prefs.getInt(_keySelectionMode) == 2) {
-      await prefs.setInt(_keySelectionMode, _selectionMode.index);
+    final mode = prefs.getInt(_keySelectionMode);
+    final fixed = prefs.getString(_keyFixedNodeHost)?.trim();
+    _fixedNodeHost = hotApiHosts.contains(fixed) ? fixed : null;
+    _selectionMode =
+        mode == NetworkSelectionMode.fixedNode.index && _fixedNodeHost != null
+        ? NetworkSelectionMode.fixedNode
+        : NetworkSelectionMode.automatic;
+    if (persistMigrations) {
+      if (prefs.containsKey('api_route')) await prefs.remove('api_route');
+      if (mode != null && mode != _selectionMode.index) {
+        await prefs.setInt(_keySelectionMode, _selectionMode.index);
+      }
+      if (fixed != null && _fixedNodeHost == null) {
+        await prefs.remove(_keyFixedNodeHost);
+      }
     }
-    _fixedNodeHost = prefs.getString(_keyFixedNodeHost)?.trim();
     _autoTestEnabled = prefs.getBool(_keyAutoTestEnabled) ?? false;
     _autoTestIntervalHours = _normalizeAutoTestInterval(
       prefs.getInt(_keyAutoTestIntervalHours),
@@ -112,23 +102,17 @@ class NetworkSettings extends PrefsStore {
 
   // ── Setters ────────────────────────────────────────────────────────
 
-  Future<void> setApiRoute(int route) async {
-    _selectionRevision++;
-    _apiRoute = route;
-    await setInt(_keyApiRoute, route);
-  }
-
   Future<void> setSelectionMode(NetworkSelectionMode mode) async {
     if (_selectionMode == mode) return;
     _selectionRevision++;
     _selectionMode = mode;
     await setInt(_keySelectionMode, mode.index);
-    notifyListeners();
   }
 
   Future<void> setFixedNodeHost(String? host) async {
-    _selectionRevision++;
     final next = host?.trim();
+    if (next != null && next.isNotEmpty && !hotApiHosts.contains(next)) return;
+    _selectionRevision++;
     _fixedNodeHost = next == null || next.isEmpty ? null : next;
     final p = await prefs;
     if (_fixedNodeHost == null) {
@@ -209,7 +193,6 @@ class NetworkSettings extends PrefsStore {
     _selectionRevision++;
     _proxyMode = mode;
     await setInt(_keyProxyMode, mode.index);
-    notifyListeners();
   }
 
   Future<void> setManualProxy({
@@ -264,16 +247,6 @@ class NetworkSettings extends PrefsStore {
       return NetworkProxyType.http;
     }
     return NetworkProxyType.values[index];
-  }
-
-  static NetworkSelectionMode _normalizeSelectionMode(int? index) {
-    // 索引 0=route, 1=fixedNode;旧的索引 2(automatic)已删除,统一回落 route。
-    if (index == null ||
-        index < 0 ||
-        index >= NetworkSelectionMode.values.length) {
-      return NetworkSelectionMode.route;
-    }
-    return NetworkSelectionMode.values[index];
   }
 
   static int _normalizeAutoTestInterval(int? hours) =>

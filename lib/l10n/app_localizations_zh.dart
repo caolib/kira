@@ -996,18 +996,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get networkSelectionMode => '选择模式';
 
   @override
-  String get networkAutoTestEnabled => '定时测速并切换线路';
+  String get networkAutoTestEnabled => '定时测速';
 
   @override
   String get networkAutoTestInterval => '测速间隔';
 
   @override
-  String get networkModeRoute => '线路';
-
-  @override
-  String networkRouteLabel(int index) {
-    return '线路 $index';
-  }
+  String get networkModeAutomatic => '自动选择';
 
   @override
   String get networkTestingNodes => '正在检测各节点…';
@@ -1018,7 +1013,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get networkHighLatencyHint => '当前线路延迟较高';
+  String get networkHighLatencyHint => '当前节点延迟较高';
 
   @override
   String get networkRateLimitMessage => '请求过于频繁，已被限速，请稍后再试';
@@ -1125,22 +1120,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get networkFill => '填充';
 
   @override
-  String get networkAverageTesting => '平均：检测中';
-
-  @override
-  String get networkAverageTimeout => '平均：超时';
-
-  @override
-  String networkAverageLatency(int milliseconds) {
-    return '平均：$milliseconds ms';
-  }
-
-  @override
-  String networkNodeLabel(int index) {
-    return '节点 $index';
-  }
-
-  @override
   String get networkTesting => '检测中';
 
   @override
@@ -1186,7 +1165,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String networkStatusGoodHint(int ms) {
-    return '当前最佳延迟 $ms ms，状态良好';
+    return '当前节点延迟 $ms ms，状态良好';
   }
 
   @override
@@ -1216,13 +1195,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get networkTestLatencyShort => '测速';
 
   @override
-  String get networkModeFixedNodeShort => '节点';
+  String get networkModeFixedNodeShort => '优先固定';
 
   @override
   String get networkCurrentInUse => '使用中';
 
   @override
-  String get networkNodesSectionTitle => '线路与节点';
+  String get networkNodesSectionTitle => '节点选择';
 
   @override
   String get aiConfigTitle => 'AI配置';
@@ -6061,18 +6040,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get networkSelectionMode => '選擇模式';
 
   @override
-  String get networkAutoTestEnabled => '定時測速並切換線路';
+  String get networkAutoTestEnabled => '定時測速';
 
   @override
   String get networkAutoTestInterval => '測速間隔';
 
   @override
-  String get networkModeRoute => '線路';
-
-  @override
-  String networkRouteLabel(int index) {
-    return '線路 $index';
-  }
+  String get networkModeAutomatic => '自動選擇';
 
   @override
   String get networkTestingNodes => '正在檢測各節點…';
@@ -6083,7 +6057,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get networkHighLatencyHint => '目前線路延遲較高';
+  String get networkHighLatencyHint => '目前節點延遲較高';
 
   @override
   String get networkRateLimitMessage => '請求過於頻繁，已被限速，請稍後再試';
@@ -6190,22 +6164,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get networkFill => '填入';
 
   @override
-  String get networkAverageTesting => '平均：檢測中';
-
-  @override
-  String get networkAverageTimeout => '平均：逾時';
-
-  @override
-  String networkAverageLatency(int milliseconds) {
-    return '平均：$milliseconds ms';
-  }
-
-  @override
-  String networkNodeLabel(int index) {
-    return '節點 $index';
-  }
-
-  @override
   String get networkTesting => '檢測中';
 
   @override
@@ -6275,19 +6233,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get networkStatusUnknown => '尚未檢測';
 
   @override
-  String get networkStatusUnknownHint => '點擊線路按鈕測速，了解各節點延遲';
+  String get networkStatusUnknownHint => '點擊下方按鈕測速，了解各節點延遲';
 
   @override
   String get networkTestLatencyShort => '測速';
 
   @override
-  String get networkModeFixedNodeShort => '節點';
+  String get networkModeFixedNodeShort => '優先固定';
 
   @override
   String get networkCurrentInUse => '使用中';
 
   @override
-  String get networkNodesSectionTitle => '線路與節點';
+  String get networkNodesSectionTitle => '節點選擇';
 
   @override
   String get aiConfigTitle => 'AI 設定';

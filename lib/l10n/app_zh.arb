@@ -577,17 +577,9 @@
   },
   "networkTitle": "网络",
   "networkSelectionMode": "选择模式",
-  "networkAutoTestEnabled": "定时测速并切换线路",
+  "networkAutoTestEnabled": "定时测速",
   "networkAutoTestInterval": "测速间隔",
-  "networkModeRoute": "线路",
-  "networkRouteLabel": "线路 {index}",
-  "@networkRouteLabel": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
+  "networkModeAutomatic": "自动选择",
   "networkTestingNodes": "正在检测各节点…",
   "networkSpeedTestFailedDetail": "测速失败：{detail}",
   "@networkSpeedTestFailedDetail": {
@@ -597,7 +589,7 @@
       }
     }
   },
-  "networkHighLatencyHint": "当前线路延迟较高",
+  "networkHighLatencyHint": "当前节点延迟较高",
   "networkRateLimitMessage": "请求过于频繁，已被限速，请稍后再试",
   "networkRequestFailedCode": "请求失败（code: {code}）",
   "@networkRequestFailedCode": {
@@ -645,24 +637,6 @@
     }
   },
   "networkFill": "填充",
-  "networkAverageTesting": "平均：检测中",
-  "networkAverageTimeout": "平均：超时",
-  "networkAverageLatency": "平均：{milliseconds} ms",
-  "@networkAverageLatency": {
-    "placeholders": {
-      "milliseconds": {
-        "type": "int"
-      }
-    }
-  },
-  "networkNodeLabel": "节点 {index}",
-  "@networkNodeLabel": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "networkTesting": "检测中",
   "networkTimeout": "超时",
   "networkNoSystemProxyDetected": "未检测到系统代理",
@@ -706,7 +680,7 @@
     }
   },
   "networkStatusGood": "网络通畅",
-  "networkStatusGoodHint": "当前最佳延迟 {ms} ms，状态良好",
+  "networkStatusGoodHint": "当前节点延迟 {ms} ms，状态良好",
   "@networkStatusGoodHint": {
     "placeholders": {
       "ms": {
@@ -729,9 +703,9 @@
   "networkStatusUnknown": "尚未检测",
   "networkStatusUnknownHint": "点击下方按钮测速，了解各节点延迟",
   "networkTestLatencyShort": "测速",
-  "networkModeFixedNodeShort": "节点",
+  "networkModeFixedNodeShort": "优先固定",
   "networkCurrentInUse": "使用中",
-  "networkNodesSectionTitle": "线路与节点",
+  "networkNodesSectionTitle": "节点选择",
   "aiConfigTitle": "AI配置",
   "aiConfigNewChat": "新对话",
   "aiConfigProvidersTitle": "AI 供应商",

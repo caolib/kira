@@ -577,17 +577,9 @@
   },
   "networkTitle": "網路",
   "networkSelectionMode": "選擇模式",
-  "networkAutoTestEnabled": "定時測速並切換線路",
+  "networkAutoTestEnabled": "定時測速",
   "networkAutoTestInterval": "測速間隔",
-  "networkModeRoute": "線路",
-  "networkRouteLabel": "線路 {index}",
-  "@networkRouteLabel": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
+  "networkModeAutomatic": "自動選擇",
   "networkTestingNodes": "正在檢測各節點…",
   "networkSpeedTestFailedDetail": "測速失敗：{detail}",
   "@networkSpeedTestFailedDetail": {
@@ -597,7 +589,7 @@
       }
     }
   },
-  "networkHighLatencyHint": "目前線路延遲較高",
+  "networkHighLatencyHint": "目前節點延遲較高",
   "networkRateLimitMessage": "請求過於頻繁，已被限速，請稍後再試",
   "networkRequestFailedCode": "請求失敗（code: {code}）",
   "@networkRequestFailedCode": {
@@ -645,24 +637,6 @@
     }
   },
   "networkFill": "填入",
-  "networkAverageTesting": "平均：檢測中",
-  "networkAverageTimeout": "平均：逾時",
-  "networkAverageLatency": "平均：{milliseconds} ms",
-  "@networkAverageLatency": {
-    "placeholders": {
-      "milliseconds": {
-        "type": "int"
-      }
-    }
-  },
-  "networkNodeLabel": "節點 {index}",
-  "@networkNodeLabel": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "networkTesting": "檢測中",
   "networkTimeout": "逾時",
   "networkNoSystemProxyDetected": "未檢測到系統代理",
@@ -2278,11 +2252,11 @@
   "networkStatusBad": "網路異常",
   "networkStatusBusy": "正在檢測",
   "networkStatusUnknown": "尚未檢測",
-  "networkStatusUnknownHint": "點擊線路按鈕測速，了解各節點延遲",
+  "networkStatusUnknownHint": "點擊下方按鈕測速，了解各節點延遲",
   "networkTestLatencyShort": "測速",
-  "networkModeFixedNodeShort": "節點",
+  "networkModeFixedNodeShort": "優先固定",
   "networkCurrentInUse": "使用中",
-  "networkNodesSectionTitle": "線路與節點",
+  "networkNodesSectionTitle": "節點選擇",
   "alreadyCollectedLabel": "已收藏",
   "downloadActionButton": "下載",
   "downloadForegroundTitle": "正在下載漫畫",

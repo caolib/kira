@@ -129,17 +129,10 @@ extension UserManagerAppSettingsPart on UserManager {
     _notifyListeners();
   }
 
-  Future<void> setApiRoute(int route) => network.setApiRoute(route);
+  Future<void> setNetworkSelectionMode(NetworkSelectionMode mode) =>
+      network.setSelectionMode(mode);
 
-  Future<void> setNetworkSelectionMode(NetworkSelectionMode mode) async {
-    await network.setSelectionMode(mode);
-    _notifyListeners();
-  }
-
-  Future<void> setFixedNodeHost(String? host) async {
-    await network.setFixedNodeHost(host);
-    _notifyListeners();
-  }
+  Future<void> setFixedNodeHost(String? host) => network.setFixedNodeHost(host);
 
   Future<void> setNetworkProxyMode(NetworkProxyMode mode) =>
       network.setProxyMode(mode);

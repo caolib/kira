@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show ValueNotifier, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:native_flutter_proxy/native_flutter_proxy.dart';
 
@@ -35,6 +35,12 @@ class NetworkProxy {
   static final _user = UserManager();
   static bool _initialized = false;
   static NetworkProxyEndpoint? _systemProxy;
+  static final systemChanges = ValueNotifier<String?>(null);
+
+  static void _setSystemProxy(NetworkProxyEndpoint? proxy) {
+    _systemProxy = proxy;
+    systemChanges.value = proxy?.findProxyRule;
+  }
 
   static NetworkProxyEndpoint? get systemProxy => _systemProxy;
 
@@ -67,7 +73,7 @@ class NetworkProxy {
         await _readWindowsSystemProxy() ??
         await _readMacOsSystemProxy() ??
         _readEnvironmentProxy(Uri.parse('https://www.google.com/'));
-    _systemProxy = proxy;
+    _setSystemProxy(proxy);
     return proxy;
   }
 
@@ -282,13 +288,15 @@ class NetworkProxy {
             host != null &&
             host.isNotEmpty &&
             UserManager.isValidProxyPort(port)) {
-          _systemProxy = NetworkProxyEndpoint(
-            host: host,
-            port: port!,
-            type: NetworkProxyType.http,
+          _setSystemProxy(
+            NetworkProxyEndpoint(
+              host: host,
+              port: port!,
+              type: NetworkProxyType.http,
+            ),
           );
         } else {
-          _systemProxy = null;
+          _setSystemProxy(null);
         }
       });
     } catch (e, stack) {

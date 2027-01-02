@@ -94,11 +94,41 @@ void main() {
     expect(profileAdapter.requests, hasLength(1));
     final request = profileAdapter.requests.single;
     expect(request.uri.path, '/api/v3/member/info');
-    expect(routes.expand((route) => route), contains(request.uri.host));
+    expect(hotApiHosts, contains(request.uri.host));
     expect(request.headers['Authorization'], 'Token 20025');
     expect(request.headers['Cookie'], isNull);
     expect(request.followRedirects, isFalse);
     expect(UserManager().token, '20031');
+  });
+
+  test('热辣资料切换节点仍隔离当前登录凭据', () async {
+    profileAdapter.respond = (request) async {
+      if (profileAdapter.requests.length == 1) {
+        return ResponseBody.fromString('bad gateway', 502);
+      }
+      return ResponseBody.fromString(
+        '{"code":200,"results":{"id":123}}',
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    };
+    final result = await api.getCredentialInfo(
+      token: 'clicked',
+      source: 'hotmanga',
+    );
+    expect(result['id'], 123);
+    expect(
+      profileAdapter.requests.map((r) => r.uri.host).toSet(),
+      hasLength(2),
+    );
+    for (final request in profileAdapter.requests) {
+      expect(request.headers['Authorization'], 'Token clicked');
+      expect(request.headers['Cookie'], isNull);
+    }
+    expect(profileAdapter.closeCount, 1);
+    expect(primaryAdapter.requests, isEmpty);
   });
 
   test(
