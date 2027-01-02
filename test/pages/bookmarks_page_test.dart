@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kira/pages/bookmarks_page.dart';
 import 'package:kira/routing/app_router.dart';
 import 'package:kira/theme/app_glyph.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/bookmark_store.dart';
 import 'package:kira/utils/reading_history.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -109,6 +110,40 @@ void main() {
     await tester.tap(resume);
     await tester.pumpAndSettle();
     expect(find.text('reader:comic-a:history-chapter:36'), findsOneWidget);
+  });
+
+  testWidgets('漫绘漫画书签封面与续读按钮均为直角', (tester) async {
+    await ReadingHistory.save(
+      pathWord: 'comic-a',
+      chapterUuid: 'chapter-1',
+      chapterName: '第 1 话',
+      page: 7,
+      totalPage: 16,
+    );
+    await ReadingHistory.flush();
+    final router = _createRouter();
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      _buildTestApp(router, theme: InkTheme.apply(ThemeData.dark())),
+    );
+    await tester.pumpAndSettle();
+
+    final header = _header('comic-a');
+    final cover = find.descendant(of: header, matching: find.byType(ClipRRect));
+    expect(tester.widget<ClipRRect>(cover).borderRadius, BorderRadius.zero);
+    final button = find.descendant(
+      of: header,
+      matching: find.byType(OutlinedButton),
+    );
+    final face = find.descendant(of: button, matching: find.byType(Material));
+    expect(
+      tester.widget<Material>(face).shape,
+      isA<RoundedRectangleBorder>().having(
+        (s) => s.borderRadius,
+        '续读按钮圆角',
+        BorderRadius.zero,
+      ),
+    );
   });
 
   testWidgets('双列漫画左滑只展开操作，收起不进详情；置顶交换列，取消恢复原位', (tester) async {
@@ -413,10 +448,11 @@ Finder _bookmarkFinder(String bookmarkId) =>
 
 /// 书签页的轻小说分页是 Riverpod 消费者，TabBarView 可能惰性挂载它，
 /// 因此测试树必须自带 ProviderScope。
-Widget _buildTestApp(GoRouter router) {
+Widget _buildTestApp(GoRouter router, {ThemeData? theme}) {
   return ProviderScope(
     child: wrapWithApp(
       Router.withConfig(config: router),
+      theme: theme,
       wrapInScaffold: false,
     ),
   );

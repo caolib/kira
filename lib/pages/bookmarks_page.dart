@@ -730,7 +730,7 @@ class _BookmarkGroupCard extends StatelessWidget {
   }
 }
 
-/// 书签封面：带圆角与亮度滤镜，加载失败退化为占位图标。
+/// 书签封面：随主题裁剪并应用亮度滤镜，加载失败退化为占位图标。
 class _BookmarkCover extends StatelessWidget {
   final String coverUrl;
 
@@ -739,7 +739,7 @@ class _BookmarkCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: AppRadius.smR,
+      borderRadius: AppRadius.resolve(context, AppRadius.smR),
       child: CoverBrightnessFilter(
         child: coverUrl.isNotEmpty
             ? CoverImage(

@@ -23,7 +23,7 @@ class WarningBanner extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: AppStatusColors.fill(ink?.ink ?? warning),
-        borderRadius: AppRadius.mdR,
+        borderRadius: ink == null ? AppRadius.mdR : BorderRadius.zero,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

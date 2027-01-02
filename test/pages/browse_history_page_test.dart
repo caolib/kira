@@ -8,6 +8,10 @@ import 'package:kira/api/user/user_api.dart';
 import 'package:kira/models/comic.dart' hide Theme;
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/browse_history_page.dart';
+import 'package:kira/theme/app_radius.dart';
+import 'package:kira/theme/ink_theme.dart';
+import 'package:kira/utils/reading_history.dart';
+import 'package:kira/widgets/comic_card_surface.dart';
 import 'package:kira/widgets/load_more_footer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -64,11 +68,12 @@ Future<void> _login(String id) => UserManager().saveLogin(
   fillOnlyIfEmpty: false,
 );
 
-Future<void> _mount(WidgetTester tester) async {
+Future<void> _mount(WidgetTester tester, {ThemeData? theme}) async {
   await tester.pumpWidget(
     ProviderScope(
       child: wrapWithApp(
         BrowseHistoryPage(loginPageBuilder: (_) => const SizedBox()),
+        theme: theme,
         wrapInScaffold: false,
       ),
     ),
@@ -103,6 +108,43 @@ void main() {
     ApiClient.setTestInstance(original);
     teardownSecureCredentialStoreForTest();
   });
+
+  for (final ink in [false, true]) {
+    testWidgets('本地历史的左滑区域及封面与主题形状一致（漫绘：$ink）', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'nav_show_novel': false,
+        'nav_browse_history_local': true,
+      });
+      await UserManager().theme.initFromPrefs(
+        await SharedPreferences.getInstance(),
+        persistMigrations: false,
+      );
+      await ReadingHistory.save(
+        pathWord: 'sample',
+        comicName: '样例',
+        chapterUuid: '1',
+        chapterName: '第一话',
+      );
+      await ReadingHistory.flush();
+      await _mount(
+        tester,
+        theme: ink ? InkTheme.apply(ThemeData.light()) : ThemeData.light(),
+      );
+      final row = find.byKey(const ValueKey('comic_history_dismiss_sample'));
+      final clip = find.ancestor(of: row, matching: find.byType(ClipRRect));
+      expect(
+        tester.widget<ClipRRect>(clip).borderRadius,
+        ink ? BorderRadius.zero : AppRadius.lgR,
+      );
+      final cover = find.descendant(of: row, matching: find.byType(ClipRRect));
+      if (ink) {
+        expect(cover, findsNothing);
+        expect(find.byType(ComicCardSurface), findsOneWidget);
+      } else {
+        expect(tester.widget<ClipRRect>(cover).borderRadius, AppRadius.mdR);
+      }
+    });
+  }
 
   testWidgets('漫画历史下拉刷新失败保留首屏，加载更多从偏移 1 继续', (tester) async {
     api.respond = (offset) async {

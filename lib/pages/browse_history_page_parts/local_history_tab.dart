@@ -300,11 +300,15 @@ class _LocalReadingHistoryTabState
                         child: Column(
                           children: [
                             for (var i = 0; i < 6; i++)
-                              const Padding(
-                                padding: EdgeInsets.only(bottom: AppSpacing.sm),
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  bottom: AppSpacing.sm,
+                                ),
                                 child: ShimmerBox(
                                   height: 88,
-                                  radius: AppRadius.lg,
+                                  radius: InkTheme.maybeOf(context) == null
+                                      ? AppRadius.lg
+                                      : 0,
                                 ),
                               ),
                           ],
@@ -463,7 +467,7 @@ class _LocalHistoryCard extends ConsumerWidget {
               : '')
         : '${novel.progress >= 1 ? 100 : (novel.progress * 100).floor()}%';
     return ClipRRect(
-      borderRadius: AppRadius.lgR,
+      borderRadius: AppRadius.resolve(context, AppRadius.lgR),
       child: Dismissible(
         key: ValueKey(
           '${novel == null ? 'comic' : 'novel'}_history_dismiss_${entry.pathWord}',

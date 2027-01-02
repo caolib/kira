@@ -41,6 +41,7 @@ void main() {
       final decoration = box.decoration! as BoxDecoration;
       expect(decoration.color, theme.colorScheme.surfaceContainerLow);
       expect(decoration.border?.top.color, ink.border);
+      expect(decoration.borderRadius, BorderRadius.zero);
     });
   }
 

@@ -375,7 +375,9 @@ class _ResumeButton extends StatelessWidget {
           tapTargetSize: MaterialTapTargetSize.padded,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           side: BorderSide(color: theme.colorScheme.outlineVariant),
-          shape: RoundedRectangleBorder(borderRadius: AppRadius.smR),
+          shape: RoundedRectangleBorder(
+            borderRadius: AppRadius.resolve(context, AppRadius.smR),
+          ),
           textStyle: theme.textTheme.bodySmall,
         ),
         child: LayoutBuilder(

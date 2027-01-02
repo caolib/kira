@@ -6,6 +6,8 @@ import 'package:kira/backup/backup_auto_sync_config.dart';
 import 'package:kira/backup/backup_schedule.dart';
 import 'package:kira/backup/webdav_config.dart';
 import 'package:kira/pages/backup/webdav_panel.dart';
+import 'package:kira/theme/app_radius.dart';
+import 'package:kira/theme/ink_theme.dart';
 
 import '../test_helpers.dart';
 
@@ -128,6 +130,27 @@ void main() {
     expect(find.text('刷新'), findsNothing);
     expect(find.text('kira.kirabak'), findsOneWidget);
   });
+
+  for (final ink in [false, true]) {
+    testWidgets('远端列表滚动区域沿用分组外框的圆角（漫绘：$ink）', (tester) async {
+      await tester.pumpWidget(
+        wrapWithApp(
+          SingleChildScrollView(
+            child: _panel(config: _config, entries: [_first, _second]),
+          ),
+          theme: ink ? InkTheme.apply(ThemeData.dark()) : ThemeData.light(),
+        ),
+      );
+      final clip = find.ancestor(
+        of: find.text(_first.name),
+        matching: find.byType(ClipRRect),
+      );
+      expect(
+        tester.widget<ClipRRect>(clip).borderRadius,
+        ink ? BorderRadius.zero : AppRadius.lgR,
+      );
+    });
+  }
 
   testWidgets('自动同步状态时间显示为相对时间', (tester) async {
     await tester.pumpWidget(

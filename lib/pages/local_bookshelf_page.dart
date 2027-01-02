@@ -153,7 +153,7 @@ class _LocalBookshelfPageState extends ConsumerState<LocalBookshelfPage> {
               ),
               child: Material(
                 color: expanded ? Colors.transparent : cs.surfaceBright,
-                borderRadius: AppRadius.mdR,
+                borderRadius: AppRadius.resolve(context, AppRadius.mdR),
                 clipBehavior: Clip.antiAlias,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(

@@ -264,29 +264,28 @@ class _HistoryCover extends StatelessWidget {
       color: cs.surfaceContainerHighest,
       child: Center(child: Icon(icon, color: cs.onSurfaceVariant, size: 28)),
     );
-    if (imageUrl.trim().isEmpty) {
-      return ClipRRect(borderRadius: AppRadius.mdR, child: placeholder);
-    }
-
-    return ClipRRect(
-      borderRadius: AppRadius.mdR,
-      child: CoverBrightnessFilter(
-        child: CoverImage(
-          url: imageUrl,
-          placeholder: placeholder,
-          errorWidget: Container(
-            color: cs.surfaceContainerHighest,
-            child: Center(
-              child: Icon(
-                AppGlyph.brokenCover,
-                color: cs.onSurfaceVariant,
-                size: 28,
+    final cover = imageUrl.trim().isEmpty
+        ? placeholder
+        : CoverBrightnessFilter(
+            child: CoverImage(
+              url: imageUrl,
+              placeholder: placeholder,
+              errorWidget: Container(
+                color: cs.surfaceContainerHighest,
+                child: Center(
+                  child: Icon(
+                    AppGlyph.brokenCover,
+                    color: cs.onSurfaceVariant,
+                    size: 28,
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
+          );
+    if (InkTheme.maybeOf(context) != null) {
+      return ComicCardSurface(child: cover);
+    }
+    return ClipRRect(borderRadius: AppRadius.mdR, child: cover);
   }
 }
 
@@ -323,11 +322,11 @@ class _HistoryCardSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Card(
+    return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: ShimmerShell(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -336,11 +335,15 @@ class _HistoryCardSkeleton extends StatelessWidget {
                 width: 84,
                 child: AspectRatio(
                   aspectRatio: 0.72,
-                  child: ShimmerBox(radius: AppRadius.md),
+                  child: ShimmerBox(
+                    radius: InkTheme.maybeOf(context) == null
+                        ? AppRadius.md
+                        : 0,
+                  ),
                 ),
               ),
-              SizedBox(width: AppSpacing.md),
-              Expanded(
+              const SizedBox(width: AppSpacing.md),
+              const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -360,7 +363,7 @@ class _HistoryCardSkeleton extends StatelessWidget {
                   ],
                 ),
               ),
-              SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: AppSpacing.sm),
             ],
           ),
         ),

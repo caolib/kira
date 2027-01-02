@@ -277,7 +277,9 @@ class _GitHubAlertBox extends StatelessWidget {
         color: ink == null
             ? accent.withValues(alpha: 0.15)
             : cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: ink == null
+            ? BorderRadius.circular(6)
+            : BorderRadius.zero,
         border: Border.all(color: ink?.border ?? accent, width: 2),
       ),
       // 与 GitHub 网页版一致：图标 + 标题占一行，内容在标题下整行铺开，

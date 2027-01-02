@@ -43,10 +43,9 @@ void main() {
             matching: find.byType(Container),
           ),
         );
-        expect(
-          (box.decoration! as BoxDecoration).color,
-          AppStatusColors.fill(ink?.ink ?? warning),
-        );
+        final decoration = box.decoration! as BoxDecoration;
+        expect(decoration.color, AppStatusColors.fill(ink?.ink ?? warning));
+        expect(decoration.borderRadius == BorderRadius.zero, useInk);
         expect(tester.takeException(), isNull);
       });
     }

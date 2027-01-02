@@ -59,7 +59,7 @@ class _CopyCollapsibleSectionState extends State<_CopyCollapsibleSection> {
         children: [
           Material(
             color: _expanded ? Colors.transparent : cs.surfaceBright,
-            borderRadius: AppRadius.mdR,
+            borderRadius: AppRadius.resolve(context, AppRadius.mdR),
             clipBehavior: Clip.antiAlias,
             child: Semantics(
               expanded: _expanded,
@@ -137,7 +137,7 @@ class _CopyTopicEntry extends StatelessWidget {
       child: Material(
         color: cs.surfaceBright,
         clipBehavior: Clip.antiAlias,
-        borderRadius: AppRadius.mdR,
+        borderRadius: AppRadius.resolve(context, AppRadius.mdR),
         child: InkWell(
           onTap: onTap,
           child: Padding(

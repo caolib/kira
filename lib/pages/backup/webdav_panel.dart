@@ -364,7 +364,7 @@ class _WebDavPanelState extends State<WebDavPanel> {
           RefreshIndicator(
             onRefresh: _refresh,
             child: ClipRRect(
-              borderRadius: AppRadius.lgR,
+              borderRadius: AppRadius.resolve(context, AppRadius.lgR),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
                   maxHeight: _remoteListMaxHeight,

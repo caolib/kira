@@ -83,7 +83,7 @@ class _NovelQueueTaskCard extends StatelessWidget {
     return Card(
       color: selected ? cs.primaryContainer : cs.surfaceBright,
       child: InkWell(
-        borderRadius: AppRadius.mdR,
+        borderRadius: AppRadius.resolve(context, AppRadius.mdR),
         onTap: selecting ? onToggleSelect : null,
         onLongPress: selecting ? null : onToggleSelect,
         child: Padding(
@@ -206,7 +206,7 @@ class _NovelTaskCover extends StatelessWidget {
       child: Icon(AppGlyph.novel, color: colorScheme.onSurfaceVariant),
     );
     return ClipRRect(
-      borderRadius: AppRadius.smR,
+      borderRadius: AppRadius.resolve(context, AppRadius.smR),
       child: SizedBox(
         width: 48,
         height: 64,
@@ -306,7 +306,7 @@ class _ComicQueueTaskCard extends StatelessWidget {
     return Card(
       color: selected ? cs.primaryContainer : cs.surfaceBright,
       child: InkWell(
-        borderRadius: AppRadius.mdR,
+        borderRadius: AppRadius.resolve(context, AppRadius.mdR),
         onTap: selecting ? onToggleSelect : null,
         onLongPress: selecting ? null : onToggleSelect,
         child: Padding(

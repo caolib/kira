@@ -378,7 +378,9 @@ class FilterRowAction extends StatelessWidget {
       style: FilledButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         minimumSize: const Size(0, 34),
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.smR),
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.resolve(context, AppRadius.smR),
+        ),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
     );

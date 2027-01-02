@@ -39,7 +39,7 @@ class LocalNovelDetailHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ClipRRect(
-            borderRadius: AppRadius.mdR,
+            borderRadius: AppRadius.resolve(context, AppRadius.mdR),
             child: SizedBox(width: 120, height: 160, child: cover),
           ),
           const SizedBox(width: AppSpacing.lg),

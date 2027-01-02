@@ -145,7 +145,7 @@ extension _NetworkNodesSection on _NetworkPageState {
               cs.surface,
             ),
       shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.lgR,
+        borderRadius: AppRadius.resolve(context, AppRadius.lgR),
         side: BorderSide(
           color: isSelected
               ? cs.primary
@@ -405,7 +405,7 @@ extension _NetworkNodesSection on _NetworkPageState {
           cs.surfaceContainerHighest.withValues(alpha: 0.25),
           cs.surface,
         ),
-        borderRadius: AppRadius.lgR,
+        borderRadius: AppRadius.resolve(context, AppRadius.lgR),
         border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.7)),
       ),
       child: Column(

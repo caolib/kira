@@ -37,6 +37,7 @@ import '../utils/time_format.dart';
 import '../utils/toast.dart';
 import '../widgets/app_back_button.dart';
 import '../widgets/app_hero.dart';
+import '../widgets/comic_card_surface.dart';
 import '../widgets/comic_hero_tags.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/error_retry_view.dart';

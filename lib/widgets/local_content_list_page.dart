@@ -584,16 +584,17 @@ class _LocalContentCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final coverPath = entry.coverPath;
+    final radius = AppRadius.resolve(context, AppRadius.lgR);
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: AppRadius.lgR,
+        borderRadius: radius,
         onTap: onTap,
         onLongPress: onLongPress,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: AppRadius.lgR,
+            borderRadius: radius,
             border: Border.all(
               color: selected ? cs.primary : Colors.transparent,
               width: 1.5,
@@ -606,7 +607,7 @@ class _LocalContentCard extends StatelessWidget {
                 child: Stack(
                   children: [
                     ClipRRect(
-                      borderRadius: AppRadius.lgR,
+                      borderRadius: radius,
                       child: SizedBox.expand(
                         child: coverPath != null && File(coverPath).existsSync()
                             ? CoverBrightnessFilter(

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'ink_theme.dart';
+
 /// Unified corner-radius tokens.
 ///
 /// Prefer these over hard-coded [BorderRadius.circular] values so the app's
@@ -17,6 +19,10 @@ class AppRadius {
   static const double lg = 16;
   static const double xl = 20;
   static const double full = 999;
+
+  /// 显式裁剪、描边和触摸反馈应与漫绘主题的直角表面一致。
+  static BorderRadius resolve(BuildContext context, BorderRadius standard) =>
+      InkTheme.maybeOf(context) == null ? standard : BorderRadius.zero;
 
   static BorderRadius get xsR => BorderRadius.circular(xs);
   static BorderRadius get smR => BorderRadius.circular(sm);

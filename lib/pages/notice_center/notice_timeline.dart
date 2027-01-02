@@ -96,13 +96,13 @@ class _NoticeFoldSection extends StatelessWidget {
       child: Column(
         children: [
           InkWell(
-            borderRadius: AppRadius.smR,
+            borderRadius: AppRadius.resolve(context, AppRadius.smR),
             onTap: onToggle,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               decoration: BoxDecoration(
                 color: cs.surfaceBright,
-                borderRadius: AppRadius.smR,
+                borderRadius: AppRadius.resolve(context, AppRadius.smR),
                 border: Border.all(
                   color: cs.outlineVariant.withValues(alpha: 0.7),
                 ),

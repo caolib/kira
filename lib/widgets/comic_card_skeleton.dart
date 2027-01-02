@@ -23,7 +23,7 @@ class ComicCardSkeleton extends StatelessWidget {
             child: Container(
               decoration: BoxDecoration(
                 color: color,
-                borderRadius: AppRadius.mdR,
+                borderRadius: AppRadius.resolve(context, AppRadius.mdR),
               ),
             ),
           ),

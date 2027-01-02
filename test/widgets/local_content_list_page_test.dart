@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/theme/app_glyph.dart';
+import 'package:kira/theme/app_radius.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/download_manager.dart';
 import 'package:kira/utils/folder_opener.dart';
 import 'package:kira/widgets/local_content_list_page.dart';
@@ -38,6 +40,7 @@ class _FakeManager extends ChangeNotifier {
 
 Widget _buildPage(
   _FakeManager manager, {
+  ThemeData? theme,
   Future<void> Function(Set<String>)? delete,
 }) {
   return wrapWithApp(
@@ -69,6 +72,7 @@ Widget _buildPage(
         ),
       ),
     ),
+    theme: theme,
   );
 }
 
@@ -82,6 +86,40 @@ void main() {
     FolderOpener.debugDirectoryEnsurer = null;
     teardownSecureCredentialStoreForTest();
   });
+
+  for (final ink in [false, true]) {
+    testWidgets('下载卡片的选择描边、水波和封面统一裁剪（漫绘：$ink）', (tester) async {
+      final manager = _FakeManager()..updateItems(['a']);
+      await tester.pumpWidget(
+        _buildPage(
+          manager,
+          theme: ink ? InkTheme.apply(ThemeData.dark()) : ThemeData.light(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final cover = find.byIcon(AppGlyph.brokenCover);
+      await tester.longPress(cover);
+      await tester.pumpAndSettle();
+      final expected = ink ? BorderRadius.zero : AppRadius.lgR;
+      final clip = find.ancestor(of: cover, matching: find.byType(ClipRRect));
+      expect(tester.widget<ClipRRect>(clip).borderRadius, expected);
+      final target = find.ancestor(of: cover, matching: find.byType(InkWell));
+      final tap = tester.widget<InkWell>(target);
+      expect(tap.borderRadius, expected);
+      expect(
+        tap.child,
+        isA<DecoratedBox>().having(
+          (box) => box.decoration,
+          '选中描边',
+          isA<BoxDecoration>().having(
+            (box) => box.borderRadius,
+            '圆角',
+            expected,
+          ),
+        ),
+      );
+    });
+  }
 
   testWidgets('确认弹窗前固定删除快照，列表通知和重复提交不改变本批对象', (tester) async {
     final manager = _FakeManager()..updateItems(['a', 'b']);

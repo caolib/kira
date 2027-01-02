@@ -44,6 +44,15 @@ void main() {
       final staticOpacity = opacity();
       expect(staticOpacity, greaterThan(0));
       expect(tester.getSize(blocks.first), const Size(120, 168));
+      final cover = tester.widget<Container>(blocks.first).decoration;
+      expect(
+        cover,
+        isA<BoxDecoration>().having(
+          (d) => d.borderRadius,
+          '封面圆角',
+          ink ? BorderRadius.zero : BorderRadius.circular(12),
+        ),
+      );
       expect(tester.getSize(blocks.at(1)), const Size(120, 12));
       expect(tester.getSize(blocks.last), const Size(60, 10));
       expect(tester.binding.hasScheduledFrame, isFalse);
