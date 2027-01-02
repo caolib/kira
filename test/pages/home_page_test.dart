@@ -144,6 +144,36 @@ void main() {
   }
 
   for (final brightness in Brightness.values) {
+    testWidgets('漫绘 $brightness 首页专题入口使用纸面与墨线外框，不铺灰底', (tester) async {
+      final theme = InkTheme.apply(ThemeData(brightness: brightness));
+      final ink = theme.extension<InkTheme>()!;
+      await mount(tester, theme: theme);
+      final entry = tester.widget<Material>(
+        find
+            .ancestor(of: find.text('专题'), matching: find.byType(Material))
+            .first,
+      );
+      expect(entry.color, ink.paper);
+      expect(entry.shape, theme.cardTheme.shape);
+      final shape = entry.shape! as RoundedRectangleBorder;
+      expect(shape.borderRadius, BorderRadius.zero);
+      expect(shape.side.color, ink.border);
+      expect(shape.side.width, greaterThan(0));
+    });
+
+    testWidgets('默认 $brightness 首页专题入口保留原底色和圆角', (tester) async {
+      final theme = ThemeData(brightness: brightness);
+      await mount(tester, theme: theme);
+      final entry = tester.widget<Material>(
+        find
+            .ancestor(of: find.text('专题'), matching: find.byType(Material))
+            .first,
+      );
+      expect(entry.color, theme.colorScheme.surfaceBright);
+      expect(entry.borderRadius, BorderRadius.circular(12));
+      expect(entry.shape, isNull);
+    });
+
     testWidgets('墨线 $brightness 首页切源前后保留纸面、描边、硬影和墨色图文', (tester) async {
       final theme = InkTheme.apply(ThemeData(brightness: brightness));
       final ink = theme.extension<InkTheme>()!;

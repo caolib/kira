@@ -4122,6 +4122,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupAutoSyncWindowInvalid => '请输入 1 到 10080 之间的整数';
 
   @override
+  String get backupAutoSyncInProgress => '正在自动同步…';
+
+  @override
   String backupAutoSyncRestored(String time) {
     return '已自动同步 $time 的配置';
   }
@@ -9183,6 +9186,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get backupAutoSyncWindowInvalid => '請輸入 1 到 10080 之間的整數';
+
+  @override
+  String get backupAutoSyncInProgress => '正在自動同步…';
 
   @override
   String backupAutoSyncRestored(String time) {

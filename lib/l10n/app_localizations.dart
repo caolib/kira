@@ -7505,6 +7505,12 @@ abstract class AppLocalizations {
   /// **'请输入 1 到 10080 之间的整数'**
   String get backupAutoSyncWindowInvalid;
 
+  /// No description provided for @backupAutoSyncInProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在自动同步…'**
+  String get backupAutoSyncInProgress;
+
   /// No description provided for @backupAutoSyncRestored.
   ///
   /// In zh, this message translates to:

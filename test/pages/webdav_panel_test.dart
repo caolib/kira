@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kira/backup/backup_auto_sync_config.dart';
@@ -149,6 +150,138 @@ void main() {
         tester.widget<ClipRRect>(clip).borderRadius,
         ink ? BorderRadius.zero : AppRadius.lgR,
       );
+    });
+  }
+
+  final longList = List.generate(12, (i) => WebDavBackupEntry(name: '$i.json'));
+  final viewport = find.descendant(
+    of: find.byType(RefreshIndicator),
+    matching: find.byType(SingleChildScrollView),
+  );
+  Future<ScrollController> mountScrollable(
+    WidgetTester tester,
+    List<WebDavBackupEntry> entries, {
+    required ThemeData theme,
+  }) async {
+    final page = ScrollController();
+    addTearDown(page.dispose);
+    await tester.pumpWidget(
+      wrapWithApp(
+        ListView(
+          controller: page,
+          children: [
+            _panel(config: _config, entries: entries, listed: true),
+            const SizedBox(height: 800),
+          ],
+        ),
+        theme: theme,
+      ),
+    );
+    return page;
+  }
+
+  for (final ink in [false, true]) {
+    testWidgets('远端列表中途不带动页面，触底后同一次拖动继续滚动页面（漫绘：$ink）', (tester) async {
+      final theme = ink ? InkTheme.apply(ThemeData.dark()) : ThemeData.light();
+      final page = await mountScrollable(tester, longList, theme: theme);
+      final list = tester.widget<SingleChildScrollView>(viewport).controller!;
+      final gesture = await tester.startGesture(tester.getCenter(viewport));
+      await gesture.moveBy(const Offset(0, -30));
+      await gesture.moveBy(const Offset(0, -90));
+      await tester.pump();
+      expect(list.offset, greaterThan(0));
+      expect(list.position.extentAfter, greaterThan(0));
+      expect(page.offset, 0);
+      if (ink) {
+        final frame = find.ancestor(
+          of: viewport,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is DecoratedBox &&
+                widget.position == DecorationPosition.foreground &&
+                widget.decoration is ShapeDecoration &&
+                (widget.decoration as ShapeDecoration).shape ==
+                    theme.cardTheme.shape,
+          ),
+        );
+        expect(tester.getRect(frame), tester.getRect(viewport));
+      }
+      await gesture.moveBy(Offset(0, -list.position.extentAfter - 32));
+      await tester.pump();
+      expect(list.position.extentAfter, 0);
+      expect(page.offset, closeTo(32, 0.01));
+      await gesture.moveBy(const Offset(0, -40));
+      await tester.pump();
+      expect(page.offset, closeTo(72, 0.01));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('松手后远端列表因惯性触底，剩余速度交给页面', (tester) async {
+    final page = await mountScrollable(
+      tester,
+      longList,
+      theme: ThemeData.light(),
+    );
+    final list = tester.widget<SingleChildScrollView>(viewport).controller!;
+    list.jumpTo(list.position.maxScrollExtent - 160);
+    await tester.pump();
+    await tester.fling(viewport, const Offset(0, -90), 1600);
+    expect(list.position.extentAfter, greaterThan(0));
+    expect(page.offset, 0);
+    await tester.pumpAndSettle();
+    expect(list.position.extentAfter, 0);
+    expect(page.offset, greaterThan(60));
+  });
+
+  testWidgets('Windows 滚轮优先滚动列表，触底后滚动页面', (tester) async {
+    final page = await mountScrollable(
+      tester,
+      longList,
+      theme: ThemeData(platform: TargetPlatform.windows),
+    );
+    final list = tester.widget<SingleChildScrollView>(viewport).controller!;
+    Future<void> wheel() async {
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: tester.getCenter(viewport),
+          scrollDelta: const Offset(0, 60),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await wheel();
+    expect(list.offset, 60);
+    expect(page.offset, 0);
+    list.jumpTo(list.position.maxScrollExtent);
+    await tester.pump();
+    await wheel();
+    expect(page.offset, 60);
+  });
+
+  for (final entries in [
+    <WebDavBackupEntry>[],
+    [_first],
+    longList,
+  ]) {
+    testWidgets('远端列表 ${entries.length} 项触底后上滑，松手后页面仍可惯性滚动', (tester) async {
+      final page = await mountScrollable(
+        tester,
+        entries,
+        theme: ThemeData.light(),
+      );
+      final list = tester.widget<SingleChildScrollView>(viewport).controller!;
+      list.jumpTo(list.position.maxScrollExtent);
+      await tester.pump();
+      await tester.fling(viewport, const Offset(0, -90), 1000);
+      final offset = page.offset;
+      expect(offset, greaterThan(0));
+      await tester.pumpAndSettle();
+      expect(page.offset, greaterThan(offset));
+      expect(tester.takeException(), isNull);
     });
   }
 

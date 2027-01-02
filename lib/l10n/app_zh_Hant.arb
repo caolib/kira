@@ -2502,6 +2502,7 @@
   "backupAutoSyncWindowHours": "最近 {hours} 小時",
   "backupAutoSyncWindowCustom": "自訂（分鐘）",
   "backupAutoSyncWindowInvalid": "請輸入 1 到 10080 之間的整數",
+  "backupAutoSyncInProgress": "正在自動同步…",
   "backupAutoSyncRestored": "已自動同步 {time} 的設定",
   "backupAutoSyncSkippedNoPassword": "發現其他裝置的加密備份，但本機未儲存密碼，請前往備份頁處理",
   "backupAutoSyncSkippedWrongPassword": "發現其他裝置的加密備份，但本機密碼不符，請前往備份頁處理",

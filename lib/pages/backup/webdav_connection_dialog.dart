@@ -136,6 +136,7 @@ class _WebDavConnectionDialogState extends State<WebDavConnectionDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final ink = InkTheme.maybeOf(context);
     final presets = [
       (
         label: l10n.backupWebDavPresetJianguoyun,
@@ -151,6 +152,10 @@ class _WebDavConnectionDialogState extends State<WebDavConnectionDialog> {
           width: dialogContentWidth(context, 480),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            // 漫绘使用完整描边，给浮动标签留出与上一行底边的间距。
+            spacing: ink == null
+                ? 0
+                : MediaQuery.textScalerOf(context).scale(AppSpacing.md),
             children: [
               TextFormField(
                 controller: _server,
@@ -226,7 +231,7 @@ class _WebDavConnectionDialogState extends State<WebDavConnectionDialog> {
                 ),
               ),
               if (_error case final error?) ...[
-                const SizedBox(height: AppSpacing.md),
+                if (ink == null) const SizedBox(height: AppSpacing.md),
                 Text(
                   error,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(

@@ -47,6 +47,7 @@ class BackupAutoSyncService extends ChangeNotifier {
   final _listeners = <void Function(BackupAutoSyncEvent)>[];
 
   bool _checking = false;
+  bool _syncing = false;
   bool _disposed = false;
   DateTime? _lastCheckAt;
 
@@ -61,6 +62,9 @@ class BackupAutoSyncService extends ChangeNotifier {
   }
 
   bool get checking => _checking;
+
+  /// 仅涵盖实际下载到恢复结束；后台列目录、检查时间窗和去重不提示。
+  bool get syncing => _syncing;
 
   void addEventListener(void Function(BackupAutoSyncEvent event) listener) {
     _listeners.add(listener);
@@ -182,6 +186,9 @@ class BackupAutoSyncService extends ChangeNotifier {
       }
 
       if (!isCurrent() || controller.busy) return;
+      _syncing = true;
+      _notify();
+      if (!isCurrent()) return;
       final bytes = await controller.download(config, data.credentials, latest);
       if (!isCurrent()) return;
 
@@ -288,6 +295,7 @@ class BackupAutoSyncService extends ChangeNotifier {
       );
     } finally {
       if (!isCurrent()) _lastCheckAt = null;
+      _syncing = false;
       _checking = false;
       _notify();
     }

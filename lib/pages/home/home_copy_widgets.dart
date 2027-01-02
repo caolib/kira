@@ -131,13 +131,15 @@ class _CopyTopicEntry extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final ink = InkTheme.maybeOf(context);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(hp, 0, hp, 12),
       child: Material(
-        color: cs.surfaceBright,
+        color: ink?.paper ?? cs.surfaceBright,
         clipBehavior: Clip.antiAlias,
-        borderRadius: AppRadius.resolve(context, AppRadius.mdR),
+        borderRadius: ink == null ? AppRadius.mdR : null,
+        shape: ink == null ? null : Theme.of(context).cardTheme.shape,
         child: InkWell(
           onTap: onTap,
           child: Padding(

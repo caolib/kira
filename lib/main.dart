@@ -47,6 +47,7 @@ import 'utils/novel_download_manager.dart';
 import 'utils/settings_backup.dart';
 import 'utils/update_package_cache.dart';
 import 'widgets/app_sheet.dart';
+import 'widgets/backup_auto_sync_overlay.dart';
 import 'widgets/backup_recovery_app.dart';
 import 'widgets/chapter_list_action_style.dart';
 import 'widgets/startup_failure_app.dart';
@@ -310,7 +311,10 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
         disableAnimations:
             mediaQuery.disableAnimations || _user.theme.reduceMotion,
       ),
-      child: child ?? const SizedBox.shrink(),
+      child: BackupAutoSyncOverlay(
+        service: _backupAutoSync,
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
   }
 

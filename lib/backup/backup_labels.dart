@@ -97,9 +97,7 @@ String formatAutoSyncEventMessage(
   AppLocalizations l10n,
 ) => switch (event.kind) {
   BackupAutoSyncEventKind.restored => l10n.backupAutoSyncRestored(
-    event.backupTime != null
-        ? formatBackupTime(event.backupTime!)
-        : formatBackupTime(DateTime.now()),
+    TimeFormat.relative(event.backupTime ?? DateTime.now(), l10n),
   ),
   BackupAutoSyncEventKind.skippedEncryptedNoPassword =>
     l10n.backupAutoSyncSkippedNoPassword,

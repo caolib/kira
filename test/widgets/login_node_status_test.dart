@@ -190,12 +190,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  for (final (latency, icon) in [
-    (100, AppGlyph.checkCircle),
-    (1000, AppGlyph.warning),
-    (null, AppGlyph.errorOutline),
-  ]) {
-    testWidgets('墨线节点延迟 $latency 用图标区分状态并保留刷新', (tester) async {
+  for (final latency in [100, 1000, 3500, null]) {
+    testWidgets('漫绘节点延迟 $latency 保留状态色，图标只保留刷新', (tester) async {
       probeWith(latency);
       SharedPreferences.setMockInitialValues({});
       await UserManager().init();
@@ -213,7 +209,8 @@ void main() {
         1000 => ink.warning,
         _ => ink.danger,
       };
-      expect(tester.widget<Icon>(find.byIcon(icon)).color, color);
+      final icons = find.descendant(of: card, matching: find.byType(Icon));
+      expect(tester.widget<Icon>(icons).icon, AppGlyph.refresh);
       expect(
         tester
             .widget<Text>(find.text(latency == null ? '超时' : '$latency ms'))
@@ -221,7 +218,6 @@ void main() {
             ?.color,
         color,
       );
-      expect(find.byIcon(AppGlyph.refresh), findsOneWidget);
       final container = tester.widget<Container>(
         find.descendant(of: card, matching: find.byType(Container)).first,
       );

@@ -57,6 +57,34 @@ void main() {
   String textOf(WidgetTester tester, String label) =>
       field(tester, label).controller!.text;
 
+  testWidgets('漫绘已填入的连接字段和聚焦标签不与上一行描边相交', (tester) async {
+    await openDialog(
+      tester,
+      theme: InkTheme.apply(ThemeData.light()),
+      config: WebDavConfig(serverUrl: 'https://dav.example/dav/'),
+      credentials: const WebDavCredentials(username: 'user', password: 'test'),
+    );
+    void checkLabels() {
+      final fields = find.byType(TextField);
+      for (var i = 1; i < 4; i++) {
+        final label = tester
+            .widget<TextField>(fields.at(i))
+            .decoration!
+            .labelText!;
+        expect(
+          tester.getTopLeft(find.text(label)).dy,
+          greaterThan(tester.getBottomLeft(fields.at(i - 1)).dy),
+          reason: label,
+        );
+      }
+    }
+
+    checkLabels();
+    await tester.tap(find.byType(TextField).at(1));
+    await tester.pumpAndSettle();
+    checkLabels();
+  });
+
   testWidgets('漫绘 HTTP 风险提示用琥珀色，仅继续按钮用朱红', (tester) async {
     final theme = InkTheme.apply(ThemeData.dark());
     final ink = theme.extension<InkTheme>()!;

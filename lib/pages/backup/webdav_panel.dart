@@ -343,52 +343,95 @@ class _WebDavPanelState extends State<WebDavPanel> {
               ],
             ),
           )
-        else if (widget.entries.isEmpty && connected)
-          RefreshIndicator(
-            onRefresh: _refresh,
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                child: Text(
-                  widget.listed
-                      ? l10n.backupNoRemoteFiles
-                      : l10n.backupRemoteFilesHint,
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
-          )
-        else ...[
+        else if (widget.entries.isNotEmpty || connected) ...[
           if (_selecting) _selectionBar(l10n),
-          RefreshIndicator(
-            onRefresh: _refresh,
-            child: ClipRRect(
-              borderRadius: AppRadius.resolve(context, AppRadius.lgR),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxHeight: _remoteListMaxHeight,
-                ),
-                child: Scrollbar(
-                  controller: _remoteListScrollController,
-                  thumbVisibility: widget.entries.length > 4,
-                  child: SingleChildScrollView(
-                    controller: _remoteListScrollController,
-                    primary: false,
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    child: SettingTileGroup(
-                      children: [
-                        for (final entry in widget.entries)
-                          _entryTile(entry, l10n),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          _remoteList(l10n),
         ],
       ],
+    );
+  }
+
+  // 只转交列表底部没用完的位移和惯性。顶部下拉仍由 RefreshIndicator 处理。
+  bool _forwardBottomScroll(ScrollNotification notification) {
+    if (notification.depth != 0 || notification.metrics.extentAfter > 0) {
+      return false;
+    }
+    final outer = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
+    if (outer == null || outer.extentAfter <= 0) return false;
+
+    final double velocity;
+    if (notification is OverscrollNotification && notification.overscroll > 0) {
+      outer.pointerScroll(notification.overscroll);
+      velocity = notification.velocity;
+    } else if (notification is ScrollEndNotification) {
+      // 手指离开前已经触底时，内层不会再启动惯性滚动。
+      velocity = -(notification.dragDetails?.primaryVelocity ?? 0);
+    } else {
+      return false;
+    }
+    if (velocity > 0 && outer is ScrollPositionWithSingleContext) {
+      outer.goBallistic(velocity);
+    }
+    return false;
+  }
+
+  Widget _remoteList(AppLocalizations l10n) {
+    Widget list = SingleChildScrollView(
+      controller: _remoteListScrollController,
+      primary: false,
+      physics: const ClampingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
+      child: widget.entries.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+              child: Text(
+                widget.listed
+                    ? l10n.backupNoRemoteFiles
+                    : l10n.backupRemoteFilesHint,
+                textAlign: TextAlign.center,
+              ),
+            )
+          : SettingTileGroup(
+              showFrame: false,
+              children: [
+                for (final entry in widget.entries) _entryTile(entry, l10n),
+              ],
+            ),
+    );
+    if (widget.entries.isNotEmpty) {
+      list = ClipRRect(
+        borderRadius: AppRadius.resolve(context, AppRadius.lgR),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: _remoteListMaxHeight),
+          child: Scrollbar(
+            controller: _remoteListScrollController,
+            thumbVisibility: widget.entries.length > 4,
+            child: list,
+          ),
+        ),
+      );
+      // 外框固定在视口，只有行和分隔线随列表滚动。
+      final frame = Theme.of(context).cardTheme.shape;
+      if (InkTheme.maybeOf(context) != null && frame != null) {
+        list = DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: ShapeDecoration(shape: frame),
+          child: list,
+        );
+      }
+    }
+    return NotificationListener<ScrollNotification>(
+      onNotification: _forwardBottomScroll,
+      child: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(
+            context,
+          ).copyWith(overscroll: false, scrollbars: false),
+          child: list,
+        ),
+      ),
     );
   }
 

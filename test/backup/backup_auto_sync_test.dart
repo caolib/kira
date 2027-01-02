@@ -215,6 +215,7 @@ void main() {
       h.controller.blockedAt = stage;
       final checking = h.service.checkNow();
       await h.controller.entered.future.timeout(const Duration(seconds: 5));
+      expect(h.service.syncing, stage != BackupOperation.listing);
       await change(h.settings);
       h.controller.resume.complete();
       await checking;
@@ -233,6 +234,7 @@ void main() {
       expect(stored.lastAutoSyncStatus, isNull);
       expect(h.events, isEmpty);
       expect(h.service.checking, isFalse);
+      expect(h.service.syncing, isFalse);
       if (retry) {
         await h.service.checkNow();
         expect(h.controller.restoreCalls, 1);
@@ -383,8 +385,11 @@ void main() {
       h.controller.dispose();
     });
 
+    final syncing = <bool>[];
+    h.service.addListener(() => syncing.add(h.service.syncing));
     await h.service.checkNow(force: true);
 
+    expect(syncing, [false, true, false]);
     expect(h.controller.listCalls, 1);
     expect(h.controller.downloadCalls, 1);
     expect(h.controller.restoreCalls, 1);
@@ -399,8 +404,10 @@ void main() {
     expect(loaded.lastSyncedFileName, fileName);
     expect(loaded.lastAutoSyncStatus?.outcome, BackupAutoSyncOutcome.restored);
 
-    // 再次检查同一文件：列表阶段直接去重，零下载、零恢复。
+    // 再次检查同一文件：列表阶段直接去重，不展示同步浮条。
+    syncing.clear();
     await h.service.checkNow(force: true);
+    expect(syncing, isNot(contains(true)));
     expect(h.controller.listCalls, 2);
     expect(h.controller.downloadCalls, 1);
     expect(h.controller.restoreCalls, 1);
@@ -536,6 +543,20 @@ void main() {
     await h.service.checkNow(force: true);
     expect(h.controller.restoreCalls, 1);
     expect(h.events.last.kind, BackupAutoSyncEventKind.restored);
+  });
+
+  test('开始下载后失败，清除进行中状态并保留失败事件', () async {
+    final h = await createHarness(
+      entries: [WebDavBackupEntry(name: _generatedName(baseNow, 'a'))],
+      payloads: {},
+    );
+    addTearDown(h.controller.dispose);
+    addTearDown(h.service.dispose);
+    final syncing = <bool>[];
+    h.service.addListener(() => syncing.add(h.service.syncing));
+    await h.service.checkNow();
+    expect(syncing, [false, true, false]);
+    expect(h.events.single.kind, BackupAutoSyncEventKind.failed);
   });
 
   test('切回前台冷却避免高频请求；网络失败发失败提示且不记为已同步', () async {

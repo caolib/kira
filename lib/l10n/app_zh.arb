@@ -2547,6 +2547,7 @@
   },
   "backupAutoSyncWindowCustom": "自定义（分钟）",
   "backupAutoSyncWindowInvalid": "请输入 1 到 10080 之间的整数",
+  "backupAutoSyncInProgress": "正在自动同步…",
   "backupAutoSyncRestored": "已自动同步 {time} 的配置",
   "@backupAutoSyncRestored": {
     "placeholders": {

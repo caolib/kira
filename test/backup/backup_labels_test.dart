@@ -18,16 +18,42 @@ void main() {
     }
   });
 
-  test('自动同步消息使用本地备份时间并区分密码缺失、错误与失败', () {
+  for (final l10n in [AppLocalizationsZh(), AppLocalizationsZhHant()]) {
+    test('同步完成的 ${l10n.localeName} 提示覆盖分钟、小时、缺失和未来时间', () {
+      final now = DateTime.now();
+      for (final (time, expected) in [
+        (
+          now.subtract(const Duration(minutes: 5)),
+          l10n.relativeTimeMinutesAgo(5),
+        ),
+        (now.subtract(const Duration(hours: 2)), l10n.relativeTimeHoursAgo(2)),
+        (null, l10n.relativeTimeJustNow),
+        (now.add(const Duration(minutes: 2)), l10n.relativeTimeJustNow),
+      ]) {
+        expect(
+          formatAutoSyncEventMessage(
+            BackupAutoSyncEvent(
+              kind: BackupAutoSyncEventKind.restored,
+              backupTime: time,
+            ),
+            l10n,
+          ),
+          l10n.backupAutoSyncRestored(expected),
+        );
+      }
+    });
+  }
+
+  test('自动同步消息使用相对备份时间并区分密码缺失、错误与失败', () {
     final l10n = AppLocalizationsZh();
     String message(BackupAutoSyncEventKind kind) => formatAutoSyncEventMessage(
-      BackupAutoSyncEvent(kind: kind, backupTime: DateTime(2026, 2, 3, 4, 5)),
+      BackupAutoSyncEvent(
+        kind: kind,
+        backupTime: DateTime.now().subtract(const Duration(minutes: 5)),
+      ),
       l10n,
     );
-    expect(
-      message(BackupAutoSyncEventKind.restored),
-      '已自动同步 2026-02-03 04:05 的配置',
-    );
+    expect(message(BackupAutoSyncEventKind.restored), '已自动同步 5分钟前 的配置');
     expect(
       message(BackupAutoSyncEventKind.skippedEncryptedNoPassword),
       l10n.backupAutoSyncSkippedNoPassword,

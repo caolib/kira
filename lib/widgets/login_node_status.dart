@@ -260,16 +260,6 @@ class _LoginNodeStatusCardState extends State<LoginNodeStatusCard> {
             style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
         ),
-        if (!pending && InkTheme.maybeOf(context) != null)
-          Icon(
-            tone.alert
-                ? AppGlyph.errorOutline
-                : tone.emphasize
-                ? AppGlyph.warning
-                : AppGlyph.checkCircle,
-            color: tone.color,
-            size: 16,
-          ),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           decoration: BoxDecoration(
