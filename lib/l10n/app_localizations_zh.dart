@@ -2495,6 +2495,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get readerDoublePageCoverAlone => '首页单独显示';
 
   @override
+  String get readerNextPageLandscapeHint => '下一页是横图';
+
+  @override
   String get readerLongPressZoom => '长按缩放';
 
   @override
@@ -7540,6 +7543,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get readerDoublePageCoverAlone => '首頁單獨顯示';
+
+  @override
+  String get readerNextPageLandscapeHint => '下一頁是橫圖';
 
   @override
   String get readerLongPressZoom => '長按縮放';

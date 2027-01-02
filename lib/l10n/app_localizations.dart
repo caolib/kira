@@ -4584,6 +4584,12 @@ abstract class AppLocalizations {
   /// **'首页单独显示'**
   String get readerDoublePageCoverAlone;
 
+  /// No description provided for @readerNextPageLandscapeHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一页是横图'**
+  String get readerNextPageLandscapeHint;
+
   /// No description provided for @readerLongPressZoom.
   ///
   /// In zh, this message translates to:

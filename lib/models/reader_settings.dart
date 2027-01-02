@@ -60,6 +60,7 @@ class ReaderSettings extends ReaderStatusStore {
   static const _keyKeepScreenOn = 'reader_keep_screen_on';
   static const _keyInstantPageTurn = 'reader_instant_page_turn';
   static const _keyDoublePage = 'reader_double_page';
+  static const doublePageDefaultDirection = 1; // 右到左
   static const _keyDoublePageCoverAlone = 'reader_double_page_cover_alone';
   static const _keyLongPressZoomEnabled = 'reader_long_press_zoom_enabled';
   static const _keyDoubleTapViewerEnabled = 'reader_double_tap_viewer_enabled';
@@ -220,7 +221,10 @@ class ReaderSettings extends ReaderStatusStore {
   // ── Getters ────────────────────────────────────────────────────────
 
   int get mode => _mode;
-  int get scrollDirection => _scrollDirection;
+  // 旧偏好或恢复的备份可能同时启用双页和纵向，面板与实际排版共用同一方向。
+  int get scrollDirection => _mode == 1 && _doublePage && _scrollDirection == 2
+      ? doublePageDefaultDirection
+      : _scrollDirection;
   ReaderTapLayouts get tapLayouts => _tapLayouts;
   double get imageGap => _imageGap;
   double get horizontalImageScale => _horizontalImageScale;

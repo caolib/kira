@@ -144,6 +144,26 @@ void main() {
       expect(settings.scrollDirection, 0);
     });
 
+    test('旧偏好只有双页翻页与纵向冲突时才回退到右到左', () async {
+      for (final (mode, doublePage, direction, expected) in [
+        (1, true, 2, 1),
+        (1, true, 0, 0),
+        (1, true, 1, 1),
+        (1, false, 2, 2),
+        (0, true, 2, 2),
+      ]) {
+        SharedPreferences.setMockInitialValues({
+          'reader_mode': mode,
+          'reader_double_page': doublePage,
+          'reader_scroll_direction': direction,
+        });
+        final prefs = await SharedPreferences.getInstance();
+        await settings.initFromPrefs(prefs);
+        expect(settings.scrollDirection, expected);
+        expect(prefs.getInt('reader_scroll_direction'), direction);
+      }
+    });
+
     test('volumeKey persists after re-init', () async {
       await settings.setVolumeKey(false);
       expect(settings.volumeKey, false);

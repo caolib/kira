@@ -507,7 +507,34 @@ extension _ReaderDoublePage on _ReaderPageState {
           height: slot.height,
           child: image,
         );
-        final blankSlot = SizedBox(width: slotWidth, height: bounds.height);
+        // 兜底比例也像竖页，只有当前图和同章下一图都已确认时才解释留白。
+        final source = _chain[anchor.chapterIndex].contents[anchor.imageIndex];
+        final size = _imageNaturalSizes[source];
+        final beforeWidePage =
+            !isCover &&
+            size != null &&
+            size.width < size.height &&
+            _isWidePage((
+              chapterIndex: anchor.chapterIndex,
+              imageIndex: anchor.imageIndex + 1,
+            ));
+        final blankSlot = SizedBox(
+          width: slotWidth,
+          height: bounds.height,
+          child: beforeWidePage
+              ? IgnorePointer(
+                  child: Center(
+                    child: Text(
+                      AppLocalizations.of(context)!.readerNextPageLandscapeHint,
+                      textAlign: TextAlign.center,
+                      style: AppTypography.meta(
+                        Theme.of(context).textTheme,
+                      )?.copyWith(color: ReaderChrome.onSurfaceSubtle),
+                    ),
+                  ),
+                )
+              : null,
+        );
         return _buildLongPressZoomSurface(
           _buildPageZoomSurface(
             identity: (_chain[anchor.chapterIndex].uuid, anchor.imageIndex),

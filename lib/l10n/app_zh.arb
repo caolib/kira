@@ -1511,6 +1511,7 @@
   "readerInstantPageTurn": "无动画翻页",
   "readerDoublePage": "双页模式",
   "readerDoublePageCoverAlone": "首页单独显示",
+  "readerNextPageLandscapeHint": "下一页是横图",
   "readerLongPressZoom": "长按缩放",
   "readerLongPressZoomDesc": "长按图片放大，按住移动可查看细节，松手恢复",
   "readerLongPressZoomPanSensitivity": "拖动灵敏度",

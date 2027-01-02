@@ -345,11 +345,21 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
     final l10n = AppLocalizations.of(context)!;
     final isPageMode = _user.readerMode == 1;
     final disableTopToBottom = isPageMode && _user.readerDoublePage;
-    final selectedDirection =
-        disableTopToBottom && _user.readerScrollDirection == 2
-        ? 0
-        : _user.readerScrollDirection;
-    final isHorizontalScroll = !isPageMode && _user.readerScrollDirection != 2;
+    final selectedDirection = _user.readerScrollDirection;
+    final isHorizontalScroll = !isPageMode && selectedDirection != 2;
+
+    void onLayoutChanged() {
+      if (selectedDirection == 2 &&
+          _user.readerMode == 1 &&
+          _user.readerDoublePage) {
+        _user.setReaderScrollDirection(
+          ReaderSettings.doublePageDefaultDirection,
+        );
+      }
+      setState(() {});
+      widget.onChanged();
+    }
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final ink = InkTheme.maybeOf(context);
 
@@ -380,13 +390,7 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
                   selected: {_user.readerMode},
                   onSelectionChanged: (v) {
                     _user.setReaderMode(v.first);
-                    if (v.first == 1 &&
-                        _user.readerDoublePage &&
-                        _user.readerScrollDirection == 2) {
-                      _user.setReaderScrollDirection(0);
-                    }
-                    setState(() {});
-                    widget.onChanged();
+                    onLayoutChanged();
                   },
                 ),
                 const SizedBox(height: AppSpacing.lg),
@@ -425,11 +429,7 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
                     value: _user.readerDoublePage,
                     onChanged: (v) {
                       _user.setReaderDoublePage(v);
-                      if (v && _user.readerScrollDirection == 2) {
-                        _user.setReaderScrollDirection(0);
-                      }
-                      setState(() {});
-                      widget.onChanged();
+                      onLayoutChanged();
                     },
                   ),
                   if (_user.readerDoublePage)

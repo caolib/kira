@@ -404,6 +404,29 @@ void main() {
     });
   }
 
+  testWidgets('已开启双页时切回翻页，从上到下自动改为右到左，手选左到右不被覆盖', (tester) async {
+    final user = UserManager();
+    await _pumpReader(tester);
+    await user.setReaderDoublePage(true);
+    expect(user.readerScrollDirection, 2);
+    await _openSettings(tester);
+    await tester.tap(find.text('翻页'));
+    await tester.pumpAndSettle();
+    expect(user.readerScrollDirection, 1);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('reader_scroll_direction'), 1);
+
+    await tester.tap(find.text('左到右'));
+    await tester.pumpAndSettle();
+    for (final enabled in [false, true]) {
+      await tester.tap(find.text('双页模式'));
+      await tester.pumpAndSettle();
+      expect(user.readerDoublePage, enabled);
+      expect(user.readerScrollDirection, 0);
+    }
+    expect(prefs.getInt('reader_scroll_direction'), 0);
+  });
+
   for (final mode in [0, 1]) {
     testWidgets('阅读时屏幕常亮默认开启，模式 $mode 的开关立即生效并持久化', (tester) async {
       await _pumpReader(tester);
