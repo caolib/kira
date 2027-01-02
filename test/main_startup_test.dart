@@ -39,6 +39,7 @@ void main() {
 
   setUp(() async {
     setupSecureCredentialStoreForTest();
+    setupConnectivityForTest();
     SharedPreferences.setMockInitialValues({
       'copy_auto_update': false,
       'app_font_family': '',

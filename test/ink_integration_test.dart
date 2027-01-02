@@ -159,6 +159,7 @@ void main() {
 
   setUp(() {
     setupSecureCredentialStoreForTest();
+    setupConnectivityForTest();
     settings = ThemeSettings();
     SharedPreferences.setMockInitialValues({});
     settings.resetPrefsCache();
