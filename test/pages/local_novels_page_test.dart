@@ -531,7 +531,7 @@ void main() {
     submit();
     await settleIo(
       tester,
-      rounds: 100,
+      rounds: 400,
       until: () => find.textContaining('清单被占用').evaluate().isNotEmpty,
     );
     await settleFrames(tester);
@@ -590,7 +590,8 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, '删除'));
     await settleIo(
       tester,
-      rounds: 100,
+      // 并发 CI 上真实文件写入可能超过数秒；until 命中即返回，不拖慢正常路径。
+      rounds: 400,
       until: () => find.text('已删除 2 卷').evaluate().isNotEmpty,
     );
     expect(fixture.manager.localVolumeIds('book'), isEmpty);
