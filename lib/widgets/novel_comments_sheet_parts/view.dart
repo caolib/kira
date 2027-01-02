@@ -200,7 +200,7 @@ extension _NovelCommentsViewPart on _NovelCommentsSheetState {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHigh,
-        borderRadius: AppRadius.lgR,
+        borderRadius: AppRadius.resolve(context, AppRadius.lgR),
         border: Border.all(
           color: cs.outlineVariant.withValues(alpha: 0.6),
           width: 0.8,

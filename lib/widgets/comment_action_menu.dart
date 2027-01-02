@@ -43,7 +43,7 @@ Future<void> showCommentActionMenu(
                 padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
                   color: cs.surfaceContainerHighest,
-                  borderRadius: AppRadius.mdR,
+                  borderRadius: AppRadius.resolve(sheetContext, AppRadius.mdR),
                   border: Border.all(color: cs.outlineVariant),
                 ),
                 child: Text(

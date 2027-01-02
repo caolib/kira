@@ -11,6 +11,7 @@ class _CommentSkeleton extends StatelessWidget {
     final topPadding = compact ? 8.0 : 12.0;
     final bottomPadding = compact ? 4.0 : 12.0;
     final avatarSize = compact ? 20.0 : 28.0;
+    final lineRadius = AppRadius.resolve(context, AppRadius.xsR);
 
     return ShimmerShell(
       child: Container(
@@ -22,7 +23,10 @@ class _CommentSkeleton extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: _commentCardColor(cs),
-          borderRadius: BorderRadius.circular(_commentCardCornerRadius),
+          borderRadius: AppRadius.resolve(
+            context,
+            BorderRadius.circular(_commentCardCornerRadius),
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -44,7 +48,7 @@ class _CommentSkeleton extends StatelessWidget {
                   height: 14,
                   decoration: BoxDecoration(
                     color: _commentCardInsetColor(cs).withValues(alpha: 0.2),
-                    borderRadius: AppRadius.xsR,
+                    borderRadius: lineRadius,
                   ),
                 ),
               ],
@@ -55,7 +59,7 @@ class _CommentSkeleton extends StatelessWidget {
               height: compact ? 14 : 16,
               decoration: BoxDecoration(
                 color: _commentCardInsetColor(cs).withValues(alpha: 0.2),
-                borderRadius: AppRadius.xsR,
+                borderRadius: lineRadius,
               ),
             ),
             const SizedBox(height: 6),
@@ -64,7 +68,7 @@ class _CommentSkeleton extends StatelessWidget {
               height: compact ? 14 : 16,
               decoration: BoxDecoration(
                 color: _commentCardInsetColor(cs).withValues(alpha: 0.2),
-                borderRadius: AppRadius.xsR,
+                borderRadius: lineRadius,
               ),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -396,7 +400,7 @@ class _MergedCommentContentState extends State<_MergedCommentContent> {
           }
         },
         child: ClipRRect(
-          borderRadius: AppRadius.xsR,
+          borderRadius: AppRadius.resolve(context, AppRadius.xsR),
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
             child: Container(

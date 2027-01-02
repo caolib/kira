@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../models/comic_comment.dart';
 import '../models/user_manager.dart';
 import '../theme/app_glyph.dart';
+import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_status_colors.dart';
 import '../theme/ink_theme.dart';
@@ -136,8 +137,13 @@ class _ComicCommentsSheetState extends State<ComicCommentsSheet>
               children: [
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    color: AppSheet.backgroundColor(cs),
-                    borderRadius: AppSheet.borderRadius,
+                    color:
+                        InkTheme.maybeOf(context)?.paper ??
+                        AppSheet.backgroundColor(cs),
+                    borderRadius: AppRadius.resolve(
+                      context,
+                      AppSheet.borderRadius,
+                    ),
                   ),
                   child: SafeArea(
                     top: false,

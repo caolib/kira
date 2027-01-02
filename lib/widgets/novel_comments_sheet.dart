@@ -408,7 +408,10 @@ class _NovelCommentsSheetState extends ConsumerState<NovelCommentsSheet> {
                           color: Theme.of(
                             dialogContext,
                           ).colorScheme.surfaceContainerLow,
-                          borderRadius: AppRadius.mdR,
+                          borderRadius: AppRadius.resolve(
+                            dialogContext,
+                            AppRadius.mdR,
+                          ),
                         ),
                         child: Text(
                           replyTo.comment,
@@ -434,7 +437,9 @@ class _NovelCommentsSheetState extends ConsumerState<NovelCommentsSheet> {
                         hintText: hintText,
                         helperText: l10n.chapterCommentsLengthHelper,
                         errorText: errorText,
-                        border: const OutlineInputBorder(),
+                        border: InkTheme.maybeOf(dialogContext) == null
+                            ? const OutlineInputBorder()
+                            : null,
                       ),
                       onChanged: (_) => setLocal(() => errorText = null),
                     ),

@@ -188,6 +188,35 @@ void main() {
     await tester.pump();
   }
 
+  for (final ink in [false, true]) {
+    testWidgets('${ink ? '漫绘' : '默认'}作品评论的面板和合并成员裁剪跟随主题', (tester) async {
+      api.comments = [_comment(1), _comment(2)];
+      final base = ThemeData.dark();
+      final theme = ink ? InkTheme.apply(base) : base;
+      await pumpSheet(tester, theme: theme);
+      final panel = tester
+          .element(find.byType(AppSheetHeader))
+          .findAncestorWidgetOfExactType<DecoratedBox>()!;
+      final frame = panel.decoration as BoxDecoration;
+      final cs = theme.colorScheme;
+      expect(
+        frame.borderRadius,
+        ink ? BorderRadius.zero : AppSheet.borderRadius,
+      );
+      expect(frame.color, ink ? cs.surface : AppSheet.backgroundColor(cs));
+
+      await tester.tap(card(1));
+      await tester.pumpAndSettle();
+      final tile = member(1);
+      final surface = tester
+          .element(tile)
+          .findAncestorWidgetOfExactType<Material>()!;
+      final radius = ink ? BorderRadius.zero : BorderRadius.circular(10);
+      expect(surface.borderRadius, radius);
+      expect(tester.widget<InkWell>(tile).borderRadius, radius);
+    });
+  }
+
   for (final count in [9, 10]) {
     testWidgets('漫绘漫画 $count 人合并评论：仅热评出现集中线，仍可查看成员', (tester) async {
       api.comments = List.generate(count, (i) => _comment(i + 1));

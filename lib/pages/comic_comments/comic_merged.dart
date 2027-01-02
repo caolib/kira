@@ -33,7 +33,10 @@ extension _ComicMerged on _ComicCommentsSheetState {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final timeStyle = tt.labelSmall?.copyWith(color: cs.onSurfaceVariant);
-    final borderRadius = BorderRadius.circular(_mergedCardCornerRadius);
+    final borderRadius = AppRadius.resolve(
+      context,
+      BorderRadius.circular(_mergedCardCornerRadius),
+    );
     const avatarGap = 6.0;
 
     return ConstrainedBox(

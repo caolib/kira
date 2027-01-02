@@ -515,7 +515,10 @@ extension _ChapterAiSummary on _ChapterCommentsSheetState {
                           dense: true,
                           selected: selected,
                           shape: RoundedRectangleBorder(
-                            borderRadius: AppRadius.mdR,
+                            borderRadius: AppRadius.resolve(
+                              context,
+                              AppRadius.mdR,
+                            ),
                           ),
                           title: Text(
                             choice.model,

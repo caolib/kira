@@ -4,6 +4,8 @@ import 'package:kira/api/ai_api.dart';
 import 'package:kira/l10n/app_localizations.dart';
 import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/chapter_comments_sheet.dart';
+import 'package:kira/theme/app_glyph.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/widgets/collapsible_content.dart';
 import 'package:kira/widgets/reader_settings_fold.dart';
 import 'package:kira/widgets/section_header.dart';
@@ -423,6 +425,61 @@ void main() {
     expect(find.byType(SettingsSection), findsNWidgets(4));
     expect(tester.takeException(), isNull);
   });
+
+  for (final brightness in Brightness.values) {
+    for (final ink in [false, true]) {
+      testWidgets('屏蔽词添加按钮使用主色配对前景（${ink ? '漫绘' : '默认'}，$brightness）', (
+        tester,
+      ) async {
+        final scheme = ColorScheme.fromSeed(
+          seedColor: Colors.teal,
+          brightness: brightness,
+        );
+        final base = ThemeData(
+          colorScheme: scheme,
+          iconTheme: brightness == Brightness.dark
+              ? IconThemeData(color: scheme.onSurface)
+              : null,
+        );
+        final theme = ink ? InkTheme.apply(base) : base;
+        await tester.pumpWidget(
+          wrapWithApp(_panel(isChapterComments: false), theme: theme),
+        );
+        await tester.enterText(find.byType(TextField), '测试');
+        await tester.pumpAndSettle();
+
+        final field = tester.widget<InputDecorator>(
+          find.descendant(
+            of: find.byType(TextField),
+            matching: find.byType(InputDecorator),
+          ),
+        );
+        expect(
+          field.decoration.border,
+          ink
+              ? const OutlineInputBorder(borderRadius: BorderRadius.zero)
+              : const OutlineInputBorder(),
+        );
+        final button = find.widgetWithIcon(IconButton, AppGlyph.add);
+        final background = find.descendant(
+          of: button,
+          matching: find.byType(Material),
+        );
+        final icon = find.descendant(
+          of: button,
+          matching: find.byIcon(AppGlyph.add),
+        );
+        expect(
+          tester.widget<Material>(background).color,
+          theme.colorScheme.primary,
+        );
+        expect(
+          IconTheme.of(tester.element(icon)).color,
+          theme.colorScheme.onPrimary,
+        );
+      });
+    }
+  }
 
   for (final filtering in [false, true]) {
     testWidgets('非章节隐藏布局、加载和 AI，屏蔽可见性遵循 $filtering', (tester) async {

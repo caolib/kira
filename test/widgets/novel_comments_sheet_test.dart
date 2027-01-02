@@ -256,6 +256,64 @@ void main() {
   });
   tearDown(teardownSecureCredentialStoreForTest);
 
+  for (final ink in [false, true]) {
+    testWidgets('${ink ? '漫绘' : '默认'}小说评论卡、合并成员与回复预览跟随主题', (tester) async {
+      final h = _Harness();
+      h.user.switchAccount('test');
+      addTearDown(h.user.dispose);
+      h.api.load = (_, _) async => _page(const [
+        NovelComment(id: 'a', userId: 'a', userName: '甲', comment: '很好看'),
+        NovelComment(id: 'b', userId: 'b', userName: '乙', comment: '很好看'),
+        _comment,
+      ]);
+      final base = ThemeData.light();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            novelApiProvider.overrideWithValue(h.api),
+            userManagerProvider.overrideWithValue(h.user),
+            commentSettingsProvider.overrideWithValue(h.settings),
+          ],
+          child: wrapWithApp(
+            const NovelCommentsSheet(bookUuid: _bookUuid, bookName: '测试小说'),
+            theme: ink ? InkTheme.apply(base) : base,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final card = find.byKey(const ValueKey('novel-comment-$_parentId'));
+      final radius = ink ? BorderRadius.zero : BorderRadius.circular(12);
+      final frame = tester.widget<Container>(card).decoration! as BoxDecoration;
+      expect(
+        frame.borderRadius,
+        ink ? BorderRadius.zero : BorderRadius.circular(16),
+      );
+      await tester.tap(find.byKey(const ValueKey('novel-merged-comment-a')));
+      await tester.pumpAndSettle();
+      final member = find.byKey(const ValueKey('novel-merged-member-b'));
+      final surface = tester
+          .element(member)
+          .findAncestorWidgetOfExactType<Material>()!;
+      expect(surface.borderRadius, radius);
+      await tester.tap(member);
+      await tester.pumpAndSettle();
+      final text = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('很好看'),
+      );
+      final preview = tester
+          .element(text)
+          .findAncestorWidgetOfExactType<Container>()!;
+      expect((preview.decoration! as BoxDecoration).borderRadius, radius);
+      final input = tester.widget<InputDecorator>(find.byType(InputDecorator));
+      final border = input.decoration.border! as OutlineInputBorder;
+      expect(
+        border.borderRadius,
+        ink ? BorderRadius.zero : const OutlineInputBorder().borderRadius,
+      );
+    });
+  }
+
   testWidgets('漫绘小说热评的集中线与人数角标同时保留', (tester) async {
     final h = _Harness();
     h.api.load = (_, _) async => _page([

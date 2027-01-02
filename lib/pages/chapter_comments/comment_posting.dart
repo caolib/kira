@@ -74,7 +74,7 @@ extension _ChapterCommentPosting on _ChapterCommentsSheetState {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: cs.errorContainer.withValues(alpha: 0.55),
-        borderRadius: AppRadius.mdR,
+        borderRadius: AppRadius.resolve(context, AppRadius.mdR),
         border: Border.all(
           color: ink?.border ?? cs.error.withValues(alpha: 0.35),
         ),

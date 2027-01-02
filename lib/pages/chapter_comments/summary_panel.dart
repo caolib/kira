@@ -139,7 +139,7 @@ class _SummaryPanelState extends State<_SummaryPanel> {
       padding: const EdgeInsets.fromLTRB(0, 0, 4, 0),
       decoration: BoxDecoration(
         color: cs.surfaceContainerLowest.withValues(alpha: 0.42),
-        borderRadius: AppRadius.mdR,
+        borderRadius: AppRadius.resolve(context, AppRadius.mdR),
         border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
       ),
       child: Scrollbar(
@@ -181,7 +181,7 @@ class _SummaryPanelState extends State<_SummaryPanel> {
         return Container(
           decoration: BoxDecoration(
             color: _commentCardColor(cs),
-            borderRadius: AppRadius.mdR,
+            borderRadius: AppRadius.resolve(context, AppRadius.mdR),
             border: Border.all(
               color: statusColor.withValues(alpha: 0.72),
               width: 1.2,
@@ -193,7 +193,7 @@ class _SummaryPanelState extends State<_SummaryPanel> {
             mainAxisSize: MainAxisSize.min,
             children: [
               InkWell(
-                borderRadius: AppRadius.smR,
+                borderRadius: AppRadius.resolve(context, AppRadius.smR),
                 onTap: _toggleSummaryExpanded,
                 child: Row(
                   children: [

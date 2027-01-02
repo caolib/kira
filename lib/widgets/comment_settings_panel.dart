@@ -11,6 +11,9 @@ import 'comment_text_style.dart';
 import 'reader_settings_fold.dart';
 import 'settings_section.dart';
 
+InputBorder _commentInputBorder(BuildContext context) =>
+    Theme.of(context).inputDecorationTheme.border ?? const OutlineInputBorder();
+
 double _commentFontMinPx(double defaultFontSizePx) {
   final minPx = defaultFontSizePx - 5;
   return minPx < 10 ? 10 : minPx;
@@ -105,6 +108,7 @@ class _CommentSettingsPanelState extends State<CommentSettingsPanel> {
   }
 
   Widget _buildPresetFields(
+    BuildContext context,
     AppLocalizations l10n,
     TextEditingController nameCtrl,
     TextEditingController promptCtrl,
@@ -120,7 +124,7 @@ class _CommentSettingsPanelState extends State<CommentSettingsPanel> {
               controller: nameCtrl,
               decoration: InputDecoration(
                 labelText: l10n.commentSettingsNameLabel,
-                border: const OutlineInputBorder(),
+                border: _commentInputBorder(context),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -133,7 +137,7 @@ class _CommentSettingsPanelState extends State<CommentSettingsPanel> {
                 textAlignVertical: TextAlignVertical.top,
                 decoration: InputDecoration(
                   labelText: l10n.commentSettingsPromptLabel,
-                  border: const OutlineInputBorder(),
+                  border: _commentInputBorder(context),
                 ),
               ),
             ),
@@ -161,7 +165,7 @@ class _CommentSettingsPanelState extends State<CommentSettingsPanel> {
               : l10n.commentSettingsEditPromptTitle,
         ),
         scrollable: true,
-        content: _buildPresetFields(l10n, nameCtrl, promptCtrl),
+        content: _buildPresetFields(ctx, l10n, nameCtrl, promptCtrl),
         actions: [
           if (!isBuiltIn)
             TextButton(
@@ -220,7 +224,7 @@ class _CommentSettingsPanelState extends State<CommentSettingsPanel> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.commentSettingsAddPromptTitle),
-        content: _buildPresetFields(l10n, nameCtrl, promptCtrl),
+        content: _buildPresetFields(ctx, l10n, nameCtrl, promptCtrl),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -496,13 +500,14 @@ class _CommentSettingsPanelState extends State<CommentSettingsPanel> {
                                             .toString(),
                                         keyboardType: TextInputType.number,
                                         style: tt.bodySmall,
-                                        decoration: const InputDecoration(
+                                        decoration: InputDecoration(
                                           isDense: true,
-                                          contentPadding: EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 6,
-                                          ),
-                                          border: OutlineInputBorder(),
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                horizontal: 8,
+                                                vertical: 6,
+                                              ),
+                                          border: _commentInputBorder(context),
                                         ),
                                         onFieldSubmitted: (v) {
                                           final n = int.tryParse(v);
@@ -898,7 +903,7 @@ class _BlockwordsEditorState extends State<_BlockwordsEditor> {
                 decoration: InputDecoration(
                   isDense: true,
                   hintText: l10n.commentSettingsBlockwordsHint,
-                  border: const OutlineInputBorder(),
+                  border: _commentInputBorder(context),
                 ),
                 onSubmitted: (_) => _addWord(),
               ),
@@ -906,6 +911,7 @@ class _BlockwordsEditorState extends State<_BlockwordsEditor> {
             const SizedBox(width: 8),
             IconButton.filled(
               onPressed: _addWord,
+              color: cs.onPrimary,
               icon: const Icon(AppGlyph.add),
             ),
           ],

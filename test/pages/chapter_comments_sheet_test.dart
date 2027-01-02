@@ -9,6 +9,7 @@ import 'package:kira/pages/chapter_comments_sheet.dart';
 import 'package:kira/theme/app_glyph.dart';
 import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/chapter_summary_cache.dart';
+import 'package:kira/widgets/app_sheet.dart';
 import 'package:kira/widgets/ink_focus_lines.dart';
 import 'package:kira/widgets/load_more_footer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -111,6 +112,37 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+  }
+
+  for (final ink in [false, true]) {
+    testWidgets('章节评论内层与弹层的顶角和底色一致（${ink ? '漫绘' : '默认'}）', (tester) async {
+      final base = ThemeData.dark();
+      final theme = ink ? InkTheme.apply(base) : base;
+      await pumpCommentsSheet(
+        tester,
+        theme: theme,
+        comments: [],
+        viewSize: const Size(375, 800),
+      );
+      final surface = tester.widget<Material>(
+        find
+            .ancestor(
+              of: find.byType(AppSheetHandle),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(
+        surface.borderRadius,
+        ink ? BorderRadius.zero : AppSheet.borderRadius,
+      );
+      expect(
+        surface.color,
+        ink
+            ? theme.extension<InkTheme>()!.paper
+            : AppSheet.backgroundColor(theme.colorScheme),
+      );
+    });
   }
 
   testWidgets('漫绘剧透模糊只裁剪到目标卡片，不覆盖同排评论，确认后可查看', (tester) async {

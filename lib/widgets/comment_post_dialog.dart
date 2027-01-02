@@ -49,7 +49,10 @@ Future<void> showCommentPostDialog(
                         color: Theme.of(
                           context,
                         ).colorScheme.surfaceContainerLow,
-                        borderRadius: AppRadius.mdR,
+                        borderRadius: AppRadius.resolve(
+                          dialogContext,
+                          AppRadius.mdR,
+                        ),
                       ),
                       child: Text(
                         replyPreview,
@@ -75,7 +78,9 @@ Future<void> showCommentPostDialog(
                       hintText: hintText,
                       helperText: l10n.chapterCommentsLengthHelper,
                       errorText: errorText,
-                      border: const OutlineInputBorder(),
+                      border:
+                          Theme.of(dialogContext).inputDecorationTheme.border ??
+                          const OutlineInputBorder(),
                     ),
                     onChanged: (_) => setLocal(clearError),
                   ),

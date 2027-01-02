@@ -65,6 +65,7 @@ extension _NovelMergedComments on _NovelCommentsSheetState {
         builder: (sheetContext) {
           final cs = Theme.of(sheetContext).colorScheme;
           final tt = Theme.of(sheetContext).textTheme;
+          final memberRadius = AppRadius.resolve(sheetContext, AppRadius.mdR);
           return ConstrainedBox(
             constraints: BoxConstraints(
               minHeight: MediaQuery.sizeOf(sheetContext).height / 3 - 40,
@@ -100,7 +101,7 @@ extension _NovelMergedComments on _NovelCommentsSheetState {
                             ),
                             child: Material(
                               color: cs.surfaceContainerHighest,
-                              borderRadius: AppRadius.mdR,
+                              borderRadius: memberRadius,
                               clipBehavior: Clip.antiAlias,
                               child: InkWell(
                                 key: ValueKey(

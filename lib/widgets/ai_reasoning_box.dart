@@ -36,6 +36,7 @@ Widget buildAiReasoningBox(
           )
         : text;
   }
+  final radius = AppRadius.resolve(context, AppRadius.mdR);
   final box = Container(
     width: double.infinity,
     margin: isSummary
@@ -49,7 +50,7 @@ Widget buildAiReasoningBox(
       color: isSummary
           ? cs.surfaceContainerLowest.withValues(alpha: 0.75)
           : cs.surfaceBright.withValues(alpha: 0.72),
-      borderRadius: AppRadius.mdR,
+      borderRadius: radius,
       border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.7)),
     ),
     child: Column(
@@ -81,5 +82,5 @@ Widget buildAiReasoningBox(
   );
   // 总结尚无思考内容时仅占位；聊天已有思考但未答复时保留禁用的点击层。
   if (reasoning.isEmpty) return box;
-  return InkWell(borderRadius: AppRadius.mdR, onTap: onToggle, child: box);
+  return InkWell(borderRadius: radius, onTap: onToggle, child: box);
 }

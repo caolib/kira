@@ -371,8 +371,13 @@ class _ChapterCommentsSheetState extends State<ChapterCommentsSheet>
                 child: Stack(
                   children: [
                     Material(
-                      color: AppSheet.backgroundColor(cs),
-                      borderRadius: AppSheet.borderRadius,
+                      color:
+                          InkTheme.maybeOf(context)?.paper ??
+                          AppSheet.backgroundColor(cs),
+                      borderRadius: AppRadius.resolve(
+                        context,
+                        AppSheet.borderRadius,
+                      ),
                       clipBehavior: Clip.antiAlias,
                       child: SafeArea(
                         top: false,

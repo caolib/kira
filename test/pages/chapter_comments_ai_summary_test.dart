@@ -11,6 +11,8 @@ import 'package:kira/models/user_manager.dart';
 import 'package:kira/pages/chapter_comments/comment_scroll_behavior.dart';
 import 'package:kira/pages/chapter_comments_sheet.dart';
 import 'package:kira/theme/app_glyph.dart';
+import 'package:kira/theme/app_radius.dart';
+import 'package:kira/theme/ink_theme.dart';
 import 'package:kira/utils/chapter_summary_cache.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -125,6 +127,7 @@ void main() {
     WidgetTester tester, {
     int initialCount = 20,
     bool useCache = true,
+    ThemeData? theme,
   }) async {
     await tester.pumpWidget(
       wrapWithApp(
@@ -136,6 +139,7 @@ void main() {
               : null,
           initialTotal: commentsApi.comments.length,
         ),
+        theme: theme,
       ),
     );
     await tester.pumpAndSettle();
@@ -391,6 +395,34 @@ void main() {
     expect(aiNetwork.requests, isEmpty);
     expect(tester.takeException(), isNull);
   });
+
+  for (final ink in [false, true]) {
+    testWidgets('总结外框、思考框和生成占位的圆角跟随界面风格（${ink ? '漫绘' : '默认'}）', (tester) async {
+      ChapterSummaryCache.startProgress(autoChapterUuid);
+      final base = ThemeData.light();
+      await pumpAutoSummarySheet(
+        tester,
+        theme: ink ? InkTheme.apply(base) : base,
+      );
+      await tester.tap(find.byTooltip('展开'));
+      await tester.pumpAndSettle();
+      final radius = ink ? BorderRadius.zero : AppRadius.mdR;
+      for (final text in ['思考过程', '正在生成中…']) {
+        final frames = tester
+            .widgetList<Container>(
+              find.ancestor(
+                of: find.text(text),
+                matching: find.byType(Container),
+              ),
+            )
+            .map((c) => c.decoration)
+            .whereType<BoxDecoration>()
+            .where((d) => d.border != null);
+        expect(frames.map((d) => d.borderRadius), [radius, radius]);
+      }
+      expect(aiNetwork.requests, isEmpty);
+    });
+  }
 
   testWidgets('总结思考占位不可点，展开后跟随流式滚动，完成前后沿用相同 Markdown 样式', (tester) async {
     ChapterSummaryCache.startProgress(autoChapterUuid);
